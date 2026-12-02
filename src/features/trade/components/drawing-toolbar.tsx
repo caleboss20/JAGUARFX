@@ -31,6 +31,12 @@ const TOOLS: { tool: DrawTool; label: string; hint: string; icon: IconType }[] =
     hint: "Click your entry: plan a sell with stop and target",
     icon: ShortPositionIcon,
   },
+  {
+    tool: "measure",
+    label: "Measure",
+    hint: "Click two points to measure price change, bars and time",
+    icon: RulerIcon,
+  },
 ];
 
 export function DrawingToolbar({
@@ -154,52 +160,49 @@ function ToolButton({
  * Position-tool icons in TradingView's style: a box split by the entry line,
  * with a small arrow in the target half (up for long, down for short).
  */
-function LongPositionIcon({
-  className,
-  strokeWidth = 1.75,
-}: {
-  className?: string;
-  strokeWidth?: number;
-}) {
+function LongPositionIcon({ className, strokeWidth = 1.4 }: IconProps) {
+  // TradingView's long position icon: target / entry / stop lines, dots on the
+  // left of entry and stop, and an "L" in the target band.
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden
-    >
-      <rect x="4" y="3" width="16" height="18" rx="1.5" />
-      <path d="M4 14h16" />
-      <path d="m9 9.5 3-3 3 3" />
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M5 5h16M8 13h13M8 19h13" />
+      <circle cx="5.5" cy="13" r="1.6" />
+      <circle cx="5.5" cy="19" r="1.6" />
+      <text
+        x="13"
+        y="11"
+        fontSize="7"
+        fontWeight="600"
+        textAnchor="middle"
+        fill="currentColor"
+        stroke="none"
+        fontFamily="inherit"
+      >
+        L
+      </text>
     </svg>
   );
 }
 
-function ShortPositionIcon({
-  className,
-  strokeWidth = 1.75,
-}: {
-  className?: string;
-  strokeWidth?: number;
-}) {
+function ShortPositionIcon({ className, strokeWidth = 1.4 }: IconProps) {
+  // TradingView's short position icon: same three lines with an "S" in the target band.
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden
-    >
-      <rect x="4" y="3" width="16" height="18" rx="1.5" />
-      <path d="M4 10h16" />
-      <path d="m9 14.5 3 3 3-3" />
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M8 5h13M8 11h13M5 19h16" />
+      <circle cx="5.5" cy="5" r="1.6" />
+      <circle cx="5.5" cy="11" r="1.6" />
+      <text
+        x="13"
+        y="17"
+        fontSize="7"
+        fontWeight="600"
+        textAnchor="middle"
+        fill="currentColor"
+        stroke="none"
+        fontFamily="inherit"
+      >
+        S
+      </text>
     </svg>
   );
 }
@@ -252,6 +255,15 @@ function RectangleIcon({ className, strokeWidth }: IconProps) {
       <path d="M7.5 5h11.5v11.5M16.5 19H5V7.5" />
       <circle cx="5" cy="5" r="2" />
       <circle cx="19" cy="19" r="2" />
+    </svg>
+  );
+}
+
+function RulerIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3.5 16.5 16.5 3.5l4 4-13 13z" />
+      <path d="m7 13 2 2M10 10l1.5 1.5M13 7l2 2" />
     </svg>
   );
 }

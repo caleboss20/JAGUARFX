@@ -17,7 +17,7 @@
  *   lock / hide  drawings can't be edited / aren't shown
  */
 import type { IChartApi, ISeriesApi, Logical } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatQuote } from "@/lib/format";
 import {
   getDrawings,
@@ -28,7 +28,8 @@ import {
   type DrawingType,
 } from "../drawings-store";
 
-export type DrawTool = "cursor" | DrawingType;
+/** "measure" is the temporary ruler (not saved), the others are saved drawings. */
+export type DrawTool = "cursor" | "measure" | DrawingType;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
@@ -96,6 +97,17 @@ export function DrawingLayer({
   /** A drawing being moved / reshaped (shown live, saved on release). */
   const [editing, setEditing] = useState<Drawing | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  /** The ruler: temporary, shown until the next click or Esc (like TradingView). */
+  const [measure, setMeasureState] = useState<{
+    a: DrawingPoint;
+    b: DrawingPoint;
+    done: boolean;
+  } | null>(null);
+  const measureRef = useRef<typeof measure>(null);
+  const setMeasure = useCallback((m: typeof measure) => {
+    measureRef.current = m;
+    setMeasureState(m);
+  }, []);
   /** Container size (kept in state: refs must not be read while rendering). */
   const [boxSize, setBoxSize] = useState({ w: 0, h: 0 });
   const [, setVersion] = useState(0); // bump = re-render with fresh pixel positions
@@ -130,10 +142,13 @@ export function DrawingLayer({
   useEffect(() => {
     const apis = getApis();
     if (!apis || !ready) return;
-    const onClick = () => onSelect(null);
+    const onClick = () => {
+      onSelect(null);
+      if (measureRef.current?.done) setMeasure(null); // next click clears the ruler
+    };
     apis.chart.subscribeClick(onClick);
     return () => apis.chart.unsubscribeClick(onClick);
-  }, [getApis, ready, onSelect]);
+  }, [getApis, ready, onSelect, setMeasure]);
 
   // ---- Keyboard: Delete removes the selected drawing, Esc cancels / deselects ----
   useEffect(() => {
@@ -146,13 +161,14 @@ export function DrawingLayer({
         onSelect(null);
       } else if (e.key === "Escape") {
         setDraft(null);
+        setMeasure(null);
         onSelect(null);
         if (tool !== "cursor") onToolChange("cursor");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [symbol, selectedId, locked, tool, onSelect, onToolChange, setDrawings]);
+  }, [symbol, selectedId, locked, tool, onSelect, onToolChange, setDrawings, setMeasure]);
 
   const apis = ready ? getApis() : null;
   if (!apis || hidden)
@@ -225,6 +241,17 @@ export function DrawingLayer({
     const pt = pointFrom(e);
     if (!pt) return;
     downAt.current = { x: e.clientX, y: e.clientY };
+    if (tool === "measure") {
+      const m = measureRef.current;
+      if (m && !m.done) {
+        // second click finishes the measurement
+        setMeasure({ ...m, b: pt, done: true });
+        onToolChange("cursor");
+      } else {
+        setMeasure({ a: pt, b: pt, done: false });
+      }
+      return;
+    }
     if (tool === "hline") return add({ id: newDrawingId(), type: "hline", a: pt });
     if (tool === "long" || tool === "short") {
       // One click places the box: stop ~8% of the visible price range away,
@@ -253,6 +280,12 @@ export function DrawingLayer({
     setDraft({ id: newDrawingId(), type: tool, a: pt, b: pt } as Drawing);
   }
   function onMove(e: React.PointerEvent) {
+    const m = measureRef.current;
+    if (tool === "measure" && m && !m.done) {
+      const pt = pointFrom(e);
+      if (pt) setMeasure({ ...m, b: pt });
+      return;
+    }
     const current = draftRef.current;
     if (!current) return;
     const pt = pointFrom(e);
@@ -260,6 +293,15 @@ export function DrawingLayer({
   }
   function onUp(e: React.PointerEvent) {
     const start = downAt.current;
+    const m = measureRef.current;
+    if (tool === "measure" && m && !m.done && start) {
+      // dragged: finish on release (otherwise wait for a second click)
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) {
+        setMeasure({ ...m, done: true });
+        onToolChange("cursor");
+      }
+      return;
+    }
     const draft = draftRef.current;
     if (!draft || !start || !("b" in draft)) return;
     // Dragged far enough: finish now (otherwise wait for a second click).
@@ -322,6 +364,76 @@ export function DrawingLayer({
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+  }
+
+  /** The ruler: box from start to end, arrows, and a change / bars / time label. */
+  function renderMeasure(m: { a: DrawingPoint; b: DrawingPoint }) {
+    const pa = xy(m.a);
+    const pb = xy(m.b);
+    if (pa.x === null || pa.y === null || pb.x === null || pb.y === null) return null;
+    const up = m.b.price >= m.a.price;
+    const color = up ? COLOR : TV_LOSS;
+    const change = m.b.price - m.a.price;
+    const pctChange = (change / m.a.price) * 100;
+    const bars = Math.round(Math.abs(toLogical(m.b.time) - toLogical(m.a.time)));
+    const secs = Math.abs(m.b.time - m.a.time);
+    const d = Math.floor(secs / 86_400);
+    const h = Math.floor((secs % 86_400) / 3600);
+    const min = Math.floor((secs % 3600) / 60);
+    const span = [d && `${d}d`, h && `${h}h`, (min || (!d && !h)) && `${min}m`]
+      .filter(Boolean)
+      .join(" ");
+    const x = Math.min(pa.x, pb.x);
+    const y = Math.min(pa.y, pb.y);
+    const w = Math.abs(pb.x - pa.x);
+    const hgt = Math.abs(pb.y - pa.y);
+    const midX = (pa.x + pb.x) / 2;
+    const midY = (pa.y + pb.y) / 2;
+    const lines = [
+      `${change >= 0 ? "+" : "−"}${formatQuote(Math.abs(change))} (${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(2)}%)`,
+      `${bars} bars, ${span}`,
+    ];
+    const lw = Math.max(...lines.map((l) => l.length)) * 6.6 + 18;
+    const labelY = up ? y - 46 : y + hgt + 8;
+    const arrow = (x1: number, y1: number, x2: number, y2: number) => {
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const head = (o: number) => `${x2 - 7 * Math.cos(ang + o)},${y2 - 7 * Math.sin(ang + o)}`;
+      return (
+        <g>
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={1.5} />
+          <polyline
+            points={`${head(0.45)} ${x2},${y2} ${head(-0.45)}`}
+            fill="none"
+            stroke={color}
+            strokeWidth={1.5}
+          />
+        </g>
+      );
+    };
+    return (
+      <g style={{ pointerEvents: "none" }}>
+        <rect x={x} y={y} width={w} height={hgt} fill={color} fillOpacity={0.15} />
+        {hgt > 12 && arrow(midX, pa.y, midX, pb.y)}
+        {w > 12 && arrow(pa.x, midY, pb.x, midY)}
+        <g transform={`translate(${midX}, ${labelY})`}>
+          <rect x={-lw / 2} y={0} width={lw} height={38} rx={3} fill={color} />
+          {lines.map((l, i) => (
+            <text
+              key={i}
+              x={0}
+              y={16 + i * 15}
+              textAnchor="middle"
+              fontSize={11.5}
+              fontWeight={500}
+              fill="#fff"
+              className="tabular"
+            >
+              {l}
+            </text>
+          ))}
+        </g>
+      </g>
+    );
   }
 
   const shapes = [
@@ -555,6 +667,7 @@ export function DrawingLayer({
               </g>
             );
           })}
+          {measure && renderMeasure(measure)}
         </g>
         {(() => {
           const box = shapes.find(
