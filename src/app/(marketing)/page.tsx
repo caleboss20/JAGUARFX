@@ -8,9 +8,12 @@
  *   - Static copy and the hero photo are prerendered to HTML at build time.
  *   - <LiveQuotesSeed /> uses a cached fetch to give the browser real prices
  *     right away; it's in <Suspense fallback={null}> so it never blocks the page.
+ *   - The terminal preview in <ConditionsSection /> uses cached real candles,
+ *     with a skeleton (Suspense) if they must be fetched at request time.
  */
 import { Suspense } from "react";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
+import { ConditionsSection } from "@/features/marketing/components/conditions-section";
 import { Hero } from "@/features/marketing/components/hero";
 
 export default function HomePage() {
@@ -20,6 +23,7 @@ export default function HomePage() {
         <LiveQuotesSeed />
       </Suspense>
       <Hero />
+      <ConditionsSection />
     </>
   );
 }

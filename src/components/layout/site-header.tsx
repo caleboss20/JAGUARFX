@@ -19,6 +19,7 @@ import { UserRound } from "lucide-react";
 import { marketingNav } from "@/config/site";
 import { ButtonLink } from "@/components/ui/button";
 import { SymbolSearch } from "@/features/search/components/symbol-search";
+import { Container } from "./container";
 import { HeaderShell } from "./header-shell";
 import { Logo } from "./logo";
 import { MobileMenu } from "./mobile-menu";
@@ -26,7 +27,7 @@ import { MobileMenu } from "./mobile-menu";
 export function SiteHeader() {
   return (
     <HeaderShell>
-      <div className="relative mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 md:px-6 lg:px-10">
+      <Container className="relative flex h-16 items-center gap-3">
         <Logo className="mr-2 lg:mr-6" />
 
         {/* Search grows to fill the free space (up to a max width) on tablet and desktop */}
@@ -59,7 +60,7 @@ export function SiteHeader() {
           </ButtonLink>
           <MobileMenu />
         </div>
-      </div>
+      </Container>
     </HeaderShell>
   );
 }

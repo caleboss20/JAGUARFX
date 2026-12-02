@@ -27,3 +27,17 @@ export const TICKER_SYMBOLS = [
  */
 export const BINANCE_REST_URL = "https://data-api.binance.vision/api/v3";
 export const BINANCE_WS_URL = "wss://data-stream.binance.vision/stream";
+/** Single-stream WebSocket endpoint: wss://.../ws/<stream>, e.g. btcusdt@kline_15m */
+export const BINANCE_WS_SINGLE_URL = "wss://data-stream.binance.vision/ws";
+
+/** Chart timeframes we support, with Binance's interval codes and display labels. */
+export const CHART_INTERVALS = [
+  { value: "1m", label: "1m" },
+  { value: "5m", label: "5m" },
+  { value: "15m", label: "15m" },
+  { value: "1h", label: "1H" },
+  { value: "4h", label: "4H" },
+  { value: "1d", label: "1D" },
+] as const;
+
+export type ChartInterval = (typeof CHART_INTERVALS)[number]["value"];
