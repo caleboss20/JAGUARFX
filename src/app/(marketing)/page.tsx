@@ -12,6 +12,7 @@
  *     with a skeleton (Suspense) if they must be fetched at request time.
  */
 import { Suspense } from "react";
+import { LicenseSection } from "@/features/license/components/license-section";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
 import { ConditionsSection } from "@/features/marketing/components/conditions-section";
 import { Hero } from "@/features/marketing/components/hero";
@@ -24,6 +25,7 @@ export default function HomePage() {
       </Suspense>
       <Hero />
       <ConditionsSection />
+      <LicenseSection />
     </>
   );
 }

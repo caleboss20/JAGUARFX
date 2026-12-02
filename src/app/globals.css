@@ -185,6 +185,39 @@
     animation-range: entry 0% entry 100%;
     will-change: transform, opacity;
   }
+  /* ---- Trading License section (all tied to the section's own scroll progress) ----
+     Default styles are the FINISHED look; these animations only add the
+     "before" state, so browsers without support simply show the end result.
+     Per-element timing is set inline with `animation-range`. */
+  .license-timeline {
+    view-timeline-name: --license;
+  }
+  .draw-line-x,
+  .draw-line-y,
+  .light-up,
+  .tick-in,
+  .stamp-in {
+    animation-timeline: --license;
+    animation-fill-mode: both;
+    animation-timing-function: linear;
+  }
+  .draw-line-x {
+    transform-origin: left center;
+    animation-name: draw-x;
+  }
+  .draw-line-y {
+    transform-origin: center top;
+    animation-name: draw-y;
+  }
+  .light-up {
+    animation-name: light-up;
+  }
+  .tick-in {
+    animation-name: tick-in;
+  }
+  .stamp-in {
+    animation-name: stamp-in;
+  }
   .reveal {
     animation: fade-up linear both;
     animation-timeline: view();
@@ -227,6 +260,44 @@
   to {
     transform: none;
     opacity: 1;
+  }
+}
+@keyframes draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes draw-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* Step node: dim grey circle -> glowing amber circle */
+@keyframes light-up {
+  from {
+    background-color: var(--color-surface-raised);
+    border-color: rgb(255 255 255 / 0.12);
+    color: var(--color-muted);
+    box-shadow: none;
+  }
+}
+/* Checklist tick: empty ring -> filled green check */
+@keyframes tick-in {
+  from {
+    background-color: transparent;
+    border-color: rgb(255 255 255 / 0.2);
+    color: transparent;
+  }
+}
+/* Rubber stamp: drops from above, big and tilted, then lands */
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(-28deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-12deg);
   }
 }
 @keyframes rise-3d {
