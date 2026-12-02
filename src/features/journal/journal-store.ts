@@ -22,7 +22,14 @@ export type Capture = {
   at: number;
   /** A copy of the market's drawings at entry. */
   drawings: Drawing[];
+  /** Drawings you added while the trade was open (saved when it closed). */
+  duringTrade?: Drawing[];
 };
+
+/** Everything you drew for a trade: what was there at entry, plus what you added while in it. */
+export function tradeDrawings(c: Capture | undefined): Drawing[] {
+  return c ? [...c.drawings, ...(c.duringTrade ?? [])] : [];
+}
 
 export type SetupGrade = "A+" | "A" | "B" | "C";
 export type Execution = "Great" | "Good" | "Okay" | "Poor";
@@ -132,6 +139,19 @@ export function captureEntry(tradeId: string, symbol: string) {
       .forEach((id) => delete all[id]);
   }
   write(CAPTURES_KEY, all);
+}
+
+/**
+ * Called by the paper engine when a position closes: add the drawings you made
+ * while the trade was open (zones, lines... drawn after entry).
+ */
+export function captureExit(tradeId: string, symbol: string) {
+  const all = read<Captures>(CAPTURES_KEY, NO_CAPTURES);
+  const capture = all[tradeId];
+  if (!capture) return;
+  const atEntry = new Set(capture.drawings.map((d) => d.id));
+  const added = getDrawings(symbol).filter((d) => !atEntry.has(d.id));
+  write(CAPTURES_KEY, { ...all, [tradeId]: { ...capture, duringTrade: added } });
 }
 
 export function useCapture(tradeId: string): Capture | undefined {

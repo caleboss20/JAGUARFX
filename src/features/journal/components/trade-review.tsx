@@ -23,6 +23,7 @@ import { usePaperAccount, type ClosedTrade } from "@/features/trade/paper-engine
 import {
   EMPTY_REVIEW,
   reviewProgress,
+  tradeDrawings,
   updateReview,
   useCapture,
   useReviews,
@@ -39,6 +40,7 @@ import {
   tradeStory,
   type Candle,
 } from "../trade-story";
+import { Term } from "./journal-help";
 import { TradeReplayChart, VIEWS, type ViewId } from "./trade-replay-chart";
 
 const REASONS = [
@@ -187,13 +189,29 @@ function TradeReviewBody({
           <p className="text-muted text-[11px]">Result after costs</p>
 
           <Group title="Result">
-            <Row label="In R (vs what you risked)">
+            <Row
+              label={
+                <>
+                  In R (vs what you risked)
+                  <Term k="R" />
+                </>
+              }
+            >
               <span className={r >= 0 ? "text-profit" : "text-loss"}>
                 {r >= 0 ? "+" : ""}
                 {r.toFixed(2)}R
               </span>
             </Row>
-            <Row label="Planned reward : risk">{rr ? `1 : ${rr.toFixed(2)}` : "No target"}</Row>
+            <Row
+              label={
+                <>
+                  Planned reward : risk
+                  <Term k="rewardRisk" />
+                </>
+              }
+            >
+              {rr ? `1 : ${rr.toFixed(2)}` : "No target"}
+            </Row>
             <Row label="How it ended">
               {trade.reason === "take-profit"
                 ? "Target hit"
@@ -215,7 +233,16 @@ function TradeReviewBody({
           <Group title="Timing">
             <Row label="Opened">{timeLabel(trade.openedAt)}</Row>
             <Row label="Held for">{formatDuration(trade.closedAt - trade.openedAt)}</Row>
-            <Row label="Session">{sessionAt(trade.openedAt)}</Row>
+            <Row
+              label={
+                <>
+                  Session
+                  <Term k="session" />
+                </>
+              }
+            >
+              {sessionAt(trade.openedAt)}
+            </Row>
           </Group>
           <Group title="Costs">
             <Row label="Fees">{formatMoney(trade.fees)}</Row>
@@ -233,6 +260,9 @@ function TradeReviewBody({
                   Captured automatically when you entered
                   {capture?.drawings.length
                     ? `, with your ${capture.drawings.length} drawing${capture.drawings.length > 1 ? "s" : ""}`
+                    : ""}
+                  {capture?.duringTrade?.length
+                    ? ` (+${capture.duringTrade.length} drawn while the trade was open)`
                     : ""}
                   . Press play to relive it.
                 </p>
@@ -259,7 +289,7 @@ function TradeReviewBody({
             <div className="mt-3">
               <TradeReplayChart
                 trade={trade}
-                drawings={capture?.drawings ?? []}
+                drawings={tradeDrawings(capture)}
                 view={view}
                 onCandles={
                   view === "entry" ? (candles, barMs) => setStory({ candles, barMs }) : undefined
@@ -277,8 +307,26 @@ function TradeReviewBody({
             {ex ? (
               <>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  <Stat label="Best it got" value={`+${ex.bestR.toFixed(2)}R`} tone="profit" />
-                  <Stat label="Worst it got" value={`${ex.worstR.toFixed(2)}R`} tone="loss" />
+                  <Stat
+                    label={
+                      <>
+                        Best it got
+                        <Term k="bestItGot" />
+                      </>
+                    }
+                    value={`+${ex.bestR.toFixed(2)}R`}
+                    tone="profit"
+                  />
+                  <Stat
+                    label={
+                      <>
+                        Worst it got
+                        <Term k="worstItGot" />
+                      </>
+                    }
+                    value={`${ex.worstR.toFixed(2)}R`}
+                    tone="loss"
+                  />
                   <Stat
                     label="You kept"
                     value={`${r >= 0 ? "+" : ""}${r.toFixed(2)}R`}
@@ -494,19 +542,27 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
-      <dt className="text-muted">{label}</dt>
+      <dt className="text-muted flex items-center">{label}</dt>
       <dd className="tabular text-right font-medium">{children}</dd>
     </div>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone: "profit" | "loss" }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: React.ReactNode;
+  value: string;
+  tone: "profit" | "loss";
+}) {
   return (
     <div className="bg-foreground/[0.03] rounded-lg px-3 py-2">
-      <p className="text-muted text-[11px]">{label}</p>
+      <p className="text-muted flex items-center text-[11px]">{label}</p>
       <p
         className={cn(
           "tabular text-[16px] font-semibold",

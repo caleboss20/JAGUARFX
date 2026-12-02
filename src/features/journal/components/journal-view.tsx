@@ -34,6 +34,7 @@ import {
   type Unit,
 } from "../journal-stats";
 import { DayPreview } from "./day-preview";
+import { RExplainer, Term } from "./journal-help";
 import { JournalList } from "./journal-list";
 
 const UNITS: { unit: Unit; hint: string }[] = [
@@ -157,9 +158,11 @@ export function JournalView() {
             </button>
           ))}
         </div>
+        <Term k="units" align="right" />
       </div>
 
       <CoachNote summary={stats.summary} />
+      <RExplainer trade={closed[0]} />
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
         {/* Calendar with a week column */}
@@ -168,7 +171,10 @@ export function JournalView() {
             {WEEKDAYS.map((w) => (
               <span key={w}>{w}</span>
             ))}
-            <span>Week</span>
+            <span className="inline-flex items-center justify-center">
+              Week
+              <Term k="heatmap" align="right" />
+            </span>
           </div>
           {stats.weeks.map((week, w) => (
             <div
@@ -351,7 +357,12 @@ function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; bu
       {/* Win rate + average trade */}
       <div className="grid grid-cols-2 gap-3">
         <Stat
-          label="Win rate"
+          label={
+            <>
+              Win rate
+              <Term k="winRate" />
+            </>
+          }
           value={`${s.winRate.toFixed(0)}%`}
           sub={`${s.wins} won · ${s.losses} lost`}
         >
@@ -360,7 +371,12 @@ function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; bu
           </div>
         </Stat>
         <Stat
-          label="Average trade"
+          label={
+            <>
+              Average trade
+              <Term k="averageTrade" align="right" />
+            </>
+          }
           value={formatIn(s.expectancyR, "R")}
           valueClass={tone(s.expectancyR)}
           sub="what one trade earns you"
@@ -369,7 +385,10 @@ function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; bu
 
       {/* Average win vs average loss, as two bars */}
       <div className="space-y-1.5 text-[12px]">
-        <p className="text-muted text-[11px] font-medium">Average win vs average loss</p>
+        <p className="text-muted flex items-center text-[11px] font-medium">
+          Average win vs average loss
+          <Term k="winVsLoss" align="right" />
+        </p>
         {[
           { label: "Win", v: s.avgWin, bar: "bg-profit" },
           { label: "Loss", v: s.avgLoss, bar: "bg-loss" },
@@ -391,7 +410,10 @@ function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; bu
 
       {/* Results spread in R */}
       <div>
-        <p className="text-muted text-[11px] font-medium">Where your trades ended, in R</p>
+        <p className="text-muted flex items-center text-[11px] font-medium">
+          Where your trades ended, in R
+          <Term k="distribution" align="right" />
+        </p>
         <div className="mt-2 flex h-20 items-end gap-1.5">
           {buckets.map((count, i) => (
             <div key={R_BUCKETS[i].label} className="flex flex-1 flex-col items-center gap-1">
@@ -421,7 +443,7 @@ function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; bu
 }
 
 function Stat(props: {
-  label: string;
+  label: React.ReactNode;
   value: string;
   sub?: string;
   valueClass?: string;
@@ -429,7 +451,7 @@ function Stat(props: {
 }) {
   return (
     <div>
-      <p className="text-muted text-[11px] font-medium">{props.label}</p>
+      <p className="text-muted flex items-center text-[11px] font-medium">{props.label}</p>
       <p className={cn("tabular text-[15px] font-semibold", props.valueClass)}>{props.value}</p>
       {props.children}
       {props.sub && <p className="text-muted mt-0.5 text-[10px]">{props.sub}</p>}

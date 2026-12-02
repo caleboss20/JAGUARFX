@@ -32,7 +32,7 @@ import {
   rolloversBetween,
   swapPerNight,
 } from "./paper-account";
-import { captureEntry } from "@/features/journal/journal-store";
+import { captureEntry, captureExit } from "@/features/journal/journal-store";
 
 export type Position = {
   id: string;
@@ -478,6 +478,7 @@ export function placeOrder(req: OrderRequest): string | null {
 function closeIn(s: PaperState, id: string, price: number, reason: CloseReason): PaperState {
   const p = s.positions.find((x) => x.id === id);
   if (!p) return s;
+  captureExit(id, p.symbol); // journal: add what you drew while the trade was open
   const gross = unrealizedPnl(p, price);
   const entryFee = p.size * p.entry * FEE_RATE_PER_SIDE;
   const exitFee = p.size * price * FEE_RATE_PER_SIDE;

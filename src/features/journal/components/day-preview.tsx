@@ -18,6 +18,7 @@ import { TICKER_SYMBOLS } from "@/features/market/symbols";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
 import {
+  tradeDrawings,
   EMPTY_REVIEW,
   reviewProgress,
   useCapture,
@@ -228,7 +229,7 @@ function TradeCard({
       </div>
 
       <div className="mt-3">
-        <TradeReplayChart trade={t} drawings={capture?.drawings ?? []} view="entry" compact />
+        <TradeReplayChart trade={t} drawings={tradeDrawings(capture)} view="entry" compact />
       </div>
 
       {/* What you wrote about it */}
