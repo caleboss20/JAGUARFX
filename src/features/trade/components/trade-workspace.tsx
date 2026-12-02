@@ -17,7 +17,7 @@
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ListOrdered } from "lucide-react";
+import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
@@ -615,15 +615,6 @@ export function TradeWorkspace() {
             <>
               <span className="bg-border mx-1 h-5 w-px" aria-hidden />
               <TimeframePicker interval={interval} onChange={setInterval} />
-              <button
-                type="button"
-                onClick={() => setChartBarHidden(false)}
-                aria-label="Show the chart's top bar"
-                title="Show the chart's top bar (undo, zoom, place on chart...)"
-                className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md"
-              >
-                <ChevronDown className="size-4" />
-              </button>
             </>
           )
         }

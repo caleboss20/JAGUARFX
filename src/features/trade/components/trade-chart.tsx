@@ -44,8 +44,15 @@ import {
   Expand,
   Maximize2,
   Minimize,
+  Pause,
+  Play,
   Redo2,
+  Rewind,
+  Scissors,
+  SkipForward,
+  StepForward,
   Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -247,6 +254,15 @@ export function TradeChart({
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
   const history = useDrawingHistory(symbol);
+
+  // ---- Bar replay (like TradingView): cut the chart at a past candle, then
+  // reveal the later candles one by one, to practise a strategy as it played out.
+  const [replayState, setReplay] = useState<Replay | null>(null);
+  const replayKey = `${symbol}|${interval}`;
+  // A replay belongs to one market + timeframe; switching away ends it.
+  const replay = replayState?.key === replayKey ? replayState : null;
+  const replayingRef = useRef(false);
+  const [cutHover, setCutHover] = useState<{ x: number; y: number; axis: number } | null>(null);
   const [magnet, setMagnet] = useLocalPref<boolean>("jaguar-draw-magnet", false);
   // Candle colours (green & red, ash & black, white & black), same for every chart.
   const [candleStyle, setCandleStyle] = useLocalPref<string>("jaguar-candle-style", "color");
@@ -516,7 +532,7 @@ export function TradeChart({
         let frame = 0; // at most one redraw per screen frame, however many trades arrive
         const paint = () => {
           frame = 0;
-          if (cancelled) return;
+          if (cancelled || replayingRef.current) return;
           candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
         };
         const lower = symbol.toLowerCase();
@@ -526,6 +542,11 @@ export function TradeChart({
         socket.onmessage = (event) => {
           const msg = JSON.parse(event.data) as { data: KlineMessage | AggTradeMessage };
           if (cancelled) return;
+          if (replayingRef.current) {
+            // Replay on: the chart shows the past. Keep the live candle in step
+            // (in memory) but don't draw it; the chart reloads when replay ends.
+            if (!("p" in msg.data)) return;
+          }
           if ("p" in msg.data) {
             const price = Number(msg.data.p);
             const at = msg.data.T;
@@ -543,7 +564,7 @@ export function TradeChart({
                 close: price,
               };
             } else return;
-            if (!frame) frame = requestAnimationFrame(paint);
+            if (!frame && !replayingRef.current) frame = requestAnimationFrame(paint);
             return;
           }
           const { k } = msg.data;
@@ -587,6 +608,100 @@ export function TradeChart({
       socket?.close();
     };
   }, [symbol, interval, reloadKey, chartGen]);
+
+  // ---- Bar replay: show the candles up to the cut, step forward on a timer ----
+  useEffect(() => {
+    replayingRef.current = replay !== null;
+  }, [replay]);
+  const shownRef = useRef(0);
+  useEffect(() => {
+    const chart = chartRef.current;
+    const candles = candlesRef.current;
+    const volume = volumeRef.current;
+    if (!chart || !candles || !volume || status !== "ready" || !replay) {
+      shownRef.current = 0;
+      return;
+    }
+    const { candles: all, volume: vol } = replay.data;
+    if (replay.phase === "select") {
+      // Picking a (new) start: show every candle again so any one can be picked.
+      if (shownRef.current) {
+        candles.setData([...all]);
+        volume.setData([...vol]);
+        shownRef.current = 0;
+      }
+      return;
+    }
+    const n = replay.shown;
+    if (shownRef.current && n === shownRef.current + 1) {
+      // One more candle: add just that one (the view follows it).
+      const next = all[n - 1];
+      candles.update(next);
+      const v = vol.find((x) => x.time === next.time);
+      if (v) volume.update(v);
+    } else if (n !== shownRef.current) {
+      const cut = all[n - 1].time;
+      candles.setData(all.slice(0, n));
+      volume.setData(vol.filter((x) => x.time <= cut));
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: n - VISIBLE * 0.75, to: n + VISIBLE * 0.25 });
+    }
+    shownRef.current = n;
+  }, [replay, status]);
+  const replayPlaying = replay?.phase === "play" && replay.playing;
+  const replaySpeed = replay?.speed ?? 1;
+  useEffect(() => {
+    if (!replayPlaying) return;
+    const id = window.setInterval(
+      () =>
+        setReplay((r) =>
+          !r || r.phase !== "play"
+            ? r
+            : r.shown >= r.data.candles.length
+              ? { ...r, playing: false }
+              : { ...r, shown: r.shown + 1 },
+        ),
+      1000 / replaySpeed,
+    );
+    return () => window.clearInterval(id);
+  }, [replayPlaying, replaySpeed]);
+
+  function startReplay() {
+    const candles = candlesRef.current;
+    const volume = volumeRef.current;
+    if (!candles || !volume || status !== "ready") return;
+    setPlaceModeOff();
+    setReplay({
+      key: replayKey,
+      data: { candles: candles.data().slice(), volume: volume.data().slice() },
+      phase: "select",
+      shown: 0,
+      playing: false,
+      speed: 1,
+    });
+  }
+  function exitReplay() {
+    setReplay(null);
+    setCutHover(null);
+    setReloadKey((k) => k + 1); // back to the live chart, with any candles missed meanwhile
+  }
+  function setPlaceModeOff() {
+    if (placeMode) onPlaceModeChange?.(null);
+  }
+  /** Click in "select bar" mode: the replay starts from the candle under x. */
+  function pickReplayBar(x: number) {
+    const chart = chartRef.current;
+    if (!chart || !replay) return;
+    const logical = chart.timeScale().coordinateToLogical(x);
+    if (logical === null) return;
+    const total = replay.data.candles.length;
+    const shown = Math.max(2, Math.min(total, Math.round(logical) + 1));
+    setCutHover(null);
+    setReplay({ ...replay, phase: "play", shown, playing: false });
+  }
+  const replayBar = replay?.phase === "play" ? replay.data.candles[replay.shown - 1] : undefined;
+  const replayAtEnd = replay?.phase === "play" && replay.shown >= replay.data.candles.length;
 
   // ---- Price lines: the order ticket's levels + every open position's levels ----
   // Redrawn when any line's price / title changes (compared as a string key, so a
@@ -883,6 +998,18 @@ export function TradeChart({
           {!compact && (
             <>
               <ToolButton
+                label={
+                  replay
+                    ? "Exit bar replay (back to the live chart)"
+                    : "Bar replay: cut the chart at a past candle and replay what came next"
+                }
+                onClick={() => (replay ? exitReplay() : startReplay())}
+                active={replay !== null}
+              >
+                <Rewind className="size-4" />
+              </ToolButton>
+              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+              <ToolButton
                 label="Undo (Ctrl+Z)"
                 onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
                 disabled={!history.canUndo}
@@ -967,6 +1094,18 @@ export function TradeChart({
           style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
         >
           <div ref={containerRef} className="absolute inset-0" />
+          {/* Top bar hidden: a small pull-tab on the chart's top edge brings it back. */}
+          {toolbarHidden && onToolbarHiddenChange && (
+            <button
+              type="button"
+              onClick={() => onToolbarHiddenChange(false)}
+              aria-label="Show chart toolbar"
+              className="group/tab bg-foreground/[0.06] hover:bg-brand hover:text-brand-foreground text-muted absolute top-0 left-1/2 z-20 flex h-3.5 -translate-x-1/2 items-center gap-1 overflow-hidden rounded-b-lg px-3 text-[10.5px] font-medium transition-all hover:h-6 hover:px-3.5"
+            >
+              <ChevronDown className="size-3 shrink-0" />
+              <span className="hidden whitespace-nowrap group-hover/tab:inline">Show toolbar</span>
+            </button>
+          )}
           <FavoritesBar
             favorites={compact || !favShown ? [] : favorites}
             tool={drawTool}
@@ -995,6 +1134,46 @@ export function TradeChart({
             riskAmount={riskAmount}
           />
 
+          {/* Bar replay, "select bar": a scissors line follows the mouse and the
+              candles after it are blurred, like TradingView. Click to cut there. */}
+          {replay?.phase === "select" && (
+            <div
+              className="absolute inset-0 z-20"
+              style={{ cursor: "none" }}
+              onPointerMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                const axis = chartRef.current?.priceScale("right").width() ?? 0;
+                const x = Math.min(e.clientX - r.left, r.width - axis);
+                setCutHover({ x, y: e.clientY - r.top, axis });
+              }}
+              onPointerLeave={() => setCutHover(null)}
+              onClick={(e) =>
+                pickReplayBar(e.clientX - e.currentTarget.getBoundingClientRect().left)
+              }
+            >
+              {cutHover && (
+                <>
+                  <div
+                    className="bg-surface/60 pointer-events-none absolute inset-y-0 backdrop-blur-[3px]"
+                    style={{ left: cutHover.x, right: cutHover.axis }}
+                  />
+                  <div
+                    className="bg-brand pointer-events-none absolute inset-y-0 w-px"
+                    style={{ left: cutHover.x }}
+                  />
+                  <Scissors
+                    className="text-brand pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rotate-90"
+                    style={{ left: cutHover.x, top: cutHover.y }}
+                    aria-hidden
+                  />
+                </>
+              )}
+              <div className="bg-foreground text-background pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-medium shadow-lg">
+                Click the candle to replay from: everything after it is hidden
+              </div>
+            </div>
+          )}
+
           {placeMode && (
             <div className="bg-foreground text-background pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-[10.5px] font-medium shadow-lg">
               Click the chart to set your{" "}
@@ -1004,7 +1183,7 @@ export function TradeChart({
           )}
 
           {/* SELL / BUY, under the legend (like TradingView): live prices and the spread */}
-          {quote && onQuickTrade && (
+          {quote && onQuickTrade && !replay && (
             <div
               className={cn(
                 "absolute left-3 z-10 flex items-center gap-1.5",
@@ -1085,6 +1264,100 @@ export function TradeChart({
           )}
         </div>
       </div>
+      {/* ---- Bar replay controls (like TradingView's) ---- */}
+      {replay && (
+        <div
+          role="toolbar"
+          aria-label="Bar replay"
+          className="border-border relative flex h-11 shrink-0 items-center justify-center gap-1 border-t px-2"
+        >
+          <button
+            type="button"
+            onClick={() => setReplay({ ...replay, phase: "select", playing: false })}
+            aria-pressed={replay.phase === "select"}
+            title="Pick a different candle to start the replay from"
+            className={cn(
+              "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors",
+              replay.phase === "select"
+                ? "bg-foreground/10 text-foreground"
+                : "text-muted hover:text-foreground hover:bg-foreground/5",
+            )}
+          >
+            <Scissors className="size-4" />
+            Select bar
+          </button>
+          <span className="bg-border mx-1.5 h-5 w-px" aria-hidden />
+          <ToolButton
+            label={replay.playing ? "Pause" : "Play: reveal the next candles one by one"}
+            onClick={() => setReplay((r) => r && { ...r, playing: !r.playing })}
+            disabled={replay.phase !== "play" || replayAtEnd}
+          >
+            {replay.playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+          </ToolButton>
+          <ToolButton
+            label="Forward one candle"
+            onClick={() =>
+              setReplay(
+                (r) =>
+                  r && {
+                    ...r,
+                    shown: Math.min(r.shown + 1, r.data.candles.length),
+                    playing: false,
+                  },
+              )
+            }
+            disabled={replay.phase !== "play" || replayAtEnd}
+          >
+            <StepForward className="size-4" />
+          </ToolButton>
+          <button
+            type="button"
+            onClick={() =>
+              setReplay(
+                (r) =>
+                  r && {
+                    ...r,
+                    speed:
+                      REPLAY_SPEEDS[(REPLAY_SPEEDS.indexOf(r.speed) + 1) % REPLAY_SPEEDS.length],
+                  },
+              )
+            }
+            title="Replay speed: candles per second (click to change)"
+            className="text-muted hover:text-foreground hover:bg-foreground/5 tabular h-8 min-w-10 rounded-md px-2 text-[12px] font-semibold"
+          >
+            {replay.speed}x
+          </button>
+          <span className="bg-border mx-1.5 h-5 w-px" aria-hidden />
+          <span className="text-muted tabular min-w-40 text-center text-[11.5px]">
+            {replay.phase === "select"
+              ? "Click a candle on the chart"
+              : replayAtEnd
+                ? "Caught up: this is the latest candle"
+                : replayBar
+                  ? new Date((replayBar.time as number) * 1000).toLocaleString(undefined, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: "UTC",
+                    }) + " UTC"
+                  : ""}
+          </span>
+          <ToolButton label="Jump to now (end the replay)" onClick={exitReplay}>
+            <SkipForward className="size-4" />
+          </ToolButton>
+          <button
+            type="button"
+            onClick={exitReplay}
+            aria-label="Close bar replay"
+            title="Close bar replay (back to the live chart)"
+            className="text-muted hover:text-foreground hover:bg-foreground/5 absolute right-2 grid size-8 place-items-center rounded-md"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
       {/* ---- Footer: candle countdown + live UTC clock (like TradingView) ---- */}
       <ChartClock
         interval={interval}
@@ -1160,6 +1433,23 @@ const CURSOR_CSS: Record<string, string> = {
   arrow: "default",
 };
 
+type Replay = {
+  /** symbol|interval the replay belongs to. */
+  key: string;
+  /** Every candle (and volume bar) as it was when the replay started. */
+  data: {
+    candles: ReturnType<ISeriesApi<"Candlestick">["data"]>[number][];
+    volume: ReturnType<ISeriesApi<"Histogram">["data"]>[number][];
+  };
+  /** "select": picking the candle to cut at. "play": showing candles 1..shown. */
+  phase: "select" | "play";
+  shown: number;
+  playing: boolean;
+  /** Candles per second. */
+  speed: number;
+};
+const REPLAY_SPEEDS = [1, 3, 10, 0.5];
+
 /** Timeframes shown as chips; the rest live in the menu (EdgeFlo shows 5m 15m 1h 4h D). */
 const QUICK_INTERVALS: TradeInterval[] = ["5m", "15m", "1h", "4h", "1d"];
 const intervalLabel = (v: TradeInterval) => TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
@@ -1204,11 +1494,13 @@ function ToolButton({
   onClick,
   children,
   disabled = false,
+  active = false,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
   disabled?: boolean;
+  active?: boolean;
 }) {
   return (
     <button
@@ -1216,8 +1508,14 @@ function ToolButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      aria-pressed={active || undefined}
       title={label}
-      className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-35"
+      className={cn(
+        "grid size-7 place-items-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-35",
+        active
+          ? "bg-foreground text-background"
+          : "text-muted hover:text-foreground hover:bg-foreground/5",
+      )}
     >
       {children}
     </button>
