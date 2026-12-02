@@ -49,12 +49,14 @@ const THREE_POINT = new Set([
   "mschiff",
   "fibext",
   "fibchannel",
+  "sector",
 ]);
 const STYLEABLE = new Set([
   ...LINE_TYPES,
   ...ONE_CLICK_LINES,
   ...THREE_POINT,
   "regression",
+  "vwap",
   "hline",
   "rect",
   "text",
@@ -133,7 +135,12 @@ const TV_LOSS = "#f23645";
 const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
 
-type Apis = { chart: IChartApi; series: ISeriesApi<"Candlestick"> };
+type Apis = {
+  chart: IChartApi;
+  series: ISeriesApi<"Candlestick">;
+  /** Volume bars (also there when hidden): used by VWAP and volume profiles. */
+  volume?: ISeriesApi<"Histogram">;
+};
 type Bar = { time: number; open: number; high: number; low: number; close: number };
 type Drag = {
   id: string;
@@ -277,6 +284,105 @@ export function DrawingLayer({
   const bars = series.data() as unknown as Bar[];
   const n = bars.length;
   const step = n > 1 ? bars[n - 1].time - bars[n - 2].time : 60;
+  const volumeSeries = apis.volume;
+  let volMap: Map<number, number> | null = null;
+  /** Volume of the candle at `t` (1 if unknown, so VWAP falls back to a plain average). */
+  const volumeAt = (t: number) => {
+    volMap ??= new Map(
+      ((volumeSeries?.data() ?? []) as unknown as { time: number; value: number }[]).map((v) => [
+        v.time,
+        v.value,
+      ]),
+    );
+    return volMap.get(t) || 1;
+  };
+  const candleWidth = Math.max(1, chart.timeScale().options().barSpacing * 0.6);
+  /** Semi-transparent candles (bars pattern, ghost feed). */
+  const ghostCandles = (rows: { time: number; o: number; h: number; l: number; c: number }[]) =>
+    rows.map((k) => {
+      const x = timeToX(k.time);
+      const [yo, yh, yl, yc] = [k.o, k.h, k.l, k.c].map((v) => series.priceToCoordinate(v));
+      if (x === null || yo === null || yh === null || yl === null || yc === null) return null;
+      const col = k.c >= k.o ? "#089981" : TV_LOSS;
+      return (
+        <g key={k.time} opacity={0.55} style={{ pointerEvents: "none" }}>
+          <line x1={x} x2={x} y1={yh} y2={yl} stroke={col} strokeWidth={1} />
+          <rect
+            x={x - candleWidth / 2}
+            y={Math.min(yo, yc)}
+            width={candleWidth}
+            height={Math.max(1, Math.abs(yc - yo))}
+            fill={col}
+          />
+        </g>
+      );
+    });
+  /** Volume profile of `range`, drawn from x1 to x2 (bars grow right from x1). */
+  const profile = (d: Drawing, range: Bar[], x1: number, x2: number, selected: boolean) => {
+    if (range.length < 2) return null;
+    const lo = Math.min(...range.map((k) => k.low));
+    const hi = Math.max(...range.map((k) => k.high));
+    const rows = 24;
+    const size = (hi - lo) / rows || 1;
+    const up = new Array<number>(rows).fill(0);
+    const down = new Array<number>(rows).fill(0);
+    for (const k of range) {
+      const i0 = Math.min(rows - 1, Math.floor((k.low - lo) / size));
+      const i1 = Math.min(rows - 1, Math.floor((k.high - lo) / size));
+      const share = volumeAt(k.time) / (i1 - i0 + 1);
+      for (let i = i0; i <= i1; i++) (k.close >= k.open ? up : down)[i] += share;
+    }
+    const total = up.map((u, i) => u + down[i]);
+    const max = Math.max(...total) || 1;
+    const poc = total.indexOf(max);
+    const maxW = Math.max(40, (x2 - x1) * 0.35);
+    const yTop = series.priceToCoordinate(hi);
+    const yBot = series.priceToCoordinate(lo);
+    const yPoc = series.priceToCoordinate(lo + (poc + 0.5) * size);
+    if (yTop === null || yBot === null) return null;
+    return (
+      <g key={d.id}>
+        <rect
+          x={x1}
+          y={yTop}
+          width={Math.max(2, x2 - x1)}
+          height={Math.max(2, yBot - yTop)}
+          fill="#2962ff"
+          fillOpacity={selected ? 0.08 : 0.04}
+          style={{
+            pointerEvents: interactive ? "all" : "none",
+            cursor: interactive ? "move" : undefined,
+          }}
+          onPointerDown={(e) => startDrag(e, d, "move")}
+        />
+        {total.map((_, i) => {
+          const y0 = series.priceToCoordinate(lo + (i + 1) * size);
+          const y1 = series.priceToCoordinate(lo + i * size);
+          if (y0 === null || y1 === null) return null;
+          const h = Math.max(1, y1 - y0 - 1);
+          const wu = (up[i] / max) * maxW;
+          const wd = (down[i] / max) * maxW;
+          return (
+            <g key={i} style={{ pointerEvents: "none" }}>
+              <rect x={x1} y={y0} width={wu} height={h} fill="#089981" fillOpacity={0.45} />
+              <rect x={x1 + wu} y={y0} width={wd} height={h} fill={TV_LOSS} fillOpacity={0.45} />
+            </g>
+          );
+        })}
+        {yPoc !== null && (
+          <line
+            x1={x1}
+            x2={x2}
+            y1={yPoc}
+            y2={yPoc}
+            stroke={TV_LOSS}
+            strokeWidth={1.5}
+            style={{ pointerEvents: "none" }}
+          />
+        )}
+      </g>
+    );
+  };
   const ts = chart.timeScale();
   const width = ts.width();
 
@@ -330,6 +436,24 @@ export function DrawingLayer({
 
   function add(d: Drawing) {
     if (STYLEABLE.has(d.type)) d = { ...lastStyle(), ...d };
+    if (d.type === "barspattern" && !d.pattern.length) {
+      // Copy the candles between the two clicks and place the copy right after them.
+      const all = (getApis()?.series.data() ?? []) as unknown as Bar[];
+      const t0 = Math.min(d.a.time, d.b.time);
+      const t1 = Math.max(d.a.time, d.b.time);
+      const src = all.filter((k) => k.time >= t0 && k.time <= t1);
+      if (!src.length) return;
+      const gap = all.length > 1 ? all[all.length - 1].time - all[all.length - 2].time : 60;
+      const base = src[0].open;
+      const last = src[src.length - 1];
+      const start = last.time + gap;
+      d = {
+        ...d,
+        a: { time: start, price: last.close },
+        b: { time: start + (src.length - 1) * gap, price: last.close },
+        pattern: src.map((k) => [k.open / base, k.high / base, k.low / base, k.close / base]),
+      };
+    }
     setDrawings([...getDrawings(symbol), d]); // latest saved list, never a stale copy
     onSelect(d.id);
     onToolChange("cursor");
@@ -355,6 +479,8 @@ export function DrawingLayer({
     }
     if (tool === "hline") return add({ id: newDrawingId(), type: "hline", a: pt });
     if (tool === "hray" || tool === "vline" || tool === "cross")
+      return add({ id: newDrawingId(), type: tool, a: pt });
+    if (tool === "vwap" || tool === "avprofile")
       return add({ id: newDrawingId(), type: tool, a: pt });
     if (tool === "text") {
       // Place an empty note and open the editor right there.
@@ -399,7 +525,9 @@ export function DrawingLayer({
     setDraft(
       (THREE_POINT.has(tool)
         ? { id: newDrawingId(), type: tool, a: pt, b: pt, c: pt }
-        : { id: newDrawingId(), type: tool, a: pt, b: pt }) as Drawing,
+        : tool === "barspattern"
+          ? { id: newDrawingId(), type: tool, a: pt, b: pt, pattern: [] }
+          : { id: newDrawingId(), type: tool, a: pt, b: pt }) as Drawing,
     );
   }
   function onMove(e: React.PointerEvent) {
@@ -513,7 +641,10 @@ export function DrawingLayer({
   }
 
   /** The ruler: box from start to end, arrows, and a change / bars / time label. */
-  function renderMeasure(m: { a: DrawingPoint; b: DrawingPoint }) {
+  function renderMeasure(
+    m: { a: DrawingPoint; b: DrawingPoint },
+    mode: "both" | "price" | "date" = "both",
+  ) {
     const pa = xy(m.a);
     const pb = xy(m.b);
     if (pa.x === null || pa.y === null || pb.x === null || pb.y === null) return null;
@@ -536,11 +667,13 @@ export function DrawingLayer({
     const midX = (pa.x + pb.x) / 2;
     const midY = (pa.y + pb.y) / 2;
     const lines = [
-      `${change >= 0 ? "+" : "−"}${formatQuote(Math.abs(change))} (${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(2)}%)`,
-      `${bars} bars, ${span}`,
-    ];
+      mode !== "date" &&
+        `${change >= 0 ? "+" : "−"}${formatQuote(Math.abs(change))} (${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(2)}%)`,
+      mode !== "price" && `${bars} bars, ${span}`,
+    ].filter((l): l is string => Boolean(l));
+    const boxH = lines.length * 15 + 8;
     const lw = Math.max(...lines.map((l) => l.length)) * 6.6 + 18;
-    const labelY = up ? y - 46 : y + hgt + 8;
+    const labelY = up ? y - boxH - 8 : y + hgt + 8;
     const arrow = (x1: number, y1: number, x2: number, y2: number) => {
       const ang = Math.atan2(y2 - y1, x2 - x1);
       const head = (o: number) => `${x2 - 7 * Math.cos(ang + o)},${y2 - 7 * Math.sin(ang + o)}`;
@@ -559,10 +692,10 @@ export function DrawingLayer({
     return (
       <g style={{ pointerEvents: "none" }}>
         <rect x={x} y={y} width={w} height={hgt} fill={color} fillOpacity={0.15} />
-        {hgt > 12 && arrow(midX, pa.y, midX, pb.y)}
-        {w > 12 && arrow(pa.x, midY, pb.x, midY)}
+        {mode !== "date" && hgt > 12 && arrow(midX, pa.y, midX, pb.y)}
+        {mode !== "price" && w > 12 && arrow(pa.x, midY, pb.x, midY)}
         <g transform={`translate(${midX}, ${labelY})`}>
-          <rect x={-lw / 2} y={0} width={lw} height={38} rx={3} fill={color} />
+          <rect x={-lw / 2} y={0} width={lw} height={boxH} rx={3} fill={color} />
           {lines.map((l, i) => (
             <text
               key={i}
@@ -783,6 +916,65 @@ export function DrawingLayer({
                         onPointerDown={(e) => startDrag(e, d, "move")}
                       />
                     </>
+                  )}
+                  {selected && interactive && (
+                    <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "move")} />
+                  )}
+                </g>
+              );
+            }
+            if (d.type === "vwap" || d.type === "avprofile") {
+              if (a.x === null) return null;
+              const from = bars.filter((k) => k.time >= d.a.time);
+              if (!from.length) return null;
+              if (d.type === "avprofile") {
+                const end = timeToX(from[from.length - 1].time);
+                return end === null ? null : profile(d, from, a.x, end, selected);
+              }
+              // Anchored VWAP: volume-weighted average price from the anchor candle on.
+              let pv = 0;
+              let vv = 0;
+              const pts = from
+                .map((k) => {
+                  const v = volumeAt(k.time);
+                  pv += ((k.high + k.low + k.close) / 3) * v;
+                  vv += v;
+                  const x = timeToX(k.time);
+                  const y = series.priceToCoordinate(pv / vv);
+                  return x === null || y === null ? null : `${x},${y}`;
+                })
+                .filter(Boolean);
+              const st = styleOf(d);
+              const sw = st.width + (selected ? 0.5 : 0);
+              const lastPt = pts[pts.length - 1]?.split(",").map(Number);
+              return (
+                <g key={d.id}>
+                  <polyline
+                    points={pts.join(" ")}
+                    fill="none"
+                    stroke={st.color}
+                    strokeWidth={sw}
+                    strokeDasharray={dashArray(st.dash, sw)}
+                    style={{ pointerEvents: "none" }}
+                  />
+                  <polyline
+                    points={pts.join(" ")}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={10}
+                    style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {lastPt && (
+                    <text
+                      x={lastPt[0] + 4}
+                      y={lastPt[1] - 4}
+                      fontSize={10.5}
+                      fill={st.color}
+                      style={{ pointerEvents: "none" }}
+                    >
+                      VWAP
+                    </text>
                   )}
                   {selected && interactive && (
                     <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "move")} />
@@ -1074,6 +1266,213 @@ export function DrawingLayer({
 
             // Plain numbers (already checked above) so callbacks below keep them.
             const [ax, ay, bx, by] = [a.x, a.y, b.x, b.y];
+
+            if (d.type === "pricerange" || d.type === "daterange" || d.type === "dprange") {
+              return (
+                <g key={d.id}>
+                  <rect
+                    x={Math.min(ax, bx)}
+                    y={Math.min(ay, by)}
+                    width={Math.max(4, Math.abs(bx - ax))}
+                    height={Math.max(4, Math.abs(by - ay))}
+                    fill="transparent"
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {renderMeasure(
+                    d,
+                    d.type === "pricerange" ? "price" : d.type === "daterange" ? "date" : "both",
+                  )}
+                  {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "vprofile") {
+              const t0 = Math.min(d.a.time, d.b.time);
+              const t1 = Math.max(d.a.time, d.b.time);
+              const range = bars.filter((k) => k.time >= t0 && k.time <= t1);
+              return (
+                <g key={d.id}>
+                  {profile(d, range, Math.min(ax, bx), Math.max(ax, bx), selected)}
+                  {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "forecast") {
+              // Position forecast: where you think price goes, with the move and bar count.
+              const rising = d.b.price >= d.a.price;
+              const col = rising ? "#089981" : TV_LOSS;
+              const change = d.b.price - d.a.price;
+              const pct = (change / d.a.price) * 100;
+              const count = Math.round(Math.abs(toLogical(d.b.time) - toLogical(d.a.time)));
+              const ang = Math.atan2(by - ay, bx - ax);
+              const head = (o: number) =>
+                `${bx - 9 * Math.cos(ang + o)},${by - 9 * Math.sin(ang + o)}`;
+              const label = [
+                `${change >= 0 ? "+" : "−"}${formatQuote(Math.abs(change))} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`,
+                `in ${count} bars`,
+              ];
+              const lw = Math.max(...label.map((l) => l.length)) * 6.6 + 16;
+              const ly = rising ? by - 44 : by + 8;
+              return (
+                <g key={d.id}>
+                  <line
+                    x1={ax}
+                    y1={ay}
+                    x2={bx}
+                    y2={by}
+                    stroke="transparent"
+                    strokeWidth={10}
+                    style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  <g style={{ pointerEvents: "none" }}>
+                    <line
+                      x1={ax}
+                      y1={ay}
+                      x2={bx}
+                      y2={by}
+                      stroke={col}
+                      strokeWidth={1.5}
+                      strokeDasharray="5 4"
+                    />
+                    <polyline
+                      points={`${head(0.45)} ${bx},${by} ${head(-0.45)}`}
+                      fill="none"
+                      stroke={col}
+                      strokeWidth={1.5}
+                    />
+                    <circle cx={ax} cy={ay} r={3.5} fill={col} />
+                    <rect x={bx - lw / 2} y={ly} width={lw} height={36} rx={3} fill={col} />
+                    {label.map((l, i) => (
+                      <text
+                        key={i}
+                        x={bx}
+                        y={ly + 15 + i * 14}
+                        textAnchor="middle"
+                        fontSize={11}
+                        fontWeight={500}
+                        fill="#fff"
+                        className="tabular"
+                      >
+                        {l}
+                      </text>
+                    ))}
+                  </g>
+                  {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "barspattern" || d.type === "ghost") {
+              let rows: { time: number; o: number; h: number; l: number; c: number }[];
+              if (d.type === "barspattern") {
+                rows = d.pattern.map(([o, h, l, c], i) => ({
+                  time: d.a.time + i * step,
+                  o: d.a.price * o,
+                  h: d.a.price * h,
+                  l: d.a.price * l,
+                  c: d.a.price * c,
+                }));
+              } else {
+                // Ghost feed: sketched candles from a to b, same shape every render.
+                const count = Math.max(2, Math.round(Math.abs(d.b.time - d.a.time) / step));
+                const dir = d.b.time >= d.a.time ? 1 : -1;
+                let seed = [...d.id].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7);
+                const rand = () => {
+                  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+                  return seed / 0x7fffffff;
+                };
+                const move = d.b.price - d.a.price;
+                const noise = Math.abs(move) / count + d.a.price * 0.0006;
+                let prev = d.a.price;
+                rows = [];
+                for (let i = 1; i <= count; i++) {
+                  const target = d.a.price + (move * i) / count;
+                  const c = i === count ? d.b.price : target + (rand() - 0.5) * noise * 2;
+                  rows.push({
+                    time: d.a.time + dir * i * step,
+                    o: prev,
+                    h: Math.max(prev, c) + rand() * noise * 0.6,
+                    l: Math.min(prev, c) - rand() * noise * 0.6,
+                    c,
+                  });
+                  prev = c;
+                }
+              }
+              const xs = rows.map((r) => timeToX(r.time)).filter((x) => x !== null) as number[];
+              const ys = rows
+                .flatMap((r) => [series.priceToCoordinate(r.h), series.priceToCoordinate(r.l)])
+                .filter((y) => y !== null) as number[];
+              if (!xs.length || !ys.length) return null;
+              const bx0 = Math.min(...xs) - candleWidth;
+              const by0 = Math.min(...ys);
+              return (
+                <g key={d.id}>
+                  <rect
+                    x={bx0}
+                    y={by0}
+                    width={Math.max(...xs) + candleWidth - bx0}
+                    height={Math.max(...ys) - by0}
+                    fill={selected ? "#2962ff" : "transparent"}
+                    fillOpacity={0.06}
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {ghostCandles(rows)}
+                  {d.type === "ghost"
+                    ? handles
+                    : selected &&
+                      interactive && (
+                        <Handle x={ax} y={ay} onDown={(e) => startDrag(e, d, "move")} />
+                      )}
+                </g>
+              );
+            }
+
+            if (d.type === "sector" && "c" in d) {
+              const c = xy(d.c);
+              if (c.x === null || c.y === null) return null;
+              const r = Math.hypot(bx - ax, by - ay);
+              const a0 = Math.atan2(by - ay, bx - ax);
+              const a1 = Math.atan2(c.y - ay, c.x - ax);
+              let delta = a1 - a0;
+              while (delta > Math.PI) delta -= 2 * Math.PI;
+              while (delta < -Math.PI) delta += 2 * Math.PI;
+              const ex = ax + r * Math.cos(a1);
+              const ey = ay + r * Math.sin(a1);
+              const st = styleOf(d);
+              return (
+                <g key={d.id}>
+                  <path
+                    d={`M ${ax} ${ay} L ${bx} ${by} A ${r} ${r} 0 0 ${delta > 0 ? 1 : 0} ${ex} ${ey} Z`}
+                    fill={st.color}
+                    fillOpacity={0.12}
+                    stroke={st.color}
+                    strokeWidth={st.width}
+                    strokeDasharray={dashArray(st.dash, st.width)}
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {handles}
+                  {selected && interactive && (
+                    <Handle x={c.x} y={c.y} onDown={(e) => startDrag(e, d, "c")} />
+                  )}
+                </g>
+              );
+            }
+
             if ((d.type === "fibext" || d.type === "fibchannel") && "c" in d) {
               const c = xy(d.c);
               if (c.x === null || c.y === null) return null;

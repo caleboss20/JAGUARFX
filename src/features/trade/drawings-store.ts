@@ -41,7 +41,8 @@ export type Drawing =
           | "schiff"
           | "mschiff"
           | "fibext"
-          | "fibchannel";
+          | "fibchannel"
+          | "sector";
         a: DrawingPoint;
         b: DrawingPoint;
         c: DrawingPoint;
@@ -55,6 +56,24 @@ export type Drawing =
     | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
     /** Fibonacci retracement: `a` = swing start (level 1), `b` = swing end (level 0). */
     | { id: string; type: "fib"; a: DrawingPoint; b: DrawingPoint }
+    /**
+     * Forecasting and measuring: price / date / date-and-price ranges, a position
+     * forecast arrow, ghost candles from a to b, and a volume profile of the bars
+     * between a and b.
+     */
+    | {
+        id: string;
+        type: "pricerange" | "daterange" | "dprange" | "forecast" | "ghost" | "vprofile";
+        a: DrawingPoint;
+        b: DrawingPoint;
+      }
+    /** One-click anchors: VWAP and volume profile from `a` to the latest candle. */
+    | { id: string; type: "vwap" | "avprofile"; a: DrawingPoint }
+    /**
+     * Bars pattern: a copy of some candles, stored as [open, high, low, close]
+     * ratios to the first open, drawn from `a` (a.price = the copy's first open).
+     */
+    | { id: string; type: "barspattern"; a: DrawingPoint; b: DrawingPoint; pattern: number[][] }
     /**
      * More two-point Fibonacci tools: time zones (vertical lines at 1, 2, 3, 5, 8...
      * times the a-b distance), speed fan (rays from a), circles (centred on a)

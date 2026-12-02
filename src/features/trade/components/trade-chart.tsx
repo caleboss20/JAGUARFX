@@ -259,7 +259,11 @@ export function TradeChart({
   const getApis = useCallback(
     () =>
       chartRef.current && candlesRef.current
-        ? { chart: chartRef.current, series: candlesRef.current }
+        ? {
+            chart: chartRef.current,
+            series: candlesRef.current,
+            volume: volumeRef.current ?? undefined,
+          }
         : null,
     [],
   );

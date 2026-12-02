@@ -113,12 +113,16 @@ export function MarketPicker({
           open && (header ? "bg-foreground/5" : "border-foreground/40"),
         )}
       >
-        <CoinBadge symbol={symbol} className="size-6 text-[9px]" />
+        <CoinBadge symbol={symbol} className={header ? "size-5 text-[8px]" : "size-6 text-[9px]"} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{market.displayName}</span>
-          <span className="text-muted block text-[10.5px]">{market.name}</span>
+          <span className={cn("block font-semibold", header && "text-[12px] leading-tight")}>
+            {market.displayName}
+          </span>
+          <span className={cn("text-muted block", header ? "text-[10px]" : "text-[10.5px]")}>
+            {market.name}
+          </span>
         </span>
-        <LivePrice symbol={symbol} align="right" />
+        <LivePrice symbol={symbol} align="right" small={header} />
         <ChevronDown
           className={cn("text-muted size-4 shrink-0 transition-transform", open && "rotate-180")}
         />
@@ -181,14 +185,30 @@ export function MarketPicker({
   );
 }
 
-function LivePrice({ symbol, align }: { symbol: string; align?: "right" }) {
+function LivePrice({
+  symbol,
+  align,
+  small = false,
+}: {
+  symbol: string;
+  align?: "right";
+  small?: boolean;
+}) {
   const tick = useLiveTick(symbol);
   if (!tick) return <span className="text-muted text-[10.5px]">—</span>;
   const up = tick.changePercent24h >= 0;
   return (
     <span className={cn("tabular shrink-0 leading-tight", align === "right" && "text-right")}>
-      <span className="block text-[12px] font-medium">{formatQuote(tick.price)}</span>
-      <span className={cn("block text-[10.5px]", up ? "text-profit" : "text-loss")}>
+      <span className={cn("block font-medium", small ? "text-[11px]" : "text-[12px]")}>
+        {formatQuote(tick.price)}
+      </span>
+      <span
+        className={cn(
+          "block",
+          small ? "text-[10px]" : "text-[10.5px]",
+          up ? "text-profit" : "text-loss",
+        )}
+      >
         {formatPercent(tick.changePercent24h)}
       </span>
     </span>

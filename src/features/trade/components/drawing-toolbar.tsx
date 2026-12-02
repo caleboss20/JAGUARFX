@@ -306,10 +306,80 @@ const GROUPS: Group[] = [
         icon: ShortPositionIcon,
       },
       {
+        section: "Forecasting",
+        tool: "forecast",
+        label: "Position forecast",
+        hint: "Click where price is now, then where you think it goes: shows the move and how many bars",
+        icon: ForecastIcon,
+      },
+      {
+        section: "Forecasting",
+        tool: "barspattern",
+        label: "Bars pattern",
+        hint: "Click the first and last candle of a move: a copy is placed after it to compare",
+        icon: BarsPatternIcon,
+      },
+      {
+        section: "Forecasting",
+        tool: "ghost",
+        label: "Ghost feed",
+        hint: "Click a start and an end: sketches candles for the path you expect",
+        icon: GhostFeedIcon,
+      },
+      {
+        section: "Forecasting",
+        tool: "sector",
+        label: "Sector",
+        hint: "Click the centre, then two points: a pie slice",
+        icon: SectorIcon,
+      },
+      {
+        section: "Volume-based",
+        tool: "vwap",
+        label: "Anchored VWAP",
+        hint: "Click a candle: the average price paid since then, weighted by volume",
+        icon: VwapIcon,
+      },
+      {
+        section: "Volume-based",
+        tool: "vprofile",
+        label: "Fixed range volume profile",
+        hint: "Click two candles: how much traded at each price between them (red line = most traded)",
+        icon: VolumeProfileIcon,
+      },
+      {
+        section: "Volume-based",
+        tool: "avprofile",
+        label: "Anchored volume profile",
+        hint: "Click a candle: how much traded at each price from there to now",
+        icon: AnchoredProfileIcon,
+      },
+      {
+        section: "Measurers",
+        tool: "pricerange",
+        label: "Price range",
+        hint: "Click two prices: the difference and percentage",
+        icon: PriceRangeIcon,
+      },
+      {
+        section: "Measurers",
+        tool: "daterange",
+        label: "Date range",
+        hint: "Click two candles: how many bars and how much time",
+        icon: DateRangeIcon,
+      },
+      {
+        section: "Measurers",
+        tool: "dprange",
+        label: "Date and price range",
+        hint: "Click two points: price change, bars and time (stays on the chart)",
+        icon: DatePriceRangeIcon,
+      },
+      {
         section: "Measurers",
         tool: "measure",
-        label: "Measure",
-        hint: "Click two points: price change, bars and time",
+        label: "Quick measure",
+        hint: "Click two points: a ruler that disappears on the next click",
         icon: RulerIcon,
       },
     ],
@@ -589,6 +659,13 @@ function ToolGroup({
                 >
                   <t.icon className="size-[18px] shrink-0" strokeWidth={1.4} />
                   <span className="flex-1">{t.label}</span>
+                  <span
+                    className="text-muted hover:text-foreground grid size-4 shrink-0 place-items-center rounded-full border border-current text-[9px] font-semibold"
+                    title={t.hint}
+                    aria-hidden
+                  >
+                    ?
+                  </span>
                   <StarToggle
                     on={favorites.includes(keyOf(t))}
                     label={t.label}
@@ -1151,6 +1228,94 @@ function FibArcIcon({ className, strokeWidth }: IconProps) {
   return (
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M8 6a4 4 0 0 0 8 0M5 6a7 7 0 0 0 14 0M2 6a10 10 0 0 0 20 0" />
+    </svg>
+  );
+}
+
+function ForecastIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 18 19 6" strokeDasharray="3 2" />
+      <path d="m14 6h5v5" />
+      <circle cx="4" cy="18" r="1.6" />
+    </svg>
+  );
+}
+
+function BarsPatternIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M5 4v16M10 7v10M15 5v12M20 8v9" />
+      <path d="M3.5 8h3v6h-3zM8.5 10h3v4h-3zM13.5 8h3v5h-3zM18.5 11h3v3h-3z" />
+    </svg>
+  );
+}
+
+function GhostFeedIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M5 13v6M10 9v7M15 6v7M20 3v6" strokeDasharray="2 1.5" />
+      <path d="M4 14h2v3H4zM9 10h2v4H9zM14 7h2v4h-2zM19 4h2v3h-2z" />
+    </svg>
+  );
+}
+
+function SectorIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 20 4 6a14 14 0 0 1 14 14z" />
+    </svg>
+  );
+}
+
+function VwapIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M7 4v16M12 7v10M17 5v12" />
+      <path d="M3 17c4-1 6-6 9-7s5 1 9-4" />
+    </svg>
+  );
+}
+
+function VolumeProfileIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 3v18M20 3v18M4 6h5M4 10h9M4 14h6M4 18h3" />
+    </svg>
+  );
+}
+
+function AnchoredProfileIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M8 3v18M8 6h5M8 10h11M8 14h7M8 18h4" />
+      <circle cx="4" cy="12" r="1.6" />
+      <path d="M5.6 12H8" />
+    </svg>
+  );
+}
+
+function PriceRangeIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M6 4h12M6 20h12M12 5v14M9 8l3-3 3 3M9 16l3 3 3-3" />
+    </svg>
+  );
+}
+
+function DateRangeIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 6v12M20 6v12M5 12h14M8 9l-3 3 3 3M16 9l3 3-3 3" />
+    </svg>
+  );
+}
+
+function DatePriceRangeIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <rect x="4" y="4" width="16" height="16" rx="1" />
+      <path d="M12 7v10M7 12h10" />
     </svg>
   );
 }
