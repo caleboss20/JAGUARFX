@@ -25,6 +25,7 @@ import { computeTicket, defaultLevels, type OrderType, type Side } from "../orde
 import {
   freeMargin,
   lockReason,
+  notify,
   onPrice,
   placeOrder,
   settleSwaps,
@@ -408,6 +409,86 @@ export function TradeWorkspace() {
     }
   }
 
+  /**
+   * SELL / BUY on the chart: a market order checked against every rule first.
+   * Rejected -> a notification says which rule. Passed -> Accept / Reject with
+   * the exact order. Uses the ticket's stop / target when the order panel is
+   * already on that side at market, otherwise the default 1% stop, 1:2 target.
+   */
+  async function quickTrade(s: Side) {
+    if (!quote) return;
+    const price = s === "buy" ? quote.ask : quote.bid;
+    const useTicket = s === side && orderType === "market";
+    const defaults = defaultLevels(s, price);
+    const sl = useTicket ? (parse(fields.stopLoss) ?? defaults.stopLoss) : defaults.stopLoss;
+    const tp = useTicket ? parse(fields.takeProfit) : defaults.takeProfit;
+    const t = computeTicket({
+      side: s,
+      type: "market",
+      entry: price,
+      stopLoss: sl,
+      takeProfit: tp,
+      riskPercent: parse(fields.riskPercent),
+      balance: account.balance,
+      marketPrice: price,
+      leverage,
+      freeMargin: freeMargin(account, openPnl),
+    });
+    const rule = locked ?? t.issues.find((i) => i.level === "error")?.message;
+    if (rule || !t.ok) {
+      notify({
+        tone: "loss",
+        title: `${s === "buy" ? "Buy" : "Sell"} rejected by your rules`,
+        detail: rule ?? "This order breaks one of your rules.",
+      });
+      return;
+    }
+    const asset = market.displayName.split("/")[0];
+    const ok = await confirmAction({
+      title: `${s === "buy" ? "Buy" : "Sell"} ${t.size.toFixed(t.sizeDecimals)} ${asset} at market?`,
+      body: (
+        <>
+          Passed all your rules. Fills now at about <b>{price.toLocaleString("en-US")}</b>. Stop
+          loss <b>{toField(sl)}</b>
+          {tp !== undefined && (
+            <>
+              , take profit <b>{toField(tp)}</b>
+            </>
+          )}
+          . You risk <b>${t.lossAtStop.toFixed(2)}</b>
+          {t.rewardAtTarget !== undefined && (
+            <>
+              {" "}
+              to make <b>${t.rewardAtTarget.toFixed(2)}</b>
+            </>
+          )}
+          .
+        </>
+      ),
+      confirmLabel: "Accept",
+      cancelLabel: "Reject",
+      tone: s === "buy" ? "profit" : "loss",
+    });
+    if (!ok) return;
+    const error = placeOrder({
+      symbol,
+      displayName: market.displayName,
+      side: s,
+      type: "market",
+      price,
+      size: t.size,
+      stopLoss: sl,
+      takeProfit: tp,
+      leverage,
+    });
+    if (error) {
+      notify({ tone: "loss", title: "Order rejected", detail: error });
+      return;
+    }
+    setPositionsTab("open");
+    setPositionsOpen(true);
+  }
+
   async function place() {
     if (!ticket.ok || entry === undefined) return;
     if (!skipOrderConfirm) {
@@ -504,11 +585,7 @@ export function TradeWorkspace() {
               onUseLevels={useBoxLevels}
               riskAmount={ticket.riskAmount || undefined}
               quote={quote}
-              onQuickTrade={(s) => {
-                setSide(s);
-                setOrderType("market");
-                setOrderPanelOpen(true);
-              }}
+              onQuickTrade={quickTrade}
               onPlaceModeChange={setPlaceMode}
               onPlace={placeOnChart}
             />

@@ -130,6 +130,11 @@ function commit(next: PaperState) {
   listeners.forEach((l) => l());
 }
 
+/** Show a notification (toast) from outside the engine, e.g. a rejected order. */
+export function notify(event: Omit<EngineEvent, "id">) {
+  emit(event);
+}
+
 function emit(event: Omit<EngineEvent, "id">) {
   const e = { ...event, id: uid() };
   eventListeners.forEach((l) => l(e));

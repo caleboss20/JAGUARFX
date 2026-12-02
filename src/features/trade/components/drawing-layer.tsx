@@ -684,6 +684,108 @@ export function DrawingLayer({
               </>
             );
 
+            if (d.type === "zone") {
+              // Supply / demand zone: soft grey box, no border, extends right
+              // so the zone stays in view as new candles print.
+              const x1 = Math.min(a.x, b.x);
+              const y1 = Math.min(a.y, b.y);
+              const zh = Math.abs(b.y - a.y);
+              return (
+                <g key={d.id}>
+                  <rect
+                    x={x1}
+                    y={y1}
+                    width={Math.max(4, width - x1)}
+                    height={zh}
+                    fill="#787b86"
+                    fillOpacity={selected ? 0.3 : 0.22}
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {selected && (
+                    <rect
+                      x={x1}
+                      y={y1}
+                      width={Math.max(4, width - x1)}
+                      height={zh}
+                      fill="none"
+                      stroke={COLOR}
+                      strokeWidth={1}
+                      strokeDasharray="4 3"
+                      style={{ pointerEvents: "none" }}
+                    />
+                  )}
+                  {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "pd") {
+              // Premium / discount: top half = premium (sell zone for smart-money
+              // traders), bottom half = discount (buy zone), dashed equilibrium at 50%.
+              const x1 = Math.min(a.x, b.x);
+              const x2 = Math.max(a.x, b.x);
+              const hi = Math.max(d.a.price, d.b.price);
+              const lo = Math.min(d.a.price, d.b.price);
+              const mid = (hi + lo) / 2;
+              const yHi = series.priceToCoordinate(hi);
+              const yLo = series.priceToCoordinate(lo);
+              const yMid = series.priceToCoordinate(mid);
+              if (yHi === null || yLo === null || yMid === null) return null;
+              const label = (y: number, text: string, color: string) => (
+                <text
+                  x={x1 + 6}
+                  y={y}
+                  fontSize={11}
+                  fontWeight={600}
+                  fill={color}
+                  style={{ pointerEvents: "none" }}
+                  className="tabular"
+                >
+                  {text}
+                </text>
+              );
+              const half = (y: number, h: number, fill: string) => (
+                <rect
+                  x={x1}
+                  y={y}
+                  width={x2 - x1}
+                  height={h}
+                  fill={fill}
+                  fillOpacity={0.12}
+                  style={{
+                    pointerEvents: interactive ? "all" : "none",
+                    cursor: interactive ? "move" : undefined,
+                  }}
+                  onPointerDown={(e) => startDrag(e, d, "move")}
+                />
+              );
+              return (
+                <g key={d.id}>
+                  {half(yHi, yMid - yHi, TV_LOSS)}
+                  {half(yMid, yLo - yMid, TV_PROFIT)}
+                  <line x1={x1} x2={x2} y1={yHi} y2={yHi} stroke={TV_LOSS} strokeWidth={1} />
+                  <line x1={x1} x2={x2} y1={yLo} y2={yLo} stroke={TV_PROFIT} strokeWidth={1} />
+                  <line
+                    x1={x1}
+                    x2={x2}
+                    y1={yMid}
+                    y2={yMid}
+                    stroke="#787b86"
+                    strokeWidth={1}
+                    strokeDasharray="5 4"
+                  />
+                  {label(yHi + 14, "Premium", TV_LOSS)}
+                  {label(yMid - 5, `Equilibrium 50% (${formatQuote(mid)})`, "#787b86")}
+                  {label(yLo - 6, "Discount", TV_PROFIT)}
+                  {handles}
+                </g>
+              );
+            }
+
             if (d.type === "fib") {
               // TradingView's Fibonacci retracement: level 0 at the end point,
               // level 1 at the start, coloured lines with soft bands between them.

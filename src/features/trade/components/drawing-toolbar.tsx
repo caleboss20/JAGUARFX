@@ -59,6 +59,12 @@ const GROUPS: Group[] = [
         hint: "Click the swing start, then the swing end",
         icon: FibIcon,
       },
+      {
+        tool: "pd",
+        label: "Premium & discount",
+        hint: "Drag across a swing: splits it in half (premium above 50%, discount below)",
+        icon: PremiumDiscountIcon,
+      },
     ],
   },
   {
@@ -70,6 +76,12 @@ const GROUPS: Group[] = [
         label: "Rectangle",
         hint: "Click two corners (or drag)",
         icon: RectangleIcon,
+      },
+      {
+        tool: "zone",
+        label: "Supply / demand zone",
+        hint: "Drag over the zone: grey box that extends to the right",
+        icon: ZoneIcon,
       },
     ],
   },
@@ -483,6 +495,35 @@ function TextIcon({ className, strokeWidth }: IconProps) {
   return (
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M5 5h14M12 5v14M9.5 19h5" />
+    </svg>
+  );
+}
+
+function ZoneIcon({ className, strokeWidth }: IconProps) {
+  // A filled box running off to the right: a zone that extends forward.
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 8h17M4 16h17M4 8v8" />
+      <rect
+        x="4"
+        y="8"
+        width="17"
+        height="8"
+        fill="currentColor"
+        fillOpacity="0.25"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
+function PremiumDiscountIcon({ className, strokeWidth }: IconProps) {
+  // Range split in half: top (premium), dashed middle (equilibrium), bottom (discount).
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <rect x="4" y="4" width="16" height="16" rx="1" />
+      <path d="M4 12h16" strokeDasharray="2 2" />
+      <path d="M7 8h4M7 16h4" />
     </svg>
   );
 }
