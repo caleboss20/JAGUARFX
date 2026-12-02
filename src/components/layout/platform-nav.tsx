@@ -38,7 +38,7 @@ export function SidebarNav() {
                 : "text-muted hover:bg-surface-raised/60 hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-4", active && "text-brand")} />
+            <Icon className={cn("size-4", active && "text-brand-ink")} />
             {label}
           </Link>
         );
@@ -67,7 +67,7 @@ export function MobileTabBar() {
                 // h-16 = 64px tall: comfortably above the 44px minimum touch target.
                 className={cn(
                   "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
-                  active ? "text-brand" : "text-muted",
+                  active ? "text-brand-ink" : "text-muted",
                 )}
               >
                 <Icon className="size-5" />

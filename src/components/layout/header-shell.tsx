@@ -27,8 +27,9 @@ export function HeaderShell({ children }: { children: React.ReactNode }) {
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-colors duration-300",
         scrolled
-          ? "bg-background/85 border-b border-white/10 backdrop-blur-xl"
-          : "border-b border-transparent bg-transparent",
+          ? "bg-background/85 border-border border-b backdrop-blur-xl"
+          : // Over the hero photo: a dark island, so text is light in both themes
+            "theme-dark border-b border-transparent bg-transparent",
       )}
     >
       {children}

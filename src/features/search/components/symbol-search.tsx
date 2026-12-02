@@ -75,7 +75,7 @@ export function SymbolSearch() {
         type="button"
         onClick={open}
         // w-full: the navbar decides the width (it lets the pill grow into free space).
-        className="text-muted hidden h-11 w-full items-center gap-3 rounded-full bg-white/10 px-5 text-[15px] transition-colors hover:bg-white/15 md:flex"
+        className="text-muted bg-foreground/10 hover:bg-foreground/15 hidden h-11 w-full items-center gap-3 rounded-full px-5 text-[15px] transition-colors md:flex"
       >
         <Search className="size-[18px]" />
         <span>Search markets, e.g. BTC</span>
@@ -87,7 +87,7 @@ export function SymbolSearch() {
         type="button"
         onClick={open}
         aria-label="Search markets"
-        className="text-foreground grid size-10 place-items-center rounded-full hover:bg-white/10 md:hidden"
+        className="text-foreground hover:bg-foreground/10 grid size-10 place-items-center rounded-full md:hidden"
       >
         <Search className="size-5" />
       </button>
@@ -114,7 +114,7 @@ export function SymbolSearch() {
               type="button"
               onClick={close}
               aria-label="Close search"
-              className="text-muted hover:text-foreground grid size-9 place-items-center rounded-full hover:bg-white/10"
+              className="text-muted hover:text-foreground hover:bg-foreground/10 grid size-9 place-items-center rounded-full"
             >
               <X className="size-5" />
             </button>
@@ -148,7 +148,7 @@ export function SymbolSearch() {
                   "h-8 shrink-0 rounded-full px-4 text-sm font-medium transition-colors",
                   category === c
                     ? "bg-foreground text-background"
-                    : "text-foreground/70 hover:text-foreground bg-white/5 hover:bg-white/10",
+                    : "text-foreground/70 hover:text-foreground bg-foreground/5 hover:bg-foreground/10",
                 )}
               >
                 {c}
@@ -199,7 +199,7 @@ function ResultRow({
         className="hover:bg-surface-raised flex items-center gap-3 rounded-lg px-3 py-3"
       >
         {/* Symbol badge (placeholder for real coin logos later) */}
-        <span className="bg-brand/15 text-brand grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold">
+        <span className="bg-brand/15 text-brand-ink grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold">
           {base.slice(0, 4)}
         </span>
 

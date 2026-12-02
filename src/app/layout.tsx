@@ -7,6 +7,8 @@
  */
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
+import { InlineScript } from "@/components/theme/inline-script";
+import { THEME_SCRIPT } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
@@ -29,7 +31,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0b", // matches --color-background so mobile browser chrome blends in
+  // Matches --color-background in each theme so mobile browser chrome blends in
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f7f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
+  ],
   // Lets the page extend under the iPhone notch/home bar; we then use
   // env(safe-area-inset-*) padding so fixed bars (e.g. MobileTabBar) stay clear of them.
   viewportFit: "cover",
@@ -40,7 +46,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} h-full antialiased`}
+      // THEME_SCRIPT may add `dark` to <html> before React hydrates; that difference is expected.
+      suppressHydrationWarning
     >
+      <head>
+        {/* Applies the saved theme before first paint (no flash of the wrong theme) */}
+        <InlineScript html={THEME_SCRIPT} />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

@@ -53,7 +53,7 @@ export function PricingSection() {
     <section id="pricing" className="scroll-mt-20 py-24 md:py-32">
       <Container>
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-brand text-sm font-semibold tracking-[0.2em] uppercase">Pricing</p>
+          <p className="text-brand-ink text-sm font-semibold tracking-[0.2em] uppercase">Pricing</p>
           <h2 className="font-display mt-4 text-4xl leading-[1.05] font-semibold tracking-[-0.03em] md:text-6xl">
             Practising is free
           </h2>
@@ -93,7 +93,7 @@ export function PricingSection() {
                     <Check
                       className={cn(
                         "mt-0.5 size-4 shrink-0",
-                        plan.highlighted ? "text-brand" : "text-muted",
+                        plan.highlighted ? "text-brand-ink" : "text-muted",
                       )}
                     />
                     {f}

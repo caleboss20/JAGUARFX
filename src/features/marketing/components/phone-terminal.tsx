@@ -50,7 +50,7 @@ export function PhoneTerminal({
       <div className="flex items-center gap-[0.5em] px-[1em] pt-[0.5em]">
         <JaguarMark className="size-[1.5em]" />
         <span className="font-display text-[1.15em] font-semibold tracking-tight">jaguar</span>
-        <span className="border-brand/40 text-brand ml-auto rounded-[0.3em] border px-[0.4em] text-[0.75em] font-semibold tracking-wider">
+        <span className="border-brand/40 text-brand-ink ml-auto rounded-[0.3em] border px-[0.4em] text-[0.75em] font-semibold tracking-wider">
           PAPER
         </span>
         <span className="tabular text-[0.9em] font-medium">$10,000.00</span>
@@ -93,7 +93,7 @@ export function PhoneTerminal({
       {/* ---- Guardrails card ---- */}
       <div className="mx-[1em] mt-[0.7em] rounded-[0.8em] border border-white/10 p-[0.8em] text-[0.85em]">
         <div className="flex items-center gap-[0.4em] text-white/70">
-          <ShieldCheck className="text-brand size-[1.2em]" />
+          <ShieldCheck className="text-brand-ink size-[1.2em]" />
           Guardrails
           <span className="text-profit ml-auto">Tilt: Calm</span>
         </div>
@@ -117,7 +117,7 @@ export function PhoneTerminal({
             key={label}
             className={cn(
               "flex flex-col items-center gap-[0.25em]",
-              label === "Trade" ? "text-brand" : "text-white/45",
+              label === "Trade" ? "text-brand-ink" : "text-white/45",
             )}
           >
             <Icon className="size-[1.7em]" />
@@ -136,7 +136,8 @@ export function PhoneTerminal({
  */
 function PhoneFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative mx-auto w-full max-w-[320px]">
+    // A dark device in both themes, so its screen keeps the dark tokens
+    <div className="theme-dark relative mx-auto w-full max-w-[320px]">
       {/* Side buttons */}
       <span
         aria-hidden

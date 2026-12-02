@@ -13,16 +13,16 @@ export function PaperAccountPreview() {
   const btc = useLiveTick("BTCUSDT");
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0d0d0f] p-4 text-sm">
+    <div className="border-border bg-background rounded-xl border p-4 text-sm">
       <div className="flex items-center justify-between">
         <span className="text-muted">Paper account</span>
-        <span className="border-brand/40 text-brand rounded-sm border px-1.5 text-[10px] font-semibold tracking-wider">
+        <span className="border-brand/40 text-brand-ink rounded-sm border px-1.5 text-[10px] font-semibold tracking-wider">
           PAPER
         </span>
       </div>
       <div className="tabular mt-1 text-2xl font-semibold">$10,000.00</div>
 
-      <div className="mt-4 flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-2.5">
+      <div className="bg-foreground/[0.04] mt-4 flex items-center justify-between rounded-lg px-3 py-2.5">
         <span className="font-medium">BTC/USD</span>
         <span className="tabular flex items-center gap-2">
           {btc ? (

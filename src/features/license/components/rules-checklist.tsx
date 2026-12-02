@@ -16,7 +16,7 @@ const RULES = [
 
 export function RulesChecklist() {
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0d0d0f] p-4 text-sm">
+    <div className="border-border bg-background rounded-xl border p-4 text-sm">
       <ul className="space-y-2.5">
         {RULES.map((rule, i) => (
           <li key={rule} className="flex items-center gap-3">
@@ -32,12 +32,12 @@ export function RulesChecklist() {
         ))}
       </ul>
 
-      <div className="mt-4 border-t border-white/10 pt-3">
+      <div className="border-border mt-4 border-t pt-3">
         <div className="flex justify-between text-xs">
           <span className="text-muted">Discipline streak</span>
           <span className="tabular font-medium">Day 30 / 30</span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="bg-foreground/10 mt-2 h-1.5 overflow-hidden rounded-full">
           <div
             className="draw-line-x bg-brand h-full w-full rounded-full"
             style={{ animationRange: "cover 26% cover 46%" }}

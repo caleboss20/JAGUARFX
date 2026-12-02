@@ -13,7 +13,7 @@ import { JaguarMark } from "@/components/brand/jaguar-mark";
 export function LicenseCard() {
   return (
     <div className="relative mx-auto w-full max-w-[340px]">
-      <div className="relative aspect-[1.586] overflow-hidden rounded-2xl border border-white/15 bg-[linear-gradient(135deg,#2a2a2e_0%,#141416_45%,#1f1f22_100%)] p-[6%] shadow-[0_30px_60px_-25px_rgb(0_0_0/0.9)]">
+      <div className="theme-dark relative aspect-[1.586] overflow-hidden rounded-2xl border border-white/15 bg-[linear-gradient(135deg,#2a2a2e_0%,#141416_45%,#1f1f22_100%)] p-[6%] shadow-[0_30px_60px_-25px_rgb(0_0_0/0.9)]">
         {/* Brushed-metal texture: very fine diagonal lines */}
         <div
           aria-hidden
@@ -51,7 +51,7 @@ export function LicenseCard() {
 
         {/* Rubber stamp */}
         <div
-          className="stamp-in border-brand text-brand absolute top-[24%] right-[6%] rotate-[-12deg] rounded-md border-[3px] px-2 py-0.5 text-base font-black tracking-[0.15em] [mix-blend-mode:screen] shadow-[0_0_24px_rgb(255_163_26/0.25)] sm:top-[30%] sm:right-[8%] sm:px-3 sm:py-1 sm:text-xl"
+          className="stamp-in border-brand text-brand-ink absolute top-[24%] right-[6%] rotate-[-12deg] rounded-md border-[3px] px-2 py-0.5 text-base font-black tracking-[0.15em] [mix-blend-mode:screen] shadow-[0_0_24px_rgb(255_163_26/0.25)] sm:top-[30%] sm:right-[8%] sm:px-3 sm:py-1 sm:text-xl"
           style={{ animationRange: "cover 44% cover 50%" }}
         >
           LICENSED

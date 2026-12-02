@@ -24,7 +24,7 @@ export function MobileMenu() {
         aria-expanded={open}
         aria-controls="mobile-menu"
         aria-label={open ? "Close menu" : "Open menu"}
-        className="text-foreground grid size-10 place-items-center rounded-full hover:bg-white/10"
+        className="text-foreground hover:bg-foreground/10 grid size-10 place-items-center rounded-full"
       >
         {open ? <X className="size-5" /> : <Menu className="size-5" />}
       </button>
@@ -33,7 +33,7 @@ export function MobileMenu() {
         // Full-width panel directly under the 64px (h-16) navbar.
         <div
           id="mobile-menu"
-          className="bg-background absolute inset-x-0 top-16 border-b border-white/10 px-4 pt-2 pb-6"
+          className="bg-background border-border absolute inset-x-0 top-16 border-b px-4 pt-2 pb-6"
         >
           <nav className="flex flex-col">
             {marketingNav.map((item) => (
@@ -41,7 +41,7 @@ export function MobileMenu() {
                 key={item.href}
                 href={item.href}
                 onClick={close}
-                className="text-foreground border-b border-white/10 py-4 text-base font-medium"
+                className="text-foreground border-border border-b py-4 text-base font-medium"
               >
                 {item.label}
               </Link>

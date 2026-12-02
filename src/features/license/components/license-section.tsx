@@ -55,7 +55,7 @@ export function LicenseSection() {
       <Container>
         {/* ---- Heading ---- */}
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-brand text-sm font-semibold tracking-[0.2em] uppercase">
+          <p className="text-brand-ink text-sm font-semibold tracking-[0.2em] uppercase">
             The Jaguar way
           </p>
           <h2 className="font-display mt-4 text-4xl leading-[1.05] font-semibold tracking-[-0.03em] md:text-6xl">
@@ -70,7 +70,7 @@ export function LicenseSection() {
         {/* ---- Connector line + step nodes (desktop) ---- */}
         <div className="relative mt-16 hidden grid-cols-3 lg:grid" aria-hidden>
           {/* Track (dim) from the first node's centre to the last node's centre */}
-          <div className="absolute top-1/2 right-[16.67%] left-[16.67%] h-px -translate-y-1/2 bg-white/10" />
+          <div className="bg-foreground/10 absolute top-1/2 right-[16.67%] left-[16.67%] h-px -translate-y-1/2" />
           {/* Amber line that draws itself across the track */}
           <div
             className="draw-line-x bg-brand absolute top-1/2 right-[16.67%] left-[16.67%] h-[2px] -translate-y-1/2 shadow-[0_0_12px_rgb(255_163_26/0.6)]"
@@ -105,7 +105,7 @@ export function LicenseSection() {
                 <span className="lg:hidden">
                   <StepNode number={i + 1} range={step.lightUp} small />
                 </span>
-                <p className="text-brand text-xs font-semibold tracking-[0.2em] uppercase">
+                <p className="text-brand-ink text-xs font-semibold tracking-[0.2em] uppercase">
                   Step {i + 1} · {step.kicker}
                 </p>
               </div>

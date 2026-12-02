@@ -12,23 +12,33 @@
 @import "tailwindcss";
 
 @theme {
-  /* ---- Surfaces: near-black, layered from darkest to lightest ---- */
-  --color-background: #0a0a0b; /* page background */
-  --color-surface: #121214; /* cards, panels */
-  --color-surface-raised: #1a1a1d; /* hover states, inputs */
-  --color-border: #232327; /* 1px dividers and outlines */
+  /*
+   * LIGHT is the default theme (clean and bright, like EdgeFlo).
+   * DARK values live in the `.dark, .theme-dark` block further down and simply
+   * override these same variables, so every token utility follows the theme.
+   */
+
+  /* ---- Surfaces: layered from page background to raised controls ---- */
+  --color-background: #f7f7f8; /* page background */
+  --color-surface: #ffffff; /* cards, panels */
+  --color-surface-raised: #f0f0f2; /* hover states, inputs */
+  --color-border: #e4e4e8; /* 1px dividers and outlines */
+  /* The PAGE background. Unlike --color-background it is NOT overridden inside
+     a `.theme-dark` island, so a dark island (the hero) can fade into the page. */
+  --color-page: #f7f7f8;
 
   /* ---- Text ---- */
-  --color-foreground: #ededed; /* primary text */
-  --color-muted: #8a8a93; /* secondary text, labels */
+  --color-foreground: #111113; /* primary text */
+  --color-muted: #6b6b76; /* secondary text, labels */
 
   /* ---- Brand: Jaguar amber (orange + a touch of yellow, like a jaguar's coat). Use sparingly ---- */
-  --color-brand: #ffa31a; /* jaguar amber: orange with a touch of yellow */
+  --color-brand: #ffa31a; /* fills: buttons, lines, glows */
   --color-brand-foreground: #0a0a0b; /* text placed ON the brand color */
+  --color-brand-ink: #b35c00; /* amber TEXT: darker in light mode so it stays readable */
 
   /* ---- Trading semantics: ONLY for profit / loss, never decoration ---- */
-  --color-profit: #22c55e;
-  --color-loss: #ef4444;
+  --color-profit: #16a34a;
+  --color-loss: #dc2626;
 
   /* ---- Typography (font variables are injected by next/font in layout.tsx) ---- */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
@@ -51,6 +61,47 @@
   --animate-text-shine: text-shine 5s ease-in-out infinite; /* light sweep across headline */
   --animate-candle-grow: candle-grow 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; /* candle forms */
   --animate-candle-tick: candle-tick 2.6s ease-in-out infinite; /* live candle "breathing" */
+  --animate-marquee: marquee 60s linear infinite; /* footer price ticker */
+}
+
+/* `dark:` utilities: active when <html class="dark">. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * DARK theme. Applied to:
+ *   - <html class="dark">  the whole site (set by <ThemeToggle /> + the script in layout.tsx)
+ *   - .theme-dark          a dark "island" inside a light page: the hero photo,
+ *                          device mockups (monitor, phone) and the license card,
+ *                          which are dark objects in both themes.
+ * Unlayered on purpose, so it wins over the @theme defaults.
+ */
+.dark,
+.theme-dark {
+  --color-background: #0a0a0b;
+  --color-surface: #121214;
+  --color-surface-raised: #1a1a1d;
+  --color-border: #232327;
+  --color-foreground: #ededed;
+  --color-muted: #8a8a93;
+  --color-brand-ink: #ffa31a;
+  --color-profit: #22c55e;
+  --color-loss: #ef4444;
+  --glass-shadow: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+.dark {
+  --color-page: #0a0a0b;
+}
+/* Inherited `color` is resolved where it's set (body), so islands re-set it. */
+.theme-dark {
+  color: var(--color-foreground);
+}
+
+/* Slides a doubled list left by one copy (half its width): a seamless loop. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 /* Price flashes: a quick green/red highlight that fades out. */
@@ -276,7 +327,7 @@
 @keyframes light-up {
   from {
     background-color: var(--color-surface-raised);
-    border-color: rgb(255 255 255 / 0.12);
+    border-color: color-mix(in srgb, var(--color-foreground) 12%, transparent);
     color: var(--color-muted);
     box-shadow: none;
   }
@@ -285,7 +336,7 @@
 @keyframes tick-in {
   from {
     background-color: transparent;
-    border-color: rgb(255 255 255 / 0.2);
+    border-color: color-mix(in srgb, var(--color-foreground) 20%, transparent);
     color: transparent;
   }
 }
@@ -347,19 +398,19 @@
  * The semi-transparent background + backdrop blur lets the image show through.
  */
 @utility glass {
-  background-color: rgb(255 255 255 / 0.05);
-  border: 1px solid rgb(255 255 255 / 0.12);
+  background-color: color-mix(in srgb, var(--color-foreground) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 12%, transparent);
   /* No saturate(): boosting color would tint the glass with the photo's warm tones */
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 20px 40px -20px rgb(0 0 0 / 0.6);
+    0 20px 40px -20px var(--glass-shadow, rgb(0 0 0 / 0.12));
 }
 
-/* Jaguar is dark-first. Tell the browser so native controls (inputs, etc.) match. */
+/* Light by default; `.dark` switches native controls (inputs, scrollbars) to dark. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 /*
@@ -396,6 +447,7 @@ html::-webkit-scrollbar {
  */
 @media (prefers-reduced-motion: reduce) {
   .animate-ken-burns,
+  .animate-marquee,
   .animate-nudge,
   .animate-rise {
     animation: none !important;

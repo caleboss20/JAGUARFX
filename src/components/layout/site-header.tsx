@@ -18,6 +18,7 @@ import Link from "next/link";
 import { UserRound } from "lucide-react";
 import { marketingNav } from "@/config/site";
 import { ButtonLink } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SymbolSearch } from "@/features/search/components/symbol-search";
 import { Container } from "./container";
 import { HeaderShell } from "./header-shell";
@@ -40,7 +41,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="text-foreground rounded-full px-4 py-2 text-base font-medium transition-colors hover:bg-white/10"
+              className="text-foreground hover:bg-foreground/10 rounded-full px-4 py-2 text-base font-medium transition-colors"
             >
               {item.label}
             </Link>
@@ -48,10 +49,11 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 md:gap-2">
+          <ThemeToggle />
           <Link
             href="/dashboard"
             aria-label="Log in"
-            className="text-foreground grid size-10 place-items-center rounded-full transition-colors hover:bg-white/10"
+            className="text-foreground hover:bg-foreground/10 grid size-10 place-items-center rounded-full transition-colors"
           >
             <UserRound className="size-5" />
           </Link>

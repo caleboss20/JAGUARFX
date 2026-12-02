@@ -22,7 +22,9 @@ export function FeaturesSection() {
     <section id="features" className="scroll-mt-20 py-24 md:py-32">
       <Container>
         <div className="max-w-2xl">
-          <p className="text-brand text-sm font-semibold tracking-[0.2em] uppercase">Features</p>
+          <p className="text-brand-ink text-sm font-semibold tracking-[0.2em] uppercase">
+            Features
+          </p>
           <h2 className="font-display mt-4 text-4xl leading-[1.05] font-semibold tracking-[-0.03em] md:text-6xl">
             Built to stop your worst habits
           </h2>
@@ -188,7 +190,7 @@ function TiltVisual() {
         <circle cx="60" cy="60" r="5" fill="var(--color-foreground)" />
       </svg>
       <div>
-        <p className="text-brand text-sm font-semibold">Warming up</p>
+        <p className="text-brand-ink text-sm font-semibold">Warming up</p>
         <p className="text-muted mt-1 text-sm leading-snug">3 trades in 6 minutes after a loss</p>
       </div>
     </div>

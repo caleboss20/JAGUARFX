@@ -43,11 +43,11 @@ export function Hero() {
       {/* hero-timeline: exposes this section's scroll progress to the .scroll-* animations.
           Height: ~2/3 of the screen on phones (a full screen leaves big empty gaps
           around a short headline), the full screen from tablets up. */}
-      <section className="hero-timeline relative isolate flex min-h-[66svh] flex-col overflow-hidden md:min-h-svh">
+      <section className="hero-timeline theme-dark relative isolate flex min-h-[66svh] flex-col overflow-hidden md:min-h-svh">
         {/* Photo with cursor flashlight + parallax; zooms toward you as you scroll away.
             The wrapper's mask fades the photo out before the section's bottom edge,
             so the zoomed photo can never leave a visible seam there. */}
-        <div className="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_70%,transparent_97%)]">
+        <div className="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_80%,transparent_100%)]">
           <HeroSpotlight className="scroll-zoom">
             <Image
               src={heroJaguar}
@@ -64,7 +64,9 @@ export function Hero() {
           {/* Darkens the photo as you scroll away (see .scroll-darken) */}
           <div className="scroll-darken bg-background absolute inset-0 opacity-0" />
           {/* Fade into the page background at the bottom (also makes the headline readable) */}
-          <div className="via-background/50 to-background absolute inset-0 bg-gradient-to-b from-transparent from-40% via-75% to-95%" />
+          {/* `page`, not `background`: this section is a dark island, but it must fade into the
+              real page colour (white in light mode) */}
+          <div className="via-page/30 to-page absolute inset-0 bg-gradient-to-b from-transparent from-60% via-85% to-100%" />
           {/* Vignette: darkens the corners and edges */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgb(10_10_11/0.85)_100%)]" />
           {/* Darker top so the transparent navbar stays readable */}
@@ -101,7 +103,7 @@ export function Hero() {
         {/* Scroll cue */}
         <a
           href="#get-started"
-          className="animate-fade-up text-foreground/60 hover:text-foreground absolute inset-x-0 bottom-6 mx-auto flex w-fit flex-col items-center gap-1 text-[11px] font-medium tracking-[0.2em] uppercase [animation-delay:900ms]"
+          className="animate-fade-up text-muted hover:text-brand-ink absolute inset-x-0 bottom-6 mx-auto flex w-fit flex-col items-center gap-1 text-[11px] font-medium tracking-[0.2em] uppercase [animation-delay:900ms]"
         >
           Scroll
           <ChevronDown className="animate-nudge size-4" />
@@ -148,7 +150,7 @@ export function Hero() {
                 className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent"
                 style={{ animationDelay: `${i * 1.2}s` }}
               />
-              <Icon className="text-brand size-5" />
+              <Icon className="text-brand-ink size-5" />
               <p className="mt-3 text-sm font-semibold">{title}</p>
               <p className="text-foreground/60 mt-1 text-xs leading-relaxed">{text}</p>
             </li>

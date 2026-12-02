@@ -96,7 +96,7 @@ export async function TerminalMockup() {
             )}
 
             <div className="ml-auto flex items-center gap-[0.8em]">
-              <span className="border-brand/40 text-brand rounded-[0.3em] border px-[0.5em] py-[0.1em] text-[0.82em] font-semibold tracking-wider">
+              <span className="border-brand/40 text-brand-ink rounded-[0.3em] border px-[0.5em] py-[0.1em] text-[0.82em] font-semibold tracking-wider">
                 PAPER
               </span>
               <span className="tabular font-medium">$10,000.00</span>
@@ -113,7 +113,7 @@ export async function TerminalMockup() {
               {DRAWING_TOOLS.map((Icon, i) => (
                 <Icon
                   key={i}
-                  className={cn("size-[1.2em]", i === 0 ? "text-brand" : "text-white/45")}
+                  className={cn("size-[1.2em]", i === 0 ? "text-brand-ink" : "text-white/45")}
                 />
               ))}
             </nav>
@@ -192,7 +192,7 @@ export async function TerminalMockup() {
             <span className="text-white/50">Journal</span>
             <div className="tabular ml-auto flex items-center gap-[1.2em] text-white/60">
               <span className="flex items-center gap-[0.35em]">
-                <ShieldCheck className="text-brand size-[1.1em]" />
+                <ShieldCheck className="text-brand-ink size-[1.1em]" />
                 Daily loss <span className="text-white/90">$0 / $250</span>
               </span>
               <span>
@@ -263,7 +263,8 @@ function BookRow({
  */
 function Display({ children }: { children: React.ReactNode }) {
   return (
-    <div className="w-full">
+    // A dark device in both themes, so its screen keeps the dark tokens
+    <div className="theme-dark w-full">
       {/* Bezel */}
       <div className="relative rounded-[1.6%/2.6%] bg-[#050506] p-[1.1%] shadow-[0_40px_80px_-30px_rgb(0_0_0/0.8),0_0_0_1px_rgb(255_255_255/0.08)]">
         {/* Camera */}
