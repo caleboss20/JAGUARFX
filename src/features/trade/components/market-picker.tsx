@@ -101,7 +101,7 @@ export function MarketPicker({
         <CoinBadge symbol={symbol} className="size-6 text-[9px]" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{market.displayName}</span>
-          <span className="text-muted block text-[11px]">{market.name}</span>
+          <span className="text-muted block text-[10.5px]">{market.name}</span>
         </span>
         <LivePrice symbol={symbol} align="right" />
         <ChevronDown
@@ -125,7 +125,7 @@ export function MarketPicker({
               }}
               placeholder="Search markets"
               aria-label="Search markets"
-              className="h-11 w-full bg-transparent text-[12.5px] outline-none"
+              className="h-11 w-full bg-transparent text-[12px] outline-none"
             />
           </label>
           <ul
@@ -147,15 +147,15 @@ export function MarketPicker({
                 >
                   <CoinBadge symbol={m.symbol} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[12.5px] font-semibold">{m.displayName}</span>
-                    <span className="text-muted block text-[11px]">{m.name}</span>
+                    <span className="block text-[12px] font-semibold">{m.displayName}</span>
+                    <span className="text-muted block text-[10.5px]">{m.name}</span>
                   </span>
                   <LivePrice symbol={m.symbol} align="right" />
                 </button>
               </li>
             ))}
             {results.length === 0 && (
-              <li className="text-muted px-3 py-6 text-center text-[12.5px]">
+              <li className="text-muted px-3 py-6 text-center text-[12px]">
                 No market matches “{query}”.
               </li>
             )}
@@ -168,12 +168,12 @@ export function MarketPicker({
 
 function LivePrice({ symbol, align }: { symbol: string; align?: "right" }) {
   const tick = useLiveTick(symbol);
-  if (!tick) return <span className="text-muted text-[11px]">—</span>;
+  if (!tick) return <span className="text-muted text-[10.5px]">—</span>;
   const up = tick.changePercent24h >= 0;
   return (
     <span className={cn("tabular shrink-0 leading-tight", align === "right" && "text-right")}>
-      <span className="block text-[12.5px] font-medium">{formatQuote(tick.price)}</span>
-      <span className={cn("block text-[11px]", up ? "text-profit" : "text-loss")}>
+      <span className="block text-[12px] font-medium">{formatQuote(tick.price)}</span>
+      <span className={cn("block text-[10.5px]", up ? "text-profit" : "text-loss")}>
         {formatPercent(tick.changePercent24h)}
       </span>
     </span>

@@ -37,7 +37,12 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { Camera, ChevronDown, Expand, Maximize2, Minimize, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getDrawings, saveDrawings } from "../drawings-store";
+import { useLocalPref } from "../use-local-pref";
+import { confirmAction } from "./confirm-dialog";
+import { DrawingLayer, type DrawTool } from "./drawing-layer";
+import { DrawingToolbar } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useLiveTick } from "@/features/market/live-store";
@@ -161,6 +166,39 @@ export function TradeChart({
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  // ---- Drawing tools (left column + overlay) ----
+  const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
+  const [magnet, setMagnet] = useLocalPref<boolean>("jaguar-draw-magnet", false);
+  const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
+  const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
+  const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+  const getApis = useCallback(
+    () =>
+      chartRef.current && candlesRef.current
+        ? { chart: chartRef.current, series: candlesRef.current }
+        : null,
+    [],
+  );
+  async function deleteDrawings() {
+    const list = getDrawings(symbol);
+    if (selectedDrawing) {
+      saveDrawings(
+        symbol,
+        list.filter((d) => d.id !== selectedDrawing),
+      );
+      setSelectedDrawing(null);
+      return;
+    }
+    if (!list.length) return;
+    const ok = await confirmAction({
+      title: `Delete all ${list.length} drawings on ${displayName}?`,
+      body: <>Trend lines, horizontal lines and rectangles on this market are removed.</>,
+      confirmLabel: "Delete all",
+      tone: "loss",
+    });
+    if (ok) saveDrawings(symbol, []);
+  }
   const tick = useLiveTick(symbol);
 
   // ---- Create the chart once; keep its colours in sync with the theme ----
@@ -597,7 +635,7 @@ export function TradeChart({
             <span className="bg-border mx-1.5 h-4 w-px" aria-hidden />
             {/* Place on chart: pick a level, then click the chart at the price you want */}
             <div role="group" aria-label="Place on chart" className="flex items-center gap-0.5">
-              <span className="text-muted mr-1 text-[11px]">Place on chart</span>
+              <span className="text-muted mr-1 text-[10.5px]">Place on chart</span>
               {PLACE_TOOLS.map((t) => (
                 <button
                   key={t.kind}
@@ -606,7 +644,7 @@ export function TradeChart({
                   onClick={() => onPlaceModeChange?.(placeMode === t.kind ? null : t.kind)}
                   title={t.hint}
                   className={cn(
-                    "h-7 rounded-md border px-2 text-[11px] font-semibold transition-colors",
+                    "h-7 rounded-md border px-2 text-[10.5px] font-semibold transition-colors",
                     placeMode === t.kind
                       ? t.active
                       : "border-border text-muted hover:text-foreground hover:bg-foreground/5",
@@ -642,42 +680,68 @@ export function TradeChart({
         </div>
       </div>
 
-      {/* ---- Chart canvas ---- */}
-      <div className="relative min-h-0 flex-1">
-        <div ref={containerRef} className="absolute inset-0" />
+      {/* ---- Drawing tools column + chart canvas ---- */}
+      <div className="flex min-h-0 flex-1">
+        <DrawingToolbar
+          tool={drawTool}
+          onToolChange={setDrawTool}
+          magnet={magnet}
+          onMagnetChange={setMagnet}
+          locked={drawLocked}
+          onLockedChange={setDrawLocked}
+          hidden={drawHidden}
+          onHiddenChange={setDrawHidden}
+          hasSelection={selectedDrawing !== null}
+          onDelete={deleteDrawings}
+        />
+        <div className="relative min-h-0 flex-1">
+          <div ref={containerRef} className="absolute inset-0" />
+          <DrawingLayer
+            getApis={getApis}
+            ready={status === "ready"}
+            symbol={symbol}
+            tool={drawTool}
+            onToolChange={setDrawTool}
+            magnet={magnet}
+            locked={drawLocked}
+            hidden={drawHidden}
+            selectedId={selectedDrawing}
+            onSelect={setSelectedDrawing}
+          />
 
-        {placeMode && (
-          <div className="bg-foreground text-background pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-medium shadow-lg">
-            Click the chart to set your{" "}
-            {placeMode === "entry" ? "entry" : placeMode === "sl" ? "stop loss" : "take profit"} ·
-            Esc to cancel
+          {placeMode && (
+            <div className="bg-foreground text-background pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-[10.5px] font-medium shadow-lg">
+              Click the chart to set your{" "}
+              {placeMode === "entry" ? "entry" : placeMode === "sl" ? "stop loss" : "take profit"} ·
+              Esc to cancel
+            </div>
+          )}
+
+          {/* Legend, top-left over the chart: "BTC/USD · 5m ●  59,712.40 −2.31%" */}
+          <div className="pointer-events-none absolute top-2 left-3 z-10 flex items-center gap-2 text-[12px]">
+            <span className="font-semibold">{displayName}</span>
+            <span className="text-muted">
+              · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
+            </span>
+            <span className="bg-profit size-1.5 rounded-full" title="Live" />
+            {tick && (
+              <>
+                <span className="tabular font-medium">{formatQuote(tick.price)}</span>
+                <span className={cn("tabular", change >= 0 ? "text-profit" : "text-loss")}>
+                  {formatPercent(change)}
+                </span>
+              </>
+            )}
           </div>
-        )}
 
-        {/* Legend, top-left over the chart: "BTC/USD · 5m ●  59,712.40 −2.31%" */}
-        <div className="pointer-events-none absolute top-2 left-3 z-10 flex items-center gap-2 text-[12px]">
-          <span className="font-semibold">{displayName}</span>
-          <span className="text-muted">
-            · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
-          </span>
-          <span className="bg-profit size-1.5 rounded-full" title="Live" />
-          {tick && (
-            <>
-              <span className="tabular font-medium">{formatQuote(tick.price)}</span>
-              <span className={cn("tabular", change >= 0 ? "text-profit" : "text-loss")}>
-                {formatPercent(change)}
-              </span>
-            </>
+          {status !== "ready" && (
+            <div className="bg-surface/70 text-muted absolute inset-0 grid place-items-center text-[12px]">
+              {status === "loading"
+                ? "Loading chart…"
+                : "Couldn't load the chart. Check your connection."}
+            </div>
           )}
         </div>
-
-        {status !== "ready" && (
-          <div className="bg-surface/70 text-muted absolute inset-0 grid place-items-center text-[12.5px]">
-            {status === "loading"
-              ? "Loading chart…"
-              : "Couldn't load the chart. Check your connection."}
-          </div>
-        )}
       </div>
       {/* ---- Footer: candle countdown + live UTC clock (like TradingView) ---- */}
       <ChartClock interval={interval} />
@@ -800,7 +864,7 @@ function IntervalMenu({
                         setOpen(false);
                       }}
                       className={cn(
-                        "flex h-8 w-full items-center rounded-md px-2.5 text-[12.5px]",
+                        "flex h-8 w-full items-center rounded-md px-2.5 text-[12px]",
                         i.value === interval
                           ? "bg-foreground text-background font-medium"
                           : "hover:bg-foreground/5",
@@ -852,7 +916,7 @@ function ChartClock({ interval }: { interval: TradeInterval }) {
   }
 
   return (
-    <div className="border-border text-muted tabular flex h-7 shrink-0 items-center justify-end gap-4 border-t px-3 text-[11px]">
+    <div className="border-border text-muted tabular flex h-7 shrink-0 items-center justify-end gap-4 border-t px-3 text-[10.5px]">
       {/* Required attribution for TradingView Lightweight Charts (replaces the on-chart logo). */}
       <a
         href="https://www.tradingview.com/"

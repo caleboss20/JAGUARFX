@@ -33,13 +33,13 @@ export function SidebarNav() {
             aria-current={active ? "page" : undefined}
             title={label}
             className={cn(
-              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors",
+              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 items-center gap-2 rounded-md px-2 text-[12px] transition-colors",
               active
                 ? "bg-surface-raised text-foreground"
                 : "text-muted hover:bg-surface-raised/60 hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-4 shrink-0", active && "text-brand-ink")} />
+            <Icon className={cn("size-[15px] shrink-0", active && "text-brand-ink")} />
             {/* Collapsed sidebar: label stays for screen readers, `title` shows it on hover */}
             <span className="sidebar-collapsed:sr-only">{label}</span>
           </Link>

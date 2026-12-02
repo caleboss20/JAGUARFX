@@ -66,7 +66,7 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
 
   const label = `${marketInfo(item.symbol)?.displayName ?? item.symbol} ${item.side === "buy" ? "long" : "short"}`;
   const field =
-    "border-border bg-surface tabular mt-1 h-9 w-full rounded-md border px-3 text-[12.5px] outline-none focus:border-foreground/40";
+    "border-border bg-surface tabular mt-1 h-9 w-full rounded-md border px-3 text-[12px] outline-none focus:border-foreground/40";
 
   return (
     // Portal to <body>: inside the table cell it inherited right-aligned, no-wrap text.
@@ -81,7 +81,7 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
         className="bg-surface text-foreground border-border tabular m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl border p-0 text-left whitespace-normal shadow-2xl backdrop:bg-black/40"
       >
         <div className="p-5">
-          <h2 id="modify-title" className="text-[15px] font-semibold">
+          <h2 id="modify-title" className="text-[14px] font-semibold">
             Modify {isPending ? `${(item as PendingOrder).type} order` : "position"}
           </h2>
           <p className="text-muted mt-1 text-[12px]">
@@ -95,7 +95,7 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
             )}
           </p>
 
-          <div className="mt-4 space-y-3 text-[11px] font-medium">
+          <div className="mt-4 space-y-3 text-[10.5px] font-medium">
             {isPending && (
               <label className="text-muted block">
                 Order price
@@ -156,14 +156,14 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
             <button
               type="button"
               onClick={close}
-              className="border-border hover:bg-foreground/5 h-9 rounded-md border px-4 text-[12.5px] font-medium"
+              className="border-border hover:bg-foreground/5 h-9 rounded-md border px-4 text-[12px] font-medium"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={save}
-              className="bg-foreground text-background h-9 rounded-md px-4 text-[12.5px] font-semibold hover:opacity-90"
+              className="bg-foreground text-background h-9 rounded-md px-4 text-[12px] font-semibold hover:opacity-90"
             >
               Save changes
             </button>

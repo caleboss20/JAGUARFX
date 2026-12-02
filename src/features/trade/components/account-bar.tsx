@@ -40,12 +40,12 @@ export function AccountBar({
     <header className="border-border bg-surface relative z-30 flex h-14 shrink-0 items-center gap-6 border-b px-5">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h1 className="text-[15px] leading-tight font-semibold tracking-tight">Trading</h1>
-          <span className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[11px] font-semibold">
+          <h1 className="text-[14px] leading-tight font-semibold tracking-tight">Trading</h1>
+          <span className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[10.5px] font-semibold">
             Paper
           </span>
         </div>
-        <p className="text-muted truncate text-[11px]">
+        <p className="text-muted truncate text-[10.5px]">
           Execute and manage your paper trades with live charts and guardrails.
         </p>
       </div>
@@ -116,7 +116,7 @@ export function AccountBar({
           <button
             type="button"
             onClick={() => onOrderPanelChange(true)}
-            className="bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-4 text-[12.5px] font-semibold transition-colors"
+            className="bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-4 text-[12px] font-semibold transition-colors"
           >
             Trade
           </button>
@@ -150,13 +150,13 @@ function Stat({
 }) {
   return (
     <div>
-      <dt className="text-muted flex items-center gap-1 text-[11px]">
+      <dt className="text-muted flex items-center gap-1 text-[10.5px]">
         {label}
         <InfoTip title={label} align="left">
           {info}
         </InfoTip>
       </dt>
-      <dd className="tabular text-[12.5px] font-semibold whitespace-nowrap">{children}</dd>
+      <dd className="tabular text-[12px] font-semibold whitespace-nowrap">{children}</dd>
     </div>
   );
 }
@@ -211,13 +211,13 @@ function MarginHealth({
 
   return (
     <div ref={ref} className="relative">
-      <dt className="text-muted text-[11px]">Margin health</dt>
+      <dt className="text-muted text-[10.5px]">Margin health</dt>
       <dd>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="hover:bg-foreground/5 -mx-1 flex items-center gap-1 rounded px-1 text-[12.5px] font-semibold"
+          className="hover:bg-foreground/5 -mx-1 flex items-center gap-1 rounded px-1 text-[12px] font-semibold"
         >
           <span className={status.cls}>{status.label}</span>
           {level !== null && (
@@ -231,7 +231,7 @@ function MarginHealth({
 
       {open && (
         <div className="border-border bg-surface animate-fade-up absolute top-full right-0 z-50 mt-2 w-80 rounded-lg border p-3 shadow-xl">
-          <dl className="space-y-2 text-[12.5px]">
+          <dl className="space-y-2 text-[12px]">
             <div className="flex justify-between">
               <dt className="text-muted">Margin used</dt>
               <dd className="tabular font-semibold">{formatMoney(used)}</dd>
@@ -313,8 +313,8 @@ function NewAccountMenu() {
       </button>
       {open && (
         <div className="border-border bg-surface absolute top-full right-0 z-50 mt-2 w-64 rounded-lg border p-3 shadow-xl">
-          <p className="text-[12.5px] font-semibold">Starting balance</p>
-          <p className="text-muted mt-1 text-[11.5px] leading-snug">
+          <p className="text-[12px] font-semibold">Starting balance</p>
+          <p className="text-muted mt-1 text-[10.5px] leading-snug">
             Practise with what you&apos;d really deposit. Guardrails scale with it.
           </p>
           <div className="mt-3 grid grid-cols-3 gap-1.5">

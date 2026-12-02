@@ -93,8 +93,8 @@ export function TradeExplainer({
         className="flex w-full items-center gap-2 px-3 py-2.5 text-left"
       >
         <GraduationCap className="text-brand-ink size-4 shrink-0" />
-        <span className="flex-1 text-[12.5px] font-semibold">How this trade works</span>
-        <span className="text-muted text-[11px]">{open ? "Hide" : "Explain"}</span>
+        <span className="flex-1 text-[12px] font-semibold">How this trade works</span>
+        <span className="text-muted text-[10.5px]">{open ? "Hide" : "Explain"}</span>
       </button>
 
       {open && (
@@ -171,7 +171,7 @@ export function TradeExplainer({
           )}
 
           <details className="group border-brand/20 border-t pt-2.5">
-            <summary className="text-brand-ink cursor-pointer list-none text-[11.5px] font-semibold">
+            <summary className="text-brand-ink cursor-pointer list-none text-[10.5px] font-semibold">
               <span className="group-open:hidden">Show the words explained ▸</span>
               <span className="hidden group-open:inline">Hide the words ▾</span>
             </summary>

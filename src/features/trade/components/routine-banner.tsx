@@ -40,7 +40,7 @@ export function RoutineBanner() {
 
   return (
     <div className="border-border bg-brand/10 flex items-center gap-3 border-b px-4 py-2">
-      <p className="flex flex-1 items-start gap-2.5 text-[12.5px]">
+      <p className="flex flex-1 items-start gap-2.5 text-[12px]">
         <Sparkles className="text-brand-ink mt-0.5 size-4 shrink-0" />
         <span>
           <strong className="font-semibold">Ready to trade today?</strong>{" "}
@@ -53,7 +53,7 @@ export function RoutineBanner() {
         <button
           type="button"
           disabled
-          className="border-border bg-surface text-muted flex h-8 items-center gap-2 rounded-md border px-3 text-[12.5px]"
+          className="border-border bg-surface text-muted flex h-8 items-center gap-2 rounded-md border px-3 text-[12px]"
           title="The pre-market routine checklist is coming soon"
         >
           Pre-market routine
@@ -64,7 +64,7 @@ export function RoutineBanner() {
         <button
           type="button"
           onClick={dismiss}
-          className="bg-foreground text-background hover:bg-foreground/85 h-8 rounded-md px-3 text-[12.5px] font-medium transition-colors"
+          className="bg-foreground text-background hover:bg-foreground/85 h-8 rounded-md px-3 text-[12px] font-medium transition-colors"
         >
           Start session
         </button>

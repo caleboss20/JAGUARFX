@@ -50,26 +50,26 @@ export function PlatformSidebar() {
   }
 
   return (
-    <aside className="border-border bg-surface sidebar-collapsed:w-16 sticky top-0 z-30 flex h-dvh w-52 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
+    <aside className="border-border bg-surface sidebar-collapsed:w-14 sticky top-0 z-30 flex h-dvh w-44 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
       {/* ---- Logo: full when expanded, just the mark when collapsed ---- */}
-      <div className="sidebar-collapsed:justify-center flex h-14 shrink-0 items-center px-4">
-        <Logo className="sidebar-collapsed:hidden [&_span]:text-[1.35rem] [&_svg]:size-7" />
+      <div className="sidebar-collapsed:justify-center flex h-14 shrink-0 items-center px-3.5">
+        <Logo className="sidebar-collapsed:hidden [&_span]:text-[1.2rem] [&_svg]:size-6" />
         <Link
           href="/"
           aria-label={`${siteConfig.name} home`}
           className="sidebar-collapsed:flex hidden"
         >
-          <JaguarMark className="size-7" />
+          <JaguarMark className="size-6" />
         </Link>
       </div>
 
-      <div className="no-scrollbar flex-1 overflow-y-auto px-3 pt-4">
+      <div className="no-scrollbar flex-1 overflow-y-auto px-2.5 pt-3">
         <SidebarNav />
       </div>
 
-      <div className="sidebar-collapsed:justify-center flex shrink-0 items-center gap-2 px-3 py-4">
+      <div className="sidebar-collapsed:justify-center flex shrink-0 items-center gap-2 px-2.5 py-3">
         <ThemeToggle />
-        <span className="text-muted sidebar-collapsed:hidden text-[13px]">Theme</span>
+        <span className="text-muted sidebar-collapsed:hidden text-[12px]">Theme</span>
       </div>
 
       {/* ---- Collapse toggle, sitting on the border ---- */}

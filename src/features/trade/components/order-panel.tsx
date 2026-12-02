@@ -114,7 +114,7 @@ export function OrderPanel({
     <div className="flex h-full flex-col">
       {/* ---- Header ---- */}
       <div className="border-border flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-4">
-        <h2 className="text-[12.5px] font-semibold">New order</h2>
+        <h2 className="text-[12px] font-semibold">New order</h2>
         <button
           type="button"
           onClick={onCollapse}
@@ -128,7 +128,7 @@ export function OrderPanel({
 
       <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
         {/* ---- Guardrail status (live) ---- */}
-        <div className="flex items-center justify-between gap-3 text-[11px]">
+        <div className="flex items-center justify-between gap-3 text-[10.5px]">
           {locked ? (
             <span className="bg-loss/15 text-loss rounded-full px-2 py-0.5 font-semibold">
               Trading locked
@@ -151,7 +151,7 @@ export function OrderPanel({
 
         {/* Daily loss guardrail (like EdgeFlo's "$0.00 · 0/2 trades used") */}
         <div className="-mt-2">
-          <div className="text-muted flex items-center justify-between text-[11px]">
+          <div className="text-muted flex items-center justify-between text-[10.5px]">
             <span className="flex items-center gap-1">
               Daily loss
               <InfoTip title="Daily loss limit">
@@ -203,7 +203,7 @@ export function OrderPanel({
                 aria-selected={t.value === orderType}
                 onClick={() => onOrderTypeChange(t.value)}
                 className={cn(
-                  "h-8 rounded-md text-[12.5px] font-medium transition-colors",
+                  "h-8 rounded-md text-[12px] font-medium transition-colors",
                   t.value === orderType
                     ? "bg-surface text-foreground shadow-sm"
                     : "text-muted hover:text-foreground",
@@ -281,7 +281,7 @@ export function OrderPanel({
               onChange={(v) => onFieldsChange({ riskPercent: v })}
             />
             <div>
-              <span className="text-muted flex items-center gap-1 text-[11px] font-medium">
+              <span className="text-muted flex items-center gap-1 text-[10.5px] font-medium">
                 Position size
                 <InfoTip title="Position size" align="right">
                   <p>
@@ -298,11 +298,11 @@ export function OrderPanel({
                   </p>
                 </InfoTip>
               </span>
-              <div className="bg-surface-raised tabular mt-1.5 flex h-9 items-center justify-between rounded-lg px-3 text-[12.5px] font-semibold">
+              <div className="bg-surface-raised tabular mt-1.5 flex h-9 items-center justify-between rounded-lg px-3 text-[12px] font-semibold">
                 {ticket.size > 0 ? ticket.size.toFixed(ticket.sizeDecimals) : "—"}
-                <span className="text-muted text-[11px] font-normal">{asset} · auto</span>
+                <span className="text-muted text-[10.5px] font-normal">{asset} · auto</span>
               </div>
-              <span className="text-muted tabular mt-1.5 block text-[11px]">
+              <span className="text-muted tabular mt-1.5 block text-[10.5px]">
                 Value {formatMoney(ticket.notional)}
               </span>
             </div>
@@ -311,7 +311,7 @@ export function OrderPanel({
           {/* Leverage: changes the margin set aside, never the risk */}
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-muted flex items-center gap-1 text-[11px] font-medium">
+              <span className="text-muted flex items-center gap-1 text-[10.5px] font-medium">
                 Leverage
                 <InfoTip title="Leverage">
                   <p>
@@ -330,7 +330,7 @@ export function OrderPanel({
                   </p>
                 </InfoTip>
               </span>
-              <span className="text-muted tabular text-[11px]">
+              <span className="text-muted tabular text-[10.5px]">
                 Margin{" "}
                 <span className="text-foreground font-semibold">{formatMoney(ticket.margin)}</span>
               </span>
@@ -364,7 +364,7 @@ export function OrderPanel({
         {/* ---- Result ---- */}
         <Section title="Risk : reward">
           <RiskRewardBar ticket={ticket} />
-          <div className="text-muted flex justify-between text-[11px]">
+          <div className="text-muted flex justify-between text-[10.5px]">
             <span className="flex items-center gap-1">
               Spread cost (no commission)
               <InfoTip title="Trading costs" align="right">
@@ -384,7 +384,7 @@ export function OrderPanel({
             </span>
             <span className="tabular">−{formatMoney(ticket.estimatedFees)}</span>
           </div>
-          <div className="text-muted flex justify-between text-[11px]">
+          <div className="text-muted flex justify-between text-[10.5px]">
             <span>Overnight swap (if held past 00:00 UTC)</span>
             <span className="tabular">
               −{formatMoney(ticket.notional * CRYPTO_SWAP_PCT_PER_NIGHT)} / night
@@ -425,7 +425,7 @@ export function OrderPanel({
       {/* ---- Place (always visible at the bottom) ---- */}
       <div className="border-border shrink-0 border-t p-4">
         {locked && (
-          <p className="bg-loss/10 text-loss mb-3 flex gap-1.5 rounded-md px-2.5 py-2 text-[11px] leading-snug">
+          <p className="bg-loss/10 text-loss mb-3 flex gap-1.5 rounded-md px-2.5 py-2 text-[10.5px] leading-snug">
             <OctagonX className="mt-px size-3.5 shrink-0" />
             {locked}
           </p>
@@ -439,11 +439,11 @@ export function OrderPanel({
             isBuy ? "bg-profit" : "bg-loss",
           )}
         >
-          <span className="text-[12.5px] font-semibold">
+          <span className="text-[12px] font-semibold">
             {orderType === "market" ? "Place" : `Place ${orderType}`} {side.toUpperCase()} order
           </span>
           {ticket.ok && entry && (
-            <span className="tabular text-[11px] opacity-90">
+            <span className="tabular text-[10.5px] opacity-90">
               {ticket.size.toFixed(ticket.sizeDecimals)} {asset} @{" "}
               {orderType === "market" ? "market" : formatQuote(entry)}
             </span>
@@ -457,7 +457,9 @@ export function OrderPanel({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-border space-y-3 border-t pt-4">
-      <h3 className="text-muted text-[11px] font-semibold tracking-[0.12em] uppercase">{title}</h3>
+      <h3 className="text-muted text-[10.5px] font-semibold tracking-[0.12em] uppercase">
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -479,7 +481,7 @@ function IssueNote({
     <div
       id={id}
       className={cn(
-        "rounded-md px-2.5 py-1.5 text-[11px] leading-snug",
+        "rounded-md px-2.5 py-1.5 text-[10.5px] leading-snug",
         issue.level === "error" ? "bg-loss/10 text-loss" : "bg-brand/10 text-brand-ink",
       )}
     >
@@ -494,7 +496,7 @@ function IssueNote({
               key={fix.label}
               type="button"
               onClick={() => onFix(fix.patch)}
-              className="bg-surface text-foreground hover:bg-surface-raised rounded-md border border-current/30 px-2 py-1 text-[11px] font-semibold"
+              className="bg-surface text-foreground hover:bg-surface-raised rounded-md border border-current/30 px-2 py-1 text-[10.5px] font-semibold"
             >
               {fix.label}
             </button>
@@ -525,7 +527,7 @@ function FieldShell({
     <div>
       <span
         className={cn(
-          "text-[11px] font-medium",
+          "text-[10.5px] font-medium",
           tone === "loss" ? "text-loss" : tone === "profit" ? "text-profit" : "text-muted",
         )}
       >
@@ -546,7 +548,9 @@ function FieldShell({
           <IssueNote issue={issue} id={id} />
         </div>
       ) : (
-        hint && <span className="text-muted tabular mt-1.5 block truncate text-[11px]">{hint}</span>
+        hint && (
+          <span className="text-muted tabular mt-1.5 block truncate text-[10.5px]">{hint}</span>
+        )
       )}
     </div>
   );
@@ -596,7 +600,7 @@ function PriceField({
             aria-label={label}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className="tabular w-full min-w-0 bg-transparent text-center text-[12.5px] outline-none"
+            className="tabular w-full min-w-0 bg-transparent text-center text-[12px] outline-none"
           />
           <button
             type="button"
@@ -639,9 +643,9 @@ function NumberField({
             aria-label={label}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className="tabular w-full min-w-0 bg-transparent text-[12.5px] outline-none"
+            className="tabular w-full min-w-0 bg-transparent text-[12px] outline-none"
           />
-          <span className="text-muted text-[12.5px]">{suffix}</span>
+          <span className="text-muted text-[12px]">{suffix}</span>
         </div>
       )}
     </FieldShell>
@@ -657,12 +661,12 @@ function RiskRewardBar({ ticket }: { ticket: Ticket }) {
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <span className="text-muted text-[11px]">Ratio</span>
-        <span className="tabular text-sm font-semibold">
+        <span className="text-muted text-[10.5px]">Ratio</span>
+        <span className="tabular text-[13px] font-semibold">
           {riskReward !== undefined ? `1 : ${riskReward.toFixed(1)}` : "—"}
         </span>
       </div>
-      <div className="mt-2 flex h-10 overflow-hidden rounded-lg text-[11px] font-semibold">
+      <div className="mt-2 flex h-10 overflow-hidden rounded-lg text-[10.5px] font-semibold">
         <div
           className="bg-loss/15 text-loss flex min-w-fit flex-col justify-center px-2.5"
           style={{ width: `${riskShare}%` }}
@@ -711,13 +715,13 @@ function SideHalf({
     >
       <span
         className={cn(
-          "text-[11px] font-semibold uppercase",
+          "text-[10.5px] font-semibold uppercase",
           !active && (buy ? "text-profit" : "text-loss"),
         )}
       >
         {buy ? "Buy" : "Sell"}
       </span>
-      <span className="tabular text-sm font-semibold">
+      <span className="tabular text-[13px] font-semibold">
         {price === undefined ? "—" : formatQuote(price)}
       </span>
     </button>

@@ -108,10 +108,10 @@ export function ConfirmHost() {
               <AlertTriangle className="size-4" />
             </span>
             <div className="min-w-0">
-              <h2 id="confirm-title" className="text-[15px] font-semibold">
+              <h2 id="confirm-title" className="text-[14px] font-semibold">
                 {pending.title}
               </h2>
-              <div className="text-muted [&_b]:text-foreground mt-1.5 text-[12.5px] leading-relaxed">
+              <div className="text-muted [&_b]:text-foreground mt-1.5 text-[12px] leading-relaxed">
                 {pending.body}
               </div>
             </div>
@@ -134,7 +134,7 @@ export function ConfirmHost() {
               ref={cancelRef}
               type="button"
               onClick={() => finish(false)}
-              className="border-border hover:bg-foreground/5 h-9 rounded-md border px-4 text-[12.5px] font-medium"
+              className="border-border hover:bg-foreground/5 h-9 rounded-md border px-4 text-[12px] font-medium"
             >
               {pending.cancelLabel ?? "Cancel"}
             </button>
@@ -142,7 +142,7 @@ export function ConfirmHost() {
               type="button"
               onClick={() => finish(true)}
               className={cn(
-                "h-9 rounded-md px-4 text-[12.5px] font-semibold text-white hover:opacity-90",
+                "h-9 rounded-md px-4 text-[12px] font-semibold text-white hover:opacity-90",
                 pending.tone === "loss"
                   ? "bg-loss"
                   : pending.tone === "profit"

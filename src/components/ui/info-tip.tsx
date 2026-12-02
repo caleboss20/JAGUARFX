@@ -68,7 +68,7 @@ export function InfoTip({
           )}
         >
           <span className="flex items-start justify-between gap-2">
-            <span className="text-[12.5px] font-semibold">{title}</span>
+            <span className="text-[12px] font-semibold">{title}</span>
             <button
               type="button"
               onClick={() => setOpen(false)}

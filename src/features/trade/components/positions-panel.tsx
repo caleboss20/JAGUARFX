@@ -122,14 +122,14 @@ export function PositionsPanel({
                   if (!open) onOpenChange(true);
                 }}
                 className={cn(
-                  "relative h-11 shrink-0 px-3 text-[12.5px] whitespace-nowrap transition-colors",
+                  "relative h-11 shrink-0 px-3 text-[12px] whitespace-nowrap transition-colors",
                   selected ? "text-foreground font-medium" : "text-muted hover:text-foreground",
                 )}
               >
                 {t.label}
                 <span
                   className={cn(
-                    "tabular ml-1.5 rounded px-1.5 py-0.5 text-[11px]",
+                    "tabular ml-1.5 rounded px-1.5 py-0.5 text-[10.5px]",
                     t.count > 0 && t.id !== "closed"
                       ? "bg-brand/15 text-brand-ink font-semibold"
                       : "bg-surface-raised text-muted",
@@ -169,7 +169,7 @@ export function PositionsPanel({
               tone: "loss",
             }).then((ok) => ok && closeAll((s) => getLiveTick(s)?.price));
           }}
-          className="border-border text-foreground hover:bg-foreground/5 h-8 shrink-0 rounded-md border px-3 text-[11px] font-medium disabled:opacity-40"
+          className="border-border text-foreground hover:bg-foreground/5 h-8 shrink-0 rounded-md border px-3 text-[10.5px] font-medium disabled:opacity-40"
         >
           Exit all
         </button>
@@ -295,8 +295,8 @@ export function PositionsPanel({
 
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <table className="w-full text-[12.5px]">
-      <thead className="bg-surface text-muted sticky top-0 z-[1] text-[11px]">
+    <table className="w-full text-[12px]">
+      <thead className="bg-surface text-muted sticky top-0 z-[1] text-[10.5px]">
         <tr className="border-border border-b">
           {head.map((h, i) => (
             <th
@@ -335,7 +335,7 @@ function SideCell({ side }: { side: "buy" | "sell" }) {
     <td className={cell}>
       <span
         className={cn(
-          "rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase",
+          "rounded px-1.5 py-0.5 text-[10.5px] font-semibold uppercase",
           side === "buy" ? "bg-profit/15 text-profit" : "bg-loss/15 text-loss",
         )}
       >
@@ -398,7 +398,7 @@ function PositionRow({
       </td>
       <td className={cell}>
         <Pnl value={pnl} />
-        <span className="text-muted ml-1.5 text-[11px]">
+        <span className="text-muted ml-1.5 text-[10.5px]">
           {pct >= 0 ? "+" : ""}
           {pct.toFixed(2)}%
         </span>
@@ -417,7 +417,7 @@ function PositionRow({
             setModifying(true);
           }}
           title="Modify stop loss and take profit"
-          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[11px] font-medium"
+          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium"
         >
           Modify
         </button>
@@ -448,7 +448,7 @@ function PositionRow({
               );
           }}
           title="Move stop loss to entry (only when in profit)"
-          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[11px] font-medium disabled:opacity-40"
+          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
         >
           Breakeven
         </button>
@@ -478,7 +478,7 @@ function PositionRow({
             const latest = getLiveTick(p.symbol)?.price;
             if (ok && latest) closePosition(p.id, latest);
           }}
-          className="border-border hover:bg-foreground/5 h-7 rounded-md border px-2.5 text-[11px] font-medium disabled:opacity-40"
+          className="border-border hover:bg-foreground/5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
         >
           Close
         </button>
@@ -523,7 +523,7 @@ function PendingRow({
             setModifying(true);
           }}
           title="Modify order price, stop loss and take profit"
-          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[11px] font-medium"
+          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium"
         >
           Modify
         </button>
@@ -598,7 +598,7 @@ function ClosedRow({
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="text-muted grid h-full place-items-center p-6 text-center text-[12.5px]">
+    <div className="text-muted grid h-full place-items-center p-6 text-center text-[12px]">
       <div className="flex flex-col items-center gap-2">
         <Inbox className="size-6 opacity-60" />
         {text}

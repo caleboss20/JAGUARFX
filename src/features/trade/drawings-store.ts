@@ -1,0 +1,85 @@
+"use client";
+/**
+ * Chart drawings (trend lines, horizontal lines, rectangles…), saved per
+ * market in localStorage so they survive reloads and timeframe changes.
+ *
+ * Every point is stored as (time in UNIX seconds, price), never as pixels, so
+ * a drawing stays glued to the same candles and prices when you zoom, scroll
+ * or switch timeframe.
+ *
+ * Read with useDrawings(symbol) (useSyncExternalStore: server render and
+ * hydration see an empty list, the saved list applies right after).
+ */
+import { useCallback, useSyncExternalStore } from "react";
+
+export type DrawingPoint = { time: number; price: number };
+
+export type Drawing =
+  | { id: string; type: "trend"; a: DrawingPoint; b: DrawingPoint }
+  | { id: string; type: "hline"; a: DrawingPoint }
+  | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint };
+
+export type DrawingType = Drawing["type"];
+
+const KEY = (symbol: string) => `jaguar-drawings-${symbol}`;
+const EMPTY: Drawing[] = [];
+const listeners = new Set<() => void>();
+const cache = new Map<string, { raw: string | null; list: Drawing[] }>();
+const memory = new Map<string, string>(); // fallback if storage is blocked
+
+function readRaw(symbol: string): string | null {
+  try {
+    return localStorage.getItem(KEY(symbol));
+  } catch {
+    return memory.get(symbol) ?? null;
+  }
+}
+
+/** Parsed list, cached by raw string so React gets a stable snapshot. */
+function getList(symbol: string): Drawing[] {
+  const raw = readRaw(symbol);
+  const hit = cache.get(symbol);
+  if (hit && hit.raw === raw) return hit.list;
+  let list: Drawing[] = EMPTY;
+  try {
+    list = raw ? (JSON.parse(raw) as Drawing[]) : EMPTY;
+  } catch {
+    list = EMPTY;
+  }
+  cache.set(symbol, { raw, list });
+  return list;
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
+
+/** Current drawings for a market (non-React read). */
+export function getDrawings(symbol: string): Drawing[] {
+  return getList(symbol);
+}
+
+export function saveDrawings(symbol: string, list: Drawing[]) {
+  const raw = JSON.stringify(list);
+  try {
+    localStorage.setItem(KEY(symbol), raw);
+  } catch {
+    memory.set(symbol, raw);
+  }
+  listeners.forEach((l) => l());
+}
+
+export function useDrawings(symbol: string): [Drawing[], (list: Drawing[]) => void] {
+  const list = useSyncExternalStore(
+    subscribe,
+    () => getList(symbol),
+    () => EMPTY,
+  );
+  const set = useCallback((next: Drawing[]) => saveDrawings(symbol, next), [symbol]);
+  return [list, set];
+}
+
+export const newDrawingId = () => Math.random().toString(36).slice(2, 10);
