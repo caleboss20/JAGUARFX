@@ -62,6 +62,8 @@ export function OrderPanel({
   ticket,
   onCollapse,
   tradesToday,
+  dailyLossUsed,
+  dailyLossLimit,
   locked,
   onPlace,
   balance,
@@ -82,6 +84,9 @@ export function OrderPanel({
   ticket: Ticket;
   onCollapse: () => void;
   tradesToday: number;
+  /** Losses from trades closed today (guardrail). */
+  dailyLossUsed: number;
+  dailyLossLimit: number;
   /** Why trading is locked (daily loss / max trades), or null. */
   locked: string | null;
   onPlace: () => void;
@@ -142,6 +147,42 @@ export function OrderPanel({
             <span className="text-foreground font-semibold">{tradesToday}</span> /{" "}
             {DEFAULT_GUARDRAILS.maxTradesPerDay} trades
           </span>
+        </div>
+
+        {/* Daily loss guardrail (like EdgeFlo's "$0.00 · 0/2 trades used") */}
+        <div className="-mt-2">
+          <div className="text-muted flex items-center justify-between text-[11px]">
+            <span className="flex items-center gap-1">
+              Daily loss
+              <InfoTip title="Daily loss limit">
+                <p>
+                  Losses from trades you <b>closed today</b>, against your daily limit of{" "}
+                  {formatMoney(dailyLossLimit)} ({DEFAULT_GUARDRAILS.dailyLossPercent}% of your
+                  starting balance).
+                </p>
+                <p>
+                  When it&apos;s reached, trading <b>locks until tomorrow</b>. This stops revenge
+                  trading: one bad day can&apos;t turn into a blown account.
+                </p>
+              </InfoTip>
+            </span>
+            <span className="tabular">
+              <span
+                className={cn("font-semibold", dailyLossUsed > 0 ? "text-loss" : "text-foreground")}
+              >
+                {formatMoney(dailyLossUsed)}
+              </span>{" "}
+              / {formatMoney(dailyLossLimit)}
+            </span>
+          </div>
+          <div className="bg-surface-raised mt-1.5 h-1 overflow-hidden rounded-full">
+            <div
+              className="bg-loss h-full rounded-full transition-[width]"
+              style={{
+                width: `${Math.min(100, (dailyLossUsed / dailyLossLimit) * 100)}%`,
+              }}
+            />
+          </div>
         </div>
 
         {/* ---- Market ---- */}

@@ -39,9 +39,14 @@ import { AccountBar } from "./account-bar";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
 import { OrderPanel, type TicketFields } from "./order-panel";
-import { PositionsPanel, POSITIONS_STRIP_HEIGHT, type PositionsTab } from "./positions-panel";
+import {
+  PositionsPanel,
+  POSITIONS_STRIP_HEIGHT,
+  type PositionsTab,
+  type TradeSelection,
+} from "./positions-panel";
 import { RoutineBanner } from "./routine-banner";
-import { TradeChart, type ChartLine, type PlaceKind } from "./trade-chart";
+import { TradeChart, type ChartLine, type ChartMarker, type PlaceKind } from "./trade-chart";
 
 const toField = (n: number) => n.toFixed(priceDecimals(n));
 const parse = (s: string) =>
@@ -60,6 +65,18 @@ export function TradeWorkspace() {
   });
   const [positionsTab, setPositionsTab] = useState<PositionsTab>("open");
   const [placeMode, setPlaceMode] = useState<PlaceKind | null>(null);
+  /** Trade picked in the positions table, shown on the chart. */
+  const [selection, setSelection] = useState<TradeSelection | null>(null);
+
+  // Esc clears the shown trade (when no chart tool is armed).
+  useEffect(() => {
+    if (!selection) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelection(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selection]);
 
   // Esc cancels the "Place on chart" tool.
   useEffect(() => {
@@ -150,6 +167,16 @@ export function TradeWorkspace() {
     freeMargin: freeMargin(account, openPnl),
   });
 
+  // ---- The trade picked in the table (found by id: an open trade keeps its id when it closes) ----
+  const selOpen = selection ? account.positions.find((p) => p.id === selection.id) : undefined;
+  const selPending = selection ? account.pending.find((o) => o.id === selection.id) : undefined;
+  const selClosed = selection ? account.closed.find((t) => t.id === selection.id) : undefined;
+  const selected = selOpen ?? selPending ?? selClosed;
+  function selectTrade(sel: TradeSelection | null) {
+    setSelection(sel);
+    if (sel && sel.symbol !== symbol) setSymbol(sel.symbol);
+  }
+
   // ---- Lines on the chart ----
   // Open positions on this market: solid; their SL / TP drag to move the real position.
   // The order ticket (while the panel is open): dashed; dragging edits the form.
@@ -184,6 +211,112 @@ export function TradeWorkspace() {
       });
     }
   }
+  // Pending orders on this market: where they'll trigger, and their SL / TP.
+  for (const o of account.pending) {
+    if (o.symbol !== symbol) continue;
+    const label = `${o.type === "limit" ? "Limit" : "Stop"} ${o.side}`;
+    chartLines.push({
+      id: `${o.id}-entry`,
+      price: o.price,
+      kind: "entry",
+      style: "ticket",
+      title: label,
+    });
+    chartLines.push({
+      id: `${o.id}-sl`,
+      price: o.stopLoss,
+      kind: "sl",
+      style: "ticket",
+      title: `${label} SL`,
+    });
+    if (o.takeProfit !== undefined) {
+      chartLines.push({
+        id: `${o.id}-tp`,
+        price: o.takeProfit,
+        kind: "tp",
+        style: "ticket",
+        title: `${label} TP`,
+      });
+    }
+  }
+  // A selected CLOSED trade: where it entered, its levels, and where it exited.
+  if (selClosed && selClosed.symbol === symbol) {
+    const t = selClosed;
+    chartLines.push({
+      id: `${t.id}-entry`,
+      price: t.entry,
+      kind: "entry",
+      style: "position",
+      title: "Entry",
+    });
+    chartLines.push({
+      id: `${t.id}-sl`,
+      price: t.stopLoss,
+      kind: "sl",
+      style: "ticket",
+      title: "SL",
+    });
+    if (t.takeProfit !== undefined) {
+      chartLines.push({
+        id: `${t.id}-tp`,
+        price: t.takeProfit,
+        kind: "tp",
+        style: "ticket",
+        title: "TP",
+      });
+    }
+    chartLines.push({
+      id: `${t.id}-exit`,
+      price: t.exit,
+      kind: t.pnl >= 0 ? "tp" : "sl",
+      style: "position",
+      title: `Exit ${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}`,
+    });
+  }
+
+  // ---- Markers: entry arrows for open trades here, plus the selected trade's entry / exit ----
+  const chartMarkers: ChartMarker[] = [];
+  const short2 = (n: number) => String(Number(n.toPrecision(4)));
+  for (const p of account.positions) {
+    if (p.symbol !== symbol) continue;
+    chartMarkers.push({
+      id: `${p.id}-in`,
+      time: p.openedAt,
+      kind: "entry",
+      side: p.side,
+      tone: selection?.id === p.id ? (p.side === "buy" ? "profit" : "loss") : "neutral",
+      text: `${p.side === "buy" ? "Buy" : "Sell"} ${short2(p.size)}`,
+    });
+  }
+  if (selClosed && selClosed.symbol === symbol) {
+    const t = selClosed;
+    chartMarkers.push({
+      id: `${t.id}-in`,
+      time: t.openedAt,
+      kind: "entry",
+      side: t.side,
+      tone: t.side === "buy" ? "profit" : "loss",
+      text: `${t.side === "buy" ? "Buy" : "Sell"} ${short2(t.size)}`,
+    });
+    chartMarkers.push({
+      id: `${t.id}-out`,
+      time: t.closedAt,
+      kind: "exit",
+      side: t.side,
+      tone: t.pnl >= 0 ? "profit" : "loss",
+      text: `Exit ${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}`,
+    });
+  }
+  // Scroll window: from entry to exit (closed), or around the entry / order time.
+  const focusRange = selClosed
+    ? { key: selClosed.id, from: selClosed.openedAt, to: selClosed.closedAt }
+    : selOpen
+      ? { key: selOpen.id, from: selOpen.openedAt, to: selOpen.openedAt }
+      : selPending
+        ? { key: selPending.id, from: selPending.createdAt, to: selPending.createdAt }
+        : undefined;
+  const focusOnChart = selected && selected.symbol === symbol ? focusRange : undefined;
+
   if (orderPanelOpen) {
     const set = (key: keyof TicketFields) => (price: number) =>
       setFields((f) => ({ ...f, [key]: toField(price) }));
@@ -305,13 +438,36 @@ export function TradeWorkspace() {
       <div className="flex min-h-0 flex-1">
         {/* ---- Chart + positions ---- */}
         <div ref={columnRef} className="flex min-w-0 flex-1 flex-col">
-          <section aria-label="Chart" className="min-h-0 flex-1">
+          <section aria-label="Chart" className="relative min-h-0 flex-1">
+            {selected && (
+              <div className="border-border bg-surface absolute top-12 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-md">
+                <span className="text-muted">Viewing</span>
+                <span className="font-semibold">
+                  {TICKER_SYMBOLS.find((m) => m.symbol === selected.symbol)?.displayName}{" "}
+                  {selPending
+                    ? `${selPending.type} ${selPending.side} (pending)`
+                    : selClosed
+                      ? `${selClosed.side === "buy" ? "long" : "short"} (closed ${selClosed.pnl >= 0 ? "+" : "-"}$${Math.abs(selClosed.pnl).toFixed(2)})`
+                      : `${selected.side === "buy" ? "long" : "short"} (open)`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelection(null)}
+                  aria-label="Stop showing this trade"
+                  className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-6 place-items-center rounded-full"
+                >
+                  ×
+                </button>
+              </div>
+            )}
             <TradeChart
               symbol={symbol}
               displayName={market.displayName}
               interval={interval}
               onIntervalChange={setInterval}
               lines={chartLines}
+              markers={chartMarkers}
+              focusRange={focusOnChart}
               placeMode={placeMode}
               onPlaceModeChange={setPlaceMode}
               onPlace={placeOnChart}
@@ -328,6 +484,8 @@ export function TradeWorkspace() {
               tab={positionsTab}
               onTabChange={setPositionsTab}
               onResize={setPositionsHeight}
+              selectedId={selection?.id ?? null}
+              onSelect={selectTrade}
               getMaxHeight={() => (columnRef.current?.clientHeight ?? 600) * 0.7}
             />
           </section>
@@ -350,6 +508,8 @@ export function TradeWorkspace() {
               ticket={ticket}
               onCollapse={() => setOrderPanelOpen(false)}
               tradesToday={todayStats(account).tradesToday}
+              dailyLossUsed={todayStats(account).lossUsed}
+              dailyLossLimit={todayStats(account).lossLimit}
               locked={locked}
               onPlace={place}
               balance={account.balance}

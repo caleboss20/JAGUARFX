@@ -23,7 +23,13 @@
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
 import { FEE_RATE_PER_SIDE, type Side } from "./order-math";
-import { brokerQuote, DEFAULT_GUARDRAILS, exitPrice, PAPER_ACCOUNT } from "./paper-account";
+import {
+  brokerQuote,
+  DEFAULT_GUARDRAILS,
+  exitPrice,
+  maxDailyLoss,
+  PAPER_ACCOUNT,
+} from "./paper-account";
 
 export type Position = {
   id: string;
@@ -64,6 +70,8 @@ export type ClosedTrade = Omit<Position, "id"> & {
 };
 
 export type PaperState = {
+  /** What the account started with (sets the daily loss limit). */
+  startingBalance: number;
   balance: number;
   positions: Position[];
   pending: PendingOrder[];
@@ -80,6 +88,7 @@ export type EngineEvent = {
 
 const STORAGE_KEY = "jaguar-paper-v1";
 const INITIAL: PaperState = {
+  startingBalance: PAPER_ACCOUNT.startingBalance,
   balance: PAPER_ACCOUNT.startingBalance,
   positions: [],
   pending: [],
@@ -176,7 +185,8 @@ export function todayStats(s: PaperState) {
     realizedPnl,
     tradesToday,
     lossUsed,
-    lossLeft: Math.max(0, DEFAULT_GUARDRAILS.maxDailyLoss - lossUsed),
+    lossLimit: maxDailyLoss(s.startingBalance),
+    lossLeft: Math.max(0, maxDailyLoss(s.startingBalance) - lossUsed),
   };
 }
 
@@ -209,8 +219,8 @@ export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
 /** Why trading is locked right now, or null when it's open. */
 export function lockReason(s: PaperState): string | null {
   const t = todayStats(s);
-  if (t.lossUsed >= DEFAULT_GUARDRAILS.maxDailyLoss)
-    return `Daily loss limit reached ($${DEFAULT_GUARDRAILS.maxDailyLoss}). Trading resumes tomorrow.`;
+  if (t.lossUsed >= t.lossLimit)
+    return `Daily loss limit reached ($${t.lossLimit.toLocaleString("en-US")}). Trading resumes tomorrow.`;
   if (t.tradesToday >= DEFAULT_GUARDRAILS.maxTradesPerDay)
     return `You've taken ${DEFAULT_GUARDRAILS.maxTradesPerDay} trades today, your daily max. Trading resumes tomorrow.`;
   return null;
@@ -390,9 +400,14 @@ export function cancelOrder(id: string) {
   emit({ tone: "neutral", title: "Order cancelled", detail: "The pending order was removed." });
 }
 
-export function resetAccount() {
-  commit(INITIAL);
-  emit({ tone: "neutral", title: "Paper account reset", detail: "Back to $10,000." });
+/** Start a fresh paper account (clears positions, orders and history). */
+export function resetAccount(startingBalance = load().startingBalance) {
+  commit({ ...INITIAL, startingBalance, balance: startingBalance });
+  emit({
+    tone: "neutral",
+    title: "New paper account",
+    detail: `Starting balance $${startingBalance.toLocaleString("en-US")}.`,
+  });
 }
 
 /**

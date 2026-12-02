@@ -13,17 +13,25 @@
  * Theme: the canvas can't read CSS variables, so we read our tokens with
  * getComputedStyle and re-apply them whenever <html class> changes (dark/light).
  *
- * Licence: Lightweight Charts is Apache-2.0 and asks for attribution, which
- * its small TradingView logo (bottom-left, `attributionLogo`) provides. Keep it.
+ * Licence / attribution (required by the library):
+ *   TradingView Lightweight Charts™, Copyright 2023 TradingView, Inc.
+ *   Licensed under the Apache License, Version 2.0 (https://www.tradingview.com/).
+ * The library requires a link to https://www.tradingview.com/ on the page. We
+ * provide it as "Charts by TradingView" in the bar under the chart, so the
+ * on-chart logo is turned off (`attributionLogo: false`). Keep that link.
  */
 import {
   CandlestickSeries,
   ColorType,
+  createSeriesMarkers,
   CrosshairMode,
   HistogramSeries,
   createChart,
   type IChartApi,
   type IPriceLine,
+  type ISeriesMarkersPluginApi,
+  type SeriesMarker,
+  type Time,
   type ISeriesApi,
   LineStyle,
   type UTCTimestamp,
@@ -93,6 +101,8 @@ export function TradeChart({
   placeMode = null,
   onPlaceModeChange,
   onPlace,
+  markers,
+  focusRange,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
@@ -104,11 +114,16 @@ export function TradeChart({
   placeMode?: PlaceKind | null;
   onPlaceModeChange?: (mode: PlaceKind | null) => void;
   onPlace?: (kind: PlaceKind, price: number) => void;
+  /** Arrows / dots on candles, e.g. where a trade was entered and exited. */
+  markers?: ChartMarker[];
+  /** Scroll the chart to show this time span (ms); re-applied when `key` changes. */
+  focusRange?: { key: string; from: number; to: number };
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const tick = useLiveTick(symbol);
 
@@ -119,6 +134,8 @@ export function TradeChart({
 
     const chart = createChart(el, {
       autoSize: true, // follows the container's size (ResizeObserver)
+      // Logo off: the required TradingView link lives in the footer bar instead (see ChartClock).
+      layout: { attributionLogo: false },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
@@ -160,6 +177,7 @@ export function TradeChart({
     const observer = new MutationObserver(applyTheme);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
+    markersRef.current = createSeriesMarkers(candles, []);
     chartRef.current = chart;
     candlesRef.current = candles;
     volumeRef.current = volume;
@@ -425,6 +443,52 @@ export function TradeChart({
     else void rootRef.current?.requestFullscreen();
   }
 
+  // ---- Trade markers (entry / exit arrows), snapped to the candle they happened in ----
+  const markersKey = JSON.stringify(markers ?? []);
+  useEffect(() => {
+    const plugin = markersRef.current;
+    const el = containerRef.current;
+    if (!plugin || !el || status !== "ready") return;
+    const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 0;
+    if (!ms) return plugin.setMarkers([]); // monthly candles: lengths vary, skip markers
+    const p = readPalette(el);
+    const list: SeriesMarker<Time>[] = (markers ?? [])
+      .map((m) => {
+        const time = ((Math.floor(m.time / ms) * ms) / 1000) as Time;
+        const color = m.tone === "profit" ? p.profit : m.tone === "loss" ? p.loss : p.foreground;
+        return m.kind === "entry"
+          ? {
+              id: m.id,
+              time,
+              position: m.side === "buy" ? "belowBar" : "aboveBar",
+              shape: m.side === "buy" ? "arrowUp" : "arrowDown",
+              color,
+              text: m.text,
+            }
+          : { id: m.id, time, position: "aboveBar", shape: "circle", color, text: m.text };
+      })
+      .sort((a, b) => (a.time as number) - (b.time as number)) as SeriesMarker<Time>[];
+    plugin.setMarkers(list);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- markersKey stands in for `markers`
+  }, [markersKey, status, interval]);
+
+  // ---- Scroll to a trade when one is selected ----
+  useEffect(() => {
+    const ts = chartRef.current?.timeScale();
+    if (!ts || !focusRange || status !== "ready") return;
+    const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms || 3_600_000;
+    const pad = ms * 25; // some candles of context on each side
+    try {
+      ts.setVisibleRange({
+        from: ((focusRange.from - pad) / 1000) as Time,
+        to: ((Math.max(focusRange.to, focusRange.from) + pad) / 1000) as Time,
+      });
+    } catch {
+      // Range outside the loaded history: leave the view as it is.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new trade is focused
+  }, [focusRange?.key, status, interval]);
+
   const change = tick?.changePercent24h ?? 0;
 
   return (
@@ -547,6 +611,16 @@ export function TradeChart({
     </div>
   );
 }
+
+/** An arrow / dot on the candle where something happened (time in ms). */
+export type ChartMarker = {
+  id: string;
+  time: number;
+  kind: "entry" | "exit";
+  side: "buy" | "sell";
+  tone: "profit" | "loss" | "neutral";
+  text: string;
+};
 
 /** Levels you can drop onto the chart with a click. */
 export type PlaceKind = "entry" | "sl" | "tp";
@@ -706,6 +780,15 @@ function ChartClock({ interval }: { interval: TradeInterval }) {
 
   return (
     <div className="border-border text-muted tabular flex h-7 shrink-0 items-center justify-end gap-4 border-t px-3 text-[11px]">
+      {/* Required attribution for TradingView Lightweight Charts (replaces the on-chart logo). */}
+      <a
+        href="https://www.tradingview.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hover:text-foreground mr-auto transition-colors"
+      >
+        Charts by TradingView
+      </a>
       {countdown && (
         <span title="Time until the current candle closes">
           Candle closes in <span className="text-foreground font-medium">{countdown}</span>

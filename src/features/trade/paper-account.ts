@@ -6,18 +6,30 @@
  * numbers. Per-user settings replace these once accounts exist.
  */
 export const PAPER_ACCOUNT = {
+  /** Default starting balance; traders can pick another (STARTING_BALANCE_OPTIONS). */
   startingBalance: 10_000,
   currency: "USD",
 } as const;
 
+/** Starting balances a trader can choose for a new paper account. Start as small as a real first deposit. */
+export const STARTING_BALANCE_OPTIONS = [10, 50, 100, 1_000, 10_000, 100_000, 1_000_000] as const;
+
 export const DEFAULT_GUARDRAILS = {
-  /** Max loss allowed in one day before trading locks until tomorrow. */
-  maxDailyLoss: 250,
+  /**
+   * Max loss allowed in one day, as a % of the STARTING balance, before trading
+   * locks until tomorrow. 2.5% = $250 on $10,000, $2.50 on $100 (scales with the account).
+   */
+  dailyLossPercent: 2.5,
   /** Max number of trades per day. */
   maxTradesPerDay: 5,
   /** Max % of the balance risked on a single trade. */
   maxRiskPerTradePercent: 1,
 } as const;
+
+/** The daily loss limit in $ for an account that started with `startingBalance`. */
+export function maxDailyLoss(startingBalance: number) {
+  return (startingBalance * DEFAULT_GUARDRAILS.dailyLossPercent) / 100;
+}
 
 /**
  * Leverage, matching TradingView's paper trading defaults: crypto 10:1

@@ -33,6 +33,9 @@ import {
 
 export type PositionsTab = "open" | "pending" | "closed";
 
+/** A trade picked in the table, to show on the chart. */
+export type TradeSelection = { kind: PositionsTab; id: string; symbol: string };
+
 /** Height of the tab strip: what stays visible when the panel is folded. */
 export const POSITIONS_STRIP_HEIGHT = 44;
 
@@ -43,6 +46,8 @@ export function PositionsPanel({
   onTabChange,
   onResize,
   getMaxHeight,
+  selectedId,
+  onSelect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -52,6 +57,10 @@ export function PositionsPanel({
   onResize: (height: number) => void;
   /** Tallest the panel may get (measured when a drag starts). */
   getMaxHeight: () => number;
+  /** The trade currently shown on the chart (its row is highlighted). */
+  selectedId?: string | null;
+  /** Click a row: show that trade on the chart (click again to clear). */
+  onSelect?: (selection: TradeSelection | null) => void;
 }) {
   const account = usePaperAccount();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -195,7 +204,16 @@ export function PositionsPanel({
                 ]}
               >
                 {account.positions.map((p) => (
-                  <PositionRow key={p.id} p={p} />
+                  <PositionRow
+                    key={p.id}
+                    p={p}
+                    selected={selectedId === p.id}
+                    onSelect={() =>
+                      onSelect?.(
+                        selectedId === p.id ? null : { kind: "open", id: p.id, symbol: p.symbol },
+                      )
+                    }
+                  />
                 ))}
               </Table>
             ) : (
@@ -217,7 +235,18 @@ export function PositionsPanel({
                 ]}
               >
                 {account.pending.map((o) => (
-                  <PendingRow key={o.id} o={o} />
+                  <PendingRow
+                    key={o.id}
+                    o={o}
+                    selected={selectedId === o.id}
+                    onSelect={() =>
+                      onSelect?.(
+                        selectedId === o.id
+                          ? null
+                          : { kind: "pending", id: o.id, symbol: o.symbol },
+                      )
+                    }
+                  />
                 ))}
               </Table>
             ) : (
@@ -229,7 +258,16 @@ export function PositionsPanel({
                 head={["Market", "Side", "Size", "Entry", "Exit", "Result", "Net P&L", "Closed"]}
               >
                 {account.closed.map((t) => (
-                  <ClosedRow key={t.id} t={t} />
+                  <ClosedRow
+                    key={t.id}
+                    t={t}
+                    selected={selectedId === t.id}
+                    onSelect={() =>
+                      onSelect?.(
+                        selectedId === t.id ? null : { kind: "closed", id: t.id, symbol: t.symbol },
+                      )
+                    }
+                  />
                 ))}
               </Table>
             ) : (
@@ -313,12 +351,25 @@ function Pnl({ value }: { value: number }) {
   );
 }
 
-function PositionRow({ p }: { p: Position }) {
+function PositionRow({
+  p,
+  selected,
+  onSelect,
+}: {
+  p: Position;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   const tick = useLiveTick(p.symbol);
   const pnl = tick ? markPnl(p, tick.price) : 0;
   const pct = (pnl / (p.entry * p.size)) * 100;
   return (
-    <tr className={row}>
+    <tr
+      className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
+      onClick={onSelect}
+      title="Show this trade on the chart"
+      aria-selected={selected}
+    >
       <MarketCell symbol={p.symbol} />
       <SideCell side={p.side} />
       <td className={cell}>{sizeText(p.size)}</td>
@@ -338,7 +389,8 @@ function PositionRow({ p }: { p: Position }) {
         <button
           type="button"
           disabled={!tick || pnl <= 0 || p.stopLoss === p.entry}
-          onClick={async () => {
+          onClick={async (e) => {
+            e.stopPropagation(); // the row itself shows the trade on the chart
             if (!tick) return;
             const ok = await confirmAction({
               title: "Move stop loss to breakeven?",
@@ -367,7 +419,8 @@ function PositionRow({ p }: { p: Position }) {
         <button
           type="button"
           disabled={!tick}
-          onClick={async () => {
+          onClick={async (e) => {
+            e.stopPropagation(); // the row itself shows the trade on the chart
             if (!tick) return;
             const net = netIfClosed(p, tick.price);
             const ok = await confirmAction({
@@ -398,9 +451,22 @@ function PositionRow({ p }: { p: Position }) {
   );
 }
 
-function PendingRow({ o }: { o: PendingOrder }) {
+function PendingRow({
+  o,
+  selected,
+  onSelect,
+}: {
+  o: PendingOrder;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   return (
-    <tr className={row}>
+    <tr
+      className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
+      onClick={onSelect}
+      title="Show this trade on the chart"
+      aria-selected={selected}
+    >
       <MarketCell symbol={o.symbol} />
       <SideCell side={o.side} />
       <td className={cn(cell, "capitalize")}>{o.type}</td>
@@ -412,7 +478,8 @@ function PendingRow({ o }: { o: PendingOrder }) {
       <td className="h-11 px-3 text-right">
         <button
           type="button"
-          onClick={async () => {
+          onClick={async (e) => {
+            e.stopPropagation(); // the row itself shows the trade on the chart
             const ok = await confirmAction({
               title: "Cancel this pending order?",
               body: (
@@ -444,9 +511,22 @@ const REASON = {
   manual: "Closed",
 } as const;
 
-function ClosedRow({ t }: { t: ClosedTrade }) {
+function ClosedRow({
+  t,
+  selected,
+  onSelect,
+}: {
+  t: ClosedTrade;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   return (
-    <tr className={row}>
+    <tr
+      className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
+      onClick={onSelect}
+      title="Show this trade on the chart"
+      aria-selected={selected}
+    >
       <MarketCell symbol={t.symbol} />
       <SideCell side={t.side} />
       <td className={cell}>{sizeText(t.size)}</td>

@@ -2,19 +2,21 @@
 /**
  * Top bar of the Trade page, laid out like EdgeFlo's:
  *
- *   Trading                              Balance  Open P&L  Equity  Daily loss  [ Trade ] [⇥]
- *   Execute and manage paper trades…     $10,000  +$0.00    $10,000 $0 / $250
+ *   Trading                         Balance   Open P&L   Equity    Margin health ▾   [Trade] [⇥]
+ *   Execute and manage paper trades $10,000   +$0.00     $10,000   N/A
  *
- * Numbers are live: Open P&L and Equity move with every price tick, Daily loss
- * with every closed trade. Each label has an (i) explaining it. The Trade
- * button opens the order panel; the last icon folds / unfolds it.
+ * Four numbers with room to breathe, like EdgeFlo. Margin used, free margin
+ * and margin level live in the "Margin health" dropdown; the daily loss
+ * guardrail lives in the order panel. Open P&L and Equity move with every
+ * tick; each label has a clickable (i) explaining it.
  */
-import { PanelRightClose, PanelRightOpen, RotateCcw } from "lucide-react";
+import { ChevronDown, PanelRightClose, PanelRightOpen, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DEFAULT_GUARDRAILS } from "../paper-account";
-import { freeMargin, resetAccount, todayStats, usedMargin, usePaperAccount } from "../paper-engine";
+import { DEFAULT_GUARDRAILS, maxDailyLoss, STARTING_BALANCE_OPTIONS } from "../paper-account";
+import { freeMargin, resetAccount, usedMargin, usePaperAccount } from "../paper-engine";
 import { useOpenPnl } from "../use-open-pnl";
 import { confirmAction } from "./confirm-dialog";
 
@@ -27,8 +29,6 @@ export function AccountBar({
 }) {
   const account = usePaperAccount();
   const openPnl = useOpenPnl();
-  const today = todayStats(account);
-  const lossPct = (today.lossUsed / DEFAULT_GUARDRAILS.maxDailyLoss) * 100;
 
   return (
     <header className="border-border bg-surface relative z-30 flex h-14 shrink-0 items-center gap-6 border-b px-5">
@@ -44,7 +44,7 @@ export function AccountBar({
         </p>
       </div>
 
-      <dl className="flex shrink-0 items-center gap-5">
+      <dl className="flex shrink-0 items-center gap-10">
         <Stat
           label="Balance"
           info={
@@ -96,102 +96,15 @@ export function AccountBar({
         >
           {formatMoney(account.balance + openPnl)}
         </Stat>
-        <Stat
-          label="Margin"
-          info={
-            <>
-              <p>
-                Money <b>locked</b> to hold your open trades (and pending orders): position value ÷
-                leverage.
-              </p>
-              <p>
-                Example: a $5,000 BTC position at 10:1 locks <b>$500</b>. It&apos;s set when you
-                open and doesn&apos;t move with profit or loss. You get it back when the trade
-                closes.
-              </p>
-              <p>
-                Margin is not a fee and not your risk: your stop loss decides how much you can lose.
-              </p>
-            </>
-          }
-        >
-          {formatMoney(usedMargin(account))}
-        </Stat>
-        <Stat
-          label="Free margin"
-          info={
-            <>
-              <p>
-                <b>Equity − Margin</b>: what&apos;s left for new trades.
-              </p>
-              <p>
-                It drops when you open a trade (margin gets locked),{" "}
-                <b>rises when your trades are in profit</b> and falls when they&apos;re losing.
-              </p>
-              <p>
-                If a new trade needs more margin than this, Jaguar blocks it and shows you how to
-                fix it.
-              </p>
-            </>
-          }
-        >
-          {formatMoney(freeMargin(account, openPnl))}
-        </Stat>
-        <Stat
-          label="Daily loss"
-          info={
-            <>
-              <p>
-                Losses from trades you <b>closed today</b>, against your daily limit.
-              </p>
-              <p>
-                When it reaches the limit, trading <b>locks until tomorrow</b>. This guardrail stops
-                revenge trading: one bad day can&apos;t turn into a blown account.
-              </p>
-            </>
-          }
-        >
-          <span className="flex items-center gap-2">
-            <span className={cn(today.lossUsed > 0 && "text-loss")}>
-              {formatMoney(today.lossUsed)}
-              <span className="text-muted font-normal">
-                {" "}
-                / {formatMoney(DEFAULT_GUARDRAILS.maxDailyLoss)}
-              </span>
-            </span>
-            <span className="bg-surface-raised h-1.5 w-12 overflow-hidden rounded-full">
-              <span
-                className="bg-loss block h-full rounded-full"
-                style={{ width: `${Math.min(100, lossPct)}%` }}
-              />
-            </span>
-          </span>
-        </Stat>
+        <MarginHealth
+          used={usedMargin(account)}
+          free={freeMargin(account, openPnl)}
+          equity={account.balance + openPnl}
+        />
       </dl>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            void confirmAction({
-              title: "Reset your paper account?",
-              body: (
-                <>
-                  Your balance goes back to <b>$10,000</b> and every open position, pending order
-                  and trade in your history is deleted. This can&apos;t be undone.
-                </>
-              ),
-              confirmLabel: "Reset account",
-              cancelLabel: "Keep my account",
-              tone: "loss",
-            }).then((ok) => ok && resetAccount());
-          }}
-          aria-label="Reset paper account"
-          title="Reset paper account"
-          className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-9 place-items-center rounded-md"
-        >
-          <RotateCcw className="size-4" />
-        </button>
+        <NewAccountMenu />
         {!orderPanelOpen && (
           <button
             type="button"
@@ -232,14 +145,174 @@ function Stat({
     <div>
       <dt className="text-muted flex items-center gap-1 text-[11px]">
         {label}
-        <InfoTip
-          title={label}
-          align={label === "Daily loss" || label === "Free margin" ? "right" : "left"}
-        >
+        <InfoTip title={label} align="left">
           {info}
         </InfoTip>
       </dt>
       <dd className="tabular text-[12.5px] font-semibold whitespace-nowrap">{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * "Margin health ▾": the MT4/MT5 margin level (equity / margin used x 100%)
+ * as a simple status, with the details in a dropdown.
+ *   no open trades  -> N/A
+ *   >= 500%          -> Healthy
+ *   200 - 500%       -> OK
+ *   < 200%           -> Low (real brokers start closing trades around 50%)
+ */
+function MarginHealth({ used, free, equity }: { used: number; free: number; equity: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const level = used > 0 ? (equity / used) * 100 : null;
+  const status =
+    level === null
+      ? { label: "N/A", cls: "text-muted" }
+      : level >= 500
+        ? { label: "Healthy", cls: "text-profit" }
+        : level >= 200
+          ? { label: "OK", cls: "text-brand-ink" }
+          : { label: "Low", cls: "text-loss" };
+
+  return (
+    <div ref={ref} className="relative">
+      <dt className="text-muted text-[11px]">Margin health</dt>
+      <dd>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="hover:bg-foreground/5 -mx-1 flex items-center gap-1 rounded px-1 text-[12.5px] font-semibold"
+        >
+          <span className={status.cls}>{status.label}</span>
+          {level !== null && (
+            <span className="text-muted tabular font-normal">{Math.round(level)}%</span>
+          )}
+          <ChevronDown
+            className={cn("text-muted size-3.5 transition-transform", open && "rotate-180")}
+          />
+        </button>
+      </dd>
+
+      {open && (
+        <div className="border-border bg-surface animate-fade-up absolute top-full right-0 z-50 mt-2 w-80 rounded-lg border p-3 shadow-xl">
+          <dl className="space-y-2 text-[12.5px]">
+            <div className="flex justify-between">
+              <dt className="text-muted">Margin used</dt>
+              <dd className="tabular font-semibold">{formatMoney(used)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Free margin</dt>
+              <dd className="tabular font-semibold">{formatMoney(free)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Margin level</dt>
+              <dd className={cn("tabular font-semibold", status.cls)}>
+                {level === null ? "N/A" : `${Math.round(level)}%`}
+              </dd>
+            </div>
+          </dl>
+          <div className="text-muted border-border [&_b]:text-foreground mt-3 space-y-1.5 border-t pt-3 text-[12px] leading-relaxed">
+            <p>
+              <b>Margin used</b>: money locked to hold your open trades and pending orders (position
+              value ÷ leverage). You get it back when they close.
+            </p>
+            <p>
+              <b>Free margin</b> = equity − margin used: what&apos;s left for new trades. It rises
+              when your trades are in profit.
+            </p>
+            <p>
+              <b>Margin level</b> = equity ÷ margin used × 100%. Higher is safer. On real brokers,
+              below about 100% you can&apos;t open new trades, and around 50% they start closing
+              your trades for you (a &quot;stop out&quot;). Your stop losses protect you here first.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "New account": pick a starting balance ($10 to $1M) and start a fresh paper account. */
+function NewAccountMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  async function start(amount: number) {
+    setOpen(false);
+    const ok = await confirmAction({
+      title: `Start a new account with ${formatMoney(amount)}?`,
+      body: (
+        <>
+          Your current paper account, open positions, pending orders and trade history are deleted.
+          Your daily loss limit becomes <b>{formatMoney(maxDailyLoss(amount))}</b> (
+          {DEFAULT_GUARDRAILS.dailyLossPercent}% of the new balance).
+        </>
+      ),
+      confirmLabel: "Start new account",
+      cancelLabel: "Keep my account",
+      tone: "loss",
+    });
+    if (ok) resetAccount(amount);
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        title="Start a new paper account"
+        className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-9 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium"
+      >
+        <RotateCcw className="size-4" />
+        New account
+      </button>
+      {open && (
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-2 w-64 rounded-lg border p-3 shadow-xl">
+          <p className="text-[12.5px] font-semibold">Starting balance</p>
+          <p className="text-muted mt-1 text-[11.5px] leading-snug">
+            Practise with what you&apos;d really deposit. Guardrails scale with it.
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-1.5">
+            {STARTING_BALANCE_OPTIONS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => void start(a)}
+                className="border-border hover:border-brand hover:bg-brand/10 tabular h-8 rounded-md border text-[12px] font-semibold"
+              >
+                {a >= 1_000_000 ? "$1M" : a >= 1_000 ? `$${a / 1_000}k` : `$${a}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
