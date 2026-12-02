@@ -1,0 +1,54 @@
+"use client";
+/**
+ * Small notifications for paper-engine events (fills, stops, targets, cancels).
+ * Top-right of the workspace, auto-dismiss after 4s, announced to screen readers.
+ */
+import { CheckCircle2, CircleAlert, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+import { onEngineEvent, type EngineEvent } from "../paper-engine";
+
+export function EngineToasts() {
+  const [toasts, setToasts] = useState<EngineEvent[]>([]);
+
+  useEffect(
+    () =>
+      onEngineEvent((e) => {
+        setToasts((t) => [...t.slice(-3), e]);
+        setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), 4000);
+      }),
+    [],
+  );
+
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed top-20 right-4 z-50 flex w-80 flex-col gap-2"
+    >
+      {toasts.map((t) => {
+        const Icon = t.tone === "profit" ? CheckCircle2 : t.tone === "loss" ? CircleAlert : Info;
+        return (
+          <div
+            key={t.id}
+            className="border-border bg-surface animate-fade-up pointer-events-auto flex gap-3 rounded-lg border p-3 shadow-lg"
+          >
+            <Icon
+              className={cn(
+                "mt-0.5 size-4 shrink-0",
+                t.tone === "profit"
+                  ? "text-profit"
+                  : t.tone === "loss"
+                    ? "text-loss"
+                    : "text-muted",
+              )}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">{t.title}</p>
+              <p className="text-muted tabular truncate text-xs">{t.detail}</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

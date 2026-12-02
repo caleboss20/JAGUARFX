@@ -428,7 +428,19 @@ html::-webkit-scrollbar {
   display: none; /* Chrome, Edge, Safari */
 }
 
-/* Same thing for inner scroll areas (wide tables, chart panels): add `no-scrollbar`. */
+/* The platform (dashboard, trade...): no visible scrollbars on ANY inner scroll
+   area (order panel, tables, menus). Scrolling still works with wheel, trackpad,
+   touch and keyboard. Applied on the platform layout's wrapper. */
+.hide-scrollbars,
+.hide-scrollbars * {
+  scrollbar-width: none; /* Firefox */
+}
+.hide-scrollbars::-webkit-scrollbar,
+.hide-scrollbars *::-webkit-scrollbar {
+  display: none; /* Chrome, Edge, Safari */
+}
+
+/* Same thing for single inner scroll areas elsewhere: add `no-scrollbar`. */
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

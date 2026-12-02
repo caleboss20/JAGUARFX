@@ -1,14 +1,16 @@
 "use client";
 /**
- * Shown instead of the trading terminal on phones and tablets (below lg).
+ * Shown instead of the whole platform (dashboard, trade, journal, performance)
+ * on phones and tablets (below lg). Rendered by app/(platform)/layout.tsx.
  *
- * PRODUCT DECISION: the terminal is desktop-first for now. Charting, sizing a
+ * PRODUCT DECISION: the platform is desktop-first for now. Charting, sizing a
  * position and watching guardrails at the same time needs a big screen; a
  * phone version comes later. Until then we explain that, and make it easy to
  * carry the link over to a laptop.
  */
 import { Check, Copy, Laptop } from "lucide-react";
 import { useState } from "react";
+import { Logo } from "@/components/layout/logo";
 import { ButtonLink } from "@/components/ui/button";
 
 export function DesktopOnlyNotice() {
@@ -25,7 +27,8 @@ export function DesktopOnlyNotice() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-6 pt-10 pb-28 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center px-6 py-10 text-center">
+      <Logo className="mb-10" />
       <span className="bg-brand/15 text-brand-ink grid size-16 place-items-center rounded-2xl">
         <Laptop className="size-8" />
       </span>
@@ -33,7 +36,7 @@ export function DesktopOnlyNotice() {
         Open Jaguar on your laptop
       </h1>
       <p className="text-muted mt-3 max-w-sm leading-relaxed">
-        The trading terminal is built for a bigger screen, so you can see your chart, risk and
+        The Jaguar platform is built for a bigger screen, so you can see your chart, risk and
         guardrails at once. The phone version is on its way.
       </p>
 
@@ -46,8 +49,8 @@ export function DesktopOnlyNotice() {
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
           {copied ? "Link copied" : "Copy link for later"}
         </button>
-        <ButtonLink href="/journal" variant="secondary" className="h-12 rounded-full text-base">
-          Open your journal
+        <ButtonLink href="/" variant="secondary" className="h-12 rounded-full text-base">
+          Back to the homepage
         </ButtonLink>
       </div>
     </div>

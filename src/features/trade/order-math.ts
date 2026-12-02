@@ -12,6 +12,7 @@
  *     reward $ = size × |take profit − entry|
  *     R:R     = reward $ ÷ risk $
  */
+import { priceDecimals } from "@/lib/format";
 import { DEFAULT_GUARDRAILS } from "./paper-account";
 
 export type Side = "buy" | "sell";
@@ -35,8 +36,16 @@ export type TicketInput = {
 
 export type TicketField = "entryPrice" | "stopLoss" | "takeProfit" | "riskPercent";
 
+/** A one-click fix offered with an issue: new values for some ticket fields. */
+export type TicketFix = { label: string; patch: Partial<Record<TicketField, string>> };
+
 /** A problem with the ticket. `field` puts it right under that input (inline error). */
-export type TicketIssue = { level: "error" | "warning"; message: string; field?: TicketField };
+export type TicketIssue = {
+  level: "error" | "warning";
+  message: string;
+  field?: TicketField;
+  fixes?: TicketFix[];
+};
 
 export type Ticket = {
   riskAmount: number;
@@ -184,10 +193,28 @@ export function computeTicket(input: TicketInput): Ticket {
     });
   }
   if (notional > balance) {
-    // Paper account v1 has no leverage.
+    // Paper account v1 has no leverage, so the position can't cost more than the balance.
+    // Rule of thumb: the stop must be at least as far away (in %) as the % you risk.
+    const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+    const stopPct = (stopDistance / entry) * 100;
+    const maxRisk = Math.floor(stopPct * 100) / 100; // biggest risk % this stop allows
+    const minDistance = (riskAmount * entry) / balance; // tightest stop this risk allows
+    const dp = priceDecimals(entry);
+    const widened = isBuy
+      ? Math.floor((entry - minDistance) * 10 ** dp) / 10 ** dp
+      : Math.ceil((entry + minDistance) * 10 ** dp) / 10 ** dp;
     issues.push({
       level: "error",
-      message: "This position is bigger than your balance. Widen your stop or lower your risk.",
+      message:
+        `Risking ${usd(riskAmount)} with a stop only ${stopPct.toFixed(2)}% away needs a ` +
+        `${usd(notional)} position, more than your ${usd(balance)} balance. ` +
+        `Paper trading has no leverage.`,
+      fixes: [
+        ...(maxRisk > 0
+          ? [{ label: `Lower risk to ${maxRisk}%`, patch: { riskPercent: String(maxRisk) } }]
+          : []),
+        { label: `Move stop to ${widened.toFixed(dp)}`, patch: { stopLoss: widened.toFixed(dp) } },
+      ],
     });
   }
   if (riskReward !== undefined && riskReward < 1) {

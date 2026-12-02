@@ -28,6 +28,7 @@ import {
   LineStyle,
   type UTCTimestamp,
 } from "lightweight-charts";
+import { Camera, ChevronDown, Expand, Maximize2, Minimize, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -35,8 +36,8 @@ import { useLiveTick } from "@/features/market/live-store";
 import {
   BINANCE_REST_URL,
   BINANCE_WS_SINGLE_URL,
-  CHART_INTERVALS,
-  type ChartInterval,
+  TRADE_INTERVALS,
+  type TradeInterval,
 } from "@/features/market/symbols";
 
 /** Candles of history to load. Plenty to scroll back through, still one request. */
@@ -46,6 +47,21 @@ const VISIBLE = 120;
 
 type KlineRow = [number, string, string, string, string, string, ...unknown[]];
 type KlineMessage = { k: { t: number; o: string; h: string; l: string; c: string; v: string } };
+
+/**
+ * One horizontal line on the chart.
+ *   style "ticket":   the order you're about to place (dashed, slightly faded)
+ *   style "position": an open trade (solid, thicker)
+ * Give it `onMove` to make it draggable; it's called with the new price.
+ */
+export type ChartLine = {
+  id: string;
+  price: number;
+  kind: "entry" | "sl" | "tp";
+  style: "ticket" | "position";
+  title: string;
+  onMove?: (price: number) => void;
+};
 
 /** "#16a34a" + 0.4 -> "rgba(22, 163, 74, 0.4)" (the canvas needs real colours). */
 function withAlpha(hex: string, alpha: number) {
@@ -64,6 +80,7 @@ function readPalette(el: HTMLElement) {
     border: v("--color-border"),
     profit: v("--color-profit"),
     loss: v("--color-loss"),
+    brand: v("--color-brand"),
   };
 }
 
@@ -72,14 +89,21 @@ export function TradeChart({
   displayName,
   interval,
   onIntervalChange,
-  levels,
+  lines,
+  placeMode = null,
+  onPlaceModeChange,
+  onPlace,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
-  interval: ChartInterval;
-  onIntervalChange: (interval: ChartInterval) => void;
-  /** Order ticket levels drawn as horizontal lines (entry only for limit/stop orders). */
-  levels?: { entry?: number; stopLoss?: number; takeProfit?: number };
+  interval: TradeInterval;
+  onIntervalChange: (interval: TradeInterval) => void;
+  /** Horizontal price lines: the order ticket's levels and open positions' levels. */
+  lines?: ChartLine[];
+  /** "Place on chart" tool: while set, the next click on the chart puts that level there. */
+  placeMode?: PlaceKind | null;
+  onPlaceModeChange?: (mode: PlaceKind | null) => void;
+  onPlace?: (kind: PlaceKind, price: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -218,98 +242,478 @@ export function TradeChart({
     };
   }, [symbol, interval]);
 
-  // ---- Ticket lines: entry (dashed), stop loss (red), take profit (green) ----
-  const entryLevel = levels?.entry;
-  const stopLevel = levels?.stopLoss;
-  const targetLevel = levels?.takeProfit;
+  // ---- Price lines: the order ticket's levels + every open position's levels ----
+  // Redrawn when any line's price / title changes (compared as a string key, so a
+  // new array with the same lines doesn't redraw). Lines with `onMove` can be
+  // dragged up and down; the change is reported once, when the drag ends.
+  const drawnRef = useRef(new Map<string, { line: IPriceLine; spec: ChartLine }>());
+  const redrawRef = useRef<() => void>(() => {});
+  const linesKey = JSON.stringify(
+    (lines ?? []).map((l) => [l.id, l.price, l.title, l.style, l.kind, Boolean(l.onMove)]),
+  );
+  const linesRef = useRef(lines);
+  const placeRef = useRef({ placeMode, onPlace, onPlaceModeChange });
+  useEffect(() => {
+    linesRef.current = lines; // latest callbacks for the drag handler
+    placeRef.current = { placeMode, onPlace, onPlaceModeChange };
+  });
+
   useEffect(() => {
     const candles = candlesRef.current;
     const el = containerRef.current;
     if (!candles || !el) return;
+    const drawn = drawnRef.current;
 
-    const drawn: IPriceLine[] = [];
     const draw = () => {
-      drawn.splice(0).forEach((line) => candles.removePriceLine(line));
+      drawn.forEach(({ line }) => candles.removePriceLine(line));
+      drawn.clear();
       const p = readPalette(el);
-      const add = (price: number | undefined, title: string, color: string, dashed = false) => {
-        if (price === undefined || !(price > 0)) return;
-        drawn.push(
-          candles.createPriceLine({
-            price,
-            title,
-            color,
-            lineWidth: 1,
-            lineStyle: dashed ? LineStyle.Dashed : LineStyle.Solid,
-            axisLabelVisible: true,
-          }),
-        );
-      };
-      add(entryLevel, "Entry", p.foreground, true);
-      add(stopLevel, "SL", p.loss);
-      add(targetLevel, "TP", p.profit);
+      for (const spec of linesRef.current ?? []) {
+        if (!(spec.price > 0)) continue;
+        const color =
+          spec.kind === "sl"
+            ? p.loss
+            : spec.kind === "tp"
+              ? p.profit
+              : spec.style === "position"
+                ? p.brand
+                : p.foreground;
+        const line = candles.createPriceLine({
+          price: spec.price,
+          title: spec.title,
+          color: spec.style === "ticket" ? withAlpha(color, 0.75) : color,
+          lineWidth: spec.style === "position" ? 2 : 1,
+          lineStyle: spec.style === "ticket" ? LineStyle.Dashed : LineStyle.Solid,
+          axisLabelVisible: true,
+        });
+        drawn.set(spec.id, { line, spec });
+      }
     };
     draw();
+    redrawRef.current = draw;
     // Redraw in the new theme's colours when light/dark changes.
     const observer = new MutationObserver(draw);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {
       observer.disconnect();
-      drawn.forEach((line) => candles.removePriceLine(line));
+      drawn.forEach(({ line }) => candles.removePriceLine(line));
+      drawn.clear();
     };
-  }, [entryLevel, stopLevel, targetLevel]);
+  }, [linesKey]);
+
+  // ---- Drag a line (SL / TP / entry) to move it ----
+  useEffect(() => {
+    const el = containerRef.current;
+    const chart = chartRef.current;
+    const candles = candlesRef.current;
+    if (!el || !chart || !candles) return;
+
+    let dragging: { id: string; price: number; pointerId: number } | null = null;
+
+    /** The draggable line within 6px of the pointer, if any. */
+    const hit = (clientY: number) => {
+      const y = clientY - el.getBoundingClientRect().top;
+      for (const [id, { line, spec }] of drawnRef.current) {
+        if (!spec.onMove) continue;
+        const ly = candles.priceToCoordinate(line.options().price);
+        if (ly !== null && Math.abs(ly - y) <= 6) return id;
+      }
+      return null;
+    };
+
+    const onDown = (e: PointerEvent) => {
+      // "Place on chart" tool armed: this click sets that level at the clicked price.
+      const place = placeRef.current;
+      if (place.placeMode) {
+        const y = e.clientY - el.getBoundingClientRect().top;
+        const price = candles.coordinateToPrice(y);
+        e.preventDefault();
+        e.stopPropagation();
+        if (price !== null && price > 0) {
+          place.onPlace?.(place.placeMode, Number(price.toFixed(priceDecimals(price))));
+        }
+        place.onPlaceModeChange?.(null);
+        return;
+      }
+      const id = hit(e.clientY);
+      if (!id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Freeze panning / zooming while a line is being moved.
+      chart.applyOptions({ handleScroll: false, handleScale: false });
+      dragging = {
+        id,
+        price: drawnRef.current.get(id)!.line.options().price,
+        pointerId: e.pointerId,
+      };
+      el.setPointerCapture(e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) {
+        el.style.cursor = placeRef.current.placeMode
+          ? "crosshair"
+          : hit(e.clientY)
+            ? "ns-resize"
+            : "";
+        return;
+      }
+      const y = e.clientY - el.getBoundingClientRect().top;
+      const price = candles.coordinateToPrice(y);
+      if (price === null || price <= 0) return;
+      dragging.price = Number(price.toFixed(priceDecimals(price)));
+      drawnRef.current.get(dragging.id)?.line.applyOptions({ price: dragging.price });
+    };
+    const onUp = () => {
+      if (!dragging) return;
+      const { id, price, pointerId } = dragging;
+      dragging = null;
+      if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
+      chart.applyOptions({ handleScroll: true, handleScale: true });
+      // Report through the LATEST spec (fresh callbacks); the parent re-renders the lines.
+      linesRef.current?.find((l) => l.id === id)?.onMove?.(price);
+      // Snap back to the saved levels; if the move was accepted, the parent's
+      // re-render redraws the line at its new price right after.
+      redrawRef.current();
+    };
+
+    // Capture phase: we decide before the chart starts a pan.
+    el.addEventListener("pointerdown", onDown, { capture: true });
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    return () => {
+      el.removeEventListener("pointerdown", onDown, { capture: true });
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+    };
+  }, []);
+
+  // ---- Toolbar actions ----
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  /** factor > 1 zooms out (more candles), < 1 zooms in. Anchored to the newest candle. */
+  function zoom(factor: number) {
+    const ts = chartRef.current?.timeScale();
+    const range = ts?.getVisibleLogicalRange();
+    if (!ts || !range) return;
+    const span = Math.min(HISTORY, Math.max(10, (range.to - range.from) * factor));
+    ts.setVisibleLogicalRange({ from: range.to - span, to: range.to });
+  }
+  function resetView() {
+    const ts = chartRef.current?.timeScale();
+    const count = candlesRef.current?.data().length ?? 0;
+    if (ts && count) ts.setVisibleLogicalRange({ from: count - VISIBLE, to: count + 4 });
+    chartRef.current?.priceScale("right").applyOptions({ autoScale: true });
+  }
+  function screenshot() {
+    const canvas = chartRef.current?.takeScreenshot();
+    if (!canvas) return;
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png");
+    link.download = "jaguar-" + displayName.replace("/", "") + "-" + interval + ".png";
+    link.click();
+  }
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void rootRef.current?.requestFullscreen();
+  }
 
   const change = tick?.changePercent24h ?? 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {/* ---- Toolbar ---- */}
-      <div className="border-border flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-3 py-2">
-        <div className="flex items-baseline gap-2">
-          <span className="font-semibold">{displayName}</span>
-          {tick && (
-            <>
-              <span className="tabular text-sm">{formatQuote(tick.price)}</span>
-              <span className={cn("tabular text-xs", change >= 0 ? "text-profit" : "text-loss")}>
-                {formatPercent(change)}
-              </span>
-            </>
+    <div ref={rootRef} className="bg-surface flex h-full min-h-0 flex-col">
+      {/* ---- Toolbar (EdgeFlo / TradingView style) ----
+           left: quick timeframes (active = solid chip) + "more" menu
+           right: zoom out / in, reset, screenshot, fullscreen */}
+      <div className="border-border flex h-10 shrink-0 items-center gap-1 border-b px-2">
+        <div role="group" aria-label="Chart timeframe" className="flex items-center gap-0.5">
+          {[...QUICK_INTERVALS, ...(QUICK_INTERVALS.includes(interval) ? [] : [interval])].map(
+            (value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => onIntervalChange(value)}
+                aria-pressed={value === interval}
+                className={cn(
+                  "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
+                  value === interval
+                    ? "bg-brand text-brand-foreground font-semibold"
+                    : "text-muted hover:text-foreground hover:bg-foreground/5",
+                )}
+              >
+                {intervalLabel(value)}
+              </button>
+            ),
           )}
+          <IntervalMenu interval={interval} onChange={onIntervalChange} />
         </div>
-        <div
-          role="group"
-          aria-label="Chart timeframe"
-          className="no-scrollbar -mx-1 flex overflow-x-auto sm:ml-auto"
-        >
-          {CHART_INTERVALS.map((i) => (
-            <button
-              key={i.value}
-              type="button"
-              onClick={() => onIntervalChange(i.value)}
-              aria-pressed={i.value === interval}
-              className={cn(
-                "h-8 min-w-9 rounded-md px-2 text-sm font-medium transition-colors",
-                i.value === interval
-                  ? "bg-foreground/10 text-foreground"
-                  : "text-muted hover:text-foreground hover:bg-foreground/5",
-              )}
-            >
-              {i.label}
-            </button>
-          ))}
+
+        {onPlace && (
+          <>
+            <span className="bg-border mx-1.5 h-4 w-px" aria-hidden />
+            {/* Place on chart: pick a level, then click the chart at the price you want */}
+            <div role="group" aria-label="Place on chart" className="flex items-center gap-0.5">
+              <span className="text-muted mr-1 text-[11px]">Place on chart</span>
+              {PLACE_TOOLS.map((t) => (
+                <button
+                  key={t.kind}
+                  type="button"
+                  aria-pressed={placeMode === t.kind}
+                  onClick={() => onPlaceModeChange?.(placeMode === t.kind ? null : t.kind)}
+                  title={t.hint}
+                  className={cn(
+                    "h-7 rounded-md border px-2 text-[11px] font-semibold transition-colors",
+                    placeMode === t.kind
+                      ? t.active
+                      : "border-border text-muted hover:text-foreground hover:bg-foreground/5",
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="ml-auto flex items-center gap-0.5">
+          <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
+            <ZoomOut className="size-4" />
+          </ToolButton>
+          <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
+            <ZoomIn className="size-4" />
+          </ToolButton>
+          <ToolButton label="Reset view" onClick={resetView}>
+            <Maximize2 className="size-3.5" />
+          </ToolButton>
+          <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+          <ToolButton label="Save chart image" onClick={screenshot}>
+            <Camera className="size-4" />
+          </ToolButton>
+          <ToolButton
+            label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            onClick={toggleFullscreen}
+          >
+            {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
+          </ToolButton>
         </div>
       </div>
 
       {/* ---- Chart canvas ---- */}
       <div className="relative min-h-0 flex-1">
         <div ref={containerRef} className="absolute inset-0" />
+
+        {placeMode && (
+          <div className="bg-foreground text-background pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-medium shadow-lg">
+            Click the chart to set your{" "}
+            {placeMode === "entry" ? "entry" : placeMode === "sl" ? "stop loss" : "take profit"} ·
+            Esc to cancel
+          </div>
+        )}
+
+        {/* Legend, top-left over the chart: "BTC/USD · 5m ●  59,712.40 −2.31%" */}
+        <div className="pointer-events-none absolute top-2 left-3 z-10 flex items-center gap-2 text-[12px]">
+          <span className="font-semibold">{displayName}</span>
+          <span className="text-muted">
+            · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
+          </span>
+          <span className="bg-profit size-1.5 rounded-full" title="Live" />
+          {tick && (
+            <>
+              <span className="tabular font-medium">{formatQuote(tick.price)}</span>
+              <span className={cn("tabular", change >= 0 ? "text-profit" : "text-loss")}>
+                {formatPercent(change)}
+              </span>
+            </>
+          )}
+        </div>
+
         {status !== "ready" && (
-          <div className="bg-surface/70 text-muted absolute inset-0 grid place-items-center text-sm">
+          <div className="bg-surface/70 text-muted absolute inset-0 grid place-items-center text-[12.5px]">
             {status === "loading"
               ? "Loading chart…"
               : "Couldn't load the chart. Check your connection."}
           </div>
         )}
       </div>
+      {/* ---- Footer: candle countdown + live UTC clock (like TradingView) ---- */}
+      <ChartClock interval={interval} />
+    </div>
+  );
+}
+
+/** Levels you can drop onto the chart with a click. */
+export type PlaceKind = "entry" | "sl" | "tp";
+
+const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: string }[] = [
+  {
+    kind: "entry",
+    label: "Entry",
+    hint: "Click the chart where you want to enter (makes it a limit or stop order)",
+    active: "border-foreground bg-foreground text-background",
+  },
+  {
+    kind: "sl",
+    label: "SL",
+    hint: "Click the chart where your stop loss should be",
+    active: "border-loss bg-loss text-white",
+  },
+  {
+    kind: "tp",
+    label: "TP",
+    hint: "Click the chart where your take profit should be",
+    active: "border-profit bg-profit text-white",
+  },
+];
+
+/** Timeframes shown as chips; the rest live in the menu (EdgeFlo shows 5m 15m 1h 4h D). */
+const QUICK_INTERVALS: TradeInterval[] = ["5m", "15m", "1h", "4h", "1d"];
+const intervalLabel = (v: TradeInterval) => TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
+
+function ToolButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md transition-colors"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The chevron after the quick timeframes: every timeframe, in a small menu. */
+function IntervalMenu({
+  interval,
+  onChange,
+}: {
+  interval: TradeInterval;
+  onChange: (v: TradeInterval) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="More timeframes"
+        aria-expanded={open}
+        title="More timeframes"
+        className="text-muted hover:text-foreground hover:bg-foreground/5 grid h-7 w-6 place-items-center rounded-md"
+      >
+        <ChevronDown className="size-3.5" />
+      </button>
+      {open && (
+        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-48 overflow-y-auto rounded-lg border p-1 shadow-lg">
+          {(["Minutes", "Hours", "Days"] as const).map((group) => (
+            <div key={group} className="py-1">
+              <p className="text-muted px-2.5 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase">
+                {group}
+              </p>
+              <ul>
+                {TRADE_INTERVALS.filter((i) => i.group === group).map((i) => (
+                  <li key={i.value}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(i.value);
+                        setOpen(false);
+                      }}
+                      className={cn(
+                        "flex h-8 w-full items-center rounded-md px-2.5 text-[12.5px]",
+                        i.value === interval
+                          ? "bg-foreground text-background font-medium"
+                          : "hover:bg-foreground/5",
+                      )}
+                    >
+                      {i.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Bottom bar of the chart: time until the current candle closes, and a live
+ * UTC clock. The chart's time axis is in UTC too (Binance's candles are UTC),
+ * matching TradingView's default.
+ */
+function ChartClock({ interval }: { interval: TradeInterval }) {
+  const [now, setNow] = useState<number | null>(null); // null on the server: no clock mismatch
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 0;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  let countdown: string | null = null;
+  if (now !== null && ms > 0) {
+    // Binance candles start at multiples of their length since the Unix epoch (weeks start Monday).
+    const offset = interval === "1w" ? 4 * 86_400_000 : 0;
+    const left = Math.ceil((ms - ((now - offset) % ms)) / 1000);
+    const d = Math.floor(left / 86_400);
+    const h = Math.floor((left % 86_400) / 3600);
+    const m = Math.floor((left % 3600) / 60);
+    countdown =
+      d > 0
+        ? `${d}d ${pad(h)}:${pad(m)}`
+        : h > 0
+          ? `${h}:${pad(m)}:${pad(left % 60)}`
+          : `${pad(m)}:${pad(left % 60)}`;
+  }
+
+  return (
+    <div className="border-border text-muted tabular flex h-7 shrink-0 items-center justify-end gap-4 border-t px-3 text-[11px]">
+      {countdown && (
+        <span title="Time until the current candle closes">
+          Candle closes in <span className="text-foreground font-medium">{countdown}</span>
+        </span>
+      )}
+      <span title="Chart times are in UTC">
+        {now !== null ? new Date(now).toISOString().slice(11, 19) : "--:--:--"} UTC
+      </span>
     </div>
   );
 }

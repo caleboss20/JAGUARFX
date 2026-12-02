@@ -33,7 +33,7 @@ export function SidebarNav() {
             aria-current={active ? "page" : undefined}
             title={label}
             className={cn(
-              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors",
               active
                 ? "bg-surface-raised text-foreground"
                 : "text-muted hover:bg-surface-raised/60 hover:text-foreground",

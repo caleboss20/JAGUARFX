@@ -59,5 +59,6 @@ export function formatQuote(price: number, decimals = priceDecimals(price)): str
 
 /** Account money (balance, P&L): always 2 decimals, unlike prices. 0 -> "$0.00" */
 export function formatMoney(value: number): string {
-  return usd.format(value);
+  // Round to cents first, and turn -0 into 0, so tiny losses never show as "-$0.00".
+  return usd.format(Math.round(value * 100) / 100 || 0);
 }

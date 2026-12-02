@@ -1,0 +1,423 @@
+/**
+ * The paper-trading engine: a $10,000 virtual account that fills orders at
+ * live prices, watches stops and targets, and keeps a trade history.
+ *
+ * Runs entirely in the browser for now (no accounts or database yet), saved
+ * in localStorage so a refresh keeps your positions. When auth + a database
+ * arrive, this module's actions become server calls and nothing in the UI
+ * needs to change: components only use the hooks and actions exported here.
+ *
+ *   placeOrder()  ─▶  market: opens a position now
+ *                     limit/stop: waits in `pending` until the price gets there
+ *   onPrice()     ─▶  fills pending orders, closes positions at SL / TP
+ *   closePosition / closeAll / cancelOrder / resetAccount
+ *
+ * Simplifications (paper v1, documented on purpose):
+ *   - Stops and targets fill exactly at their level (no slippage).
+ *   - Background checks use the last traded price from the live ticker.
+ *   - Fees: FEE_RATE_PER_SIDE on entry and again on exit, taken from the balance.
+ *   - No leverage: positions can't be bigger than the balance.
+ */
+import { useSyncExternalStore } from "react";
+import { FEE_RATE_PER_SIDE, type Side } from "./order-math";
+import { DEFAULT_GUARDRAILS, PAPER_ACCOUNT } from "./paper-account";
+
+export type Position = {
+  id: string;
+  symbol: string;
+  side: Side;
+  size: number;
+  entry: number;
+  stopLoss: number;
+  takeProfit?: number;
+  openedAt: number;
+};
+
+export type PendingOrder = {
+  id: string;
+  symbol: string;
+  side: Side;
+  type: "limit" | "stop";
+  price: number;
+  size: number;
+  stopLoss: number;
+  takeProfit?: number;
+  createdAt: number;
+};
+
+export type CloseReason = "take-profit" | "stop-loss" | "manual";
+
+export type ClosedTrade = Omit<Position, "id"> & {
+  id: string;
+  exit: number;
+  closedAt: number;
+  reason: CloseReason;
+  /** Net result after entry + exit fees. */
+  pnl: number;
+  fees: number;
+};
+
+export type PaperState = {
+  balance: number;
+  positions: Position[];
+  pending: PendingOrder[];
+  closed: ClosedTrade[];
+};
+
+/** Something worth telling the trader about (shown as a toast). */
+export type EngineEvent = {
+  id: string;
+  tone: "profit" | "loss" | "neutral";
+  title: string;
+  detail: string;
+};
+
+const STORAGE_KEY = "jaguar-paper-v1";
+const INITIAL: PaperState = {
+  balance: PAPER_ACCOUNT.startingBalance,
+  positions: [],
+  pending: [],
+  closed: [],
+};
+
+// ---------------------------------------------------------------------------
+// Store plumbing (same pattern as live-store.ts)
+// ---------------------------------------------------------------------------
+
+let state: PaperState | null = null; // loaded lazily, in the browser only
+const listeners = new Set<() => void>();
+const eventListeners = new Set<(e: EngineEvent) => void>();
+
+function load(): PaperState {
+  if (state) return state;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    state = raw ? { ...INITIAL, ...(JSON.parse(raw) as PaperState) } : INITIAL;
+  } catch {
+    state = INITIAL;
+  }
+  return state;
+}
+
+function commit(next: PaperState) {
+  state = next;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Storage blocked: the account still works until the tab closes.
+  }
+  listeners.forEach((l) => l());
+}
+
+function emit(event: Omit<EngineEvent, "id">) {
+  const e = { ...event, id: uid() };
+  eventListeners.forEach((l) => l(e));
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+/** The whole paper account. Server render / hydration see the empty starting account. */
+export function usePaperAccount(): PaperState {
+  return useSyncExternalStore(subscribe, load, () => INITIAL);
+}
+
+/** Listen for fills, closes and cancellations (for toasts). */
+export function onEngineEvent(listener: (e: EngineEvent) => void) {
+  eventListeners.add(listener);
+  return () => {
+    eventListeners.delete(listener);
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Maths shared by the UI
+// ---------------------------------------------------------------------------
+
+const dir = (side: Side) => (side === "buy" ? 1 : -1);
+
+/** Profit or loss of a position at `price`, before exit fees. */
+export function unrealizedPnl(p: Pick<Position, "side" | "entry" | "size">, price: number) {
+  return (price - p.entry) * p.size * dir(p.side);
+}
+
+const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDateString();
+
+/** Today's numbers for the guardrails. Pure: pass the state in. */
+export function todayStats(s: PaperState) {
+  const closedToday = s.closed.filter((t) => isToday(t.closedAt));
+  const realizedPnl = closedToday.reduce((sum, t) => sum + t.pnl, 0);
+  // A trade counts the moment it opens (closed today, still open, from today).
+  const tradesToday =
+    s.positions.filter((p) => isToday(p.openedAt)).length +
+    s.closed.filter((t) => isToday(t.openedAt)).length;
+  const lossUsed = Math.max(0, -realizedPnl);
+  return {
+    realizedPnl,
+    tradesToday,
+    lossUsed,
+    lossLeft: Math.max(0, DEFAULT_GUARDRAILS.maxDailyLoss - lossUsed),
+  };
+}
+
+/** Why trading is locked right now, or null when it's open. */
+export function lockReason(s: PaperState): string | null {
+  const t = todayStats(s);
+  if (t.lossUsed >= DEFAULT_GUARDRAILS.maxDailyLoss)
+    return `Daily loss limit reached ($${DEFAULT_GUARDRAILS.maxDailyLoss}). Trading resumes tomorrow.`;
+  if (t.tradesToday >= DEFAULT_GUARDRAILS.maxTradesPerDay)
+    return `You've taken ${DEFAULT_GUARDRAILS.maxTradesPerDay} trades today, your daily max. Trading resumes tomorrow.`;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+
+export type OrderRequest = {
+  symbol: string;
+  displayName: string;
+  side: Side;
+  type: "market" | "limit" | "stop";
+  /** Fill price for market orders (live ask/bid), trigger price otherwise. */
+  price: number;
+  size: number;
+  stopLoss: number;
+  takeProfit?: number;
+};
+
+/** Returns an error message, or null when the order was accepted. */
+export function placeOrder(req: OrderRequest): string | null {
+  const s = load();
+  const locked = lockReason(s);
+  if (locked) return locked;
+  if (req.size * req.price > s.balance) return "Not enough balance for this position.";
+
+  const label = `${req.size} ${req.displayName.split("/")[0]}`;
+  if (req.type === "market") {
+    const fee = req.size * req.price * FEE_RATE_PER_SIDE;
+    commit({
+      ...s,
+      balance: s.balance - fee,
+      positions: [
+        ...s.positions,
+        {
+          id: uid(),
+          symbol: req.symbol,
+          side: req.side,
+          size: req.size,
+          entry: req.price,
+          stopLoss: req.stopLoss,
+          takeProfit: req.takeProfit,
+          openedAt: Date.now(),
+        },
+      ],
+    });
+    emit({
+      tone: "neutral",
+      title: `${req.side === "buy" ? "Bought" : "Sold"} ${label}`,
+      detail: `${req.displayName} filled at ${req.price.toLocaleString("en-US")}`,
+    });
+  } else {
+    commit({
+      ...s,
+      pending: [
+        ...s.pending,
+        {
+          id: uid(),
+          symbol: req.symbol,
+          side: req.side,
+          type: req.type,
+          price: req.price,
+          size: req.size,
+          stopLoss: req.stopLoss,
+          takeProfit: req.takeProfit,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+    emit({
+      tone: "neutral",
+      title: `${req.type === "limit" ? "Limit" : "Stop"} ${req.side} placed`,
+      detail: `${label} ${req.displayName} at ${req.price.toLocaleString("en-US")}`,
+    });
+  }
+  return null;
+}
+
+function closeIn(s: PaperState, id: string, price: number, reason: CloseReason): PaperState {
+  const p = s.positions.find((x) => x.id === id);
+  if (!p) return s;
+  const gross = unrealizedPnl(p, price);
+  const entryFee = p.size * p.entry * FEE_RATE_PER_SIDE;
+  const exitFee = p.size * price * FEE_RATE_PER_SIDE;
+  const trade: ClosedTrade = {
+    ...p,
+    exit: price,
+    closedAt: Date.now(),
+    reason,
+    fees: entryFee + exitFee,
+    pnl: gross - entryFee - exitFee,
+  };
+  const word =
+    reason === "take-profit"
+      ? "Take profit hit"
+      : reason === "stop-loss"
+        ? "Stop loss hit"
+        : "Position closed";
+  emit({
+    tone: trade.pnl >= 0 ? "profit" : "loss",
+    title: word,
+    detail: `${p.symbol.replace("USDT", "")} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)}`,
+  });
+  return {
+    ...s,
+    // Entry fee was already taken at open; settle the trade and the exit fee now.
+    balance: s.balance + gross - exitFee,
+    positions: s.positions.filter((x) => x.id !== id),
+    closed: [trade, ...s.closed].slice(0, 500),
+  };
+}
+
+export function closePosition(id: string, price: number) {
+  commit(closeIn(load(), id, price, "manual"));
+}
+
+/** Close every open position at its symbol's current price. */
+export function closeAll(priceFor: (symbol: string) => number | undefined) {
+  let s = load();
+  for (const p of s.positions) {
+    const price = priceFor(p.symbol);
+    if (price !== undefined) s = closeIn(s, p.id, price, "manual");
+  }
+  commit(s);
+}
+
+/**
+ * Move an open position's stop loss and/or take profit (chart drag, breakeven).
+ * `price` is the current market price: a stop must stay on the losing side of
+ * it and a target on the winning side, or it would trigger instantly.
+ * Returns an error message, or null when the change was saved.
+ */
+export function updatePosition(
+  id: string,
+  patch: { stopLoss?: number; takeProfit?: number },
+  price: number,
+): string | null {
+  const s = load();
+  const p = s.positions.find((x) => x.id === id);
+  if (!p) return "That position is already closed.";
+  const buy = p.side === "buy";
+  let error: string | null = null;
+  if (patch.stopLoss !== undefined && (buy ? patch.stopLoss >= price : patch.stopLoss <= price))
+    error = `Stop loss must stay ${buy ? "below" : "above"} the current price.`;
+  if (
+    patch.takeProfit !== undefined &&
+    (buy ? patch.takeProfit <= price : patch.takeProfit >= price)
+  )
+    error = `Take profit must stay ${buy ? "above" : "below"} the current price.`;
+  if (error) {
+    emit({ tone: "loss", title: "Level not moved", detail: error });
+    return error;
+  }
+  commit({
+    ...s,
+    positions: s.positions.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+  });
+  const what =
+    patch.stopLoss !== undefined
+      ? `Stop loss → ${patch.stopLoss.toLocaleString("en-US")}`
+      : `Take profit → ${patch.takeProfit!.toLocaleString("en-US")}`;
+  emit({ tone: "neutral", title: "Position updated", detail: what });
+  return null;
+}
+
+export function cancelOrder(id: string) {
+  const s = load();
+  commit({ ...s, pending: s.pending.filter((o) => o.id !== id) });
+  emit({ tone: "neutral", title: "Order cancelled", detail: "The pending order was removed." });
+}
+
+export function resetAccount() {
+  commit(INITIAL);
+  emit({ tone: "neutral", title: "Paper account reset", detail: "Back to $10,000." });
+}
+
+/**
+ * Feed a new price for one symbol: fills pending orders that were reached
+ * and closes positions whose stop or target was hit.
+ */
+export function onPrice(symbol: string, price: number) {
+  let s = load();
+  let changed = false;
+
+  // ---- Pending orders ----
+  for (const o of s.pending) {
+    if (o.symbol !== symbol) continue;
+    const buy = o.side === "buy";
+    // Limit buy: at or below. Stop buy: at or above. Sells mirrored.
+    const reached =
+      o.type === "limit"
+        ? buy
+          ? price <= o.price
+          : price >= o.price
+        : buy
+          ? price >= o.price
+          : price <= o.price;
+    if (!reached) continue;
+    if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
+    const fee = o.size * o.price * FEE_RATE_PER_SIDE;
+    s = {
+      ...s,
+      balance: s.balance - fee,
+      pending: s.pending.filter((x) => x.id !== o.id),
+      positions: [
+        ...s.positions,
+        {
+          id: o.id,
+          symbol: o.symbol,
+          side: o.side,
+          size: o.size,
+          entry: o.price,
+          stopLoss: o.stopLoss,
+          takeProfit: o.takeProfit,
+          openedAt: Date.now(),
+        },
+      ],
+    };
+    changed = true;
+    emit({
+      tone: "neutral",
+      title: `${o.type === "limit" ? "Limit" : "Stop"} order filled`,
+      detail: `${o.side === "buy" ? "Bought" : "Sold"} ${o.size} at ${o.price.toLocaleString("en-US")}`,
+    });
+  }
+
+  // ---- Stops and targets ----
+  for (const p of s.positions) {
+    if (p.symbol !== symbol) continue;
+    const buy = p.side === "buy";
+    if (buy ? price <= p.stopLoss : price >= p.stopLoss) {
+      s = closeIn(s, p.id, p.stopLoss, "stop-loss");
+      changed = true;
+    } else if (
+      p.takeProfit !== undefined &&
+      (buy ? price >= p.takeProfit : price <= p.takeProfit)
+    ) {
+      s = closeIn(s, p.id, p.takeProfit, "take-profit");
+      changed = true;
+    }
+  }
+
+  if (changed) commit(s);
+}
+
+/** Symbols the engine needs prices for (open positions + pending orders). */
+export function watchedSymbols(): string[] {
+  const s = load();
+  return [...new Set([...s.positions.map((p) => p.symbol), ...s.pending.map((o) => o.symbol)])];
+}

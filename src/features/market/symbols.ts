@@ -7,17 +7,25 @@
  * into the browser bundle.
  */
 export const TICKER_SYMBOLS = [
-  { symbol: "BTCUSDT", displayName: "BTC/USD", name: "Bitcoin" },
-  { symbol: "ETHUSDT", displayName: "ETH/USD", name: "Ethereum" },
-  { symbol: "SOLUSDT", displayName: "SOL/USD", name: "Solana" },
-  { symbol: "BNBUSDT", displayName: "BNB/USD", name: "BNB" },
-  { symbol: "XRPUSDT", displayName: "XRP/USD", name: "XRP" },
-  { symbol: "DOGEUSDT", displayName: "DOGE/USD", name: "Dogecoin" },
-  { symbol: "ADAUSDT", displayName: "ADA/USD", name: "Cardano" },
-  { symbol: "AVAXUSDT", displayName: "AVAX/USD", name: "Avalanche" },
-  { symbol: "LINKUSDT", displayName: "LINK/USD", name: "Chainlink" },
-  { symbol: "LTCUSDT", displayName: "LTC/USD", name: "Litecoin" },
+  // `color`: the asset's own recognisable colour, used only for its small coin badge.
+  { symbol: "BTCUSDT", displayName: "BTC/USD", name: "Bitcoin", color: "#f7931a" },
+  { symbol: "ETHUSDT", displayName: "ETH/USD", name: "Ethereum", color: "#627eea" },
+  { symbol: "SOLUSDT", displayName: "SOL/USD", name: "Solana", color: "#9945ff" },
+  { symbol: "BNBUSDT", displayName: "BNB/USD", name: "BNB", color: "#e8a90c" },
+  { symbol: "XRPUSDT", displayName: "XRP/USD", name: "XRP", color: "#23292f" },
+  { symbol: "DOGEUSDT", displayName: "DOGE/USD", name: "Dogecoin", color: "#c2a633" },
+  { symbol: "ADAUSDT", displayName: "ADA/USD", name: "Cardano", color: "#0033ad" },
+  { symbol: "AVAXUSDT", displayName: "AVAX/USD", name: "Avalanche", color: "#e84142" },
+  { symbol: "LINKUSDT", displayName: "LINK/USD", name: "Chainlink", color: "#2a5ada" },
+  { symbol: "LTCUSDT", displayName: "LTC/USD", name: "Litecoin", color: "#345d9d" },
 ] as const;
+
+export type MarketInfo = (typeof TICKER_SYMBOLS)[number];
+
+/** Look up a supported market by its provider symbol ("BTCUSDT"). */
+export function marketInfo(symbol: string): MarketInfo | undefined {
+  return TICKER_SYMBOLS.find((s) => s.symbol === symbol);
+}
 
 /**
  * Binance's public market-data mirror ("binance.vision").
@@ -35,9 +43,34 @@ export const CHART_INTERVALS = [
   { value: "1m", label: "1m" },
   { value: "5m", label: "5m" },
   { value: "15m", label: "15m" },
-  { value: "1h", label: "1H" },
-  { value: "4h", label: "4H" },
-  { value: "1d", label: "1D" },
+  { value: "1h", label: "1h" },
+  { value: "4h", label: "4h" },
+  { value: "1d", label: "D" },
 ] as const;
 
 export type ChartInterval = (typeof CHART_INTERVALS)[number]["value"];
+
+/**
+ * The full timeframe list for the Trade page's chart menu, grouped like
+ * TradingView's (Minutes / Hours / Days). Every value is a Binance kline
+ * interval. `ms` = candle length, used for the "candle closes in" countdown
+ * (a month is approximate, so it shows no countdown).
+ */
+export const TRADE_INTERVALS = [
+  { value: "1m", label: "1m", name: "1 minute", group: "Minutes", ms: 60_000 },
+  { value: "3m", label: "3m", name: "3 minutes", group: "Minutes", ms: 180_000 },
+  { value: "5m", label: "5m", name: "5 minutes", group: "Minutes", ms: 300_000 },
+  { value: "15m", label: "15m", name: "15 minutes", group: "Minutes", ms: 900_000 },
+  { value: "30m", label: "30m", name: "30 minutes", group: "Minutes", ms: 1_800_000 },
+  { value: "1h", label: "1h", name: "1 hour", group: "Hours", ms: 3_600_000 },
+  { value: "2h", label: "2h", name: "2 hours", group: "Hours", ms: 7_200_000 },
+  { value: "4h", label: "4h", name: "4 hours", group: "Hours", ms: 14_400_000 },
+  { value: "6h", label: "6h", name: "6 hours", group: "Hours", ms: 21_600_000 },
+  { value: "12h", label: "12h", name: "12 hours", group: "Hours", ms: 43_200_000 },
+  { value: "1d", label: "D", name: "1 day", group: "Days", ms: 86_400_000 },
+  { value: "3d", label: "3D", name: "3 days", group: "Days", ms: 259_200_000 },
+  { value: "1w", label: "W", name: "1 week", group: "Days", ms: 604_800_000 },
+  { value: "1M", label: "M", name: "1 month", group: "Days", ms: 0 },
+] as const;
+
+export type TradeInterval = (typeof TRADE_INTERVALS)[number]["value"];

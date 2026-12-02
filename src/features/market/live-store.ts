@@ -112,3 +112,11 @@ export function useLiveTick(symbol: string): LiveTick | undefined {
     () => undefined, // server snapshot: no live data during server rendering
   );
 }
+
+/**
+ * Non-React access for background logic (e.g. the paper-trading engine
+ * checking stops and targets on every tick). `onLiveTicks` keeps the socket
+ * open like any other subscriber; call the returned function to stop.
+ */
+export const onLiveTicks = subscribe;
+export const getLiveTick = (symbol: string): LiveTick | undefined => ticks.get(symbol);

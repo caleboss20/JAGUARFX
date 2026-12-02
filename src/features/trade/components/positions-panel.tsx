@@ -3,62 +3,72 @@
  * Bottom panel under the chart: Open positions · Pending orders · Closed positions.
  *
  * Works like EdgeFlo / TradingView's bottom panel:
- *   - Collapsed by default to just its tab strip, so the chart gets the room.
- *   - Click a tab (or the chevron) to open it; click the chevron to fold it away.
- *   - Drag the handle on its top edge to resize it. Open state and height are
- *     remembered (the workspace owns them, see trade-workspace.tsx).
+ *   - Folded by default to its tab strip, so the chart gets the room.
+ *   - Click a tab (or the chevron) to open it; the chevron folds it away again.
+ *   - Drag the handle on its top edge to resize. Open state and height are
+ *     remembered (the workspace owns them).
  *
- * Piece 2: empty states only. The paper-trading engine (piece 3) fills the
- * tables and makes "Exit all" close every open position.
+ * Data comes from the paper engine; prices and P&L update live per row.
  */
-import { ChevronUp, Inbox } from "lucide-react";
-import { useRef, useState } from "react";
+import { ChevronUp, Inbox, X } from "lucide-react";
+import { useRef } from "react";
+import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { CoinBadge } from "@/features/market/components/coin-badge";
+import { getLiveTick, useLiveTick } from "@/features/market/live-store";
+import { marketInfo } from "@/features/market/symbols";
+import { FEE_RATE_PER_SIDE } from "../order-math";
+import { confirmAction } from "./confirm-dialog";
+import {
+  cancelOrder,
+  closeAll,
+  closePosition,
+  unrealizedPnl,
+  updatePosition,
+  usePaperAccount,
+  type ClosedTrade,
+  type PendingOrder,
+  type Position,
+} from "../paper-engine";
 
-const TABS = [
-  { id: "open", label: "Open positions", empty: "No open positions. Your trades will show here." },
-  {
-    id: "pending",
-    label: "Pending orders",
-    empty: "No pending orders. Limit and stop orders wait here.",
-  },
-  { id: "closed", label: "Closed positions", empty: "No closed trades yet today." },
-] as const;
+export type PositionsTab = "open" | "pending" | "closed";
 
-type TabId = (typeof TABS)[number]["id"];
-
-/** Height of the tab strip: what's left visible when the panel is collapsed. */
+/** Height of the tab strip: what stays visible when the panel is folded. */
 export const POSITIONS_STRIP_HEIGHT = 44;
 
 export function PositionsPanel({
   open,
   onOpenChange,
+  tab,
+  onTabChange,
   onResize,
   getMaxHeight,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  tab: PositionsTab;
+  onTabChange: (tab: PositionsTab) => void;
   /** Called while dragging the top edge, with the new height in px. */
   onResize: (height: number) => void;
   /** Tallest the panel may get (measured when a drag starts). */
   getMaxHeight: () => number;
 }) {
-  const [tab, setTab] = useState<TabId>("open");
-  const current = TABS.find((t) => t.id === tab)!;
+  const account = usePaperAccount();
   const panelRef = useRef<HTMLDivElement>(null);
+  const tabs: { id: PositionsTab; label: string; count: number }[] = [
+    { id: "open", label: "Open positions", count: account.positions.length },
+    { id: "pending", label: "Pending orders", count: account.pending.length },
+    { id: "closed", label: "Closed positions", count: account.closed.length },
+  ];
 
-  // ---- Drag the top edge to resize (pointer capture keeps it smooth) ----
+  // ---- Drag the top edge to resize ----
   function startResize(e: React.PointerEvent<HTMLDivElement>) {
     const startY = e.clientY;
     const startHeight = panelRef.current?.getBoundingClientRect().height ?? 0;
-    e.currentTarget.setPointerCapture(e.pointerId);
     if (!open) onOpenChange(true);
     const maxHeight = getMaxHeight();
-
-    const onMove = (ev: PointerEvent) => {
-      const next = Math.min(maxHeight, Math.max(140, startHeight + (startY - ev.clientY)));
-      onResize(next);
-    };
+    const onMove = (ev: PointerEvent) =>
+      onResize(Math.min(maxHeight, Math.max(140, startHeight + (startY - ev.clientY))));
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
@@ -69,7 +79,6 @@ export function PositionsPanel({
 
   return (
     <div ref={panelRef} className="relative flex h-full min-h-0 flex-col">
-      {/* Resize handle, centred on the top border */}
       <div
         role="separator"
         aria-orientation="horizontal"
@@ -80,7 +89,7 @@ export function PositionsPanel({
         <span className="bg-border group-hover:bg-brand mt-1 h-1 w-10 rounded-full transition-colors" />
       </div>
 
-      {/* ---- Tab strip (always visible) ---- */}
+      {/* ---- Tab strip ---- */}
       <div
         className="border-border flex shrink-0 items-center gap-2 px-2"
         style={{ height: POSITIONS_STRIP_HEIGHT, borderBottomWidth: open ? 1 : 0 }}
@@ -90,7 +99,7 @@ export function PositionsPanel({
           aria-label="Positions"
           className="no-scrollbar flex flex-1 overflow-x-auto"
         >
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const selected = open && t.id === tab;
             return (
               <button
@@ -99,17 +108,24 @@ export function PositionsPanel({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => {
-                  setTab(t.id);
+                  onTabChange(t.id);
                   if (!open) onOpenChange(true);
                 }}
                 className={cn(
-                  "relative h-11 shrink-0 px-3 text-sm whitespace-nowrap transition-colors",
+                  "relative h-11 shrink-0 px-3 text-[12.5px] whitespace-nowrap transition-colors",
                   selected ? "text-foreground font-medium" : "text-muted hover:text-foreground",
                 )}
               >
                 {t.label}
-                <span className="bg-surface-raised tabular text-muted ml-1.5 rounded px-1.5 py-0.5 text-xs">
-                  0
+                <span
+                  className={cn(
+                    "tabular ml-1.5 rounded px-1.5 py-0.5 text-[11px]",
+                    t.count > 0 && t.id !== "closed"
+                      ? "bg-brand/15 text-brand-ink font-semibold"
+                      : "bg-surface-raised text-muted",
+                  )}
+                >
+                  {t.count}
                 </span>
                 {selected && (
                   <span className="bg-brand absolute inset-x-3 bottom-0 h-0.5 rounded-full" />
@@ -120,9 +136,30 @@ export function PositionsPanel({
         </div>
         <button
           type="button"
-          disabled
-          className="border-border text-muted h-8 shrink-0 rounded-md border px-3 text-xs font-medium disabled:opacity-60"
-          title="Closes every open position (arrives with the trading engine)"
+          disabled={account.positions.length === 0}
+          onClick={() => {
+            const total = account.positions.reduce((sum, p) => {
+              const t = getLiveTick(p.symbol);
+              return t ? sum + netIfClosed(p, t.price) : sum;
+            }, 0);
+            void confirmAction({
+              title: `Close all ${account.positions.length} positions?`,
+              body: (
+                <>
+                  Every open trade closes now at the market price. Together that locks in about{" "}
+                  <b className={total >= 0 ? "text-profit" : "text-loss"}>
+                    {total >= 0 ? "+" : "−"}
+                    {formatMoney(Math.abs(total))}
+                  </b>{" "}
+                  after fees. This can&apos;t be undone.
+                </>
+              ),
+              confirmLabel: "Close all",
+              cancelLabel: "Keep them open",
+              tone: "loss",
+            }).then((ok) => ok && closeAll((s) => getLiveTick(s)?.price));
+          }}
+          className="border-border text-foreground hover:bg-foreground/5 h-8 shrink-0 rounded-md border px-3 text-[11px] font-medium disabled:opacity-40"
         >
           Exit all
         </button>
@@ -139,18 +176,298 @@ export function PositionsPanel({
         </button>
       </div>
 
-      {/* ---- Tab content ---- */}
+      {/* ---- Tables ---- */}
       {open && (
-        <div
-          role="tabpanel"
-          className="text-muted grid min-h-0 flex-1 place-items-center overflow-auto p-6 text-center text-sm"
-        >
-          <div className="flex flex-col items-center gap-2">
-            <Inbox className="size-6 opacity-60" />
-            {current.empty}
-          </div>
+        <div role="tabpanel" className="no-scrollbar min-h-0 flex-1 overflow-auto">
+          {tab === "open" &&
+            (account.positions.length ? (
+              <Table
+                head={[
+                  "Market",
+                  "Side",
+                  "Size",
+                  "Entry",
+                  "Price",
+                  "Stop loss",
+                  "Take profit",
+                  "P&L",
+                  "",
+                ]}
+              >
+                {account.positions.map((p) => (
+                  <PositionRow key={p.id} p={p} />
+                ))}
+              </Table>
+            ) : (
+              <Empty text="No open positions. Place an order and it shows here." />
+            ))}
+          {tab === "pending" &&
+            (account.pending.length ? (
+              <Table
+                head={[
+                  "Market",
+                  "Side",
+                  "Type",
+                  "Size",
+                  "Trigger",
+                  "Stop loss",
+                  "Take profit",
+                  "Placed",
+                  "",
+                ]}
+              >
+                {account.pending.map((o) => (
+                  <PendingRow key={o.id} o={o} />
+                ))}
+              </Table>
+            ) : (
+              <Empty text="No pending orders. Limit and stop orders wait here until price gets there." />
+            ))}
+          {tab === "closed" &&
+            (account.closed.length ? (
+              <Table
+                head={["Market", "Side", "Size", "Entry", "Exit", "Result", "Net P&L", "Closed"]}
+              >
+                {account.closed.map((t) => (
+                  <ClosedRow key={t.id} t={t} />
+                ))}
+              </Table>
+            ) : (
+              <Empty text="No closed trades yet." />
+            ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
+  return (
+    <table className="w-full text-[12.5px]">
+      <thead className="bg-surface text-muted sticky top-0 z-[1] text-[11px]">
+        <tr className="border-border border-b">
+          {head.map((h, i) => (
+            <th
+              key={i}
+              className={cn(
+                "h-9 px-3 font-medium whitespace-nowrap",
+                i === 0 ? "text-left" : "text-right",
+              )}
+            >
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="tabular">{children}</tbody>
+    </table>
+  );
+}
+
+const row = "border-border hover:bg-foreground/[0.02] border-b last:border-0";
+const cell = "h-11 px-3 text-right whitespace-nowrap";
+
+function MarketCell({ symbol }: { symbol: string }) {
+  return (
+    <td className="h-11 px-3">
+      <span className="flex items-center gap-2 font-medium">
+        <CoinBadge symbol={symbol} className="size-[18px] text-[7px]" />
+        {marketInfo(symbol)?.displayName ?? symbol}
+      </span>
+    </td>
+  );
+}
+
+function SideCell({ side }: { side: "buy" | "sell" }) {
+  return (
+    <td className={cell}>
+      <span
+        className={cn(
+          "rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase",
+          side === "buy" ? "bg-profit/15 text-profit" : "bg-loss/15 text-loss",
+        )}
+      >
+        {side}
+      </span>
+    </td>
+  );
+}
+
+/** What closing now would add to the balance: P&L minus entry + exit fees. */
+function netIfClosed(p: Position, price: number) {
+  return unrealizedPnl(p, price) - p.size * (p.entry + price) * FEE_RATE_PER_SIDE;
+}
+
+const sizeText = (n: number) => String(Number(n.toPrecision(6)));
+const time = (ms: number) =>
+  new Date(ms).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+function Pnl({ value }: { value: number }) {
+  return (
+    <span className={cn("font-semibold", value > 0 ? "text-profit" : value < 0 ? "text-loss" : "")}>
+      {value > 0 ? "+" : ""}
+      {formatMoney(value)}
+    </span>
+  );
+}
+
+function PositionRow({ p }: { p: Position }) {
+  const tick = useLiveTick(p.symbol);
+  const pnl = tick ? unrealizedPnl(p, tick.price) : 0;
+  const pct = (pnl / (p.entry * p.size)) * 100;
+  return (
+    <tr className={row}>
+      <MarketCell symbol={p.symbol} />
+      <SideCell side={p.side} />
+      <td className={cell}>{sizeText(p.size)}</td>
+      <td className={cell}>{formatQuote(p.entry)}</td>
+      <td className={cell}>{tick ? formatQuote(tick.price) : "—"}</td>
+      <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
+      <td className={cn(cell, "text-profit")}>{p.takeProfit ? formatQuote(p.takeProfit) : "—"}</td>
+      <td className={cell}>
+        <Pnl value={pnl} />
+        <span className="text-muted ml-1.5 text-[11px]">
+          {pct >= 0 ? "+" : ""}
+          {pct.toFixed(2)}%
+        </span>
+      </td>
+      <td className="h-11 px-3 text-right whitespace-nowrap">
+        {/* Breakeven: move the stop to the entry once the trade is in profit (risk-free trade) */}
+        <button
+          type="button"
+          disabled={!tick || pnl <= 0 || p.stopLoss === p.entry}
+          onClick={async () => {
+            if (!tick) return;
+            const ok = await confirmAction({
+              title: "Move stop loss to breakeven?",
+              body: (
+                <>
+                  Your stop moves from <b>{formatQuote(p.stopLoss)}</b> to your entry at{" "}
+                  <b>{formatQuote(p.entry)}</b>. If price comes back there, the trade closes at
+                  about $0 (minus fees) instead of a loss.
+                </>
+              ),
+              confirmLabel: "Move to breakeven",
+              tone: "neutral",
+            });
+            if (ok)
+              updatePosition(
+                p.id,
+                { stopLoss: p.entry },
+                getLiveTick(p.symbol)?.price ?? tick.price,
+              );
+          }}
+          title="Move stop loss to entry (only when in profit)"
+          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[11px] font-medium disabled:opacity-40"
+        >
+          Breakeven
+        </button>
+        <button
+          type="button"
+          disabled={!tick}
+          onClick={async () => {
+            if (!tick) return;
+            const net = netIfClosed(p, tick.price);
+            const ok = await confirmAction({
+              title: `Close your ${marketInfo(p.symbol)?.displayName ?? p.symbol} ${p.side === "buy" ? "long" : "short"}?`,
+              body: (
+                <>
+                  It closes now at about <b>{formatQuote(tick.price)}</b>, locking in{" "}
+                  <b className={net >= 0 ? "text-profit" : "text-loss"}>
+                    {net >= 0 ? "+" : "−"}
+                    {formatMoney(Math.abs(net))}
+                  </b>{" "}
+                  after fees. Your stop loss and take profit are still active if you keep it.
+                </>
+              ),
+              confirmLabel: "Close position",
+              cancelLabel: "Keep it open",
+              tone: net >= 0 ? "profit" : "loss",
+            });
+            const latest = getLiveTick(p.symbol)?.price;
+            if (ok && latest) closePosition(p.id, latest);
+          }}
+          className="border-border hover:bg-foreground/5 h-7 rounded-md border px-2.5 text-[11px] font-medium disabled:opacity-40"
+        >
+          Close
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+function PendingRow({ o }: { o: PendingOrder }) {
+  return (
+    <tr className={row}>
+      <MarketCell symbol={o.symbol} />
+      <SideCell side={o.side} />
+      <td className={cn(cell, "capitalize")}>{o.type}</td>
+      <td className={cell}>{sizeText(o.size)}</td>
+      <td className={cell}>{formatQuote(o.price)}</td>
+      <td className={cn(cell, "text-loss")}>{formatQuote(o.stopLoss)}</td>
+      <td className={cn(cell, "text-profit")}>{o.takeProfit ? formatQuote(o.takeProfit) : "—"}</td>
+      <td className={cn(cell, "text-muted")}>{time(o.createdAt)}</td>
+      <td className="h-11 px-3 text-right">
+        <button
+          type="button"
+          onClick={async () => {
+            const ok = await confirmAction({
+              title: "Cancel this pending order?",
+              body: (
+                <>
+                  Your {o.type} {o.side} of {sizeText(o.size)} at <b>{formatQuote(o.price)}</b> will
+                  be removed and won&apos;t fill.
+                </>
+              ),
+              confirmLabel: "Cancel order",
+              cancelLabel: "Keep it",
+              tone: "loss",
+            });
+            if (ok) cancelOrder(o.id);
+          }}
+          aria-label="Cancel order"
+          title="Cancel order"
+          className="text-muted hover:text-loss hover:bg-loss/10 inline-grid size-7 place-items-center rounded-md"
+        >
+          <X className="size-4" />
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+const REASON = {
+  "take-profit": "Take profit",
+  "stop-loss": "Stop loss",
+  manual: "Closed",
+} as const;
+
+function ClosedRow({ t }: { t: ClosedTrade }) {
+  return (
+    <tr className={row}>
+      <MarketCell symbol={t.symbol} />
+      <SideCell side={t.side} />
+      <td className={cell}>{sizeText(t.size)}</td>
+      <td className={cell}>{formatQuote(t.entry)}</td>
+      <td className={cell}>{formatQuote(t.exit)}</td>
+      <td className={cn(cell, "text-muted")}>{REASON[t.reason]}</td>
+      <td className={cell}>
+        <Pnl value={t.pnl} />
+      </td>
+      <td className={cn(cell, "text-muted")}>{time(t.closedAt)}</td>
+    </tr>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <div className="text-muted grid h-full place-items-center p-6 text-center text-[12.5px]">
+      <div className="flex flex-col items-center gap-2">
+        <Inbox className="size-6 opacity-60" />
+        {text}
+      </div>
     </div>
   );
 }
