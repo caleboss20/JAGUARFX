@@ -277,6 +277,13 @@ const GROUPS: Group[] = [
       },
       {
         section: "Arrows",
+        tool: "arrowmarker",
+        label: "Arrow marker",
+        hint: "Click the tail, then the tip: a bold arrow pointing at a move",
+        icon: ArrowMarkerIcon,
+      },
+      {
+        section: "Arrows",
         tool: "arrow",
         label: "Arrow",
         hint: "Click the start, then where it points",
@@ -305,6 +312,20 @@ const GROUPS: Group[] = [
       },
       {
         section: "Shapes",
+        tool: "rotrect",
+        label: "Rotated rectangle",
+        hint: "Click two points for one side, then a third to set its width: a tilted box",
+        icon: RotatedRectIcon,
+      },
+      {
+        section: "Shapes",
+        tool: "path",
+        label: "Path",
+        hint: "Click each corner, double-click (or Enter) to finish: ends in an arrow",
+        icon: PathIcon,
+      },
+      {
+        section: "Shapes",
         tool: "circle",
         label: "Circle",
         hint: "Click the centre, then the edge",
@@ -319,6 +340,13 @@ const GROUPS: Group[] = [
       },
       {
         section: "Shapes",
+        tool: "polyline",
+        label: "Polyline",
+        hint: "Click each corner, double-click (or Enter) to close the shape",
+        icon: PolylineIcon,
+      },
+      {
+        section: "Shapes",
         tool: "triangle",
         label: "Triangle",
         hint: "Click three corners",
@@ -326,10 +354,10 @@ const GROUPS: Group[] = [
       },
       {
         section: "Shapes",
-        tool: "path",
-        label: "Path",
-        hint: "Click each corner, double-click (or Enter) to finish: ends in an arrow",
-        icon: PathIcon,
+        tool: "arc",
+        label: "Arc",
+        hint: "Click both ends, then a third point to set how far it bulges",
+        icon: ArcIcon,
       },
       {
         section: "Shapes",
@@ -1495,6 +1523,39 @@ function PathIcon({ className, strokeWidth }: IconProps) {
   return (
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M3 18 9 9l5 6 6-9M16 6h4v4" />
+    </svg>
+  );
+}
+
+function ArrowMarkerIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 20 13 11l-2-2 9-5-5 9-2-2z" />
+    </svg>
+  );
+}
+
+function RotatedRectIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M12 3 21 12 12 21 3 12z" />
+    </svg>
+  );
+}
+
+function PolylineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M5 8 11 4l8 5-3 10H7z" />
+    </svg>
+  );
+}
+
+function ArcIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 18C4 8 20 8 20 18" />
+      <path d="M4 18h16" strokeDasharray="2 2" />
     </svg>
   );
 }

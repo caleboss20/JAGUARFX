@@ -108,19 +108,18 @@ export function MarketPicker({
         title={header ? "Change market" : undefined}
         className={cn(
           header
-            ? "hover:bg-foreground/5 -ml-2 flex items-center gap-2.5 rounded-lg px-2 py-1 text-left transition-colors"
+            ? "bg-foreground/[0.04] border-border hover:bg-foreground/[0.07] -ml-1 flex items-center gap-2 rounded-full border py-1 pr-2.5 pl-2.5 text-left transition-colors"
             : "border-border bg-surface hover:border-foreground/25 flex w-full items-center gap-3 rounded-xl border p-2.5 pr-3 text-left transition-colors",
-          open && (header ? "bg-foreground/5" : "border-foreground/40"),
+          open && (header ? "bg-foreground/[0.07] border-foreground/25" : "border-foreground/40"),
         )}
       >
+        {header && <Search className="text-muted size-3.5 shrink-0" aria-hidden />}
         <CoinBadge symbol={symbol} className={header ? "size-5 text-[8px]" : "size-6 text-[9px]"} />
         <span className="min-w-0 flex-1">
           <span className={cn("block font-semibold", header && "text-[12px] leading-tight")}>
             {market.displayName}
           </span>
-          <span className={cn("text-muted block", header ? "text-[10px]" : "text-[10.5px]")}>
-            {market.name}
-          </span>
+          {!header && <span className="text-muted block text-[10.5px]">{market.name}</span>}
         </span>
         <LivePrice symbol={symbol} align="right" small={header} />
         <ChevronDown

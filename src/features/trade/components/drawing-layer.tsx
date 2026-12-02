@@ -53,7 +53,11 @@ const THREE_POINT = new Set([
   "sector",
   "triangle",
   "curve",
+  "rotrect",
+  "arc",
 ]);
+/** Tools drawn click by click, finished with a double-click or Enter. */
+const CLICK_PATHS = new Set(["path", "polyline"]);
 const STYLEABLE = new Set([
   ...LINE_TYPES,
   ...ONE_CLICK_LINES,
@@ -61,11 +65,13 @@ const STYLEABLE = new Set([
   "regression",
   "vwap",
   "arrow",
+  "arrowmarker",
   "circle",
   "ellipse",
   "brush",
   "highlighter",
   "path",
+  "polyline",
   "flag",
   "pricenote",
   "callout",
@@ -294,7 +300,7 @@ export function DrawingLayer({
         e.preventDefault();
         setDrawings(getDrawings(symbol).filter((d) => d.id !== selectedId));
         onSelect(null);
-      } else if (e.key === "Enter" && draftRef.current?.type === "path") {
+      } else if (e.key === "Enter" && CLICK_PATHS.has(draftRef.current?.type ?? "")) {
         // Same as a double-click on the chart: finishes the path.
         rootRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       } else if (e.key === "Escape") {
@@ -527,13 +533,13 @@ export function DrawingLayer({
       setDraft({ id: newDrawingId(), type: tool, a: pt, points: [pt] });
       return;
     }
-    if (tool === "path") {
+    if (tool === "path" || tool === "polyline") {
       // Each click adds a corner; double-click or Enter finishes.
       const cur = draftRef.current;
-      if (cur && cur.type === "path") {
+      if (cur && cur.type === tool) {
         setDraft({ ...cur, points: [...cur.points.slice(0, -1), pt, pt] });
       } else {
-        setDraft({ id: newDrawingId(), type: "path", a: pt, points: [pt, pt] });
+        setDraft({ id: newDrawingId(), type: tool, a: pt, points: [pt, pt] });
       }
       return;
     }
@@ -602,7 +608,7 @@ export function DrawingLayer({
       if (e.buttons & 1) setDraft({ ...current, points: [...current.points, pt] });
       return;
     }
-    if (current.type === "path") {
+    if (current.type === "path" || current.type === "polyline") {
       setDraft({ ...current, points: [...current.points.slice(0, -1), pt] });
       return;
     }
@@ -648,7 +654,7 @@ export function DrawingLayer({
   /** Finish a path: drop the live (mouse) point, keep it if it has 2+ corners. */
   function finishPath() {
     const cur = draftRef.current;
-    if (!cur || cur.type !== "path") return;
+    if (!cur || (cur.type !== "path" && cur.type !== "polyline")) return;
     setDraft(null);
     // A double-click also adds the same point twice: drop repeats at the end.
     const pts = cur.points
@@ -843,7 +849,7 @@ export function DrawingLayer({
       onPointerMove={onMove}
       onPointerUp={onUp}
       onWheel={forwardWheel}
-      onDoubleClick={() => tool === "path" && finishPath()}
+      onDoubleClick={() => CLICK_PATHS.has(tool) && finishPath()}
     >
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
         <defs>
@@ -1067,7 +1073,12 @@ export function DrawingLayer({
                 </g>
               );
             }
-            if (d.type === "brush" || d.type === "highlighter" || d.type === "path") {
+            if (
+              d.type === "brush" ||
+              d.type === "highlighter" ||
+              d.type === "path" ||
+              d.type === "polyline"
+            ) {
               const pts = d.points
                 .map((p) => xy(p))
                 .filter(
@@ -1084,10 +1095,24 @@ export function DrawingLayer({
               const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
               const head = (o: number) =>
                 `${last.x - 9 * Math.cos(ang + o)},${last.y - 9 * Math.sin(ang + o)}`;
+              const closed = d.type === "polyline";
               return (
                 <g key={d.id}>
+                  {closed && (
+                    <polygon
+                      points={line}
+                      fill={st.color}
+                      fillOpacity={d.noFill ? 0 : 0.1}
+                      stroke="none"
+                      style={{
+                        pointerEvents: interactive ? "all" : "none",
+                        cursor: interactive ? "move" : undefined,
+                      }}
+                      onPointerDown={(e) => startDrag(e, d, "move")}
+                    />
+                  )}
                   <polyline
-                    points={line}
+                    points={closed ? `${line} ${pts[0].x},${pts[0].y}` : line}
                     fill="none"
                     stroke={st.color}
                     strokeWidth={sw}
@@ -1535,6 +1560,7 @@ export function DrawingLayer({
 
             if (
               d.type === "arrow" ||
+              d.type === "arrowmarker" ||
               d.type === "circle" ||
               d.type === "ellipse" ||
               d.type === "pricenote" ||
@@ -1583,6 +1609,32 @@ export function DrawingLayer({
                       fill={st.color}
                       style={{ pointerEvents: "none" }}
                     />
+                    {handles}
+                  </g>
+                );
+              }
+              if (d.type === "arrowmarker") {
+                // A solid, chunky arrow from a (tail) to b (tip).
+                const len = Math.hypot(bx - ax, by - ay) || 1;
+                const [ux, uy] = [(bx - ax) / len, (by - ay) / len];
+                const [nx, ny] = [-uy, ux];
+                const headLen = Math.min(len * 0.45, 12 + st.width * 4);
+                const headW = 7 + st.width * 2.5;
+                const shaftW = 2 + st.width;
+                const [hx, hy] = [bx - ux * headLen, by - uy * headLen];
+                const p = (x: number, y: number, k: number) => `${x + nx * k},${y + ny * k}`;
+                const poly = [
+                  p(ax, ay, shaftW * 0.4),
+                  p(hx, hy, shaftW),
+                  p(hx, hy, headW),
+                  `${bx},${by}`,
+                  p(hx, hy, -headW),
+                  p(hx, hy, -shaftW),
+                  p(ax, ay, -shaftW * 0.4),
+                ].join(" ");
+                return (
+                  <g key={d.id}>
+                    <polygon points={poly} fill={st.color} {...body} />
                     {handles}
                   </g>
                 );
@@ -1655,30 +1707,44 @@ export function DrawingLayer({
               );
             }
 
-            if ((d.type === "triangle" || d.type === "curve") && "c" in d) {
+            if (
+              (d.type === "triangle" ||
+                d.type === "curve" ||
+                d.type === "rotrect" ||
+                d.type === "arc") &&
+              "c" in d
+            ) {
               const c = xy(d.c);
               if (c.x === null || c.y === null) return null;
               const st = styleOf(d);
               const sw = st.width + (selected ? 0.5 : 0);
-              const shape =
-                d.type === "triangle"
-                  ? `M ${ax} ${ay} L ${bx} ${by} L ${c.x} ${c.y} Z`
-                  : `M ${ax} ${ay} Q ${c.x} ${c.y} ${bx} ${by}`;
+              const filled = d.type !== "curve";
+              let shape: string;
+              if (d.type === "triangle") shape = `M ${ax} ${ay} L ${bx} ${by} L ${c.x} ${c.y} Z`;
+              else if (d.type === "rotrect") {
+                // a-b is one side; c sets how wide the box is (square to a-b).
+                const len = Math.hypot(bx - ax, by - ay) || 1;
+                const [nx, ny] = [-(by - ay) / len, (bx - ax) / len];
+                const k = (c.x - ax) * nx + (c.y - ay) * ny;
+                shape = `M ${ax} ${ay} L ${bx} ${by} L ${bx + nx * k} ${by + ny * k} L ${ax + nx * k} ${ay + ny * k} Z`;
+              } else {
+                // curve / arc pass through c halfway along
+                const qx = 2 * c.x - (ax + bx) / 2;
+                const qy = 2 * c.y - (ay + by) / 2;
+                const ctl = d.type === "arc" ? `${qx} ${qy}` : `${c.x} ${c.y}`;
+                shape = `M ${ax} ${ay} Q ${ctl} ${bx} ${by}${d.type === "arc" ? " Z" : ""}`;
+              }
               return (
                 <g key={d.id}>
                   <path
                     d={shape}
-                    fill={d.type === "triangle" ? st.color : "none"}
+                    fill={filled ? st.color : "none"}
                     fillOpacity={d.noFill ? 0 : 0.1}
                     stroke={st.color}
                     strokeWidth={sw}
                     strokeDasharray={dashArray(st.dash, sw)}
                     style={{
-                      pointerEvents: interactive
-                        ? d.type === "triangle"
-                          ? "all"
-                          : "stroke"
-                        : "none",
+                      pointerEvents: interactive ? (filled ? "all" : "stroke") : "none",
                       cursor: interactive ? "move" : undefined,
                     }}
                     onPointerDown={(e) => startDrag(e, d, "move")}

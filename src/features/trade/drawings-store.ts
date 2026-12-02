@@ -56,7 +56,9 @@ export type Drawing =
           | "fibchannel"
           | "sector"
           | "triangle"
-          | "curve";
+          | "curve"
+          | "rotrect"
+          | "arc";
         a: DrawingPoint;
         b: DrawingPoint;
         c: DrawingPoint;
@@ -82,7 +84,12 @@ export type Drawing =
         b: DrawingPoint;
       }
     /** Shapes from two points: arrow line, circle (centre a, edge b), ellipse (box a-b). */
-    | { id: string; type: "arrow" | "circle" | "ellipse"; a: DrawingPoint; b: DrawingPoint }
+    | {
+        id: string;
+        type: "arrow" | "arrowmarker" | "circle" | "ellipse";
+        a: DrawingPoint;
+        b: DrawingPoint;
+      }
     /** Callout: a pointer at `a`, a text box at `b`. Price note: `a`'s price shown at `b`. */
     | { id: string; type: "callout"; a: DrawingPoint; b: DrawingPoint; text: string }
     | { id: string; type: "pricenote"; a: DrawingPoint; b: DrawingPoint }
@@ -93,7 +100,7 @@ export type Drawing =
     /** Freehand brush / highlighter, and a click-by-click path (`a` = first point). */
     | {
         id: string;
-        type: "brush" | "highlighter" | "path";
+        type: "brush" | "highlighter" | "path" | "polyline";
         a: DrawingPoint;
         points: DrawingPoint[];
       }
