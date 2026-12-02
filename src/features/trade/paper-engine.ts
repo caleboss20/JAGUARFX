@@ -98,6 +98,9 @@ export type EngineEvent = {
 };
 
 const STORAGE_KEY = "jaguar-paper-v1";
+const ACCOUNTS_KEY = "jaguar-paper-accounts";
+/** Where an account's state lives ("main" keeps the original key). */
+const keyFor = (id: string) => (id === "main" ? STORAGE_KEY : `${STORAGE_KEY}:${id}`);
 const INITIAL: PaperState = {
   startingBalance: PAPER_ACCOUNT.startingBalance,
   balance: PAPER_ACCOUNT.startingBalance,
@@ -117,7 +120,7 @@ const eventListeners = new Set<(e: EngineEvent) => void>();
 function load(): PaperState {
   if (state) return state;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(keyFor(loadAccounts().active));
     state = raw ? { ...INITIAL, ...(JSON.parse(raw) as PaperState) } : INITIAL;
   } catch {
     state = INITIAL;
@@ -128,11 +131,121 @@ function load(): PaperState {
 function commit(next: PaperState) {
   state = next;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(keyFor(loadAccounts().active), JSON.stringify(next));
   } catch {
     // Storage blocked: the account still works until the tab closes.
   }
   listeners.forEach((l) => l());
+}
+
+// ---------------------------------------------------------------------------
+// Several paper accounts (like TradingView's paper trading accounts).
+// Only the ACTIVE account trades live; the others keep their positions as
+// they are until you switch back.
+// ---------------------------------------------------------------------------
+
+export type PaperAccountInfo = { id: string; name: string };
+export type AccountsState = { active: string; list: PaperAccountInfo[] };
+const DEFAULT_ACCOUNTS: AccountsState = { active: "main", list: [{ id: "main", name: "Main" }] };
+
+let accounts: AccountsState | null = null;
+const accountListeners = new Set<() => void>();
+
+function loadAccounts(): AccountsState {
+  if (accounts) return accounts;
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as AccountsState) : null;
+    accounts =
+      parsed && parsed.list?.length && parsed.list.some((a) => a.id === parsed.active)
+        ? parsed
+        : DEFAULT_ACCOUNTS;
+  } catch {
+    accounts = DEFAULT_ACCOUNTS;
+  }
+  return accounts;
+}
+
+function commitAccounts(next: AccountsState) {
+  accounts = next;
+  try {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(next));
+  } catch {}
+  accountListeners.forEach((l) => l());
+}
+
+function subscribeAccounts(l: () => void) {
+  accountListeners.add(l);
+  return () => {
+    accountListeners.delete(l);
+  };
+}
+
+export function useAccounts(): AccountsState {
+  return useSyncExternalStore(subscribeAccounts, loadAccounts, () => DEFAULT_ACCOUNTS);
+}
+
+/** Balance of any account without switching to it (for the account list). */
+export function peekBalance(id: string): number {
+  if (id === loadAccounts().active) return load().balance;
+  try {
+    const raw = localStorage.getItem(keyFor(id));
+    return raw ? (JSON.parse(raw) as PaperState).balance : INITIAL.balance;
+  } catch {
+    return INITIAL.balance;
+  }
+}
+
+function reloadActive() {
+  state = null; // next read loads the newly active account
+  listeners.forEach((l) => l());
+}
+
+/** Make another account the active one. */
+export function switchAccount(id: string) {
+  const a = loadAccounts();
+  if (id === a.active || !a.list.some((x) => x.id === id)) return;
+  commitAccounts({ ...a, active: id });
+  reloadActive();
+  const name = a.list.find((x) => x.id === id)!.name;
+  emit({ tone: "neutral", title: `Switched to ${name}`, detail: "This account is now trading." });
+}
+
+/** Create a new account with its own balance, and switch to it. */
+export function createAccount(name: string, startingBalance: number) {
+  const a = loadAccounts();
+  const id = uid();
+  const clean = name.trim().slice(0, 24) || `Account ${a.list.length + 1}`;
+  try {
+    localStorage.setItem(
+      keyFor(id),
+      JSON.stringify({ ...INITIAL, startingBalance, balance: startingBalance }),
+    );
+  } catch {}
+  commitAccounts({ active: id, list: [...a.list, { id, name: clean }] });
+  reloadActive();
+  emit({
+    tone: "neutral",
+    title: `${clean} created`,
+    detail: `Starting balance $${startingBalance.toLocaleString("en-US")}.`,
+  });
+}
+
+export function renameAccount(id: string, name: string) {
+  const a = loadAccounts();
+  const clean = name.trim().slice(0, 24);
+  if (!clean) return;
+  commitAccounts({ ...a, list: a.list.map((x) => (x.id === id ? { ...x, name: clean } : x)) });
+}
+
+/** Delete an account that is not the active one (its trades and history go with it). */
+export function deleteAccount(id: string) {
+  const a = loadAccounts();
+  if (id === a.active || a.list.length <= 1) return;
+  try {
+    localStorage.removeItem(keyFor(id));
+  } catch {}
+  commitAccounts({ ...a, list: a.list.filter((x) => x.id !== id) });
 }
 
 /** Show a notification (toast) from outside the engine, e.g. a rejected order. */

@@ -10,22 +10,15 @@
  * guardrail lives in the order panel. Open P&L and Equity move with every
  * tick; each label has a clickable (i) explaining it.
  */
-import { ChevronDown, PanelRightClose, PanelRightOpen, RotateCcw } from "lucide-react";
+import { ChevronDown, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DEFAULT_GUARDRAILS, maxDailyLoss, STARTING_BALANCE_OPTIONS } from "../paper-account";
-import {
-  freeMargin,
-  positionMargin,
-  resetAccount,
-  usedMargin,
-  usePaperAccount,
-} from "../paper-engine";
+import { freeMargin, positionMargin, usedMargin, usePaperAccount } from "../paper-engine";
 import { useOpenPnl } from "../use-open-pnl";
+import { AccountMenu } from "./account-menu";
 import { AlertSettingsMenu } from "./alert-settings";
-import { confirmAction } from "./confirm-dialog";
 
 export function AccountBar({
   orderPanelOpen,
@@ -113,7 +106,7 @@ export function AccountBar({
 
       <div className="flex shrink-0 items-center gap-1.5">
         <AlertSettingsMenu />
-        <NewAccountMenu />
+        <AccountMenu />
         {!orderPanelOpen && (
           <button
             type="button"
@@ -263,73 +256,6 @@ function MarginHealth({
               below about 100% you can&apos;t open new trades, and around 50% they start closing
               your trades for you (a &quot;stop out&quot;). Your stop losses protect you here first.
             </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** "New account": pick a starting balance ($10 to $1M) and start a fresh paper account. */
-function NewAccountMenu() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("pointerdown", onDown);
-    return () => window.removeEventListener("pointerdown", onDown);
-  }, [open]);
-
-  async function start(amount: number) {
-    setOpen(false);
-    const ok = await confirmAction({
-      title: `Start a new account with ${formatMoney(amount)}?`,
-      body: (
-        <>
-          Your current paper account, open positions, pending orders and trade history are deleted.
-          Your daily loss limit becomes <b>{formatMoney(maxDailyLoss(amount))}</b> (
-          {DEFAULT_GUARDRAILS.dailyLossPercent}% of the new balance).
-        </>
-      ),
-      confirmLabel: "Start new account",
-      cancelLabel: "Keep my account",
-      tone: "loss",
-    });
-    if (ok) resetAccount(amount);
-  }
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        title="Start a new paper account"
-        className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-9 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium"
-      >
-        <RotateCcw className="size-4" />
-        New account
-      </button>
-      {open && (
-        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-2 w-64 rounded-lg border p-3 shadow-xl">
-          <p className="text-[12px] font-semibold">Starting balance</p>
-          <p className="text-muted mt-1 text-[10.5px] leading-snug">
-            Practise with what you&apos;d really deposit. Guardrails scale with it.
-          </p>
-          <div className="mt-3 grid grid-cols-3 gap-1.5">
-            {STARTING_BALANCE_OPTIONS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => void start(a)}
-                className="border-border hover:border-brand hover:bg-brand/10 tabular h-8 rounded-md border text-[12px] font-semibold"
-              >
-                {a >= 1_000_000 ? "$1M" : a >= 1_000 ? `$${a / 1_000}k` : `$${a}`}
-              </button>
-            ))}
           </div>
         </div>
       )}

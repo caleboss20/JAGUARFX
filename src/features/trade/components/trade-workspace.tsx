@@ -83,6 +83,8 @@ export function TradeWorkspace() {
     riskPercent: "0.5",
   });
   const [positionsTab, setPositionsTab] = useState<PositionsTab>("open");
+  /** Positions panel maximised over the chart (like TradingView's ⤢). */
+  const [positionsMax, setPositionsMax] = useState(false);
   // ---- Multi-chart layout: the ACTIVE pane uses symbol / interval above ----
   const [chartCount, setChartCount] = useLocalPref<number>("jaguar-chart-layout", 1);
   const count = Math.min(5, Math.max(1, chartCount)) as ChartCount;
@@ -226,6 +228,7 @@ export function TradeWorkspace() {
   const selected = selOpen ?? selPending ?? selClosed;
   function selectTrade(sel: TradeSelection | null) {
     setSelection(sel);
+    if (sel) setPositionsMax(false); // show it on the chart
     if (sel && sel.symbol !== symbol) setSymbol(sel.symbol);
   }
 
@@ -377,6 +380,15 @@ export function TradeWorkspace() {
   if (orderPanelOpen) {
     const set = (key: keyof TicketFields) => (price: number) =>
       setFields((f) => ({ ...f, [key]: toField(price) }));
+    if (orderType === "market" && entry !== undefined && parse(fields.stopLoss) !== undefined) {
+      chartLines.push({
+        id: "ticket-market",
+        price: entry,
+        kind: "entry",
+        style: "ticket",
+        title: `${side === "buy" ? "Buy" : "Sell"} market`,
+      });
+    }
     if (orderType !== "market" && entry !== undefined) {
       chartLines.push({
         id: "ticket-entry",
@@ -453,83 +465,42 @@ export function TradeWorkspace() {
   }
 
   /**
-   * SELL / BUY on the chart: a market order checked against every rule first.
-   * Rejected -> a notification says which rule. Passed -> Accept / Reject with
-   * the exact order. Uses the ticket's stop / target when the order panel is
-   * already on that side at market, otherwise the default 1% stop, 1:2 target.
+   * SELL / BUY on the chart (like TradingView): nothing is sent yet. The order
+   * panel switches to a market order on that side (it stays where it is), and
+   * draggable SL / TP lines appear on the chart; dragging them updates the
+   * panel. Place it from the panel, after the usual rule check and summary.
+   * If the account is locked by a rule, say so straight away.
    */
-  async function quickTrade(s: Side) {
+  function quickTrade(s: Side) {
     if (!quote) return;
-    const price = s === "buy" ? quote.ask : quote.bid;
-    const useTicket = s === side && orderType === "market";
-    const defaults = defaultLevels(s, price);
-    const sl = useTicket ? (parse(fields.stopLoss) ?? defaults.stopLoss) : defaults.stopLoss;
-    const tp = useTicket ? parse(fields.takeProfit) : defaults.takeProfit;
-    const t = computeTicket({
-      side: s,
-      type: "market",
-      entry: price,
-      stopLoss: sl,
-      takeProfit: tp,
-      riskPercent: parse(fields.riskPercent),
-      balance: account.balance,
-      marketPrice: price,
-      leverage,
-      freeMargin: freeMargin(account, openPnl),
-    });
-    const rule = locked ?? t.issues.find((i) => i.level === "error")?.message;
-    if (rule || !t.ok) {
+    if (locked) {
       notify({
         tone: "loss",
-        title: `${s === "buy" ? "Buy" : "Sell"} rejected by your rules`,
-        detail: rule ?? "This order breaks one of your rules.",
+        title: `${s === "buy" ? "Buy" : "Sell"} blocked by your rules`,
+        detail: locked,
       });
       return;
     }
-    const asset = market.displayName.split("/")[0];
-    const ok = await confirmAction({
-      title: `${s === "buy" ? "Buy" : "Sell"} ${t.size.toFixed(t.sizeDecimals)} ${asset} at market?`,
-      body: (
-        <>
-          Passed all your rules. Fills now at about <b>{price.toLocaleString("en-US")}</b>. Stop
-          loss <b>{toField(sl)}</b>
-          {tp !== undefined && (
-            <>
-              , take profit <b>{toField(tp)}</b>
-            </>
-          )}
-          . You risk <b>${t.lossAtStop.toFixed(2)}</b>
-          {t.rewardAtTarget !== undefined && (
-            <>
-              {" "}
-              to make <b>${t.rewardAtTarget.toFixed(2)}</b>
-            </>
-          )}
-          .
-        </>
-      ),
-      confirmLabel: "Accept",
-      cancelLabel: "Reject",
-      tone: s === "buy" ? "profit" : "loss",
-    });
-    if (!ok) return;
-    const error = placeOrder({
-      symbol,
-      displayName: market.displayName,
-      side: s,
-      type: "market",
-      price,
-      size: t.size,
-      stopLoss: sl,
-      takeProfit: tp,
-      leverage,
-    });
-    if (error) {
-      notify({ tone: "loss", title: "Order rejected", detail: error });
-      return;
+    const price = s === "buy" ? quote.ask : quote.bid;
+    const keep = s === side && orderType === "market" && parse(fields.stopLoss) !== undefined;
+    setOrderPanelOpen(true);
+    setOrderType("market");
+    setSide(s);
+    if (!keep) {
+      const d = defaultLevels(s, price);
+      setSeededKey(`${symbol}|${s}`); // these levels win over the automatic seeding
+      setFields((f) => ({
+        ...f,
+        entryPrice: "",
+        stopLoss: toField(d.stopLoss),
+        takeProfit: d.takeProfit !== undefined ? toField(d.takeProfit) : "",
+      }));
     }
-    setPositionsTab("open");
-    setPositionsOpen(true);
+    notify({
+      tone: "neutral",
+      title: `${s === "buy" ? "Buy" : "Sell"} ready: drag SL and TP on the chart`,
+      detail: "Nothing is sent yet. Place it from the order panel when the levels look right.",
+    });
   }
 
   async function place() {
@@ -557,6 +528,11 @@ export function TradeWorkspace() {
               </>
             )}
             .
+            {rrWarning(ticket.lossAtStop, ticket.rewardAtTarget) && (
+              <span className="text-loss mt-2 block">
+                {rrWarning(ticket.lossAtStop, ticket.rewardAtTarget)}
+              </span>
+            )}
           </>
         ),
         confirmLabel: `Place ${side} order`,
@@ -594,7 +570,10 @@ export function TradeWorkspace() {
       <div className="flex min-h-0 flex-1">
         {/* ---- Chart + positions ---- */}
         <div ref={columnRef} className="flex min-w-0 flex-1 flex-col">
-          <section aria-label="Chart" className="relative min-h-0 flex-1">
+          <section
+            aria-label="Chart"
+            className={cn("relative min-h-0 flex-1", positionsMax && positionsOpen && "hidden")}
+          >
             {selected && (
               <div className="border-border bg-surface absolute top-12 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-md">
                 <span className="text-muted">Viewing</span>
@@ -674,15 +653,33 @@ export function TradeWorkspace() {
           </section>
           <section
             aria-label="Positions"
-            className="border-border shrink-0 border-t"
-            style={{ height: positionsOpen ? positionsHeight : POSITIONS_STRIP_HEIGHT }}
+            className={cn(
+              "border-border shrink-0 border-t",
+              positionsMax && positionsOpen && "min-h-0 flex-1",
+            )}
+            style={
+              positionsMax && positionsOpen
+                ? undefined
+                : { height: positionsOpen ? positionsHeight : POSITIONS_STRIP_HEIGHT }
+            }
           >
             <PositionsPanel
               open={positionsOpen}
-              onOpenChange={setPositionsOpen}
+              onOpenChange={(o) => {
+                setPositionsOpen(o);
+                if (!o) setPositionsMax(false);
+              }}
+              maximized={positionsMax && positionsOpen}
+              onMaximizedChange={(m) => {
+                setPositionsMax(m);
+                if (m) setPositionsOpen(true);
+              }}
               tab={positionsTab}
               onTabChange={setPositionsTab}
-              onResize={setPositionsHeight}
+              onResize={(h) => {
+                setPositionsMax(false); // dragging the edge leaves maximised mode
+                setPositionsHeight(h);
+              }}
               selectedId={selection?.id ?? null}
               onSelect={selectTrade}
               getMaxHeight={() => (columnRef.current?.clientHeight ?? 600) * 0.7}
@@ -723,4 +720,17 @@ export function TradeWorkspace() {
       <ConfirmHost />
     </div>
   );
+}
+
+/**
+ * Plain warning when a trade passes the rules but the reward doesn't justify
+ * the risk (below 1:1.5), or has no target at all.
+ */
+function rrWarning(risk: number, reward: number | undefined): string | null {
+  if (reward === undefined)
+    return "Heads up: no take profit. Passing your rules doesn't make it a good trade; decide where you'd take profit before you enter.";
+  if (risk <= 0) return null;
+  const rr = reward / risk;
+  if (rr >= 1.5) return null;
+  return `Heads up: you risk $${risk.toFixed(2)} to make $${reward.toFixed(2)} (1:${rr.toFixed(1)}). It passes your rules, but most traders want at least 1:1.5. Drag your take profit further, or skip this one.`;
 }

@@ -10,7 +10,7 @@
  *
  * Data comes from the paper engine; prices and P&L update live per row.
  */
-import { ChevronUp, Inbox, X } from "lucide-react";
+import { ChevronUp, Inbox, Maximize2, Minimize2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ModifyDialog } from "./modify-dialog";
 import { formatMoney, formatQuote } from "@/lib/format";
@@ -43,6 +43,8 @@ export const POSITIONS_STRIP_HEIGHT = 44;
 export function PositionsPanel({
   open,
   onOpenChange,
+  maximized = false,
+  onMaximizedChange,
   tab,
   onTabChange,
   onResize,
@@ -52,6 +54,9 @@ export function PositionsPanel({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Panel fills the chart area (the chart is hidden). */
+  maximized?: boolean;
+  onMaximizedChange?: (maximized: boolean) => void;
   tab: PositionsTab;
   onTabChange: (tab: PositionsTab) => void;
   /** Called while dragging the top edge, with the new height in px. */
@@ -173,6 +178,17 @@ export function PositionsPanel({
         >
           Exit all
         </button>
+        {onMaximizedChange && (
+          <button
+            type="button"
+            onClick={() => onMaximizedChange(!maximized)}
+            aria-label={maximized ? "Restore the chart" : "Maximise positions panel"}
+            title={maximized ? "Restore the chart" : "Maximise: fill the chart area"}
+            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 shrink-0 place-items-center rounded-md"
+          >
+            {maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onOpenChange(!open)}
