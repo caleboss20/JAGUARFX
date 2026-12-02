@@ -5,7 +5,7 @@
  * timeframe. Click a pane to make it the active one: the market list, the
  * order panel and the drawing tools follow the active pane.
  */
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,17 @@ export function LayoutMenu({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex items-center gap-0.5">
+      {count > 1 && (
+        <button
+          type="button"
+          onClick={() => onChange(1)}
+          title="Back to one chart"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium"
+        >
+          <Square className="size-3.5" />1 chart
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

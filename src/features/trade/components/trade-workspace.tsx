@@ -89,6 +89,8 @@ export function TradeWorkspace() {
   const [panesRaw, setPanesRaw] = useLocalPref<string>("jaguar-chart-panes", "");
   const panes = readPanes(panesRaw);
   const [activePane, setActivePane] = useState(0);
+  /** Multi-chart: one full-height drawing tools column, used by the active pane. */
+  const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   function activate(j: number) {
     if (j === activePane) return;
     const next = [...panes];
@@ -614,56 +616,60 @@ export function TradeWorkspace() {
                 </button>
               </div>
             )}
-            <div className={cn("bg-border grid h-full gap-px", layoutGrid(count))}>
-              {Array.from({ length: count }, (_, i) => {
-                const isActive = i === activePane;
-                const pane = panes[i];
-                const layoutButton = <LayoutMenu count={count} onChange={changeLayout} />;
-                return (
-                  <div
-                    key={i}
-                    onPointerDownCapture={() => activate(i)}
-                    className={cn(
-                      "relative min-h-0 min-w-0",
-                      paneSpan(count, i),
-                      count > 1 &&
-                        isActive &&
-                        "after:ring-brand after:pointer-events-none after:absolute after:inset-0 after:z-30 after:ring-2 after:ring-inset",
-                    )}
-                  >
-                    {isActive ? (
-                      <TradeChart
-                        symbol={symbol}
-                        displayName={market.displayName}
-                        interval={interval}
-                        onIntervalChange={setInterval}
-                        lines={chartLines}
-                        markers={chartMarkers}
-                        focusRange={focusOnChart}
-                        placeMode={placeMode}
-                        onUseLevels={useBoxLevels}
-                        riskAmount={ticket.riskAmount || undefined}
-                        quote={quote}
-                        onQuickTrade={quickTrade}
-                        onPlaceModeChange={setPlaceMode}
-                        onPlace={placeOnChart}
-                        toolbarExtra={layoutButton}
-                      />
-                    ) : (
-                      <TradeChart
-                        compact
-                        symbol={pane.symbol}
-                        displayName={
-                          TICKER_SYMBOLS.find((m) => m.symbol === pane.symbol)?.displayName ??
-                          pane.symbol
-                        }
-                        interval={pane.interval}
-                        onIntervalChange={(v) => setPaneInterval(i, v)}
-                      />
-                    )}
-                  </div>
-                );
-              })}
+            <div className="flex h-full">
+              {count > 1 && <div ref={setToolsSlot} className="bg-surface flex shrink-0" />}
+              <div className={cn("bg-border grid h-full min-w-0 flex-1 gap-px", layoutGrid(count))}>
+                {Array.from({ length: count }, (_, i) => {
+                  const isActive = i === activePane;
+                  const pane = panes[i];
+                  const layoutButton = <LayoutMenu count={count} onChange={changeLayout} />;
+                  return (
+                    <div
+                      key={i}
+                      onPointerDownCapture={() => activate(i)}
+                      className={cn(
+                        "relative min-h-0 min-w-0",
+                        paneSpan(count, i),
+                        count > 1 &&
+                          isActive &&
+                          "after:ring-brand after:pointer-events-none after:absolute after:inset-0 after:z-30 after:ring-2 after:ring-inset",
+                      )}
+                    >
+                      {isActive ? (
+                        <TradeChart
+                          symbol={symbol}
+                          displayName={market.displayName}
+                          interval={interval}
+                          onIntervalChange={setInterval}
+                          lines={chartLines}
+                          markers={chartMarkers}
+                          focusRange={focusOnChart}
+                          placeMode={placeMode}
+                          onUseLevels={useBoxLevels}
+                          riskAmount={ticket.riskAmount || undefined}
+                          quote={quote}
+                          onQuickTrade={quickTrade}
+                          onPlaceModeChange={setPlaceMode}
+                          onPlace={placeOnChart}
+                          toolbarExtra={layoutButton}
+                          toolsSlot={count > 1 ? toolsSlot : null}
+                        />
+                      ) : (
+                        <TradeChart
+                          compact
+                          symbol={pane.symbol}
+                          displayName={
+                            TICKER_SYMBOLS.find((m) => m.symbol === pane.symbol)?.displayName ??
+                            pane.symbol
+                          }
+                          interval={pane.interval}
+                          onIntervalChange={(v) => setPaneInterval(i, v)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </section>
           <section

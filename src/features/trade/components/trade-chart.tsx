@@ -38,6 +38,7 @@ import {
 } from "lightweight-charts";
 import { Camera, ChevronDown, Expand, Maximize2, Minimize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
@@ -150,6 +151,7 @@ export function TradeChart({
   onQuickTrade,
   compact = false,
   toolbarExtra,
+  toolsSlot,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
@@ -177,6 +179,8 @@ export function TradeChart({
   compact?: boolean;
   /** Extra controls at the right of the toolbar (the layout picker). */
   toolbarExtra?: React.ReactNode;
+  /** Multi-chart: render the drawing tools column here (full height, left of all charts). */
+  toolsSlot?: HTMLElement | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -644,26 +648,32 @@ export function TradeChart({
       {/* ---- Toolbar (EdgeFlo / TradingView style) ----
            left: quick timeframes (active = solid chip) + "more" menu
            right: zoom out / in, reset, screenshot, fullscreen */}
-      <div className="border-border flex h-10 shrink-0 items-center gap-1 border-b px-2">
-        <div role="group" aria-label="Chart timeframe" className="flex items-center gap-0.5">
-          {[...QUICK_INTERVALS, ...(QUICK_INTERVALS.includes(interval) ? [] : [interval])].map(
-            (value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => onIntervalChange(value)}
-                aria-pressed={value === interval}
-                className={cn(
-                  "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
-                  value === interval
-                    ? "bg-brand text-brand-foreground font-semibold"
-                    : "text-muted hover:text-foreground hover:bg-foreground/5",
-                )}
-              >
-                {intervalLabel(value)}
-              </button>
-            ),
-          )}
+      <div className="border-border @container flex h-10 shrink-0 items-center gap-1 border-b px-2">
+        <div
+          role="group"
+          aria-label="Chart timeframe"
+          className="flex min-w-0 items-center gap-0.5"
+        >
+          <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+            {[...QUICK_INTERVALS, ...(QUICK_INTERVALS.includes(interval) ? [] : [interval])].map(
+              (value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => onIntervalChange(value)}
+                  aria-pressed={value === interval}
+                  className={cn(
+                    "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
+                    value === interval
+                      ? "bg-brand text-brand-foreground font-semibold"
+                      : "text-muted hover:text-foreground hover:bg-foreground/5",
+                  )}
+                >
+                  {intervalLabel(value)}
+                </button>
+              ),
+            )}
+          </div>
           <IntervalMenu interval={interval} onChange={onIntervalChange} />
         </div>
 
@@ -672,7 +682,9 @@ export function TradeChart({
             <span className="bg-border mx-1.5 h-4 w-px" aria-hidden />
             {/* Place on chart: pick a level, then click the chart at the price you want */}
             <div role="group" aria-label="Place on chart" className="flex items-center gap-0.5">
-              <span className="text-muted mr-1 text-[10.5px]">Place on chart</span>
+              <span className="text-muted mr-1 text-[10.5px] @max-[46rem]:hidden">
+                Place on chart
+              </span>
               {PLACE_TOOLS.map((t) => (
                 <button
                   key={t.kind}
@@ -694,21 +706,23 @@ export function TradeChart({
           </>
         )}
 
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {toolbarExtra}
-          <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
-            <ZoomOut className="size-4" />
-          </ToolButton>
-          <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
-            <ZoomIn className="size-4" />
-          </ToolButton>
-          <ToolButton label="Reset view" onClick={resetView}>
-            <Maximize2 className="size-3.5" />
-          </ToolButton>
-          <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-          <ToolButton label="Save chart image" onClick={screenshot}>
-            <Camera className="size-4" />
-          </ToolButton>
+          <span className="contents @max-[38rem]:hidden">
+            <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
+              <ZoomOut className="size-4" />
+            </ToolButton>
+            <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
+              <ZoomIn className="size-4" />
+            </ToolButton>
+            <ToolButton label="Reset view" onClick={resetView}>
+              <Maximize2 className="size-3.5" />
+            </ToolButton>
+            <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+            <ToolButton label="Save chart image" onClick={screenshot}>
+              <Camera className="size-4" />
+            </ToolButton>
+          </span>
           <ToolButton
             label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
             onClick={toggleFullscreen}
@@ -720,24 +734,26 @@ export function TradeChart({
 
       {/* ---- Drawing tools column + chart canvas ---- */}
       <div className="flex min-h-0 flex-1">
-        {!compact && (
-          <DrawingToolbar
-            tool={drawTool}
-            onToolChange={setDrawTool}
-            cursorStyle={cursorStyle as CursorStyle}
-            onCursorStyleChange={setCursorStyle}
-            magnet={magnet}
-            onMagnetChange={setMagnet}
-            locked={drawLocked}
-            onLockedChange={setDrawLocked}
-            hidden={drawHidden}
-            onHiddenChange={setDrawHidden}
-            hasSelection={selectedDrawing !== null}
-            onDelete={deleteDrawings}
-            favorites={favorites}
-            onToggleFavorite={toggleFavorite}
-          />
-        )}
+        {!compact &&
+          portalTo(
+            toolsSlot,
+            <DrawingToolbar
+              tool={drawTool}
+              onToolChange={setDrawTool}
+              cursorStyle={cursorStyle as CursorStyle}
+              onCursorStyleChange={setCursorStyle}
+              magnet={magnet}
+              onMagnetChange={setMagnet}
+              locked={drawLocked}
+              onLockedChange={setDrawLocked}
+              hidden={drawHidden}
+              onHiddenChange={setDrawHidden}
+              hasSelection={selectedDrawing !== null}
+              onDelete={deleteDrawings}
+              favorites={favorites}
+              onToggleFavorite={toggleFavorite}
+            />,
+          )}
         <div
           className="relative min-h-0 flex-1"
           style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
@@ -1033,4 +1049,9 @@ function ChartClock({ interval }: { interval: TradeInterval }) {
       </span>
     </div>
   );
+}
+
+/** Render `node` into `slot` when given (multi-chart tools column), else in place. */
+function portalTo(slot: HTMLElement | null | undefined, node: React.ReactNode) {
+  return slot ? createPortal(node, slot) : node;
 }
