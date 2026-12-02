@@ -386,11 +386,48 @@ export function updatePosition(
     ...s,
     positions: s.positions.map((x) => (x.id === id ? { ...x, ...patch } : x)),
   });
-  const what =
-    patch.stopLoss !== undefined
-      ? `Stop loss → ${patch.stopLoss.toLocaleString("en-US")}`
-      : `Take profit → ${patch.takeProfit!.toLocaleString("en-US")}`;
+  const parts: string[] = [];
+  if (patch.stopLoss !== undefined) parts.push(`SL → ${patch.stopLoss.toLocaleString("en-US")}`);
+  if ("takeProfit" in patch)
+    parts.push(
+      patch.takeProfit === undefined
+        ? "TP removed"
+        : `TP → ${patch.takeProfit.toLocaleString("en-US")}`,
+    );
+  const what = parts.join(" · ");
   emit({ tone: "neutral", title: "Position updated", detail: what });
+  return null;
+}
+
+/**
+ * Modify a PENDING order (it hasn't filled, so its price can change too).
+ * Same side rules as a new order: a buy's stop below its price, target above.
+ * Returns an error message, or null when saved.
+ */
+export function updatePendingOrder(
+  id: string,
+  patch: { price: number; stopLoss: number; takeProfit?: number },
+): string | null {
+  const s = load();
+  const o = s.pending.find((x) => x.id === id);
+  if (!o) return "That order has already filled or been cancelled.";
+  const buy = o.side === "buy";
+  let error: string | null = null;
+  if (!(patch.price > 0)) error = "Enter an order price.";
+  else if (buy ? patch.stopLoss >= patch.price : patch.stopLoss <= patch.price)
+    error = `Stop loss must be ${buy ? "below" : "above"} the order price.`;
+  else if (
+    patch.takeProfit !== undefined &&
+    (buy ? patch.takeProfit <= patch.price : patch.takeProfit >= patch.price)
+  )
+    error = `Take profit must be ${buy ? "above" : "below"} the order price.`;
+  if (error) return error;
+  commit({ ...s, pending: s.pending.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  emit({
+    tone: "neutral",
+    title: "Order modified",
+    detail: `${o.type === "limit" ? "Limit" : "Stop"} ${o.side} at ${patch.price.toLocaleString("en-US")}`,
+  });
   return null;
 }
 

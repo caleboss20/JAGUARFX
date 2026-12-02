@@ -11,7 +11,8 @@
  * Data comes from the paper engine; prices and P&L update live per row.
  */
 import { ChevronUp, Inbox, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { ModifyDialog } from "./modify-dialog";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
@@ -360,6 +361,7 @@ function PositionRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const [modifying, setModifying] = useState(false);
   const tick = useLiveTick(p.symbol);
   const pnl = tick ? markPnl(p, tick.price) : 0;
   const pct = (pnl / (p.entry * p.size)) * 100;
@@ -384,7 +386,24 @@ function PositionRow({
           {pct.toFixed(2)}%
         </span>
       </td>
-      <td className="h-11 px-3 text-right whitespace-nowrap">
+      <td className="h-11 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+        {modifying && (
+          <ModifyDialog
+            target={{ kind: "position", item: p }}
+            onClose={() => setModifying(false)}
+          />
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation(); // the row itself shows the trade on the chart
+            setModifying(true);
+          }}
+          title="Modify stop loss and take profit"
+          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[11px] font-medium"
+        >
+          Modify
+        </button>
         {/* Breakeven: move the stop to the entry once the trade is in profit (risk-free trade) */}
         <button
           type="button"
@@ -460,6 +479,7 @@ function PendingRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const [modifying, setModifying] = useState(false);
   return (
     <tr
       className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
@@ -475,7 +495,22 @@ function PendingRow({
       <td className={cn(cell, "text-loss")}>{formatQuote(o.stopLoss)}</td>
       <td className={cn(cell, "text-profit")}>{o.takeProfit ? formatQuote(o.takeProfit) : "—"}</td>
       <td className={cn(cell, "text-muted")}>{time(o.createdAt)}</td>
-      <td className="h-11 px-3 text-right">
+      <td className="h-11 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+        {modifying && (
+          <ModifyDialog target={{ kind: "pending", item: o }} onClose={() => setModifying(false)} />
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation(); // the row itself shows the trade on the chart
+            setModifying(true);
+          }}
+          title="Modify order price, stop loss and take profit"
+          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[11px] font-medium"
+        >
+          Modify
+        </button>
+
         <button
           type="button"
           onClick={async (e) => {
