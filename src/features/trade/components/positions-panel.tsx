@@ -51,7 +51,10 @@ export function PositionsPanel({
   getMaxHeight,
   selectedId,
   onSelect,
+  onHide,
 }: {
+  /** Close the whole panel (the chart's Trades button brings it back). */
+  onHide?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Panel fills the chart area (the chart is hidden). */
@@ -200,6 +203,17 @@ export function PositionsPanel({
             className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
           />
         </button>
+        {onHide && (
+          <button
+            type="button"
+            onClick={onHide}
+            aria-label="Close trades panel"
+            title="Close: more room for the chart. The Trades button on the chart brings it back."
+            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 shrink-0 place-items-center rounded-md"
+          >
+            <X className="size-4" />
+          </button>
+        )}
       </div>
 
       {/* ---- Tables ---- */}

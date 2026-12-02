@@ -17,6 +17,7 @@
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
 import { useEffect, useRef, useState } from "react";
+import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,7 @@ import {
 } from "./positions-panel";
 import { RoutineBanner } from "./routine-banner";
 import type { BoxLevels } from "./drawing-layer";
+import { getDrawings, saveDrawings } from "../drawings-store";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import { TradeChart, type ChartLine, type ChartMarker, type PlaceKind } from "./trade-chart";
 
@@ -152,11 +154,18 @@ export function TradeWorkspace() {
     "jaguar-trade-positions-open",
     false,
   );
+  /** The whole trades panel closed; a Trades button on the chart reopens it. */
+  const [positionsHidden, setPositionsHidden] = useLocalPref<boolean>(
+    "jaguar-trade-positions-hidden",
+    false,
+  );
   const [positionsHeight, setPositionsHeight] = useLocalPref<number>(
     "jaguar-trade-positions-h",
     240,
   );
   const columnRef = useRef<HTMLDivElement>(null);
+  /** The position box whose levels filled the ticket: cleared once the order is in. */
+  const boxRef = useRef<{ symbol: string; id: string } | null>(null);
 
   const account = usePaperAccount();
   const openPnl = useOpenPnl();
@@ -454,6 +463,7 @@ export function TradeWorkspace() {
 
   /** Position box -> order panel: side, entry (limit / stop), stop loss and target. */
   function useBoxLevels(l: BoxLevels) {
+    boxRef.current = { symbol, id: l.id };
     setOrderPanelOpen(true);
     setSide(l.side);
     // Changing side would re-seed default levels: mark this side as seeded so the box's levels win.
@@ -567,8 +577,19 @@ export function TradeWorkspace() {
     // Show the new trade, and start the next ticket from fresh levels.
     setPositionsTab(orderType === "market" ? "open" : "pending");
     setPositionsOpen(true);
+    setPositionsHidden(false);
     setSeededKey(null);
     setPreview(null);
+    // The order now has its own lines on the chart: drop the planning box so
+    // the chart stays clean instead of showing both on top of each other.
+    const box = boxRef.current;
+    if (box && box.symbol === symbol) {
+      saveDrawings(
+        symbol,
+        getDrawings(symbol).filter((d) => d.id !== box.id),
+      );
+    }
+    boxRef.current = null;
   }
 
   return (
@@ -608,7 +629,10 @@ export function TradeWorkspace() {
           )}
           <section
             aria-label="Chart"
-            className={cn("relative min-h-0 flex-1", positionsMax && positionsOpen && "hidden")}
+            className={cn(
+              "relative min-h-0 flex-1",
+              positionsMax && positionsOpen && !positionsHidden && "hidden",
+            )}
           >
             {selected && (
               <div className="border-border bg-surface absolute top-12 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-md">
@@ -637,7 +661,27 @@ export function TradeWorkspace() {
                 {Array.from({ length: count }, (_, i) => {
                   const isActive = i === activePane;
                   const pane = panes[i];
-                  const layoutButton = <LayoutMenu count={count} onChange={changeLayout} />;
+                  const layoutButton = (
+                    <>
+                      {positionsHidden && (
+                        <button
+                          type="button"
+                          onClick={() => setPositionsHidden(false)}
+                          title="Show your open positions and orders"
+                          className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium"
+                        >
+                          <ListOrdered className="size-4" />
+                          Trades
+                          {account.positions.length + account.pending.length > 0 && (
+                            <span className="bg-brand/15 text-brand-ink tabular rounded px-1.5 text-[10.5px] font-semibold">
+                              {account.positions.length + account.pending.length}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      <LayoutMenu count={count} onChange={changeLayout} />
+                    </>
+                  );
                   return (
                     <div
                       key={i}
@@ -687,40 +731,46 @@ export function TradeWorkspace() {
               </div>
             </div>
           </section>
-          <section
-            aria-label="Positions"
-            className={cn(
-              "border-border shrink-0 border-t",
-              positionsMax && positionsOpen && "min-h-0 flex-1",
-            )}
-            style={
-              positionsMax && positionsOpen
-                ? undefined
-                : { height: positionsOpen ? positionsHeight : POSITIONS_STRIP_HEIGHT }
-            }
-          >
-            <PositionsPanel
-              open={positionsOpen}
-              onOpenChange={(o) => {
-                setPositionsOpen(o);
-                if (!o) setPositionsMax(false);
-              }}
-              maximized={positionsMax && positionsOpen}
-              onMaximizedChange={(m) => {
-                setPositionsMax(m);
-                if (m) setPositionsOpen(true);
-              }}
-              tab={positionsTab}
-              onTabChange={setPositionsTab}
-              onResize={(h) => {
-                setPositionsMax(false); // dragging the edge leaves maximised mode
-                setPositionsHeight(h);
-              }}
-              selectedId={selection?.id ?? null}
-              onSelect={selectTrade}
-              getMaxHeight={() => (columnRef.current?.clientHeight ?? 600) * 0.7}
-            />
-          </section>
+          {!positionsHidden && (
+            <section
+              aria-label="Positions"
+              className={cn(
+                "border-border shrink-0 border-t",
+                positionsMax && positionsOpen && "min-h-0 flex-1",
+              )}
+              style={
+                positionsMax && positionsOpen
+                  ? undefined
+                  : { height: positionsOpen ? positionsHeight : POSITIONS_STRIP_HEIGHT }
+              }
+            >
+              <PositionsPanel
+                open={positionsOpen}
+                onOpenChange={(o) => {
+                  setPositionsOpen(o);
+                  if (!o) setPositionsMax(false);
+                }}
+                maximized={positionsMax && positionsOpen}
+                onMaximizedChange={(m) => {
+                  setPositionsMax(m);
+                  if (m) setPositionsOpen(true);
+                }}
+                tab={positionsTab}
+                onTabChange={setPositionsTab}
+                onResize={(h) => {
+                  setPositionsMax(false); // dragging the edge leaves maximised mode
+                  setPositionsHeight(h);
+                }}
+                selectedId={selection?.id ?? null}
+                onSelect={selectTrade}
+                getMaxHeight={() => (columnRef.current?.clientHeight ?? 600) * 0.7}
+                onHide={() => {
+                  setPositionsHidden(true);
+                  setPositionsMax(false);
+                }}
+              />
+            </section>
+          )}
         </div>
 
         {/* ---- Order panel (folded away completely; the top bar's Trade button brings it back) ---- */}

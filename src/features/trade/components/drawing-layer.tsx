@@ -110,6 +110,8 @@ type Drag = {
 
 /** Levels of a position box, handed to the order panel ("Use in order"). */
 export type BoxLevels = {
+  /** The box's drawing id, so it can be cleared once the order is placed. */
+  id: string;
   side: "buy" | "sell";
   entry: number;
   stopLoss: number;
@@ -554,6 +556,30 @@ export function DrawingLayer({
   const interactive = (tool === "cursor" || tool === "eraser") && !locked;
   const hit = interactive ? "stroke" : "none";
 
+  /**
+   * Shapes sit above the chart, so a mouse wheel over a box or band would never
+   * reach it and zoom would stop working there. Hand the wheel to the chart.
+   */
+  function forwardWheel(e: React.WheelEvent) {
+    if (e.target instanceof HTMLInputElement) return;
+    const canvas = document
+      .elementsFromPoint(e.clientX, e.clientY)
+      .find((el) => el instanceof HTMLCanvasElement && !rootRef.current?.contains(el));
+    canvas?.dispatchEvent(
+      new WheelEvent("wheel", {
+        bubbles: true,
+        cancelable: true,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        deltaX: e.deltaX,
+        deltaY: e.deltaY,
+        deltaMode: e.deltaMode,
+        ctrlKey: e.ctrlKey,
+        shiftKey: e.shiftKey,
+      }),
+    );
+  }
+
   return (
     <div
       ref={rootRef}
@@ -565,6 +591,7 @@ export function DrawingLayer({
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onWheel={forwardWheel}
     >
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
         <defs>
@@ -1549,6 +1576,7 @@ export function DrawingLayer({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() =>
               onUseLevels({
+                id: box.id,
                 side: box.type === "long" ? "buy" : "sell",
                 entry: box.a.price,
                 stopLoss: box.sl,
