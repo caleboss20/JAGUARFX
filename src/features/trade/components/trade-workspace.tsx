@@ -502,6 +502,7 @@ export function TradeWorkspace() {
               focusRange={focusOnChart}
               placeMode={placeMode}
               onUseLevels={useBoxLevels}
+              riskAmount={ticket.riskAmount || undefined}
               onPlaceModeChange={setPlaceMode}
               onPlace={placeOnChart}
             />

@@ -67,6 +67,7 @@ export function DrawingLayer({
   selectedId,
   onSelect,
   onUseLevels,
+  riskAmount = 50,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -80,6 +81,8 @@ export function DrawingLayer({
   onSelect: (id: string | null) => void;
   /** "Use in order": copy a position box's entry / stop / target to the order panel. */
   onUseLevels?: (levels: BoxLevels) => void;
+  /** $ risked per trade (balance x risk %), for the box's Qty / Amount / Open PnL. */
+  riskAmount?: number;
 }) {
   const [drawings, setDrawings] = useDrawings(symbol);
   const [draft, setDraftState] = useState<Drawing | null>(null);
@@ -93,6 +96,8 @@ export function DrawingLayer({
   /** A drawing being moved / reshaped (shown live, saved on release). */
   const [editing, setEditing] = useState<Drawing | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  /** Container size (kept in state: refs must not be read while rendering). */
+  const [boxSize, setBoxSize] = useState({ w: 0, h: 0 });
   const [, setVersion] = useState(0); // bump = re-render with fresh pixel positions
   const rootRef = useRef<HTMLDivElement>(null);
   const downAt = useRef<{ x: number; y: number } | null>(null);
@@ -105,7 +110,11 @@ export function DrawingLayer({
     const ts = apis.chart.timeScale();
     ts.subscribeVisibleLogicalRangeChange(bump);
     apis.chart.subscribeCrosshairMove(bump);
-    const ro = new ResizeObserver(bump);
+    const ro = new ResizeObserver(() => {
+      const el = rootRef.current;
+      if (el) setBoxSize({ w: el.clientWidth, h: el.clientHeight });
+      bump();
+    });
     if (rootRef.current) ro.observe(rootRef.current);
     const id = window.setInterval(bump, 1000); // price scale autoscale has no event
     bump();
@@ -388,18 +397,28 @@ export function DrawingLayer({
             if (a.x === null || b.x === null || b.y === null) return null;
 
             if (d.type === "long" || d.type === "short") {
-              // TradingView / EdgeFlo look: soft teal target zone, soft pink stop
-              // zone, no borders; tags only while selected or hovered.
+              // TradingView position tool: soft teal target zone, soft pink stop
+              // zone, a darker band from entry to the live price, and (while
+              // hovered / selected) Target, Stop and Open PnL tags with real sizing.
               const yTp = series.priceToCoordinate(d.tp);
               const ySl = series.priceToCoordinate(d.sl);
               if (yTp === null || ySl === null) return null;
               const ay: number = a.y; // narrowed for the helpers below
               const x1 = Math.min(a.x, b.x);
               const w = Math.max(4, Math.abs(b.x - a.x));
-              const pct = (v: number) => Math.abs(((v - d.a.price) / d.a.price) * 100);
-              const rr = Math.abs(d.tp - d.a.price) / Math.abs(d.a.price - d.sl);
+              const long = d.type === "long";
+              const entry = d.a.price;
+              const tpDist = Math.abs(d.tp - entry);
+              const slDist = Math.abs(entry - d.sl);
+              const qty = slDist > 0 ? riskAmount / slDist : 0;
+              const live = n ? bars[n - 1].close : entry;
+              const openPnl = qty * (live - entry) * (long ? 1 : -1);
+              const yLive = series.priceToCoordinate(live);
+              const rr = slDist > 0 ? tpDist / slDist : 0;
               const showTags = selected || hovered === d.id;
-              const tpAbove = yTp < a.y;
+              const tpAbove = yTp < ay;
+              const money = (v: number) =>
+                v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
               const zone = (y: number, fill: string) => (
                 <rect
                   x={x1}
@@ -416,21 +435,26 @@ export function DrawingLayer({
                   onPointerDown={(e) => startDrag(e, d, "move")}
                 />
               );
-              const tag = (y: number, fill: string, text: string) => {
-                const tw = text.length * 6 + 16;
+              const tag = (y: number, fill: string, lines: string[]) => {
+                const tw = Math.max(...lines.map((l) => l.length)) * 6.3 + 16;
+                const th = lines.length * 15 + 6;
                 return (
                   <g transform={`translate(${x1 + w / 2}, ${y})`} style={{ pointerEvents: "none" }}>
-                    <rect x={-tw / 2} y={-10} width={tw} height={20} rx={2} fill={fill} />
-                    <text
-                      x={0}
-                      y={4}
-                      textAnchor="middle"
-                      fontSize={11}
-                      fill="#fff"
-                      className="tabular"
-                    >
-                      {text}
-                    </text>
+                    <rect x={-tw / 2} y={-th / 2} width={tw} height={th} rx={3} fill={fill} />
+                    {lines.map((l, i) => (
+                      <text
+                        key={i}
+                        x={0}
+                        y={-th / 2 + 15 + i * 15 - 1}
+                        textAnchor="middle"
+                        fontSize={11.5}
+                        fontWeight={500}
+                        fill="#fff"
+                        className="tabular"
+                      >
+                        {l}
+                      </text>
+                    ))}
                   </g>
                 );
               };
@@ -438,31 +462,37 @@ export function DrawingLayer({
                 <g key={d.id}>
                   {zone(yTp, TV_PROFIT_FILL)}
                   {zone(ySl, TV_LOSS_FILL)}
+                  {/* live band: entry -> current price, in the colour of the open result */}
+                  {yLive !== null && (
+                    <rect
+                      x={x1}
+                      y={Math.min(ay, yLive)}
+                      width={w}
+                      height={Math.abs(yLive - ay)}
+                      fill={openPnl >= 0 ? TV_PROFIT_FILL : TV_LOSS_FILL}
+                      style={{ pointerEvents: "none" }}
+                    />
+                  )}
                   {showTags && (
                     <>
-                      {tag(
-                        tpAbove ? Math.min(yTp, a.y) - 14 : Math.max(yTp, a.y) + 14,
-                        TV_PROFIT,
-                        `Target: ${formatQuote(d.tp)} (${pct(d.tp).toFixed(2)}%)`,
-                      )}
-                      {tag(
-                        tpAbove ? Math.max(ySl, a.y) + 14 : Math.min(ySl, a.y) - 14,
-                        TV_LOSS,
-                        `Stop: ${formatQuote(d.sl)} (${pct(d.sl).toFixed(2)}%)`,
-                      )}
-                      {tag(
-                        a.y,
-                        "#787b86",
-                        `Entry: ${formatQuote(d.a.price)} · Risk/Reward ${rr.toFixed(2)}`,
-                      )}
+                      {tag(tpAbove ? Math.min(yTp, ay) - 16 : Math.max(yTp, ay) + 16, TV_PROFIT, [
+                        `Target: ${money(tpDist)} (${((tpDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * tpDist)}`,
+                      ])}
+                      {tag(tpAbove ? Math.max(ySl, ay) + 16 : Math.min(ySl, ay) - 16, TV_LOSS, [
+                        `Stop: ${money(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
+                      ])}
+                      {tag(ay + (tpAbove ? 22 : -22), openPnl >= 0 ? TV_PROFIT : TV_LOSS, [
+                        `Open PnL: ${money(openPnl)}, Qty: ${Number(qty.toPrecision(3))}`,
+                        `Risk/reward ratio: ${rr.toFixed(2)}`,
+                      ])}
                     </>
                   )}
                   {selected && interactive && (
                     <>
-                      <Handle x={x1} y={yTp} onDown={(e) => startDrag(e, d, "tp")} />
-                      <Handle x={x1} y={ySl} onDown={(e) => startDrag(e, d, "sl")} />
-                      <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "a")} />
-                      <Handle x={b.x} y={a.y} onDown={(e) => startDrag(e, d, "b")} />
+                      <Handle x={a.x} y={yTp} onDown={(e) => startDrag(e, d, "tp")} />
+                      <Handle x={a.x} y={ySl} onDown={(e) => startDrag(e, d, "sl")} />
+                      <Handle x={a.x} y={ay} onDown={(e) => startDrag(e, d, "a")} />
+                      <Handle x={b.x} y={ay} onDown={(e) => startDrag(e, d, "b")} />
                     </>
                   )}
                 </g>
@@ -526,6 +556,74 @@ export function DrawingLayer({
             );
           })}
         </g>
+        {(() => {
+          const box = shapes.find(
+            (d) => d.id === selectedId && (d.type === "long" || d.type === "short"),
+          );
+          if (!box || (box.type !== "long" && box.type !== "short")) return null;
+          const yTp = series.priceToCoordinate(box.tp);
+          const ySl = series.priceToCoordinate(box.sl);
+          const yE = series.priceToCoordinate(box.a.price);
+          const xa = timeToX(box.a.time);
+          const xb = timeToX(box.b.time);
+          if (yTp === null || ySl === null || yE === null || xa === null || xb === null)
+            return null;
+          const full = boxSize.w || width + 70;
+          const paneH = (boxSize.h || 400) - ts.height();
+          const axisW = full - width;
+          const priceTag = (y: number, fill: string, v: number) => (
+            <g transform={`translate(${width}, ${y})`}>
+              <rect x={0} y={-9} width={axisW} height={18} fill={fill} />
+              <text x={6} y={4} fontSize={11} fill="#fff" className="tabular">
+                {formatQuote(v)}
+              </text>
+            </g>
+          );
+          const date = (t: number) =>
+            new Date(t * 1000).toLocaleString("en-GB", {
+              weekday: "short",
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: "UTC",
+            });
+          const timeTag = (x: number, t: number) => (
+            <g transform={`translate(${x}, ${paneH})`}>
+              <rect x={-62} y={2} width={124} height={20} rx={2} fill={COLOR} />
+              <text x={0} y={16} textAnchor="middle" fontSize={11} fill="#fff" className="tabular">
+                {date(t)}
+              </text>
+            </g>
+          );
+          return (
+            <g style={{ pointerEvents: "none" }}>
+              {/* price scale band between stop and target */}
+              <rect
+                x={width}
+                y={Math.min(yTp, ySl)}
+                width={axisW}
+                height={Math.abs(ySl - yTp)}
+                fill={COLOR}
+                fillOpacity={0.15}
+              />
+              {priceTag(yTp, TV_PROFIT, box.tp)}
+              {priceTag(yE, "#787b86", box.a.price)}
+              {priceTag(ySl, TV_LOSS, box.sl)}
+              {/* time axis band between the box edges */}
+              <rect
+                x={Math.min(xa, xb)}
+                y={paneH}
+                width={Math.abs(xb - xa)}
+                height={ts.height()}
+                fill={COLOR}
+                fillOpacity={0.15}
+              />
+              {timeTag(xa, box.a.time)}
+              {timeTag(xb, box.b.time)}
+            </g>
+          );
+        })()}
       </svg>
       {(() => {
         const box = shapes.find(
@@ -568,14 +666,17 @@ function Handle({
   y: number;
   onDown: (e: React.PointerEvent) => void;
 }) {
+  // TradingView-style handle: small white rounded square with a blue border.
   return (
-    <circle
-      cx={x}
-      cy={y}
-      r={5}
+    <rect
+      x={x - 5}
+      y={y - 5}
+      width={10}
+      height={10}
+      rx={2.5}
       fill="#fff"
       stroke={COLOR}
-      strokeWidth={2}
+      strokeWidth={1.5}
       style={{ pointerEvents: "all", cursor: "grab" }}
       onPointerDown={onDown}
     />

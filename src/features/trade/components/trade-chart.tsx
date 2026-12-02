@@ -145,6 +145,7 @@ export function TradeChart({
   markers,
   focusRange,
   onUseLevels,
+  riskAmount,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
@@ -162,6 +163,8 @@ export function TradeChart({
   focusRange?: { key: string; from: number; to: number };
   /** A position box's "Use in order": fill the order panel with its levels. */
   onUseLevels?: (levels: BoxLevels) => void;
+  /** $ risked per trade, for the position box's sizing labels. */
+  riskAmount?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -711,6 +714,7 @@ export function TradeChart({
             selectedId={selectedDrawing}
             onSelect={setSelectedDrawing}
             onUseLevels={onUseLevels}
+            riskAmount={riskAmount}
           />
 
           {placeMode && (

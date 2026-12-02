@@ -7,19 +7,7 @@
  *   ─────
  *   Magnet · Lock · Hide · Delete
  */
-import {
-  Eye,
-  EyeOff,
-  Lock,
-  Magnet,
-  Minus,
-  MousePointer2,
-  Slash,
-  Square,
-  Trash2,
-  Unlock,
-  type LucideIcon,
-} from "lucide-react";
+import { Eye, EyeOff, Lock, Magnet, Trash2, Unlock, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DrawTool } from "./drawing-layer";
 
@@ -27,10 +15,10 @@ type IconType =
   LucideIcon | ((p: { className?: string; strokeWidth?: number }) => React.ReactElement);
 
 const TOOLS: { tool: DrawTool; label: string; hint: string; icon: IconType }[] = [
-  { tool: "cursor", label: "Cursor", hint: "Select, move and edit drawings", icon: MousePointer2 },
-  { tool: "trend", label: "Trend line", hint: "Click two points (or drag)", icon: Slash },
-  { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: Minus },
-  { tool: "rect", label: "Rectangle", hint: "Click two corners (or drag)", icon: Square },
+  { tool: "cursor", label: "Cursor", hint: "Select, move and edit drawings", icon: CrosshairIcon },
+  { tool: "trend", label: "Trend line", hint: "Click two points (or drag)", icon: TrendLineIcon },
+  { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: HorizontalLineIcon },
+  { tool: "rect", label: "Rectangle", hint: "Click two corners (or drag)", icon: RectangleIcon },
   {
     tool: "long",
     label: "Long position",
@@ -83,7 +71,7 @@ export function DrawingToolbar({
           active={tool === t.tool}
           onClick={() => onToolChange(tool === t.tool && t.tool !== "cursor" ? "cursor" : t.tool)}
         >
-          <t.icon className="size-4" strokeWidth={1.75} />
+          <t.icon className="size-[18px]" strokeWidth={1.4} />
         </ToolButton>
       ))}
 
@@ -98,7 +86,7 @@ export function DrawingToolbar({
         active={magnet}
         onClick={() => onMagnetChange(!magnet)}
       >
-        <Magnet className="size-4" strokeWidth={1.75} />
+        <Magnet className="size-[18px]" strokeWidth={1.4} />
       </ToolButton>
       <ToolButton
         label={locked ? "Unlock drawings" : "Lock drawings (prevents moving them by accident)"}
@@ -106,9 +94,9 @@ export function DrawingToolbar({
         onClick={() => onLockedChange(!locked)}
       >
         {locked ? (
-          <Lock className="size-4" strokeWidth={1.75} />
+          <Lock className="size-[18px]" strokeWidth={1.4} />
         ) : (
-          <Unlock className="size-4" strokeWidth={1.75} />
+          <Unlock className="size-[18px]" strokeWidth={1.4} />
         )}
       </ToolButton>
       <ToolButton
@@ -117,16 +105,16 @@ export function DrawingToolbar({
         onClick={() => onHiddenChange(!hidden)}
       >
         {hidden ? (
-          <EyeOff className="size-4" strokeWidth={1.75} />
+          <EyeOff className="size-[18px]" strokeWidth={1.4} />
         ) : (
-          <Eye className="size-4" strokeWidth={1.75} />
+          <Eye className="size-[18px]" strokeWidth={1.4} />
         )}
       </ToolButton>
       <ToolButton
         label={hasSelection ? "Delete selected drawing (Delete key)" : "Delete all drawings"}
         onClick={onDelete}
       >
-        <Trash2 className="size-4" strokeWidth={1.75} />
+        <Trash2 className="size-[18px]" strokeWidth={1.4} />
       </ToolButton>
     </div>
   );
@@ -212,6 +200,58 @@ function ShortPositionIcon({
       <rect x="4" y="3" width="16" height="18" rx="1.5" />
       <path d="M4 10h16" />
       <path d="m9 14.5 3 3 3-3" />
+    </svg>
+  );
+}
+
+/*
+ * Drawing-tool icons in TradingView's style: thin 1.4px outlines on a 24px
+ * grid, with small hollow dots marking the points you click.
+ */
+type IconProps = { className?: string; strokeWidth?: number };
+const iconBase = (strokeWidth = 1.4) => ({
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+});
+
+function CrosshairIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M12 3v7M12 14v7M3 12h7M14 12h7" />
+    </svg>
+  );
+}
+
+function TrendLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M7.4 16.6 16.6 7.4" />
+      <circle cx="5.5" cy="18.5" r="2" />
+      <circle cx="18.5" cy="5.5" r="2" />
+    </svg>
+  );
+}
+
+function HorizontalLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 12h7M14 12h7" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function RectangleIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M7.5 5h11.5v11.5M16.5 19H5V7.5" />
+      <circle cx="5" cy="5" r="2" />
+      <circle cx="19" cy="19" r="2" />
     </svg>
   );
 }
