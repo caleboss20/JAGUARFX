@@ -190,6 +190,13 @@ export function TradeChart({
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  /** Bumped by "Try again" to reload the candles. */
+  const [reloadKey, setReloadKey] = useState(0);
+  /**
+   * Bumped once the chart object exists. The candle loader waits for it, so it
+   * can never run before the chart is created and then sit on "Loading" forever.
+   */
+  const [chartGen, setChartGen] = useState(0);
 
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
@@ -306,6 +313,7 @@ export function TradeChart({
     chartRef.current = chart;
     candlesRef.current = candles;
     volumeRef.current = volume;
+    setChartGen((g) => g + 1);
     return () => {
       observer.disconnect();
       chart.remove();
@@ -359,6 +367,13 @@ export function TradeChart({
     let socket: WebSocket | null = null;
     const controller = new AbortController();
     setStatus("loading");
+    // No answer in 15 s: stop waiting and offer "Try again" instead of a blank chart.
+    const timeout = window.setTimeout(() => {
+      if (!cancelled) {
+        controller.abort();
+        setStatus("error");
+      }
+    }, 15_000);
 
     const toBar = (t: number, o: string, h: string, l: string, c: string) => ({
       time: (t / 1000) as UTCTimestamp,
@@ -389,7 +404,9 @@ export function TradeChart({
         return res.json() as Promise<KlineRow[]>;
       })
       .then((raw) => {
-        if (cancelled || raw.length === 0) return;
+        window.clearTimeout(timeout);
+        if (cancelled) return;
+        if (raw.length === 0) throw new Error("No candles");
         monthly = raw;
         const rows = months > 1 ? mergeMonths(raw, months) : raw;
         const decimals = priceDecimals(Number(rows.at(-1)![4]));
@@ -432,15 +449,17 @@ export function TradeChart({
         };
       })
       .catch((error: unknown) => {
+        window.clearTimeout(timeout);
         if (!cancelled && (error as Error).name !== "AbortError") setStatus("error");
       });
 
     return () => {
+      window.clearTimeout(timeout);
       cancelled = true;
       controller.abort();
       socket?.close();
     };
-  }, [symbol, interval]);
+  }, [symbol, interval, reloadKey, chartGen]);
 
   // ---- Price lines: the order ticket's levels + every open position's levels ----
   // Redrawn when any line's price / title changes (compared as a string key, so a
@@ -893,11 +912,33 @@ export function TradeChart({
             )}
           </div>
 
+          {/* Covers the chart until the candles are in (no half-drawn or stale chart). */}
           {status !== "ready" && (
-            <div className="bg-surface/70 text-muted absolute inset-0 grid place-items-center text-[12px]">
-              {status === "loading"
-                ? "Loading chart…"
-                : "Couldn't load the chart. Check your connection."}
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-surface text-muted absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-[12px]"
+            >
+              {status === "loading" ? (
+                <>
+                  <span
+                    className="border-foreground/15 border-t-brand size-7 animate-spin rounded-full border-[3px]"
+                    aria-hidden
+                  />
+                  Loading {displayName} chart…
+                </>
+              ) : (
+                <>
+                  <span>Couldn&apos;t load the chart. Check your connection.</span>
+                  <button
+                    type="button"
+                    onClick={() => setReloadKey((k) => k + 1)}
+                    className="bg-brand text-brand-foreground h-8 rounded-md px-4 font-semibold"
+                  >
+                    Try again
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
