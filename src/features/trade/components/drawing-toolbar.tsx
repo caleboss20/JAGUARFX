@@ -531,11 +531,14 @@ function ToolGroup({
       const panel = panelRef.current;
       if (!anchor || !panel) return;
       const margin = 8;
-      const maxHeight = window.innerHeight - margin * 2;
+      // Never slide up under the page's top bar: stay inside the chart card.
+      const card = ref.current?.closest("section")?.getBoundingClientRect();
+      const topLimit = Math.max(margin, (card?.top ?? 0) + 4);
+      const maxHeight = window.innerHeight - topLimit - margin;
       const height = Math.min(panel.scrollHeight, maxHeight);
       const overflow = anchor.top + height - (window.innerHeight - margin);
       panel.style.maxHeight = `${maxHeight}px`;
-      panel.style.top = `${overflow > 0 ? -Math.min(overflow, anchor.top - margin) : 0}px`;
+      panel.style.top = `${overflow > 0 ? -Math.min(overflow, anchor.top - topLimit) : 0}px`;
     };
     place();
     window.addEventListener("resize", place);
