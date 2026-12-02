@@ -637,7 +637,7 @@ export function TradeWorkspace() {
           <section
             aria-label="Chart"
             className={cn(
-              "border-border bg-surface relative min-h-0 flex-1 overflow-hidden rounded-md border",
+              "border-border bg-surface relative min-h-0 flex-1 rounded-md border",
               positionsMax && positionsOpen && !positionsHidden && "hidden",
             )}
           >
