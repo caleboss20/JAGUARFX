@@ -148,6 +148,16 @@ export function weeksOf(grid: Date[], days: Map<string, DayStats>, month: number
   return weeks;
 }
 
+/**
+ * How strong a day's colour is, GitHub-style: 0 = no result, 1-4 = small to
+ * biggest, compared with the month's biggest day (win OR loss). So +$500 is
+ * a deep green next to a light +$30, and −$450 a deep red next to −$54.
+ */
+export function heatLevel(total: number, maxAbs: number): 0 | 1 | 2 | 3 | 4 {
+  if (total === 0 || maxAbs <= 0) return 0;
+  return Math.max(1, Math.min(4, Math.ceil((Math.abs(total) / maxAbs) * 4))) as 1 | 2 | 3 | 4;
+}
+
 /** "+$12.30", "−0.4%", "+1.25R". */
 export function formatIn(value: number, unit: Unit): string {
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";

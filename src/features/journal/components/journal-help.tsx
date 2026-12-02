@@ -46,7 +46,7 @@ export const TERMS = {
   },
   heatmap: {
     title: "Calendar colours",
-    body: "Green days made money, red days lost. The stronger the colour, the bigger the result. Each dot is one trade: green won, red lost. The last column adds up the week.",
+    body: "Green days made money, red days lost. Like GitHub's activity squares, the deeper the colour, the bigger the day: your biggest win of the month is the deepest green. Each dot is one trade: green won, red lost. The last column adds up the week.",
   },
   bestItGot: {
     title: "Best it got",

@@ -3,6 +3,7 @@ import {
   byDay,
   dayKey,
   formatIn,
+  heatLevel,
   inMonth,
   monthGrid,
   rDistribution,
@@ -48,6 +49,17 @@ describe("units", () => {
     expect(formatIn(1234.5, "$")).toBe("+$1,234.50");
     expect(formatIn(-0.4, "%")).toBe("−0.40%");
     expect(formatIn(0, "R")).toBe("0.00R");
+  });
+});
+
+describe("heatLevel", () => {
+  it("gets deeper with bigger days, like GitHub's contribution graph", () => {
+    expect(heatLevel(500, 500)).toBe(4);
+    expect(heatLevel(30, 500)).toBe(1);
+    expect(heatLevel(-450, 500)).toBe(4);
+    expect(heatLevel(-54, 500)).toBe(1);
+    expect(heatLevel(260, 500)).toBe(3);
+    expect(heatLevel(0, 500)).toBe(0);
   });
 });
 

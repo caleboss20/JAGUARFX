@@ -23,6 +23,7 @@ import {
   byDay,
   dayKey,
   formatIn,
+  heatLevel,
   inMonth,
   monthGrid,
   R_BUCKETS,
@@ -57,12 +58,14 @@ function useToday(): string | null {
   );
 }
 
-/** Background tint for a day: stronger for bigger results. */
-function tint(total: number, maxAbs: number): string | undefined {
-  if (total === 0 || maxAbs === 0) return undefined;
-  const pct = Math.round(10 + 30 * Math.min(1, Math.abs(total) / maxAbs));
+/** Colour strength for heat levels 1-4 (GitHub-style: light to deep). */
+const HEAT_PCT = [0, 16, 34, 62, 92];
+
+/** A day's background: deeper green / red for bigger wins / losses. */
+function tint(total: number, level: number): string | undefined {
+  if (level === 0) return undefined;
   const color = total > 0 ? "var(--color-profit)" : "var(--color-loss)";
-  return `color-mix(in oklab, ${color} ${pct}%, transparent)`;
+  return `color-mix(in oklab, ${color} ${HEAT_PCT[level]}%, transparent)`;
 }
 
 const tone = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" : "text-muted");
@@ -186,6 +189,8 @@ export function JournalView() {
                 const d = stats.days.get(key);
                 const outside = date.getMonth() !== month;
                 const selected = day === key;
+                const level = d && !outside ? heatLevel(d.total, stats.maxAbs) : 0;
+                const deep = level >= 3; // white text on the deepest shades
                 return (
                   <button
                     key={key}
@@ -198,7 +203,7 @@ export function JournalView() {
                         ? `${date.toDateString()}: ${d.trades} trade${d.trades > 1 ? "s" : ""}, ${formatIn(d.total, unit)}`
                         : date.toDateString()
                     }
-                    style={{ background: outside ? undefined : tint(d?.total ?? 0, stats.maxAbs) }}
+                    style={{ background: tint(d?.total ?? 0, level) }}
                     className={cn(
                       "relative flex h-[4.5rem] flex-col rounded-lg p-1.5 text-left transition-shadow",
                       outside && "opacity-30",
@@ -212,7 +217,9 @@ export function JournalView() {
                         "text-[11px] font-medium",
                         key === today
                           ? "bg-brand text-brand-foreground -m-0.5 grid size-5 place-items-center rounded-full"
-                          : "text-muted",
+                          : deep
+                            ? "text-white/80"
+                            : "text-muted",
                       )}
                     >
                       {date.getDate()}
@@ -222,7 +229,7 @@ export function JournalView() {
                         <span
                           className={cn(
                             "tabular mt-auto truncate text-[12px] font-semibold",
-                            tone(d.total),
+                            deep ? "text-white" : tone(d.total),
                           )}
                         >
                           {formatIn(d.total, unit)}
@@ -235,6 +242,7 @@ export function JournalView() {
                               className={cn(
                                 "size-1.5 rounded-full",
                                 i < d.wins ? "bg-profit" : "bg-loss",
+                                deep && "ring-1 ring-white/80",
                               )}
                             />
                           ))}
@@ -258,6 +266,26 @@ export function JournalView() {
               </div>
             </div>
           ))}
+          {/* Legend: GitHub-style scale for losses and wins */}
+          <div className="text-muted flex items-center justify-end gap-1 px-1 pt-1 text-[10px]">
+            <span className="mr-1">Bigger loss</span>
+            {[4, 3, 2, 1].map((l) => (
+              <span
+                key={`l${l}`}
+                className="size-3 rounded-[3px]"
+                style={{ background: tint(-1, l) }}
+              />
+            ))}
+            <span className="bg-foreground/[0.06] mx-0.5 size-3 rounded-[3px]" />
+            {[1, 2, 3, 4].map((l) => (
+              <span
+                key={`w${l}`}
+                className="size-3 rounded-[3px]"
+                style={{ background: tint(1, l) }}
+              />
+            ))}
+            <span className="ml-1">Bigger win</span>
+          </div>
         </div>
 
         <MonthSummary
