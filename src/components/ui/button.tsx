@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Button styles live in one map so every button in the app looks consistent.
- *  - primary:   the lime brand CTA. Use ONE per screen at most.
+ *  - primary:   the amber brand CTA. Use ONE per screen at most.
  *  - secondary: outlined, for everything else.
  *  - ghost:     text-only, for low-emphasis actions in toolbars/navs.
  */

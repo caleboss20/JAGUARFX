@@ -86,8 +86,8 @@ export function Hero() {
             </span>
             <span className="block overflow-hidden pb-[0.06em]">
               <span className="animate-rise block [animation-delay:150ms]">
-                {/* Lime text with a bright band of light sweeping across it */}
-                <span className="animate-text-shine bg-[linear-gradient(110deg,var(--color-brand)_40%,#f6ffd6_50%,var(--color-brand)_60%)] [background-size:250%_100%] bg-clip-text text-transparent">
+                {/* Amber text with a bright band of light sweeping across it */}
+                <span className="animate-text-shine bg-[linear-gradient(110deg,var(--color-brand)_40%,#ffe2b3_50%,var(--color-brand)_60%)] [background-size:250%_100%] bg-clip-text text-transparent">
                   Trade like one
                 </span>
                 {/* Green bullish candle as the full stop */}

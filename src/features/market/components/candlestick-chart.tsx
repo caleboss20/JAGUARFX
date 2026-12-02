@@ -11,7 +11,12 @@
  *   [ time axis (UTC)                  ][            ]
  *
  * The SVG keeps its aspect ratio (no stretching), so text never distorts;
- * give its container the same aspect ratio (WIDTH / HEIGHT, 9:5).
+ * give its container the same aspect ratio (width / height).
+ *
+ * `width`/`height` set the drawing's internal size. Labels are a fixed 12
+ * units tall, so a SMALLER internal size makes them relatively BIGGER:
+ * use the default 900x500 for a desktop-size chart, and something like
+ * 360x240 for a phone-size chart so its labels stay readable.
  */
 import { cn } from "@/lib/utils";
 import type { Candle } from "../types";
@@ -20,7 +25,7 @@ export const CHART_WIDTH = 900;
 export const CHART_HEIGHT = 500;
 const AXIS_WIDTH = 72; // right-hand price labels
 const TIME_AXIS_HEIGHT = 26; // bottom time labels
-const VOLUME_HEIGHT = 70; // volume bars above the time axis
+const VOLUME_HEIGHT = 70; // volume bars above the time axis (desktop size)
 const PAD_Y = 16;
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
@@ -32,13 +37,21 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 export function CandlestickChart({
   candles,
   className,
+  width = CHART_WIDTH,
+  height = CHART_HEIGHT,
 }: {
   candles: Candle[];
   className?: string;
+  width?: number;
+  height?: number;
 }) {
-  const plotWidth = CHART_WIDTH - AXIS_WIDTH;
-  const plotBottom = CHART_HEIGHT - TIME_AXIS_HEIGHT;
-  const priceBottom = plotBottom - VOLUME_HEIGHT;
+  const CHART_W = width;
+  const CHART_H = height;
+  const compact = width < 600; // phone-size chart: fewer labels so they don't collide
+  const plotWidth = CHART_W - AXIS_WIDTH;
+  const plotBottom = CHART_H - TIME_AXIS_HEIGHT;
+  const volumeHeight = compact ? 36 : VOLUME_HEIGHT;
+  const priceBottom = plotBottom - volumeHeight;
 
   const highest = Math.max(...candles.map((c) => c.high));
   const lowest = Math.min(...candles.map((c) => c.low));
@@ -53,18 +66,22 @@ export function CandlestickChart({
   const last = candles.at(-1)!;
   const lastColor = last.close >= last.open ? "var(--color-profit)" : "var(--color-loss)";
 
-  const levels = Array.from({ length: 6 }, (_, i) => highest - (range * (i + 0.5)) / 6);
+  const levelCount = compact ? 4 : 6;
+  const levels = Array.from(
+    { length: levelCount },
+    (_, i) => highest - (range * (i + 0.5)) / levelCount,
+  );
   const fmtPrice = (p: number) =>
     p.toLocaleString("en-US", {
       minimumFractionDigits: p < 10 ? 4 : 2,
       maximumFractionDigits: p < 10 ? 4 : 2,
     });
   // A time label every ~1/6 of the chart.
-  const timeEvery = Math.max(1, Math.round(candles.length / 6));
+  const timeEvery = Math.max(1, Math.round(candles.length / (compact ? 3 : 6)));
 
   return (
     <svg
-      viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+      viewBox={`0 0 ${CHART_W} ${CHART_H}`}
       className={cn("block h-full w-full", className)}
       role="img"
       aria-label="Bitcoin candlestick chart"
@@ -93,7 +110,7 @@ export function CandlestickChart({
             />
             <text
               x={i * slot + slot / 2}
-              y={CHART_HEIGHT - 8}
+              y={CHART_H - 8}
               fontSize={12}
               textAnchor="middle"
               fill="white"
@@ -106,17 +123,10 @@ export function CandlestickChart({
       )}
 
       {/* Separators: price axis and time axis */}
-      <line
-        x1={plotWidth}
-        x2={plotWidth}
-        y1={0}
-        y2={CHART_HEIGHT}
-        stroke="white"
-        strokeOpacity={0.1}
-      />
+      <line x1={plotWidth} x2={plotWidth} y1={0} y2={CHART_H} stroke="white" strokeOpacity={0.1} />
       <line
         x1={0}
-        x2={CHART_WIDTH}
+        x2={CHART_W}
         y1={plotBottom}
         y2={plotBottom}
         stroke="white"
@@ -127,7 +137,7 @@ export function CandlestickChart({
         const isUp = c.close >= c.open;
         const cx = i * slot + slot / 2;
         const color = isUp ? "var(--color-profit)" : "var(--color-loss)";
-        const volHeight = (c.volume / maxVolume) * (VOLUME_HEIGHT - 10);
+        const volHeight = (c.volume / maxVolume) * (volumeHeight - 6);
 
         return (
           <g key={c.time}>
@@ -176,8 +186,8 @@ export function CandlestickChart({
       </text>
 
       <text
-        x={CHART_WIDTH - 8}
-        y={CHART_HEIGHT - 8}
+        x={CHART_W - 8}
+        y={CHART_H - 8}
         fontSize={11}
         textAnchor="end"
         fill="white"

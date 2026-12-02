@@ -22,8 +22,8 @@
   --color-foreground: #ededed; /* primary text */
   --color-muted: #8a8a93; /* secondary text, labels */
 
-  /* ---- Brand: Jaguar lime-yellow. Use sparingly (CTAs, active states) ---- */
-  --color-brand: #d4ff3f;
+  /* ---- Brand: Jaguar amber (orange + a touch of yellow, like a jaguar's coat). Use sparingly ---- */
+  --color-brand: #ffa31a; /* jaguar amber: orange with a touch of yellow */
   --color-brand-foreground: #0a0a0b; /* text placed ON the brand color */
 
   /* ---- Trading semantics: ONLY for profit / loss, never decoration ---- */

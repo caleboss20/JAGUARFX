@@ -43,11 +43,14 @@ export function LiveCandleChart({
   name,
   initialInterval,
   initialCandles,
+  compact = false,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   name: string; // e.g. "Bitcoin / TetherUS"
   initialInterval: ChartInterval;
   initialCandles: Candle[];
+  /** Phone layout: big live price on top, fewer candles, readable labels. */
+  compact?: boolean;
 }) {
   const [interval, setTimeframe] = useState<ChartInterval>(initialInterval);
   const [candles, setCandles] = useState(initialCandles);
@@ -123,6 +126,65 @@ export function LiveCandleChart({
   const last = candles.at(-1);
   const label = CHART_INTERVALS.find((i) => i.value === interval)?.label;
 
+  const timeframeButtons = (
+    <div className="flex gap-[0.15em]" role="group" aria-label="Chart timeframe">
+      {CHART_INTERVALS.map((i) => (
+        <button
+          key={i.value}
+          type="button"
+          onClick={() => selectInterval(i.value)}
+          aria-pressed={i.value === interval}
+          className={cn(
+            "rounded-[0.3em] px-[0.45em] py-[0.05em] transition-colors",
+            compact && "flex-1 py-[0.35em]", // bigger tap targets on phones
+            i.value === interval
+              ? "bg-white/15 text-white"
+              : "text-white/50 hover:bg-white/10 hover:text-white",
+          )}
+        >
+          {i.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  // ---------- Phone layout ----------
+  if (compact) {
+    const first = candles[0];
+    const change = last && first ? ((last.close - first.open) / first.open) * 100 : 0;
+    // Fewer candles on a narrow screen, so each one is wide enough to see.
+    const visible = candles.slice(-40);
+
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        {last && (
+          <div className="px-[1em] pt-[0.4em]">
+            <div className="text-[0.85em] text-white/50">
+              {name} · {label}
+            </div>
+            <div className="tabular mt-[0.1em] flex items-baseline gap-[0.5em]">
+              <span className="text-[1.9em] leading-tight font-semibold">{price(last.close)}</span>
+              <span className={cn("font-medium", change >= 0 ? "text-profit" : "text-loss")}>
+                {change >= 0 ? "+" : ""}
+                {change.toFixed(2)}%
+              </span>
+            </div>
+          </div>
+        )}
+        <div className="px-[0.8em] pt-[0.6em]">{timeframeButtons}</div>
+        <div className="min-h-0 flex-1 px-[0.4em] pt-[0.4em]">
+          <div
+            className={cn("w-full transition-opacity", loading && "opacity-40")}
+            style={{ aspectRatio: "360 / 250" }}
+          >
+            {visible.length > 0 && <CandlestickChart candles={visible} width={360} height={250} />}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- Desktop layout ----------
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Legend: name, timeframe switcher and OHLC of the newest candle */}
@@ -130,24 +192,7 @@ export function LiveCandleChart({
         <span className="font-semibold">
           {name} · {label} · Binance
         </span>
-        <div className="flex gap-[0.15em]" role="group" aria-label="Chart timeframe">
-          {CHART_INTERVALS.map((i) => (
-            <button
-              key={i.value}
-              type="button"
-              onClick={() => selectInterval(i.value)}
-              aria-pressed={i.value === interval}
-              className={cn(
-                "rounded-[0.3em] px-[0.45em] py-[0.05em] transition-colors",
-                i.value === interval
-                  ? "bg-white/15 text-white"
-                  : "text-white/50 hover:bg-white/10 hover:text-white",
-              )}
-            >
-              {i.label}
-            </button>
-          ))}
-        </div>
+        {timeframeButtons}
         {last && (
           <span className="flex gap-[0.8em] text-white/50">
             <span>

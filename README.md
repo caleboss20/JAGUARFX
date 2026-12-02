@@ -154,7 +154,7 @@ Use token classes (`bg-surface`, `text-muted`, `text-brand`, `text-profit`, `tex
 
 | Token             | Use for                                                         |
 | ----------------- | --------------------------------------------------------------- |
-| `brand` (lime)    | Primary CTA, active states. **Sparingly**: about one per screen |
+| `brand` (amber)   | Primary CTA, active states. **Sparingly**: about one per screen |
 | `profit` / `loss` | **Only** P&L and price direction. Never decoration              |
 | `.tabular`        | Every number that updates (fixed-width digits, same font)       |
 
