@@ -23,7 +23,9 @@ import {
   HistogramSeries,
   createChart,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
+  LineStyle,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
@@ -70,11 +72,14 @@ export function TradeChart({
   displayName,
   interval,
   onIntervalChange,
+  levels,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
   interval: ChartInterval;
   onIntervalChange: (interval: ChartInterval) => void;
+  /** Order ticket levels drawn as horizontal lines (entry only for limit/stop orders). */
+  levels?: { entry?: number; stopLoss?: number; takeProfit?: number };
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -212,6 +217,46 @@ export function TradeChart({
       socket?.close();
     };
   }, [symbol, interval]);
+
+  // ---- Ticket lines: entry (dashed), stop loss (red), take profit (green) ----
+  const entryLevel = levels?.entry;
+  const stopLevel = levels?.stopLoss;
+  const targetLevel = levels?.takeProfit;
+  useEffect(() => {
+    const candles = candlesRef.current;
+    const el = containerRef.current;
+    if (!candles || !el) return;
+
+    const drawn: IPriceLine[] = [];
+    const draw = () => {
+      drawn.splice(0).forEach((line) => candles.removePriceLine(line));
+      const p = readPalette(el);
+      const add = (price: number | undefined, title: string, color: string, dashed = false) => {
+        if (price === undefined || !(price > 0)) return;
+        drawn.push(
+          candles.createPriceLine({
+            price,
+            title,
+            color,
+            lineWidth: 1,
+            lineStyle: dashed ? LineStyle.Dashed : LineStyle.Solid,
+            axisLabelVisible: true,
+          }),
+        );
+      };
+      add(entryLevel, "Entry", p.foreground, true);
+      add(stopLevel, "SL", p.loss);
+      add(targetLevel, "TP", p.profit);
+    };
+    draw();
+    // Redraw in the new theme's colours when light/dark changes.
+    const observer = new MutationObserver(draw);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      observer.disconnect();
+      drawn.forEach((line) => candles.removePriceLine(line));
+    };
+  }, [entryLevel, stopLevel, targetLevel]);
 
   const change = tick?.changePercent24h ?? 0;
 
