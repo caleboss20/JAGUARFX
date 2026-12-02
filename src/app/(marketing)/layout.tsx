@@ -1,0 +1,18 @@
+/**
+ * Layout for public marketing pages (homepage, pricing, about...).
+ *
+ * "(marketing)" is a ROUTE GROUP: the parentheses mean the folder name is NOT
+ * part of the URL. `app/(marketing)/page.tsx` is served at "/".
+ * Route groups let marketing pages and the platform have different layouts
+ * (navbar vs. sidebar) without affecting URLs.
+ */
+import { SiteHeader } from "@/components/layout/site-header";
+
+export default function MarketingLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <SiteHeader />
+      <main className="flex-1">{children}</main>
+    </>
+  );
+}

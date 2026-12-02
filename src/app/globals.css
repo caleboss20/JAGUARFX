@@ -1,0 +1,61 @@
+/*
+ * Global styles + design tokens for Jaguar.
+ *
+ * Tailwind v4 is configured in CSS (there is no tailwind.config.js).
+ * Every value inside `@theme` becomes BOTH a CSS variable and a Tailwind
+ * utility. For example `--color-brand` gives us `bg-brand`, `text-brand`,
+ * `border-brand`, etc.
+ *
+ * RULE: components should only use these tokens (bg-surface, text-muted...),
+ * never raw hex values. To re-brand the app, change the values here.
+ */
+@import "tailwindcss";
+
+@theme {
+  /* ---- Surfaces: near-black, layered from darkest to lightest ---- */
+  --color-background: #0a0a0b; /* page background */
+  --color-surface: #121214; /* cards, panels */
+  --color-surface-raised: #1a1a1d; /* hover states, inputs */
+  --color-border: #232327; /* 1px dividers and outlines */
+
+  /* ---- Text ---- */
+  --color-foreground: #ededed; /* primary text */
+  --color-muted: #8a8a93; /* secondary text, labels */
+
+  /* ---- Brand: Jaguar lime-yellow. Use sparingly (CTAs, active states) ---- */
+  --color-brand: #d4ff3f;
+  --color-brand-foreground: #0a0a0b; /* text placed ON the brand color */
+
+  /* ---- Trading semantics: ONLY for profit / loss, never decoration ---- */
+  --color-profit: #22c55e;
+  --color-loss: #ef4444;
+
+  /* ---- Typography (font variables are injected by next/font in layout.tsx) ---- */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* ---- Shape: small, sharp radii feel like a pro trading terminal ---- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+/* Jaguar is dark-first. Tell the browser so native controls (scrollbars, inputs) match. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+/*
+ * Prices must not "jump" sideways when digits change, so every number
+ * rendered with the `.tabular` helper uses fixed-width digits.
+ */
+@utility tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
