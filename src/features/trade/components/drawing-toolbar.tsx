@@ -1,53 +1,116 @@
 "use client";
 /**
- * The narrow tool column on the left of the chart (like TradingView / EdgeFlo).
- * Small 16px icons on 32px buttons; the active tool is tinted amber.
+ * The narrow tool column on the left of the chart, grouped like TradingView:
  *
- *   Cursor · Trend line · Horizontal line · Rectangle
+ *   Cursor | Lines ▸ | Fibonacci ▸ | Shapes ▸ | Text ▸ | Forecasting ▸ | Measurers ▸
  *   ─────
  *   Magnet · Lock · Hide · Delete
+ *
+ * Each group button uses the tool it currently shows. The small ▸ on its edge
+ * (or a right-click) opens a panel beside it listing the group's tools by
+ * name; picking one makes it the group's shown tool. Small 18px thin icons on
+ * 32px buttons; the active group is tinted amber.
  */
 import { Eye, EyeOff, Lock, Magnet, Trash2, Unlock, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { DrawTool } from "./drawing-layer";
 
 type IconType =
   LucideIcon | ((p: { className?: string; strokeWidth?: number }) => React.ReactElement);
 
-const TOOLS: { tool: DrawTool; label: string; hint: string; icon: IconType }[] = [
-  { tool: "cursor", label: "Cursor", hint: "Select, move and edit drawings", icon: CrosshairIcon },
-  { tool: "trend", label: "Trend line", hint: "Click two points (or drag)", icon: TrendLineIcon },
-  { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: HorizontalLineIcon },
-  { tool: "rect", label: "Rectangle", hint: "Click two corners (or drag)", icon: RectangleIcon },
+/** `section`: heading this tool sits under in the panel (like TradingView's FORECASTING / MEASURERS). */
+type ToolDef = { tool: DrawTool; label: string; hint: string; icon: IconType; section?: string };
+type Group = { id: string; title: string; tools: ToolDef[] };
+
+const GROUPS: Group[] = [
   {
-    tool: "long",
-    label: "Long position",
-    hint: "Click your entry: plan a buy with stop and target",
-    icon: LongPositionIcon,
+    id: "cursor",
+    title: "Cursor",
+    tools: [
+      {
+        tool: "cursor",
+        label: "Cursor",
+        hint: "Select, move and edit drawings",
+        icon: CrosshairIcon,
+      },
+    ],
   },
   {
-    tool: "short",
-    label: "Short position",
-    hint: "Click your entry: plan a sell with stop and target",
-    icon: ShortPositionIcon,
+    id: "lines",
+    title: "Lines",
+    tools: [
+      {
+        tool: "trend",
+        label: "Trend line",
+        hint: "Click two points (or drag)",
+        icon: TrendLineIcon,
+      },
+      { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: HorizontalLineIcon },
+    ],
   },
   {
-    tool: "text",
-    label: "Text",
-    hint: "Click to add a note, type, Enter to save (double-click a note to edit)",
-    icon: TextIcon,
+    id: "fib",
+    title: "Fibonacci",
+    tools: [
+      {
+        tool: "fib",
+        label: "Fib retracement",
+        hint: "Click the swing start, then the swing end",
+        icon: FibIcon,
+      },
+    ],
   },
   {
-    tool: "fib",
-    label: "Fibonacci retracement",
-    hint: "Click the swing start, then the swing end",
-    icon: FibIcon,
+    id: "shapes",
+    title: "Shapes",
+    tools: [
+      {
+        tool: "rect",
+        label: "Rectangle",
+        hint: "Click two corners (or drag)",
+        icon: RectangleIcon,
+      },
+    ],
   },
   {
-    tool: "measure",
-    label: "Measure",
-    hint: "Click two points to measure price change, bars and time",
-    icon: RulerIcon,
+    id: "text",
+    title: "Text & notes",
+    tools: [
+      {
+        tool: "text",
+        label: "Text",
+        hint: "Click to add a note, type, Enter to save (double-click to edit)",
+        icon: TextIcon,
+      },
+    ],
+  },
+  {
+    id: "forecasting",
+    title: "Forecasting & measurers",
+    tools: [
+      {
+        section: "Forecasting",
+        tool: "long",
+        label: "Long position",
+        hint: "Click your entry: plan a buy with stop and target",
+        icon: LongPositionIcon,
+      },
+      {
+        section: "Forecasting",
+        tool: "short",
+        label: "Short position",
+        hint: "Click your entry: plan a sell with stop and target",
+        icon: ShortPositionIcon,
+      },
+      {
+        section: "Measurers",
+        tool: "measure",
+        label: "Measure",
+        hint: "Click two points: price change, bars and time",
+        icon: RulerIcon,
+      },
+    ],
   },
 ];
 
@@ -80,17 +143,10 @@ export function DrawingToolbar({
       role="toolbar"
       aria-label="Drawing tools"
       aria-orientation="vertical"
-      className="border-border flex w-10 shrink-0 flex-col items-center gap-0.5 border-r py-1.5"
+      className="border-border relative z-20 flex w-10 shrink-0 flex-col items-center gap-0.5 border-r py-1.5"
     >
-      {TOOLS.map((t) => (
-        <ToolButton
-          key={t.tool}
-          label={`${t.label}: ${t.hint}`}
-          active={tool === t.tool}
-          onClick={() => onToolChange(tool === t.tool && t.tool !== "cursor" ? "cursor" : t.tool)}
-        >
-          <t.icon className="size-[18px]" strokeWidth={1.4} />
-        </ToolButton>
+      {GROUPS.map((g) => (
+        <ToolGroup key={g.id} group={g} tool={tool} onToolChange={onToolChange} />
       ))}
 
       <span className="bg-border my-1 h-px w-5" aria-hidden />
@@ -138,21 +194,154 @@ export function DrawingToolbar({
   );
 }
 
+/**
+ * One group button. Click = use the tool it shows; the ▸ at its edge (or a
+ * right-click) opens the panel of all tools in the group.
+ */
+function ToolGroup({
+  group,
+  tool,
+  onToolChange,
+}: {
+  group: Group;
+  tool: DrawTool;
+  onToolChange: (tool: DrawTool) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [shownTool, setShownTool] = useState<DrawTool>(group.tools[0].tool);
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = group.tools.find((t) => t.tool === shownTool) ?? group.tools[0];
+  const active = group.tools.some((t) => t.tool === tool);
+  const hasPanel = group.id !== "cursor";
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function pick(t: DrawTool) {
+    setShownTool(t);
+    setOpen(false);
+    onToolChange(t);
+  }
+
+  return (
+    <div ref={ref} className="group/tool relative">
+      <ToolButton
+        label={`${shown.label}: ${shown.hint}`}
+        active={active}
+        onClick={() =>
+          onToolChange(tool === shown.tool && shown.tool !== "cursor" ? "cursor" : shown.tool)
+        }
+        onContextMenu={(e) => {
+          if (!hasPanel) return;
+          e.preventDefault();
+          setOpen((o) => !o);
+        }}
+      >
+        <shown.icon className="size-[18px]" strokeWidth={1.4} />
+      </ToolButton>
+
+      {hasPanel && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={`More ${group.title.toLowerCase()} tools`}
+          aria-expanded={open}
+          title={`${group.title} tools`}
+          className={cn(
+            "text-muted hover:text-foreground absolute top-1/2 -right-1 grid h-5 w-2.5 -translate-y-1/2 place-items-center transition-opacity",
+            open
+              ? "opacity-100"
+              : "opacity-0 group-hover/tool:opacity-100 focus-visible:opacity-100",
+          )}
+        >
+          <svg
+            viewBox="0 0 6 10"
+            className="h-2 w-1.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+            aria-hidden
+          >
+            <path d="m1 1 4 4-4 4" />
+          </svg>
+        </button>
+      )}
+
+      {open && (
+        <div
+          role="menu"
+          aria-label={`${group.title} tools`}
+          className="border-border bg-surface animate-fade-up absolute top-0 left-full z-50 ml-2 w-60 rounded-lg border py-1.5 shadow-xl"
+        >
+          {group.tools.map((t, i) => {
+            const section = t.section ?? group.title;
+            const prev = i > 0 ? (group.tools[i - 1].section ?? group.title) : null;
+            return (
+              <div key={t.tool}>
+                {section !== prev && (
+                  <p
+                    className={cn(
+                      "text-muted px-3 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase",
+                      i > 0 && "border-border mt-1.5 border-t pt-2.5",
+                    )}
+                  >
+                    {section}
+                  </p>
+                )}
+                <button
+                  key={t.tool}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => pick(t.tool)}
+                  className={cn(
+                    "flex h-9 w-full items-center gap-3 px-3 text-left text-[12.5px] transition-colors",
+                    t.tool === tool ? "bg-brand/10 text-brand-ink" : "hover:bg-foreground/5",
+                  )}
+                  title={t.hint}
+                >
+                  <t.icon className="size-[18px] shrink-0" strokeWidth={1.4} />
+                  <span className="flex-1">{t.label}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ToolButton({
   label,
   active,
   onClick,
+  onContextMenu,
   children,
 }: {
   label: string;
   active?: boolean;
   onClick: () => void;
+  onContextMenu?: (e: React.MouseEvent) => void;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      onContextMenu={onContextMenu}
       aria-label={label}
       aria-pressed={active}
       title={label}

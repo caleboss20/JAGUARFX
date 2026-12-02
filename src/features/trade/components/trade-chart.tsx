@@ -146,6 +146,8 @@ export function TradeChart({
   focusRange,
   onUseLevels,
   riskAmount,
+  quote,
+  onQuickTrade,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
@@ -165,6 +167,10 @@ export function TradeChart({
   onUseLevels?: (levels: BoxLevels) => void;
   /** $ risked per trade, for the position box's sizing labels. */
   riskAmount?: number;
+  /** Live sell (bid) / buy (ask) prices for the SELL / BUY buttons on the chart. */
+  quote?: { bid: number; ask: number };
+  /** SELL / BUY on the chart: open the order panel on that side, as a market order. */
+  onQuickTrade?: (side: "buy" | "sell") => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -722,6 +728,33 @@ export function TradeChart({
               Click the chart to set your{" "}
               {placeMode === "entry" ? "entry" : placeMode === "sl" ? "stop loss" : "take profit"} ·
               Esc to cancel
+            </div>
+          )}
+
+          {/* SELL / BUY, under the legend (like TradingView): live prices and the spread */}
+          {quote && onQuickTrade && (
+            <div className="absolute top-8 left-3 z-10 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onQuickTrade("sell")}
+                title="Sell at market (opens the order panel)"
+                className="bg-loss flex h-9 min-w-24 flex-col items-center justify-center rounded px-2.5 leading-tight text-white shadow-sm transition-opacity hover:opacity-90"
+              >
+                <span className="tabular text-[12px] font-semibold">{formatQuote(quote.bid)}</span>
+                <span className="text-[9.5px] font-semibold tracking-wide">SELL</span>
+              </button>
+              <span className="text-muted tabular min-w-8 text-center text-[10.5px]" title="Spread">
+                {formatQuote(quote.ask - quote.bid)}
+              </span>
+              <button
+                type="button"
+                onClick={() => onQuickTrade("buy")}
+                title="Buy at market (opens the order panel)"
+                className="bg-profit flex h-9 min-w-24 flex-col items-center justify-center rounded px-2.5 leading-tight text-white shadow-sm transition-opacity hover:opacity-90"
+              >
+                <span className="tabular text-[12px] font-semibold">{formatQuote(quote.ask)}</span>
+                <span className="text-[9.5px] font-semibold tracking-wide">BUY</span>
+              </button>
             </div>
           )}
 

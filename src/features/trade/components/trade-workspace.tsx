@@ -503,6 +503,12 @@ export function TradeWorkspace() {
               placeMode={placeMode}
               onUseLevels={useBoxLevels}
               riskAmount={ticket.riskAmount || undefined}
+              quote={quote}
+              onQuickTrade={(s) => {
+                setSide(s);
+                setOrderType("market");
+                setOrderPanelOpen(true);
+              }}
               onPlaceModeChange={setPlaceMode}
               onPlace={placeOnChart}
             />
