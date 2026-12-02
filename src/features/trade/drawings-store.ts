@@ -14,30 +14,44 @@ import { useCallback, useSyncExternalStore } from "react";
 
 export type DrawingPoint = { time: number; price: number };
 
+/** Look of a drawing, chosen in the style bar (missing = the default blue, 1.5px, solid). */
+export type DrawingStyle = { color?: string; width?: number; dash?: "solid" | "dashed" | "dotted" };
+
 export type Drawing =
-  | { id: string; type: "trend"; a: DrawingPoint; b: DrawingPoint }
-  | { id: string; type: "hline"; a: DrawingPoint }
-  /** A text note anchored at a time + price. */
-  | { id: string; type: "text"; a: DrawingPoint; text: string }
-  | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
-  /** Fibonacci retracement: `a` = swing start (level 1), `b` = swing end (level 0). */
-  | { id: string; type: "fib"; a: DrawingPoint; b: DrawingPoint }
-  /** Supply / demand zone: grey box from its start time, extending to the right edge. */
-  | { id: string; type: "zone"; a: DrawingPoint; b: DrawingPoint }
-  /** Premium / discount: a swing range split in two at its 50% (equilibrium). */
-  | { id: string; type: "pd"; a: DrawingPoint; b: DrawingPoint }
-  /**
-   * Long / short position box (TradingView's position tool): `a` = entry
-   * (start time + entry price), `b.time` = right edge, plus stop and target prices.
-   */
-  | {
-      id: string;
-      type: "long" | "short";
-      a: DrawingPoint;
-      b: DrawingPoint;
-      sl: number;
-      tp: number;
-    };
+  /** Two-point lines: trend, ray (extends past b), extended (both ways), info line, trend angle. */
+  (
+    | {
+        id: string;
+        type: "trend" | "ray" | "extended" | "infoline" | "angle";
+        a: DrawingPoint;
+        b: DrawingPoint;
+      }
+    | { id: string; type: "hline"; a: DrawingPoint }
+    /** One-click lines: horizontal ray (from a to the right), vertical line, crossline. */
+    | { id: string; type: "hray" | "vline" | "cross"; a: DrawingPoint }
+    /** A text note anchored at a time + price. */
+    | { id: string; type: "text"; a: DrawingPoint; text: string }
+    | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
+    /** Fibonacci retracement: `a` = swing start (level 1), `b` = swing end (level 0). */
+    | { id: string; type: "fib"; a: DrawingPoint; b: DrawingPoint }
+    /** Supply / demand zone: grey box from its start time, extending to the right edge. */
+    | { id: string; type: "zone"; a: DrawingPoint; b: DrawingPoint }
+    /** Premium / discount: a swing range split in two at its 50% (equilibrium). */
+    | { id: string; type: "pd"; a: DrawingPoint; b: DrawingPoint }
+    /**
+     * Long / short position box (TradingView's position tool): `a` = entry
+     * (start time + entry price), `b.time` = right edge, plus stop and target prices.
+     */
+    | {
+        id: string;
+        type: "long" | "short";
+        a: DrawingPoint;
+        b: DrawingPoint;
+        sl: number;
+        tp: number;
+      }
+  ) &
+    DrawingStyle;
 
 export type DrawingType = Drawing["type"];
 

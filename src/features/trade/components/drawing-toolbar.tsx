@@ -82,12 +82,68 @@ const GROUPS: Group[] = [
     title: "Lines",
     tools: [
       {
+        section: "Lines",
         tool: "trend",
         label: "Trend line",
         hint: "Click two points (or drag)",
         icon: TrendLineIcon,
       },
-      { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: HorizontalLineIcon },
+      {
+        section: "Lines",
+        tool: "ray",
+        label: "Ray",
+        hint: "Starts at the first point and runs on forever through the second",
+        icon: RayIcon,
+      },
+      {
+        section: "Lines",
+        tool: "infoline",
+        label: "Info line",
+        hint: "A trend line that shows the price change, % and bars between its points",
+        icon: InfoLineIcon,
+      },
+      {
+        section: "Lines",
+        tool: "extended",
+        label: "Extended line",
+        hint: "A trend line that runs forever in both directions",
+        icon: ExtendedLineIcon,
+      },
+      {
+        section: "Lines",
+        tool: "angle",
+        label: "Trend angle",
+        hint: "A trend line that shows how steep it is, in degrees",
+        icon: AngleIcon,
+      },
+      {
+        section: "Lines",
+        tool: "hline",
+        label: "Horizontal line",
+        hint: "Click a price: a level across the whole chart",
+        icon: HorizontalLineIcon,
+      },
+      {
+        section: "Lines",
+        tool: "hray",
+        label: "Horizontal ray",
+        hint: "Click a candle: a level from there to the right",
+        icon: HorizontalRayIcon,
+      },
+      {
+        section: "Lines",
+        tool: "vline",
+        label: "Vertical line",
+        hint: "Click a time: marks a moment (news, session open)",
+        icon: VerticalLineIcon,
+      },
+      {
+        section: "Lines",
+        tool: "cross",
+        label: "Crossline",
+        hint: "Click a point: horizontal and vertical line together",
+        icon: CrossLineIcon,
+      },
     ],
   },
   {
@@ -818,6 +874,73 @@ function EraserIcon({ className, strokeWidth }: IconProps) {
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="m15 4 6 6-9.5 9.5H6L3 16.5z" />
       <path d="M9 10l6 6M10.5 19.5H21" />
+    </svg>
+  );
+}
+
+function RayIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M7 17 21 3" />
+      <circle cx="5.5" cy="18.5" r="2" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function InfoLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M6.5 17.5 15 9" />
+      <circle cx="5" cy="19" r="1.8" />
+      <circle cx="16.5" cy="7.5" r="1.8" />
+      <rect x="14" y="14" width="7" height="5" rx="1" />
+    </svg>
+  );
+}
+
+function ExtendedLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 21 21 3" />
+      <circle cx="8.5" cy="15.5" r="2" />
+      <circle cx="15.5" cy="8.5" r="2" />
+    </svg>
+  );
+}
+
+function AngleIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 19h16M4 19 18 6" />
+      <path d="M10 19a6 6 0 0 0-1.6-4.2" />
+    </svg>
+  );
+}
+
+function HorizontalRayIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <circle cx="5" cy="12" r="2" />
+      <path d="M7 12h14" />
+    </svg>
+  );
+}
+
+function VerticalLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M12 3v7M12 14v7" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function CrossLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M12 3v7M12 14v7M3 12h7M14 12h7" />
+      <circle cx="12" cy="12" r="2" />
     </svg>
   );
 }

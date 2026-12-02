@@ -26,6 +26,7 @@ import {
   type Drawing,
   type DrawingPoint,
   type DrawingType,
+  type DrawingStyle,
 } from "../drawings-store";
 
 /** "measure" is the temporary ruler (not saved), the others are saved drawings. */
@@ -33,6 +34,44 @@ export type DrawTool = "cursor" | "eraser" | "measure" | DrawingType;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
+
+// ---- Per-drawing style (colour / thickness / line style) ----
+const LINE_TYPES = new Set(["trend", "ray", "extended", "infoline", "angle"]);
+const ONE_CLICK_LINES = new Set(["hray", "vline", "cross"]);
+/** Drawings whose look the style bar can change. */
+const STYLEABLE = new Set([...LINE_TYPES, ...ONE_CLICK_LINES, "hline", "rect", "text"]);
+const STYLE_KEY = "jaguar-draw-style";
+export const SWATCHES = [
+  { color: "#2962ff", name: "Blue" },
+  { color: "#9598a1", name: "Ash" },
+  { color: "#d1d4dc", name: "Light ash" },
+  { color: "#131722", name: "Black" },
+  { color: "#f23645", name: "Red" },
+  { color: "#089981", name: "Green" },
+  { color: "#ff9800", name: "Orange" },
+  { color: "#9c27b0", name: "Purple" },
+];
+type LineStyle = { color: string; width: number; dash: "solid" | "dashed" | "dotted" };
+const styleOf = (d: DrawingStyle): LineStyle => ({
+  color: d.color ?? COLOR,
+  width: d.width ?? 1.5,
+  dash: d.dash ?? "solid",
+});
+const dashArray = (dash: LineStyle["dash"], w: number) =>
+  dash === "dashed" ? `${w * 4} ${w * 3}` : dash === "dotted" ? `${w} ${w * 2}` : undefined;
+/** The style you used last, so new lines come out the way you like them. */
+function lastStyle(): DrawingStyle {
+  try {
+    return JSON.parse(localStorage.getItem(STYLE_KEY) ?? "{}") as DrawingStyle;
+  } catch {
+    return {};
+  }
+}
+function saveLastStyle(s: DrawingStyle) {
+  try {
+    localStorage.setItem(STYLE_KEY, JSON.stringify(s));
+  } catch {}
+}
 /** TradingView's position-tool colours (teal target, red stop) and their soft zone fills. */
 const TV_PROFIT = "#089981";
 /** TradingView's default Fibonacci levels and colours. */
@@ -242,6 +281,7 @@ export function DrawingLayer({
   }
 
   function add(d: Drawing) {
+    if (STYLEABLE.has(d.type)) d = { ...lastStyle(), ...d };
     setDrawings([...getDrawings(symbol), d]); // latest saved list, never a stale copy
     onSelect(d.id);
     onToolChange("cursor");
@@ -266,6 +306,8 @@ export function DrawingLayer({
       return;
     }
     if (tool === "hline") return add({ id: newDrawingId(), type: "hline", a: pt });
+    if (tool === "hray" || tool === "vline" || tool === "cross")
+      return add({ id: newDrawingId(), type: tool, a: pt });
     if (tool === "text") {
       // Place an empty note and open the editor right there.
       const note: Drawing = { id: newDrawingId(), type: "text", a: pt, text: "" };
@@ -375,10 +417,10 @@ export function DrawingLayer({
         latest =
           o.type === "hline"
             ? { ...o, a: { ...o.a, price: o.a.price + dp } }
-            : o.type === "text"
+            : !("b" in o)
               ? { ...o, a: shift(o.a) }
               : { ...o, a: shift(o.a), b: shift(o.b) };
-      } else if (o.type !== "hline" && o.type !== "text" && (mode === "a" || mode === "b")) {
+      } else if ("b" in o && (mode === "a" || mode === "b")) {
         latest = { ...o, [mode]: pt };
       }
       setEditing(latest);
@@ -508,9 +550,9 @@ export function DrawingLayer({
                       width={tw + 8}
                       height={22}
                       rx={3}
-                      fill={COLOR}
+                      fill={styleOf(d).color}
                       fillOpacity={0.08}
-                      stroke={COLOR}
+                      stroke={styleOf(d).color}
                       strokeWidth={1}
                     />
                   )}
@@ -519,7 +561,7 @@ export function DrawingLayer({
                     y={a.y}
                     fontSize={13}
                     fontWeight={500}
-                    fill={COLOR}
+                    fill={styleOf(d).color}
                     style={{ pointerEvents: "none" }}
                   >
                     {d.text}
@@ -549,8 +591,9 @@ export function DrawingLayer({
                     x2={width}
                     y1={a.y}
                     y2={a.y}
-                    stroke={COLOR}
-                    strokeWidth={selected ? 2 : 1.5}
+                    stroke={styleOf(d).color}
+                    strokeWidth={styleOf(d).width + (selected ? 0.5 : 0)}
+                    strokeDasharray={dashArray(styleOf(d).dash, styleOf(d).width)}
                   />
                   <line
                     x1={0}
@@ -563,7 +606,7 @@ export function DrawingLayer({
                     onPointerDown={(e) => startDrag(e, d, "move")}
                   />
                   <g transform={`translate(${width - 4}, ${a.y})`}>
-                    <rect x={-64} y={-9} width={64} height={18} rx={3} fill={COLOR} />
+                    <rect x={-64} y={-9} width={64} height={18} rx={3} fill={styleOf(d).color} />
                     <text
                       x={-32}
                       y={4}
@@ -579,6 +622,74 @@ export function DrawingLayer({
               );
             }
 
+            if (d.type === "hray" || d.type === "vline" || d.type === "cross") {
+              if (a.x === null) return null;
+              const st = styleOf(d);
+              const sw = st.width + (selected ? 0.5 : 0);
+              const da = dashArray(st.dash, st.width);
+              const H = 4000; // taller than any pane; clipped
+              const horiz = d.type !== "vline";
+              const vert = d.type !== "hray";
+              const x1 = d.type === "hray" ? a.x : 0;
+              const hitStyle = {
+                pointerEvents: hit,
+                cursor: interactive ? "move" : undefined,
+              } as const;
+              return (
+                <g key={d.id}>
+                  {horiz && (
+                    <>
+                      <line
+                        x1={x1}
+                        x2={width}
+                        y1={a.y}
+                        y2={a.y}
+                        stroke={st.color}
+                        strokeWidth={sw}
+                        strokeDasharray={da}
+                      />
+                      <line
+                        x1={x1}
+                        x2={width}
+                        y1={a.y}
+                        y2={a.y}
+                        stroke="transparent"
+                        strokeWidth={10}
+                        style={hitStyle}
+                        onPointerDown={(e) => startDrag(e, d, "move")}
+                      />
+                    </>
+                  )}
+                  {vert && (
+                    <>
+                      <line
+                        x1={a.x}
+                        x2={a.x}
+                        y1={0}
+                        y2={H}
+                        stroke={st.color}
+                        strokeWidth={sw}
+                        strokeDasharray={da}
+                      />
+                      <line
+                        x1={a.x}
+                        x2={a.x}
+                        y1={0}
+                        y2={H}
+                        stroke="transparent"
+                        strokeWidth={10}
+                        style={hitStyle}
+                        onPointerDown={(e) => startDrag(e, d, "move")}
+                      />
+                    </>
+                  )}
+                  {selected && interactive && (
+                    <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "move")} />
+                  )}
+                </g>
+              );
+            }
+            if (!("b" in d)) return null;
             const b = xy(d.b);
             if (a.x === null || b.x === null || b.y === null) return null;
 
@@ -860,27 +971,95 @@ export function DrawingLayer({
               );
             }
 
-            if (d.type === "trend") {
+            if (LINE_TYPES.has(d.type)) {
+              const st = styleOf(d);
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const far = 5000 / (Math.hypot(dx, dy) || 1); // extend well past the pane; clipped
+              const p1 =
+                d.type === "extended"
+                  ? { x: a.x - dx * far, y: a.y - dy * far }
+                  : { x: a.x, y: a.y };
+              const p2 =
+                d.type === "ray" || d.type === "extended"
+                  ? { x: b.x + dx * far, y: b.y + dy * far }
+                  : { x: b.x, y: b.y };
+              const pb = d.b;
+              let label: string | null = null;
+              if (d.type === "infoline") {
+                const change = pb.price - d.a.price;
+                const pct = (change / d.a.price) * 100;
+                const bars = Math.round((pb.time - d.a.time) / step);
+                label = `${change >= 0 ? "+" : ""}${formatQuote(change)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%) · ${bars} bars`;
+              }
+              const deg = (Math.atan2(-dy, dx) * 180) / Math.PI;
               return (
                 <g key={d.id}>
                   <line
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke={COLOR}
-                    strokeWidth={selected ? 2 : 1.5}
+                    x1={p1.x}
+                    y1={p1.y}
+                    x2={p2.x}
+                    y2={p2.y}
+                    stroke={st.color}
+                    strokeWidth={st.width + (selected ? 0.5 : 0)}
+                    strokeDasharray={dashArray(st.dash, st.width)}
                   />
                   <line
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
+                    x1={p1.x}
+                    y1={p1.y}
+                    x2={p2.x}
+                    y2={p2.y}
                     stroke="transparent"
                     strokeWidth={10}
                     style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
                     onPointerDown={(e) => startDrag(e, d, "move")}
                   />
+                  {d.type === "angle" && (
+                    <g style={{ pointerEvents: "none" }}>
+                      <line
+                        x1={a.x}
+                        y1={a.y}
+                        x2={a.x + 48}
+                        y2={a.y}
+                        stroke={st.color}
+                        strokeWidth={1}
+                        strokeDasharray="3 3"
+                      />
+                      <path
+                        d={`M ${a.x + 28} ${a.y} A 28 28 0 0 ${deg > 0 ? 0 : 1} ${a.x + 28 * Math.cos((deg * Math.PI) / 180)} ${a.y - 28 * Math.sin((deg * Math.PI) / 180)}`}
+                        fill="none"
+                        stroke={st.color}
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={a.x + 54}
+                        y={a.y + (deg > 0 ? -6 : 14)}
+                        fontSize={11}
+                        fill={st.color}
+                        className="tabular"
+                      >
+                        {deg.toFixed(1)}°
+                      </text>
+                    </g>
+                  )}
+                  {label && (
+                    <g
+                      transform={`translate(${b.x + 8}, ${b.y - 10})`}
+                      style={{ pointerEvents: "none" }}
+                    >
+                      <rect
+                        x={0}
+                        y={-12}
+                        width={label.length * 6.4 + 12}
+                        height={20}
+                        rx={3}
+                        fill={st.color}
+                      />
+                      <text x={6} y={2} fontSize={11} fill="#fff" className="tabular">
+                        {label}
+                      </text>
+                    </g>
+                  )}
                   {handles}
                 </g>
               );
@@ -896,10 +1075,11 @@ export function DrawingLayer({
                   y={y}
                   width={Math.abs(b.x - a.x)}
                   height={Math.abs(b.y - a.y)}
-                  fill={COLOR}
+                  fill={styleOf(d).color}
                   fillOpacity={0.1}
-                  stroke={COLOR}
-                  strokeWidth={selected ? 2 : 1.5}
+                  stroke={styleOf(d).color}
+                  strokeWidth={styleOf(d).width + (selected ? 0.5 : 0)}
+                  strokeDasharray={dashArray(styleOf(d).dash, styleOf(d).width)}
                   style={{
                     pointerEvents: interactive ? "all" : "none",
                     cursor: interactive ? "move" : undefined,
@@ -981,6 +1161,123 @@ export function DrawingLayer({
           );
         })()}
       </svg>
+      {(() => {
+        // Style bar above the chart for the selected drawing (like TradingView's).
+        const sel = drawings.find((d) => d.id === selectedId);
+        if (!sel || !STYLEABLE.has(sel.type) || !interactive) return null;
+        const st = styleOf(sel);
+        const update = (patch: DrawingStyle) => {
+          setDrawings(getDrawings(symbol).map((x) => (x.id === sel.id ? { ...x, ...patch } : x)));
+          saveLastStyle({ ...st, ...patch });
+        };
+        const btn = "grid h-7 min-w-7 place-items-center rounded-md px-1 hover:bg-foreground/5";
+        return (
+          <div
+            role="toolbar"
+            aria-label="Drawing style"
+            className="border-border bg-surface absolute top-2 right-2 z-30 flex items-center gap-0.5 rounded-lg border p-1 shadow-lg"
+            style={{ pointerEvents: "auto" }}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            {SWATCHES.map((c) => (
+              <button
+                key={c.color}
+                type="button"
+                title={c.name}
+                aria-label={`${c.name} colour`}
+                aria-pressed={st.color === c.color}
+                onClick={() => update({ color: c.color })}
+                className={btn}
+              >
+                <span
+                  className={
+                    "border-foreground/20 block size-4 rounded-full border" +
+                    (st.color === c.color ? " ring-brand ring-2 ring-offset-1" : "")
+                  }
+                  style={{ background: c.color }}
+                />
+              </button>
+            ))}
+            <label className={btn + " cursor-pointer"} title="Any colour">
+              <span
+                className="block size-4 rounded-full"
+                style={{
+                  background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)",
+                }}
+              />
+              <input
+                type="color"
+                value={st.color}
+                onChange={(e) => update({ color: e.target.value })}
+                className="sr-only"
+                aria-label="Pick any colour"
+              />
+            </label>
+            {sel.type !== "text" && (
+              <>
+                <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+                {[1, 1.5, 2, 3].map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    title={`${w}px line`}
+                    aria-pressed={st.width === w}
+                    onClick={() => update({ width: w })}
+                    className={btn + (st.width === w ? " bg-foreground/10" : "")}
+                  >
+                    <span className="bg-foreground block w-5 rounded" style={{ height: w }} />
+                  </button>
+                ))}
+                <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+                {(["solid", "dashed", "dotted"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    title={`${k[0].toUpperCase()}${k.slice(1)} line`}
+                    aria-pressed={st.dash === k}
+                    onClick={() => update({ dash: k })}
+                    className={btn + (st.dash === k ? " bg-foreground/10" : "")}
+                  >
+                    <svg width="20" height="6" aria-hidden>
+                      <line
+                        x1="0"
+                        y1="3"
+                        x2="20"
+                        y2="3"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeDasharray={dashArray(k, 2)}
+                      />
+                    </svg>
+                  </button>
+                ))}
+              </>
+            )}
+            <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+            <button
+              type="button"
+              title="Delete drawing (Delete key)"
+              aria-label="Delete drawing"
+              onClick={() => {
+                setDrawings(getDrawings(symbol).filter((x) => x.id !== sel.id));
+                onSelect(null);
+              }}
+              className={btn + " text-muted hover:text-loss"}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden
+              >
+                <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+              </svg>
+            </button>
+          </div>
+        );
+      })()}
       {textEdit &&
         (() => {
           const note = drawings.find((d) => d.id === textEdit.id);
