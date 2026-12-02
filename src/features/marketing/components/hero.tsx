@@ -40,8 +40,10 @@ export function Hero() {
   return (
     <>
       {/* ================= BEAT 1: the first screen ================= */}
-      {/* hero-timeline: exposes this section's scroll progress to the .scroll-* animations */}
-      <section className="hero-timeline relative isolate flex min-h-svh flex-col overflow-hidden">
+      {/* hero-timeline: exposes this section's scroll progress to the .scroll-* animations.
+          Height: ~2/3 of the screen on phones (a full screen leaves big empty gaps
+          around a short headline), the full screen from tablets up. */}
+      <section className="hero-timeline relative isolate flex min-h-[66svh] flex-col overflow-hidden md:min-h-svh">
         {/* Photo with cursor flashlight + parallax; zooms toward you as you scroll away.
             The wrapper's mask fades the photo out before the section's bottom edge,
             so the zoomed photo can never leave a visible seam there. */}
@@ -72,8 +74,8 @@ export function Hero() {
         {/* The headline, centered on the screen (pt-16 offsets the 4rem navbar so it's
             centered in the VISIBLE area). Wrapper: recedes into the screen on scroll.
             Lines: slide up from behind a mask on load (overflow-hidden + animate-rise). */}
-        <div className="scroll-recede mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 pt-16 pb-16 text-center md:px-6">
-          <h1 className="font-display text-[clamp(3.25rem,10.5vw,10rem)] leading-[0.92] font-semibold tracking-[-0.045em]">
+        <div className="scroll-recede mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 pt-20 pb-20 text-center md:px-6 md:pt-16 md:pb-16">
+          <h1 className="font-display text-[clamp(3.25rem,15vw,10rem)] leading-[0.92] font-semibold tracking-[-0.045em] md:text-[clamp(3.25rem,10.5vw,10rem)]">
             <span className="block overflow-hidden pb-[0.06em]">
               <span className="animate-rise block">
                 Wait like a jaguar
