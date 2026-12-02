@@ -782,7 +782,7 @@ function ToolGroup({
           ref={panelRef}
           role="menu"
           aria-label={`${group.title} tools`}
-          className="border-border bg-surface animate-fade-up absolute top-0 left-full z-50 ml-2 w-60 overflow-y-auto overscroll-contain rounded-lg border py-1.5 shadow-xl"
+          className="border-border bg-surface animate-fade-up absolute top-0 left-full z-50 ml-2 w-[20rem] overflow-y-auto overscroll-contain rounded-xl border py-2 shadow-xl"
         >
           {group.tools.map((t, i) => {
             const section = t.section ?? group.title;
@@ -792,8 +792,8 @@ function ToolGroup({
                 {section !== prev && (
                   <p
                     className={cn(
-                      "text-muted px-3 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase",
-                      i > 0 && "border-border mt-1.5 border-t pt-2.5",
+                      "text-muted px-4 pt-1.5 pb-2 text-[10.5px] font-semibold tracking-[0.12em] uppercase",
+                      i > 0 && "border-border mt-2 border-t pt-3",
                     )}
                   >
                     {section}
@@ -805,7 +805,7 @@ function ToolGroup({
                   role="menuitem"
                   onClick={() => pick(t)}
                   className={cn(
-                    "flex h-9 w-full items-center gap-3 px-3 text-left text-[12.5px] transition-colors",
+                    "flex min-h-10 w-full items-center gap-3.5 px-4 py-1.5 text-left text-[13px] transition-colors",
                     !t.action &&
                       t.tool === tool &&
                       (!t.cursorStyle || t.cursorStyle === cursorStyle)
@@ -815,7 +815,7 @@ function ToolGroup({
                   title={t.hint}
                 >
                   <t.icon className="size-[18px] shrink-0" strokeWidth={1.4} />
-                  <span className="flex-1">{t.label}</span>
+                  <span className="min-w-0 flex-1 truncate whitespace-nowrap">{t.label}</span>
                   <span
                     className="text-muted hover:text-foreground grid size-4 shrink-0 place-items-center rounded-full border border-current text-[9px] font-semibold"
                     title={t.hint}
