@@ -17,7 +17,7 @@
  * (globals.css), so the server HTML is already correct when it shows.
  */
 import Link from "next/link";
-import { ChevronLeft, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { JaguarMark } from "@/components/brand/jaguar-mark";
 import { Logo } from "@/components/layout/logo";
@@ -57,7 +57,7 @@ export function PlatformSidebar() {
   const hidden = state === "hidden";
 
   return (
-    <aside className="border-border bg-surface sidebar-collapsed:w-14 sidebar-hidden:w-0 sidebar-hidden:border-r-0 sidebar-hidden:z-40 sticky top-0 z-30 flex h-dvh w-44 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
+    <aside className="border-border bg-surface sidebar-collapsed:w-14 sidebar-hidden:w-4 sticky top-0 z-30 flex h-dvh w-44 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
       {/* ---- Logo: full when expanded, just the mark when collapsed ---- */}
       <div className="sidebar-collapsed:justify-center sidebar-hidden:hidden flex h-14 shrink-0 items-center px-3.5">
         <Logo className="sidebar-collapsed:hidden [&_span]:text-[1.2rem] [&_svg]:size-6" />
@@ -79,30 +79,42 @@ export function PlatformSidebar() {
         <span className="text-muted sidebar-collapsed:hidden text-[12px]">Theme</span>
       </div>
 
-      {/* ---- Toggles, sitting on the border ---- */}
-      {!hidden && (
+      {/* ---- Size controls, INSIDE the sidebar (nothing sits over the chart) ---- */}
+      <div className="sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-hidden:hidden flex shrink-0 items-center gap-1 px-2.5">
         <button
           type="button"
           onClick={() => setState(collapsed ? "expanded" : "collapsed")}
           aria-label={collapsed ? "Widen sidebar" : "Narrow sidebar"}
           title={collapsed ? "Widen sidebar (show page names)" : "Narrow sidebar (icons only)"}
           aria-expanded={!collapsed}
-          className={TOGGLE + " top-1/2 -translate-y-1/2"}
+          className={SIZE_BUTTON}
         >
-          <ChevronLeft className="sidebar-collapsed:rotate-180 size-3.5 transition-transform duration-200" />
+          {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => hideSidebar(state)}
+          aria-label="Hide sidebar"
+          title="Hide the sidebar completely"
+          className={SIZE_BUTTON}
+        >
+          <ChevronsLeft className="size-4" />
+        </button>
+        <span className="text-muted sidebar-collapsed:hidden ml-1 text-[12px]">Sidebar</span>
+      </div>
+
+      {/* ---- Hidden: a thin rail with the show button ---- */}
+      {hidden && (
+        <button
+          type="button"
+          onClick={showAgain}
+          aria-label="Show sidebar"
+          title="Show the sidebar"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 grid h-full w-full place-items-center"
+        >
+          <ChevronsRight className="size-3.5" />
         </button>
       )}
-      <button
-        type="button"
-        onClick={() => (hidden ? showAgain() : hideSidebar(state))}
-        aria-label={hidden ? "Show sidebar" : "Hide sidebar"}
-        title={hidden ? "Show sidebar" : "Hide sidebar completely"}
-        className={
-          TOGGLE + (hidden ? " !fixed top-4 left-0 z-50" : " top-1/2 translate-y-[calc(-50%+32px)]")
-        }
-      >
-        {hidden ? <ChevronsRight className="size-3.5" /> : <ChevronsLeft className="size-3.5" />}
-      </button>
     </aside>
   );
 }
@@ -124,5 +136,5 @@ function showAgain() {
 }
 const BEFORE_HIDE_KEY = "jaguar-sidebar-before-hide";
 
-const TOGGLE =
-  "border-border bg-surface text-muted hover:text-foreground hover:border-foreground/30 absolute -right-3 z-10 grid size-6 place-items-center rounded-full border shadow-sm transition-colors";
+const SIZE_BUTTON =
+  "text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 place-items-center rounded-md transition-colors";

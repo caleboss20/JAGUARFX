@@ -85,12 +85,16 @@ export function TradeWorkspace() {
   const [positionsTab, setPositionsTab] = useState<PositionsTab>("open");
   /** Positions panel maximised over the chart (like TradingView's ⤢). */
   const [positionsMax, setPositionsMax] = useState(false);
+  /** Chart BUY/SELL waiting to be placed or cancelled. */
+  const [preview, setPreview] = useState<Side | null>(null);
   // ---- Multi-chart layout: the ACTIVE pane uses symbol / interval above ----
   const [chartCount, setChartCount] = useLocalPref<number>("jaguar-chart-layout", 1);
   const count = Math.min(5, Math.max(1, chartCount)) as ChartCount;
   const [panesRaw, setPanesRaw] = useLocalPref<string>("jaguar-chart-panes", "");
   const panes = readPanes(panesRaw);
-  const [activePane, setActivePane] = useState(0);
+  const [activePaneRaw, setActivePane] = useState(0);
+  // Layout shrunk (e.g. back to 1 chart): the first pane is the active one.
+  const activePane = activePaneRaw < count ? activePaneRaw : 0;
   /** Multi-chart: one full-height drawing tools column, used by the active pane. */
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   function activate(j: number) {
@@ -120,7 +124,10 @@ export function TradeWorkspace() {
   useEffect(() => {
     if (!selection) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelection(null);
+      if (e.key === "Escape") {
+        setSelection(null);
+        setPreview(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -483,6 +490,7 @@ export function TradeWorkspace() {
     }
     const price = s === "buy" ? quote.ask : quote.bid;
     const keep = s === side && orderType === "market" && parse(fields.stopLoss) !== undefined;
+    setPreview(s);
     setOrderPanelOpen(true);
     setOrderType("market");
     setSide(s);
@@ -499,7 +507,7 @@ export function TradeWorkspace() {
     notify({
       tone: "neutral",
       title: `${s === "buy" ? "Buy" : "Sell"} ready: drag SL and TP on the chart`,
-      detail: "Nothing is sent yet. Place it from the order panel when the levels look right.",
+      detail: "Nothing is sent yet. Place it or cancel it from the bar on the chart.",
     });
   }
 
@@ -560,6 +568,7 @@ export function TradeWorkspace() {
     setPositionsTab(orderType === "market" ? "open" : "pending");
     setPositionsOpen(true);
     setSeededKey(null);
+    setPreview(null);
   }
 
   return (
@@ -570,6 +579,33 @@ export function TradeWorkspace() {
       <div className="flex min-h-0 flex-1">
         {/* ---- Chart + positions ---- */}
         <div ref={columnRef} className="flex min-w-0 flex-1 flex-col">
+          {preview && preview === side && orderType === "market" && (
+            <div className="border-border bg-surface absolute top-[118px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
+              <span
+                className={
+                  preview === "buy" ? "text-profit font-semibold" : "text-loss font-semibold"
+                }
+              >
+                {preview === "buy" ? "Buy" : "Sell"} at market
+              </span>
+              <span className="text-muted">Drag SL / TP on the chart</span>
+              <button
+                type="button"
+                onClick={() => void place()}
+                className="bg-brand text-brand-foreground h-7 rounded-full px-3 font-semibold"
+              >
+                Place order
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="border-border hover:bg-foreground/5 h-7 rounded-full border px-3 font-medium"
+                title="Cancel (Esc)"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
           <section
             aria-label="Chart"
             className={cn("relative min-h-0 flex-1", positionsMax && positionsOpen && "hidden")}
