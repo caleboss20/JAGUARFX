@@ -108,9 +108,9 @@ export function MarketPicker({
         title={header ? "Change market" : undefined}
         className={cn(
           header
-            ? "bg-foreground/[0.04] border-border hover:bg-foreground/[0.07] -ml-1 flex items-center gap-2 rounded-full border py-1 pr-2.5 pl-2.5 text-left transition-colors"
+            ? "bg-foreground/[0.05] hover:bg-foreground/[0.08] -ml-1 flex min-w-[190px] items-center gap-2.5 rounded-full py-1.5 pr-3 pl-3.5 text-left transition-colors"
             : "border-border bg-surface hover:border-foreground/25 flex w-full items-center gap-3 rounded-xl border p-2.5 pr-3 text-left transition-colors",
-          open && (header ? "bg-foreground/[0.07] border-foreground/25" : "border-foreground/40"),
+          open && (header ? "bg-foreground/[0.08]" : "border-foreground/40"),
         )}
       >
         {header && <Search className="text-muted size-3.5 shrink-0" aria-hidden />}
@@ -121,7 +121,7 @@ export function MarketPicker({
           </span>
           {!header && <span className="text-muted block text-[10.5px]">{market.name}</span>}
         </span>
-        <LivePrice symbol={symbol} align="right" small={header} />
+        {!header && <LivePrice symbol={symbol} align="right" />}
         <ChevronDown
           className={cn("text-muted size-4 shrink-0 transition-transform", open && "rotate-180")}
         />

@@ -11,7 +11,7 @@
  * name; picking one makes it the group's shown tool. Small 18px thin icons on
  * 32px buttons; the active group is tinted amber.
  */
-import { Eye, EyeOff, Lock, Magnet, Trash2, Unlock, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, Lock, Magnet, Star, Trash2, Unlock, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { DrawTool } from "./drawing-layer";
@@ -531,11 +531,16 @@ export function DrawingToolbar({
   onDelete,
   favorites,
   onToggleFavorite,
+  favoritesShown,
+  onFavoritesShownChange,
 }: {
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
   cursorStyle: CursorStyle;
   onCursorStyleChange: (style: CursorStyle) => void;
+  /** Whether the floating favourites toolbar is on the chart (the star at the bottom). */
+  favoritesShown: boolean;
+  onFavoritesShownChange: (on: boolean) => void;
   magnet: boolean;
   onMagnetChange: (on: boolean) => void;
   locked: boolean;
@@ -624,6 +629,25 @@ export function DrawingToolbar({
         onToggleFavorite={onToggleFavorite}
         onAction={onDelete}
       />
+
+      <span className="bg-border my-1 h-px w-5" aria-hidden />
+      <ToolButton
+        label={
+          favorites.length === 0
+            ? "Favourites toolbar: star tools in the lists (the ☆ beside each one) to add them here"
+            : favoritesShown
+              ? "Hide favourites toolbar"
+              : "Show favourites toolbar"
+        }
+        active={favoritesShown && favorites.length > 0}
+        onClick={() => onFavoritesShownChange(!favoritesShown)}
+      >
+        <Star
+          className="size-[18px]"
+          strokeWidth={1.4}
+          fill={favoritesShown && favorites.length > 0 ? "currentColor" : "none"}
+        />
+      </ToolButton>
     </div>
   );
 }
@@ -892,7 +916,7 @@ export function FavoritesBar({
   /** Top-left in px within the chart area, or null for the default (top centre). */
   position: { x: number; y: number } | null;
   onMove: (p: { x: number; y: number }) => void;
-  /** × : remove the bar (un-stars every tool; star one again to bring it back). */
+  /** × : hide the bar (the star at the bottom of the tool column brings it back). */
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -964,8 +988,8 @@ export function FavoritesBar({
       <button
         type="button"
         onClick={onClose}
-        aria-label="Remove favourites toolbar"
-        title="Remove this toolbar (un-stars your favourite tools)"
+        aria-label="Hide favourites toolbar"
+        title="Hide this toolbar (the ☆ at the bottom of the tool column shows it again)"
         className="text-muted hover:text-loss hover:bg-loss/10 grid size-7 place-items-center rounded-md transition-colors"
       >
         <svg

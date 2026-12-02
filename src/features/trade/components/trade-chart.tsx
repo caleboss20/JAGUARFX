@@ -40,6 +40,7 @@ import {
 import {
   Camera,
   ChevronDown,
+  ChevronUp,
   Expand,
   Maximize2,
   Minimize,
@@ -185,6 +186,8 @@ export function TradeChart({
   compact = false,
   showLegend = true,
   toolbarExtra,
+  toolbarHidden = false,
+  onToolbarHiddenChange,
   toolsSlot,
 }: {
   symbol: string; // e.g. "BTCUSDT"
@@ -218,6 +221,12 @@ export function TradeChart({
   showLegend?: boolean;
   /** Extra controls at the right of the toolbar (the layout picker). */
   toolbarExtra?: React.ReactNode;
+  /**
+   * Hide the top bar (timeframes, undo, zoom...). The page then shows the
+   * timeframes in its own header instead (see TimeframePicker).
+   */
+  toolbarHidden?: boolean;
+  onToolbarHiddenChange?: (hidden: boolean) => void;
   /** Multi-chart: render the drawing tools column here (full height, left of all charts). */
   toolsSlot?: HTMLElement | null;
 }) {
@@ -262,12 +271,16 @@ export function TradeChart({
   // Favourite tools (starred in the panels) and where their floating bar sits.
   const [favRaw, setFavRaw] = useLocalPref<string>("jaguar-draw-favorites", "");
   const favorites = favRaw ? favRaw.split(",") : [];
-  const toggleFavorite = (key: string) =>
+  const toggleFavorite = (key: string) => {
+    // Starring a tool brings the favourites bar back if it was hidden.
+    if (!favorites.includes(key)) setFavShown(true);
     setFavRaw(
       (favorites.includes(key) ? favorites.filter((k) => k !== key) : [...favorites, key]).join(
         ",",
       ),
     );
+  };
+  const [favShown, setFavShown] = useLocalPref<boolean>("jaguar-draw-favorites-shown", true);
   const [favPosRaw, setFavPosRaw] = useLocalPref<string>("jaguar-draw-favorites-pos", "");
   const favPos = favPosRaw ? (JSON.parse(favPosRaw) as { x: number; y: number }) : null;
   const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
@@ -829,34 +842,13 @@ export function TradeChart({
       {/* ---- Toolbar (EdgeFlo / TradingView style) ----
            left: quick timeframes (active = solid chip) + "more" menu
            right: zoom out / in, reset, screenshot, fullscreen */}
-      <div className="border-border @container flex h-10 shrink-0 items-center gap-1 border-b px-2">
-        <div
-          role="group"
-          aria-label="Chart timeframe"
-          className="flex min-w-0 items-center gap-0.5"
-        >
-          <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
-            {[...QUICK_INTERVALS, ...(QUICK_INTERVALS.includes(interval) ? [] : [interval])].map(
-              (value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => onIntervalChange(value)}
-                  aria-pressed={value === interval}
-                  className={cn(
-                    "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
-                    value === interval
-                      ? "bg-brand text-brand-foreground font-semibold"
-                      : "text-muted hover:text-foreground hover:bg-foreground/5",
-                  )}
-                >
-                  {intervalLabel(value)}
-                </button>
-              ),
-            )}
-          </div>
-          <IntervalMenu interval={interval} onChange={onIntervalChange} />
-        </div>
+      <div
+        className={cn(
+          "border-border @container flex h-10 shrink-0 items-center gap-1 border-b px-2",
+          toolbarHidden && "hidden",
+        )}
+      >
+        <TimeframePicker interval={interval} onChange={onIntervalChange} />
 
         {onPlace && (
           <>
@@ -935,6 +927,14 @@ export function TradeChart({
           >
             {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
           </ToolButton>
+          {onToolbarHiddenChange && (
+            <ToolButton
+              label="Hide this bar (timeframes move up beside the market name)"
+              onClick={() => onToolbarHiddenChange(true)}
+            >
+              <ChevronUp className="size-4" />
+            </ToolButton>
+          )}
         </div>
       </div>
 
@@ -958,6 +958,8 @@ export function TradeChart({
               onDelete={deleteDrawings}
               favorites={favorites}
               onToggleFavorite={toggleFavorite}
+              favoritesShown={favShown}
+              onFavoritesShownChange={setFavShown}
             />,
           )}
         <div
@@ -966,7 +968,7 @@ export function TradeChart({
         >
           <div ref={containerRef} className="absolute inset-0" />
           <FavoritesBar
-            favorites={compact ? [] : favorites}
+            favorites={compact || !favShown ? [] : favorites}
             tool={drawTool}
             cursorStyle={cursorStyle as CursorStyle}
             onPick={(t) => {
@@ -976,7 +978,7 @@ export function TradeChart({
             }}
             position={favPos}
             onMove={(p) => setFavPosRaw(JSON.stringify(p))}
-            onClose={() => setFavRaw("")}
+            onClose={() => setFavShown(false)}
           />
           <DrawingLayer
             getApis={getApis}
@@ -1161,6 +1163,41 @@ const CURSOR_CSS: Record<string, string> = {
 /** Timeframes shown as chips; the rest live in the menu (EdgeFlo shows 5m 15m 1h 4h D). */
 const QUICK_INTERVALS: TradeInterval[] = ["5m", "15m", "1h", "4h", "1d"];
 const intervalLabel = (v: TradeInterval) => TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
+
+/** Quick timeframe chips + the "more timeframes" menu (chart bar, or the page header). */
+export function TimeframePicker({
+  interval,
+  onChange,
+}: {
+  interval: TradeInterval;
+  onChange: (v: TradeInterval) => void;
+}) {
+  return (
+    <div role="group" aria-label="Chart timeframe" className="flex min-w-0 items-center gap-0.5">
+      <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+        {[...QUICK_INTERVALS, ...(QUICK_INTERVALS.includes(interval) ? [] : [interval])].map(
+          (value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onChange(value)}
+              aria-pressed={value === interval}
+              className={cn(
+                "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
+                value === interval
+                  ? "bg-brand text-brand-foreground font-semibold"
+                  : "text-muted hover:text-foreground hover:bg-foreground/5",
+              )}
+            >
+              {intervalLabel(value)}
+            </button>
+          ),
+        )}
+      </div>
+      <IntervalMenu interval={interval} onChange={onChange} />
+    </div>
+  );
+}
 
 function ToolButton({
   label,

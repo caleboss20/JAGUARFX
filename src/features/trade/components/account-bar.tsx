@@ -28,7 +28,10 @@ export function AccountBar({
   onOrderPanelChange,
   symbol,
   onSymbolChange,
+  extra,
 }: {
+  /** Shown right after the market box (the timeframes when the chart's top bar is hidden). */
+  extra?: React.ReactNode;
   orderPanelOpen: boolean;
   onOrderPanelChange: (open: boolean) => void;
   /** The market on the (active) chart; picked from the top-left symbol box. */
@@ -43,6 +46,7 @@ export function AccountBar({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <h1 className="sr-only">Trading</h1>
         <MarketPicker variant="header" symbol={symbol} onChange={onSymbolChange} />
+        {extra}
       </div>
 
       <dl className="flex shrink-0 items-center gap-10">

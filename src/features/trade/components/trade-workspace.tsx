@@ -17,7 +17,7 @@
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
 import { useEffect, useRef, useState } from "react";
-import { ListOrdered } from "lucide-react";
+import { ChevronDown, ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,13 @@ import { RoutineBanner } from "./routine-banner";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
-import { TradeChart, type ChartLine, type ChartMarker, type PlaceKind } from "./trade-chart";
+import {
+  TimeframePicker,
+  TradeChart,
+  type ChartLine,
+  type ChartMarker,
+  type PlaceKind,
+} from "./trade-chart";
 
 type Pane = { symbol: string; interval: TradeInterval };
 /** Default markets for extra panes: the next coins in the list, 1h. */
@@ -91,6 +97,11 @@ export function TradeWorkspace() {
   const [preview, setPreview] = useState<Side | null>(null);
   // ---- Multi-chart layout: the ACTIVE pane uses symbol / interval above ----
   const [chartCount, setChartCount] = useLocalPref<number>("jaguar-chart-layout", 1);
+  // The chart's top bar can be hidden for more room; its timeframes then sit in the header.
+  const [chartBarHidden, setChartBarHidden] = useLocalPref<boolean>(
+    "jaguar-chart-bar-hidden",
+    false,
+  );
   const count = Math.min(5, Math.max(1, chartCount)) as ChartCount;
   const [panesRaw, setPanesRaw] = useLocalPref<string>("jaguar-chart-panes", "");
   const panes = readPanes(panesRaw);
@@ -599,6 +610,23 @@ export function TradeWorkspace() {
         onOrderPanelChange={setOrderPanelOpen}
         symbol={symbol}
         onSymbolChange={setSymbol}
+        extra={
+          chartBarHidden && (
+            <>
+              <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+              <TimeframePicker interval={interval} onChange={setInterval} />
+              <button
+                type="button"
+                onClick={() => setChartBarHidden(false)}
+                aria-label="Show the chart's top bar"
+                title="Show the chart's top bar (undo, zoom, place on chart...)"
+                className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md"
+              >
+                <ChevronDown className="size-4" />
+              </button>
+            </>
+          )
+        }
       />
       <RoutineBanner />
 
@@ -719,6 +747,8 @@ export function TradeWorkspace() {
                           onPlaceModeChange={setPlaceMode}
                           onPlace={placeOnChart}
                           toolbarExtra={layoutButton}
+                          toolbarHidden={chartBarHidden}
+                          onToolbarHiddenChange={setChartBarHidden}
                           toolsSlot={count > 1 ? toolsSlot : null}
                         />
                       ) : (
