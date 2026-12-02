@@ -79,6 +79,7 @@ export function TradeReplayChart({
   drawings,
   view,
   onCandles,
+  compact = false,
 }: {
   trade: ClosedTrade;
   /** Drawings captured at entry (empty when none were on the chart). */
@@ -86,6 +87,8 @@ export function TradeReplayChart({
   view: ViewId;
   /** The loaded candles (for "How the trade played out"), with their length in ms. */
   onCandles?: (candles: Candle[], barMs: number) => void;
+  /** Smaller chart (day preview): shorter, without the image button. */
+  compact?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -304,7 +307,12 @@ export function TradeReplayChart({
 
   return (
     <div className="flex flex-col">
-      <div className="border-border relative h-[340px] overflow-hidden rounded-lg border">
+      <div
+        className={cn(
+          "border-border relative overflow-hidden rounded-lg border",
+          compact ? "h-[220px]" : "h-[340px]",
+        )}
+      >
         <div ref={containerRef} className="absolute inset-0" />
         <DrawingLayer
           getApis={getApis}
@@ -364,9 +372,11 @@ export function TradeReplayChart({
           {phase}
         </span>
         <span className="text-muted ml-auto">{tf.label} candles</span>
-        <IconButton label="Save chart image" onClick={saveImage}>
-          <Camera className="size-3.5" />
-        </IconButton>
+        {!compact && (
+          <IconButton label="Save chart image" onClick={saveImage}>
+            <Camera className="size-3.5" />
+          </IconButton>
+        )}
       </div>
     </div>
   );

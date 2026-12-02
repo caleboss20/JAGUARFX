@@ -9,7 +9,9 @@
  *    average trade earns (in R), wins vs losses side by side, and the spread
  *    of results in R.
  *  - Coach's note: one plain-English line on what the month's numbers say.
- *  - Click a day to show only that day's trades in the list below.
+ *  - Click a day to open its "Day replay" (day-preview.tsx): every trade
+ *    that day with its chart to replay and your review notes. The list
+ *    below shows only that day's trades while it's selected.
  *
  * All the numbers come from journal-stats.ts (unit-tested).
  */
@@ -31,6 +33,7 @@ import {
   type Summary,
   type Unit,
 } from "../journal-stats";
+import { DayPreview } from "./day-preview";
 import { JournalList } from "./journal-list";
 
 const UNITS: { unit: Unit; hint: string }[] = [
@@ -102,6 +105,7 @@ export function JournalView() {
     month: "long",
     year: "numeric",
   });
+  const closePreview = () => setDay(null);
   const changeMonth = (by: number) => {
     setMonthOffset((o) => o + by);
     setDay(null);
@@ -279,6 +283,15 @@ export function JournalView() {
         </div>
       )}
       <JournalList day={day} />
+      {day && (
+        <DayPreview
+          day={day}
+          trades={closed.filter((t) => dayKey(t.closedAt) === day)}
+          unit={unit}
+          startingBalance={startingBalance}
+          onClose={closePreview}
+        />
+      )}
     </div>
   );
 }
