@@ -67,7 +67,7 @@ export function CandlestickChart({
       viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
       className={cn("block h-full w-full", className)}
       role="img"
-      aria-label="Bitcoin 15-minute candlestick chart"
+      aria-label="Bitcoin candlestick chart"
     >
       {/* Horizontal grid + price axis labels */}
       {levels.map((p) => (

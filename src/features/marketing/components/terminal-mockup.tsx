@@ -51,7 +51,7 @@ const compact = (n: number) =>
 export async function TerminalMockup() {
   // Fetch everything in parallel (each call is cached separately).
   const [candles, stats, book, quotes] = await Promise.all([
-    getCandles(SYMBOL, "15m", 96),
+    getCandles(SYMBOL, "1m", 96),
     getMarketStats(SYMBOL),
     getOrderBook(SYMBOL, 10),
     getTickerQuotes(),
@@ -111,7 +111,7 @@ export async function TerminalMockup() {
             <LiveCandleChart
               symbol={SYMBOL}
               name="Bitcoin / TetherUS"
-              initialInterval="15m"
+              initialInterval="1m"
               initialCandles={candles}
             />
           ) : (
