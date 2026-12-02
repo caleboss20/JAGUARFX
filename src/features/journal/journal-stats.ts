@@ -1,0 +1,158 @@
+/**
+ * Numbers for the journal's calendar and summaries. Pure functions only, so
+ * every figure is unit-tested (journal-stats.test.ts).
+ *
+ * Days are the trader's LOCAL calendar days (a trade belongs to the day it
+ * closed), weeks start on Monday, like most trading journals.
+ */
+import { resultR, type StoryTrade } from "./trade-story";
+
+export type StatTrade = StoryTrade & { id: string };
+
+/** How results are shown: money, % of the starting balance, or R. */
+export type Unit = "$" | "%" | "R";
+
+/** "2026-12-02": a local calendar day, safe as a map key. */
+export function dayKey(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A trade's result in the chosen unit. */
+export function valueIn(t: StatTrade, unit: Unit, startingBalance: number): number {
+  if (unit === "R") return resultR(t);
+  if (unit === "%") return startingBalance > 0 ? (t.pnl / startingBalance) * 100 : 0;
+  return t.pnl;
+}
+
+export type DayStats = { trades: number; wins: number; total: number };
+
+/** Per-day totals (in `unit`) for every day that had a closed trade. */
+export function byDay(
+  trades: StatTrade[],
+  unit: Unit,
+  startingBalance: number,
+): Map<string, DayStats> {
+  const days = new Map<string, DayStats>();
+  for (const t of trades) {
+    const key = dayKey(t.closedAt);
+    const d = days.get(key) ?? { trades: 0, wins: 0, total: 0 };
+    d.trades += 1;
+    if (t.pnl > 0) d.wins += 1;
+    d.total += valueIn(t, unit, startingBalance);
+    days.set(key, d);
+  }
+  return days;
+}
+
+/**
+ * The calendar grid for a month: full weeks (Monday first), 35 or 42 days,
+ * including the trailing / leading days of the neighbouring months.
+ */
+export function monthGrid(year: number, month: number): Date[] {
+  const first = new Date(year, month, 1);
+  const offset = (first.getDay() + 6) % 7; // Monday = 0
+  const start = new Date(year, month, 1 - offset);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
+  return Array.from(
+    { length: cells },
+    (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i),
+  );
+}
+
+/** Trades that closed in the given month. */
+export function inMonth(trades: StatTrade[], year: number, month: number): StatTrade[] {
+  return trades.filter((t) => {
+    const d = new Date(t.closedAt);
+    return d.getFullYear() === year && d.getMonth() === month;
+  });
+}
+
+export type Summary = {
+  trades: number;
+  wins: number;
+  losses: number;
+  /** 0-100 */
+  winRate: number;
+  /** Average result per trade in R: what each trade earns you on average. */
+  expectancyR: number;
+  avgWin: number;
+  avgLoss: number;
+  best: number;
+  worst: number;
+  total: number;
+};
+
+/** Headline numbers for a set of trades (money values in `unit`, expectancy always in R). */
+export function summarize(trades: StatTrade[], unit: Unit, startingBalance: number): Summary {
+  const values = trades.map((t) => valueIn(t, unit, startingBalance));
+  const wins = values.filter((v, i) => trades[i].pnl > 0);
+  const losses = values.filter((v, i) => trades[i].pnl <= 0);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  return {
+    trades: trades.length,
+    wins: wins.length,
+    losses: losses.length,
+    winRate: trades.length ? (wins.length / trades.length) * 100 : 0,
+    expectancyR: avg(trades.map(resultR)),
+    avgWin: avg(wins),
+    avgLoss: avg(losses),
+    best: values.length ? Math.max(...values) : 0,
+    worst: values.length ? Math.min(...values) : 0,
+    total: values.reduce((a, b) => a + b, 0),
+  };
+}
+
+/** Buckets for the "results in R" chart. */
+export const R_BUCKETS = [
+  { label: "≤ −2R", min: -Infinity, max: -2 },
+  { label: "−2 to −1R", min: -2, max: -1 },
+  { label: "−1 to 0R", min: -1, max: 0 },
+  { label: "0 to 1R", min: 0, max: 1 },
+  { label: "1 to 2R", min: 1, max: 2 },
+  { label: "≥ 2R", min: 2, max: Infinity },
+] as const;
+
+/** How many trades fell in each R bucket (a bucket includes its upper edge, except 0). */
+export function rDistribution(trades: StatTrade[]): number[] {
+  const counts = R_BUCKETS.map(() => 0);
+  for (const t of trades) {
+    const r = resultR(t);
+    const i = R_BUCKETS.findIndex((b) =>
+      r <= 0 ? r > b.min && r <= b.max : r >= b.min && r < b.max,
+    );
+    counts[i === -1 ? (r <= 0 ? 0 : R_BUCKETS.length - 1) : i] += 1;
+  }
+  return counts;
+}
+
+export type WeekStats = { index: number; days: number; trades: number; total: number };
+
+/** One row per calendar week of the month: trading days, trades and the total. */
+export function weeksOf(grid: Date[], days: Map<string, DayStats>, month: number): WeekStats[] {
+  const weeks: WeekStats[] = [];
+  for (let w = 0; w < grid.length / 7; w++) {
+    const week: WeekStats = { index: w + 1, days: 0, trades: 0, total: 0 };
+    for (const date of grid.slice(w * 7, w * 7 + 7)) {
+      if (date.getMonth() !== month) continue;
+      const d = days.get(dayKey(date.getTime()));
+      if (!d) continue;
+      week.days += 1;
+      week.trades += d.trades;
+      week.total += d.total;
+    }
+    weeks.push(week);
+  }
+  return weeks;
+}
+
+/** "+$12.30", "−0.4%", "+1.25R". */
+export function formatIn(value: number, unit: Unit): string {
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  const abs = Math.abs(value);
+  if (unit === "R") return `${sign}${abs.toFixed(2)}R`;
+  if (unit === "%") return `${sign}${abs.toFixed(2)}%`;
+  return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}

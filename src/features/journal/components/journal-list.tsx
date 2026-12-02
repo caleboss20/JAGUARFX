@@ -13,16 +13,19 @@ import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "../journal-store";
 import { formatDuration, resultR } from "../trade-story";
+import { dayKey } from "../journal-stats";
 
-export function JournalList() {
-  const { closed } = usePaperAccount();
+/** `day` ("2026-12-01") shows only the trades that closed that day. */
+export function JournalList({ day = null }: { day?: string | null }) {
+  const { closed: all } = usePaperAccount();
+  const closed = day ? all.filter((t) => dayKey(t.closedAt) === day) : all;
   const reviews = useReviews();
   const toReview = closed.filter((t) => {
     const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
     return done < total;
   }).length;
 
-  if (closed.length === 0) {
+  if (all.length === 0) {
     return (
       <div className="border-border mt-6 rounded-xl border border-dashed px-6 py-16 text-center">
         <NotebookPen className="text-muted mx-auto size-8" />
@@ -43,7 +46,7 @@ export function JournalList() {
 
   return (
     <div className="mt-6">
-      {toReview > 0 && (
+      {toReview > 0 && !day && (
         <p className="bg-brand/10 text-brand-ink mb-3 rounded-lg px-3 py-2 text-[13px]">
           {toReview} trade{toReview > 1 ? "s" : ""} waiting for your review. A few honest answers
           after each trade is how you find what to fix.
