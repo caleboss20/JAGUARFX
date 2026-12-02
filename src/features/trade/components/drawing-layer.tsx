@@ -724,8 +724,8 @@ export function DrawingLayer({
             }
 
             if (d.type === "pd") {
-              // Premium / discount: top half = premium (sell zone for smart-money
-              // traders), bottom half = discount (buy zone), dashed equilibrium at 50%.
+              // Premium / discount: top half = premium, bottom half = discount,
+              // solid line at the 50% equilibrium.
               const x1 = Math.min(a.x, b.x);
               const x2 = Math.max(a.x, b.x);
               const hi = Math.max(d.a.price, d.b.price);
@@ -748,14 +748,14 @@ export function DrawingLayer({
                   {text}
                 </text>
               );
-              const half = (y: number, h: number, fill: string) => (
+              const half = (y: number, h: number, fill: string, opacity: number) => (
                 <rect
                   x={x1}
                   y={y}
                   width={x2 - x1}
                   height={h}
                   fill={fill}
-                  fillOpacity={0.12}
+                  fillOpacity={opacity}
                   style={{
                     pointerEvents: interactive ? "all" : "none",
                     cursor: interactive ? "move" : undefined,
@@ -765,22 +765,26 @@ export function DrawingLayer({
               );
               return (
                 <g key={d.id}>
-                  {half(yHi, yMid - yHi, TV_LOSS)}
-                  {half(yMid, yLo - yMid, TV_PROFIT)}
-                  <line x1={x1} x2={x2} y1={yHi} y2={yHi} stroke={TV_LOSS} strokeWidth={1} />
-                  <line x1={x1} x2={x2} y1={yLo} y2={yLo} stroke={TV_PROFIT} strokeWidth={1} />
-                  <line
-                    x1={x1}
-                    x2={x2}
-                    y1={yMid}
-                    y2={yMid}
-                    stroke="#787b86"
-                    strokeWidth={1}
-                    strokeDasharray="5 4"
-                  />
-                  {label(yHi + 14, "Premium", TV_LOSS)}
-                  {label(yMid - 5, `Equilibrium 50% (${formatQuote(mid)})`, "#787b86")}
-                  {label(yLo - 6, "Discount", TV_PROFIT)}
+                  {/* like smart-money traders draw it: pale blue premium, light grey discount */}
+                  {half(yHi, yMid - yHi, COLOR, 0.07)}
+                  {half(yMid, yLo - yMid, "#787b86", 0.13)}
+                  <line x1={x1} x2={x2} y1={yMid} y2={yMid} stroke="#787b86" strokeWidth={1.25} />
+                  {selected && (
+                    <rect
+                      x={x1}
+                      y={yHi}
+                      width={x2 - x1}
+                      height={yLo - yHi}
+                      fill="none"
+                      stroke={COLOR}
+                      strokeWidth={1}
+                      strokeDasharray="4 3"
+                      style={{ pointerEvents: "none" }}
+                    />
+                  )}
+                  {label(yHi + 14, "Premium", "#787b86")}
+                  {label(yMid - 5, `50% (${formatQuote(mid)})`, "#787b86")}
+                  {label(yLo - 6, "Discount", "#787b86")}
                   {handles}
                 </g>
               );
