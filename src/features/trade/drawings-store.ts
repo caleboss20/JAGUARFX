@@ -33,7 +33,15 @@ export type Drawing =
      */
     | {
         id: string;
-        type: "channel" | "flat" | "disjoint" | "pitchfork" | "schiff" | "mschiff";
+        type:
+          | "channel"
+          | "flat"
+          | "disjoint"
+          | "pitchfork"
+          | "schiff"
+          | "mschiff"
+          | "fibext"
+          | "fibchannel";
         a: DrawingPoint;
         b: DrawingPoint;
         c: DrawingPoint;
@@ -47,6 +55,17 @@ export type Drawing =
     | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
     /** Fibonacci retracement: `a` = swing start (level 1), `b` = swing end (level 0). */
     | { id: string; type: "fib"; a: DrawingPoint; b: DrawingPoint }
+    /**
+     * More two-point Fibonacci tools: time zones (vertical lines at 1, 2, 3, 5, 8...
+     * times the a-b distance), speed fan (rays from a), circles (centred on a)
+     * and arcs (centred on b).
+     */
+    | {
+        id: string;
+        type: "fibtime" | "fibfan" | "fibcircle" | "fibarc";
+        a: DrawingPoint;
+        b: DrawingPoint;
+      }
     /** Supply / demand zone: grey box from its start time, extending to the right edge. */
     | { id: string; type: "zone"; a: DrawingPoint; b: DrawingPoint }
     /** Premium / discount: a swing range split in two at its 50% (equilibrium). */

@@ -200,12 +200,56 @@ const GROUPS: Group[] = [
     title: "Fibonacci",
     tools: [
       {
+        section: "Fibonacci",
         tool: "fib",
         label: "Fib retracement",
         hint: "Click the swing start, then the swing end",
         icon: FibIcon,
       },
       {
+        section: "Fibonacci",
+        tool: "fibext",
+        label: "Trend-based fib extension",
+        hint: "Click the swing start, the swing end, then the pullback: shows where the next move may reach",
+        icon: FibExtIcon,
+      },
+      {
+        section: "Fibonacci",
+        tool: "fibchannel",
+        label: "Fib channel",
+        hint: "Click two points for the trend, then a third for the channel width",
+        icon: FibChannelIcon,
+      },
+      {
+        section: "Fibonacci",
+        tool: "fibtime",
+        label: "Fib time zone",
+        hint: "Click two candles: lines mark when the next turn may come (1, 2, 3, 5, 8... lengths later)",
+        icon: FibTimeIcon,
+      },
+      {
+        section: "Fibonacci",
+        tool: "fibfan",
+        label: "Fib speed resistance fan",
+        hint: "Click the swing start, then the swing end: rays show support and resistance as price moves",
+        icon: FibFanIcon,
+      },
+      {
+        section: "Fibonacci",
+        tool: "fibcircle",
+        label: "Fib circles",
+        hint: "Click the centre, then a point for the size",
+        icon: FibCircleIcon,
+      },
+      {
+        section: "Fibonacci",
+        tool: "fibarc",
+        label: "Fib speed resistance arcs",
+        hint: "Click the swing start, then the swing end: arcs around the end show support and resistance",
+        icon: FibArcIcon,
+      },
+      {
+        section: "Zones",
         tool: "pd",
         label: "Premium & discount",
         hint: "Drag across a swing: splits it in half (premium above 50%, discount below)",
@@ -1056,6 +1100,57 @@ function PitchforkIcon({ className, strokeWidth }: IconProps) {
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M3 20 12 12M12 12 21 4M8 8l5 5M14 6l7-2M16 16l5-6" />
       <circle cx="3.5" cy="19.5" r="1.6" />
+    </svg>
+  );
+}
+
+function FibExtIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M12 4h9M12 9h9M12 14h9" />
+      <path d="M3 20 7 8l5 6" strokeDasharray="1.5 2.5" />
+    </svg>
+  );
+}
+
+function FibChannelIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 12 21 4M3 16 21 8M3 20 21 12" />
+    </svg>
+  );
+}
+
+function FibTimeIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 3v18M6 3v18M9 3v18M13 3v18M20 3v18" />
+    </svg>
+  );
+}
+
+function FibFanIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 21 21 3M3 21l18-8M3 21l18-3M3 21h18" />
+    </svg>
+  );
+}
+
+function FibCircleIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="9" />
+    </svg>
+  );
+}
+
+function FibArcIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M8 6a4 4 0 0 0 8 0M5 6a7 7 0 0 0 14 0M2 6a10 10 0 0 0 20 0" />
     </svg>
   );
 }

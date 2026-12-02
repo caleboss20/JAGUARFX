@@ -40,7 +40,16 @@ const LINE_TYPES = new Set(["trend", "ray", "extended", "infoline", "angle"]);
 const ONE_CLICK_LINES = new Set(["hray", "vline", "cross"]);
 /** Drawings whose look the style bar can change. */
 /** Tools drawn with three clicks (the third sets the channel width / second swing). */
-const THREE_POINT = new Set(["channel", "flat", "disjoint", "pitchfork", "schiff", "mschiff"]);
+const THREE_POINT = new Set([
+  "channel",
+  "flat",
+  "disjoint",
+  "pitchfork",
+  "schiff",
+  "mschiff",
+  "fibext",
+  "fibchannel",
+]);
 const STYLEABLE = new Set([
   ...LINE_TYPES,
   ...ONE_CLICK_LINES,
@@ -95,6 +104,31 @@ const FIB_LEVELS = [
   { level: 1, color: "#787b86" },
   { level: 1.618, color: "#2962ff" },
 ];
+/** Colours for fib levels that the retracement does not use. */
+const FIB_EXTRA_COLORS: Record<string, string> = {
+  "0.25": "#ff9800",
+  "0.75": "#00bcd4",
+  "1.272": "#9c27b0",
+  "2.618": "#f23645",
+};
+const fibColor = (level: number) =>
+  FIB_LEVELS.find((l) => l.level === level)?.color ?? FIB_EXTRA_COLORS[String(level)] ?? "#787b86";
+const FIB_EXT_LEVELS = [0, 0.382, 0.618, 1, 1.272, 1.618, 2.618];
+const FIB_CHANNEL_LEVELS = [0, 0.382, 0.5, 0.618, 1, 1.618];
+const FIB_TIME_ZONES = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55];
+const TIME_ZONE_COLORS = [
+  "#787b86",
+  "#2962ff",
+  "#2962ff",
+  "#089981",
+  "#ff9800",
+  "#f23645",
+  "#9c27b0",
+  "#00bcd4",
+];
+const FIB_FAN_LEVELS = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1];
+const FIB_CIRCLE_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
+const FIB_ARC_LEVELS = [0.382, 0.5, 0.618, 1];
 const TV_LOSS = "#f23645";
 const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
@@ -1028,6 +1062,319 @@ export function DrawingLayer({
                     y1={a.y}
                     x2={b.x}
                     y2={b.y}
+                    stroke="#787b86"
+                    strokeWidth={1}
+                    strokeDasharray="4 3"
+                    style={{ pointerEvents: "none" }}
+                  />
+                  {handles}
+                </g>
+              );
+            }
+
+            // Plain numbers (already checked above) so callbacks below keep them.
+            const [ax, ay, bx, by] = [a.x, a.y, b.x, b.y];
+            if ((d.type === "fibext" || d.type === "fibchannel") && "c" in d) {
+              const c = xy(d.c);
+              if (c.x === null || c.y === null) return null;
+              const body = {
+                style: {
+                  pointerEvents: interactive ? "all" : "none",
+                  cursor: interactive ? "move" : undefined,
+                } as React.CSSProperties,
+                onPointerDown: (e: React.PointerEvent) => startDrag(e, d, "move"),
+              };
+              const cHandle = selected && interactive && (
+                <Handle x={c.x} y={c.y} onDown={(e) => startDrag(e, d, "c")} />
+              );
+              if (d.type === "fibext") {
+                // Trend-based extension: the a-b move, projected again from c.
+                const x1 = c.x;
+                const x2 = c.x + Math.max(Math.abs(bx - ax), 60);
+                const rows = FIB_EXT_LEVELS.map((level) => {
+                  const price = d.c.price + (d.b.price - d.a.price) * level;
+                  return {
+                    level,
+                    price,
+                    y: series.priceToCoordinate(price),
+                    color: fibColor(level),
+                  };
+                });
+                return (
+                  <g key={d.id}>
+                    {rows.slice(0, -1).map((l, i) => {
+                      const next = rows[i + 1];
+                      if (l.y === null || next.y === null) return null;
+                      return (
+                        <rect
+                          key={`band-${l.level}`}
+                          x={x1}
+                          y={Math.min(l.y, next.y)}
+                          width={x2 - x1}
+                          height={Math.abs(next.y - l.y)}
+                          fill={next.color}
+                          fillOpacity={0.12}
+                          {...body}
+                        />
+                      );
+                    })}
+                    {rows.map((l) =>
+                      l.y === null ? null : (
+                        <g key={`lvl-${l.level}`} style={{ pointerEvents: "none" }}>
+                          <line
+                            x1={x1}
+                            x2={x2}
+                            y1={l.y}
+                            y2={l.y}
+                            stroke={l.color}
+                            strokeWidth={1}
+                          />
+                          <text
+                            x={x2 + 4}
+                            y={l.y + 4}
+                            fontSize={10.5}
+                            fill={l.color}
+                            className="tabular"
+                          >
+                            {l.level} ({formatQuote(l.price)})
+                          </text>
+                        </g>
+                      ),
+                    )}
+                    <polyline
+                      points={`${ax},${ay} ${bx},${by} ${c.x},${c.y}`}
+                      fill="none"
+                      stroke="#787b86"
+                      strokeWidth={1}
+                      strokeDasharray="4 3"
+                      style={{ pointerEvents: "none" }}
+                    />
+                    {handles}
+                    {cHandle}
+                  </g>
+                );
+              }
+              // Fib channel: copies of the a-b line, shifted by fib multiples of c's distance.
+              const span = d.b.time - d.a.time || 1;
+              const shift =
+                d.c.price - (d.a.price + ((d.b.price - d.a.price) * (d.c.time - d.a.time)) / span);
+              const rows = FIB_CHANNEL_LEVELS.map((level) => ({
+                level,
+                color: fibColor(level),
+                y0: series.priceToCoordinate(d.a.price + shift * level),
+                y1: series.priceToCoordinate(d.b.price + shift * level),
+              }));
+              const right = Math.max(ax, bx);
+              return (
+                <g key={d.id}>
+                  {rows.slice(0, -1).map((l, i) => {
+                    const next = rows[i + 1];
+                    if ([l.y0, l.y1, next.y0, next.y1].some((v) => v === null)) return null;
+                    return (
+                      <polygon
+                        key={`band-${l.level}`}
+                        points={`${ax},${l.y0} ${bx},${l.y1} ${bx},${next.y1} ${ax},${next.y0}`}
+                        fill={next.color}
+                        fillOpacity={0.12}
+                        {...body}
+                      />
+                    );
+                  })}
+                  {rows.map((l) =>
+                    l.y0 === null || l.y1 === null ? null : (
+                      <g key={`lvl-${l.level}`} style={{ pointerEvents: "none" }}>
+                        <line
+                          x1={ax}
+                          y1={l.y0}
+                          x2={bx}
+                          y2={l.y1}
+                          stroke={l.color}
+                          strokeWidth={1}
+                        />
+                        <text
+                          x={right + 4}
+                          y={(bx >= ax ? l.y1 : l.y0) + 4}
+                          fontSize={10.5}
+                          fill={l.color}
+                          className="tabular"
+                        >
+                          {l.level}
+                        </text>
+                      </g>
+                    ),
+                  )}
+                  {handles}
+                  {cHandle}
+                </g>
+              );
+            }
+
+            if (d.type === "fibtime") {
+              // Fib time zones: when the next turn might come, counted in a-b lengths.
+              const gap = d.b.time - d.a.time;
+              return (
+                <g key={d.id}>
+                  {FIB_TIME_ZONES.map((n, i) => {
+                    const x = timeToX(d.a.time + gap * n);
+                    if (x === null) return null;
+                    const col = TIME_ZONE_COLORS[i % TIME_ZONE_COLORS.length];
+                    return (
+                      <g key={n}>
+                        <line
+                          x1={x}
+                          x2={x}
+                          y1={0}
+                          y2="100%"
+                          stroke={col}
+                          strokeWidth={1}
+                          style={{ pointerEvents: "none" }}
+                        />
+                        <line
+                          x1={x}
+                          x2={x}
+                          y1={0}
+                          y2="100%"
+                          stroke="transparent"
+                          strokeWidth={10}
+                          style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                          onPointerDown={(e) => startDrag(e, d, "move")}
+                        />
+                        <text
+                          x={x + 4}
+                          y={14}
+                          fontSize={10.5}
+                          fill={col}
+                          className="tabular"
+                          style={{ pointerEvents: "none" }}
+                        >
+                          {n}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "fibfan") {
+              // Speed resistance fan: rays from a through fib fractions of the a-b rise.
+              const dx = bx - ax || 1;
+              const k = Math.max(1, ((dx > 0 ? width : 0) - ax) / dx);
+              const rays = FIB_FAN_LEVELS.map((level) => {
+                const ty = ay + (by - ay) * level;
+                return {
+                  level,
+                  ty,
+                  ex: ax + dx * k,
+                  ey: ay + (ty - ay) * k,
+                  color: fibColor(level),
+                };
+              });
+              return (
+                <g key={d.id}>
+                  {rays.slice(0, -1).map((r, i) => {
+                    const next = rays[i + 1];
+                    return (
+                      <polygon
+                        key={`band-${r.level}`}
+                        points={`${ax},${ay} ${r.ex},${r.ey} ${next.ex},${next.ey}`}
+                        fill={next.color}
+                        fillOpacity={0.08}
+                        style={{ pointerEvents: "none" }}
+                      />
+                    );
+                  })}
+                  {rays.map((r) => (
+                    <g key={`ray-${r.level}`}>
+                      <line
+                        x1={ax}
+                        y1={ay}
+                        x2={r.ex}
+                        y2={r.ey}
+                        stroke={r.color}
+                        strokeWidth={1}
+                        style={{ pointerEvents: "none" }}
+                      />
+                      <line
+                        x1={ax}
+                        y1={ay}
+                        x2={r.ex}
+                        y2={r.ey}
+                        stroke="transparent"
+                        strokeWidth={10}
+                        style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                        onPointerDown={(e) => startDrag(e, d, "move")}
+                      />
+                      <text
+                        x={bx + 4}
+                        y={r.ty - 3}
+                        fontSize={10.5}
+                        fill={r.color}
+                        className="tabular"
+                        style={{ pointerEvents: "none" }}
+                      >
+                        {r.level}
+                      </text>
+                    </g>
+                  ))}
+                  {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "fibcircle" || d.type === "fibarc") {
+              // Circles: centred on a. Arcs: half circles around b, on a's side.
+              const radius = Math.hypot(bx - ax, by - ay);
+              const circle = d.type === "fibcircle";
+              const levels = circle ? FIB_CIRCLE_LEVELS : FIB_ARC_LEVELS;
+              const cx = circle ? ax : bx;
+              const cy = circle ? ay : by;
+              const below = ay > by;
+              const shape = (r: number) =>
+                circle
+                  ? `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0`
+                  : `M ${cx - r} ${cy} A ${r} ${r} 0 0 ${below ? 0 : 1} ${cx + r} ${cy}`;
+              return (
+                <g key={d.id}>
+                  {levels.map((level) => {
+                    const r = radius * level;
+                    const color = fibColor(level);
+                    return (
+                      <g key={level}>
+                        <path
+                          d={shape(r)}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={1}
+                          style={{ pointerEvents: "none" }}
+                        />
+                        <path
+                          d={shape(r)}
+                          fill="none"
+                          stroke="transparent"
+                          strokeWidth={10}
+                          style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                          onPointerDown={(e) => startDrag(e, d, "move")}
+                        />
+                        <text
+                          x={cx + 3}
+                          y={!circle && below ? cy + r + 12 : cy - r - 3}
+                          fontSize={10.5}
+                          fill={color}
+                          className="tabular"
+                          style={{ pointerEvents: "none" }}
+                        >
+                          {level}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <line
+                    x1={ax}
+                    y1={ay}
+                    x2={bx}
+                    y2={by}
                     stroke="#787b86"
                     strokeWidth={1}
                     strokeDasharray="4 3"
