@@ -1360,7 +1360,8 @@ export function DrawingLayer({
                       {tag(tpAbove ? Math.max(ySl, ay) + 16 : Math.min(ySl, ay) - 16, TV_LOSS, [
                         `Stop: ${money(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
                       ])}
-                      {tag(ay + (tpAbove ? 22 : -22), openPnl >= 0 ? TV_PROFIT : TV_LOSS, [
+                      {/* Just inside the profit zone, past the entry line (like TradingView). */}
+                      {tag(ay + (tpAbove ? -24 : 24), openPnl >= 0 ? TV_PROFIT : TV_LOSS, [
                         `Open PnL: ${money(openPnl)}, Qty: ${Number(qty.toPrecision(3))}`,
                         `Risk/reward ratio: ${rr.toFixed(2)}`,
                       ])}
