@@ -199,6 +199,11 @@ export function usedMargin(s: PaperState) {
   );
 }
 
+/** Margin held by OPEN positions only (what brokers use for margin level). */
+export function positionMargin(s: PaperState) {
+  return s.positions.reduce((sum, p) => sum + (p.size * p.entry) / (p.leverage ?? 1), 0);
+}
+
 /** Balance still available to open new positions. */
 /** Open P&L of all positions at the current live prices, closing side of the spread. */
 export function openPnlNow(s: PaperState) {

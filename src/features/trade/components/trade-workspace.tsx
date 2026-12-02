@@ -214,20 +214,24 @@ export function TradeWorkspace() {
   // Pending orders on this market: where they'll trigger, and their SL / TP.
   for (const o of account.pending) {
     if (o.symbol !== symbol) continue;
-    const label = `${o.type === "limit" ? "Limit" : "Stop"} ${o.side}`;
+    const sel = selection?.id === o.id;
+    const pr = sel ? 3 : 1; // a selected pending order wins the tag space
+    const name = `${o.type === "limit" ? "Limit" : "Stop"} ${o.side}`;
     chartLines.push({
       id: `${o.id}-entry`,
       price: o.price,
       kind: "entry",
       style: "ticket",
-      title: label,
+      title: name,
+      priority: pr,
     });
     chartLines.push({
       id: `${o.id}-sl`,
       price: o.stopLoss,
       kind: "sl",
       style: "ticket",
-      title: `${label} SL`,
+      title: "SL",
+      priority: pr,
     });
     if (o.takeProfit !== undefined) {
       chartLines.push({
@@ -235,7 +239,8 @@ export function TradeWorkspace() {
         price: o.takeProfit,
         kind: "tp",
         style: "ticket",
-        title: `${label} TP`,
+        title: "TP",
+        priority: pr,
       });
     }
   }
@@ -326,7 +331,7 @@ export function TradeWorkspace() {
         price: entry,
         kind: "entry",
         style: "ticket",
-        title: "Order",
+        title: "Entry",
         onMove: set("entryPrice"),
       });
     }
@@ -338,7 +343,7 @@ export function TradeWorkspace() {
         price: sl,
         kind: "sl",
         style: "ticket",
-        title: "New SL",
+        title: "SL",
         onMove: set("stopLoss"),
       });
     }
@@ -348,7 +353,7 @@ export function TradeWorkspace() {
         price: tp,
         kind: "tp",
         style: "ticket",
-        title: "New TP",
+        title: "TP",
         onMove: set("takeProfit"),
       });
     }

@@ -69,7 +69,15 @@ export type ChartLine = {
   style: "ticket" | "position";
   title: string;
   onMove?: (price: number) => void;
+  /**
+   * Who keeps its tag when tags would overlap (higher wins). Defaults:
+   * open position 3, order ticket 2. Pending orders pass 1.
+   */
+  priority?: number;
 };
+
+/** Tags closer than this (px) would overlap: only the higher-priority one keeps its tag. */
+const TAG_GAP = 18;
 
 /**
  * Merge monthly candles into N-month candles aligned to the calendar
@@ -333,8 +341,17 @@ export function TradeChart({
       drawn.forEach(({ line }) => candles.removePriceLine(line));
       drawn.clear();
       const p = readPalette(el);
-      for (const spec of linesRef.current ?? []) {
-        if (!(spec.price > 0)) continue;
+      // Declutter: highest priority first; a line whose tag would land within
+      // TAG_GAP px of an already-shown tag still draws, but without its tags.
+      const prio = (l: ChartLine) => l.priority ?? (l.style === "position" ? 3 : 2);
+      const specs = (linesRef.current ?? [])
+        .filter((l) => l.price > 0)
+        .sort((a, b) => prio(b) - prio(a));
+      const shownY: number[] = [];
+      for (const spec of specs) {
+        const y = candles.priceToCoordinate(spec.price);
+        const crowded = y !== null && shownY.some((sy) => Math.abs(sy - y) < TAG_GAP);
+        if (y !== null && !crowded) shownY.push(y);
         const color =
           spec.kind === "sl"
             ? p.loss
@@ -345,22 +362,31 @@ export function TradeChart({
                 : p.foreground;
         const line = candles.createPriceLine({
           price: spec.price,
-          title: spec.title,
+          title: crowded ? "" : spec.title,
           color: spec.style === "ticket" ? withAlpha(color, 0.75) : color,
           lineWidth: spec.style === "position" ? 2 : 1,
           lineStyle: spec.style === "ticket" ? LineStyle.Dashed : LineStyle.Solid,
-          axisLabelVisible: true,
+          axisLabelVisible: !crowded,
         });
         drawn.set(spec.id, { line, spec });
       }
     };
     draw();
     redrawRef.current = draw;
+    // Zoom / scroll changes how close the tags are: re-check once per frame.
+    let frame = 0;
+    const onRange = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(draw);
+    };
+    chartRef.current?.timeScale().subscribeVisibleLogicalRangeChange(onRange);
     // Redraw in the new theme's colours when light/dark changes.
     const observer = new MutationObserver(draw);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
+      chartRef.current?.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
       drawn.forEach(({ line }) => candles.removePriceLine(line));
       drawn.clear();
     };

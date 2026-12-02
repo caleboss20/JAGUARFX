@@ -16,7 +16,13 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DEFAULT_GUARDRAILS, maxDailyLoss, STARTING_BALANCE_OPTIONS } from "../paper-account";
-import { freeMargin, resetAccount, usedMargin, usePaperAccount } from "../paper-engine";
+import {
+  freeMargin,
+  positionMargin,
+  resetAccount,
+  usedMargin,
+  usePaperAccount,
+} from "../paper-engine";
 import { useOpenPnl } from "../use-open-pnl";
 import { confirmAction } from "./confirm-dialog";
 
@@ -98,6 +104,7 @@ export function AccountBar({
         </Stat>
         <MarginHealth
           used={usedMargin(account)}
+          positions={positionMargin(account)}
           free={freeMargin(account, openPnl)}
           equity={account.balance + openPnl}
         />
@@ -162,7 +169,18 @@ function Stat({
  *   200 - 500%       -> OK
  *   < 200%           -> Low (real brokers start closing trades around 50%)
  */
-function MarginHealth({ used, free, equity }: { used: number; free: number; equity: number }) {
+function MarginHealth({
+  used,
+  positions,
+  free,
+  equity,
+}: {
+  used: number;
+  /** Margin of open positions only: margin level ignores pending orders, like brokers. */
+  positions: number;
+  free: number;
+  equity: number;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -181,7 +199,7 @@ function MarginHealth({ used, free, equity }: { used: number; free: number; equi
     };
   }, [open]);
 
-  const level = used > 0 ? (equity / used) * 100 : null;
+  const level = positions > 0 ? (equity / positions) * 100 : null;
   const status =
     level === null
       ? { label: "N/A", cls: "text-muted" }
