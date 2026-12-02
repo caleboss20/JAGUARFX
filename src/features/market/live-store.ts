@@ -30,39 +30,75 @@ export type LiveTick = {
   history: number[];
 };
 
-/** Binance "miniTicker" stream message (only the fields we use). */
-type MiniTickerMessage = {
-  data: { s: string; c: string; o: string }; // symbol, close (latest), open 24h ago
+/**
+ * Two Binance streams share the socket:
+ *   miniTicker: once a second, the 24h open (for the % change) and the sparkline point;
+ *   trade:      every trade, so prices, Open P&L and the candles move in real time.
+ */
+type StreamMessage = {
+  data:
+    | { e: "24hrMiniTicker"; E: number; s: string; c: string; o: string }
+    | { e: "trade"; s: string; p: string; T: number };
 };
 
 const ticks = new Map<string, LiveTick>();
 const listeners = new Set<() => void>();
 let socket: WebSocket | null = null;
+/** 24h open per symbol (from miniTicker), so every trade can update the % change. */
+const opens = new Map<string, number>();
+/** Time of the newest trade seen per symbol: an older ticker price never overwrites it. */
+const tradeTimes = new Map<string, number>();
+let pending: ReturnType<typeof setTimeout> | null = null;
 
 function notify() {
   listeners.forEach((listener) => listener());
 }
 
+/** Busy markets send many trades a second: redraw at most every 50 ms. */
+function scheduleNotify() {
+  if (pending) return;
+  pending = setTimeout(() => {
+    pending = null;
+    notify();
+  }, 50);
+}
+
+function setTick(symbol: string, price: number, pushHistory: boolean) {
+  const previous = ticks.get(symbol);
+  const open = opens.get(symbol);
+  // Always store a NEW object: useSyncExternalStore compares snapshots by
+  // reference, so mutating the old object would not re-render anything.
+  ticks.set(symbol, {
+    price,
+    changePercent24h: open ? ((price - open) / open) * 100 : (previous?.changePercent24h ?? 0),
+    direction:
+      !previous || price === previous.price ? "flat" : price > previous.price ? "up" : "down",
+    history: pushHistory
+      ? [...(previous?.history ?? []), price].slice(-HISTORY_LENGTH)
+      : (previous?.history ?? [price]),
+  });
+}
+
 function connect() {
-  const streams = TICKER_SYMBOLS.map((s) => `${s.symbol.toLowerCase()}@miniTicker`).join("/");
+  const streams = TICKER_SYMBOLS.flatMap((s) => {
+    const lower = s.symbol.toLowerCase();
+    return [`${lower}@miniTicker`, `${lower}@trade`];
+  }).join("/");
   socket = new WebSocket(`${BINANCE_WS_URL}?streams=${streams}`);
 
   socket.onmessage = (event) => {
-    const { data } = JSON.parse(event.data) as MiniTickerMessage;
-    const price = Number(data.c);
-    const open = Number(data.o);
-    const previous = ticks.get(data.s);
-
-    // Always store a NEW object: useSyncExternalStore compares snapshots by
-    // reference, so mutating the old object would not re-render anything.
-    ticks.set(data.s, {
-      price,
-      changePercent24h: ((price - open) / open) * 100,
-      direction:
-        !previous || price === previous.price ? "flat" : price > previous.price ? "up" : "down",
-      history: [...(previous?.history ?? []), price].slice(-HISTORY_LENGTH),
-    });
-    notify();
+    const { data } = JSON.parse(event.data) as StreamMessage;
+    if (data.e === "trade") {
+      if (data.T < (tradeTimes.get(data.s) ?? 0)) return;
+      tradeTimes.set(data.s, data.T);
+      setTick(data.s, Number(data.p), false);
+    } else {
+      opens.set(data.s, Number(data.o));
+      // Keep the newer trade price if trades are ahead of this once-a-second summary.
+      const newer = (tradeTimes.get(data.s) ?? 0) > data.E;
+      setTick(data.s, newer ? ticks.get(data.s)!.price : Number(data.c), true);
+    }
+    scheduleNotify();
   };
 }
 

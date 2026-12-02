@@ -66,7 +66,7 @@ type KlineMessage = {
   E: number;
   k: { t: number; o: string; h: string; l: string; c: string; v: string };
 };
-/** One trade from Binance's aggTrade stream: price and trade time (ms). */
+/** One trade from Binance's trade stream (every single trade): price and trade time (ms). */
 type AggTradeMessage = { p: string; T: number };
 
 /** Length of one candle in ms ("1m" -> 60000); 0 for months, which vary in length. */
@@ -472,7 +472,7 @@ export function TradeChart({
         };
         const lower = symbol.toLowerCase();
         socket = new WebSocket(
-          `${BINANCE_WS_URL}?streams=${lower}@kline_${apiInterval}${months > 1 ? "" : `/${lower}@aggTrade`}`,
+          `${BINANCE_WS_URL}?streams=${lower}@kline_${apiInterval}${months > 1 ? "" : `/${lower}@trade`}`,
         );
         socket.onmessage = (event) => {
           const msg = JSON.parse(event.data) as { data: KlineMessage | AggTradeMessage };
