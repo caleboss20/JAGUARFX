@@ -29,7 +29,7 @@ const GLOSSARY = [
   },
   {
     term: "Swap (overnight fee)",
-    text: "A small fee real brokers charge (or sometimes pay) on positions still open at the daily rollover. Jaguar doesn't charge it yet.",
+    text: "A small fee charged on positions still open at the daily rollover (00:00 UTC), like on real brokers. On crypto it's 0.04% of the position value per night, for buys and sells. Close before rollover to avoid it.",
   },
   {
     term: "Equity & free margin",

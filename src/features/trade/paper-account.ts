@@ -63,3 +63,23 @@ export function exitPrice(side: "buy" | "sell", mid: number) {
   const q = brokerQuote(mid);
   return side === "buy" ? q.bid : q.ask;
 }
+
+/**
+ * Swap (overnight / rollover fee), like a real broker: charged once per night
+ * at the daily rollover (00:00 UTC) on every position still open. Crypto swap
+ * is a cost on both longs and shorts: 0.04% of the position value per night
+ * (about 14.6% a year; $2/night on a $5,000 BTC position). Crypto trades every
+ * day, so there's no "triple swap" weekday (forex will have one).
+ */
+export const CRYPTO_SWAP_PCT_PER_NIGHT = 0.0004;
+export const DAY_MS = 86_400_000;
+
+/** Swap for one night on a position of this value (negative = a charge). */
+export function swapPerNight(positionValue: number) {
+  return -positionValue * CRYPTO_SWAP_PCT_PER_NIGHT;
+}
+
+/** How many rollovers (00:00 UTC) happened between two moments. */
+export function rolloversBetween(from: number, to: number) {
+  return Math.max(0, Math.floor(to / DAY_MS) - Math.floor(from / DAY_MS));
+}

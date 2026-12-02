@@ -29,7 +29,7 @@ import { TradeExplainer } from "./trade-explainer";
 
 const parseLevel = (s: string) => (s.trim() === "" || !(Number(s) > 0) ? undefined : Number(s));
 import type { BookTicker } from "@/features/market/use-book-ticker";
-import { DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "../paper-account";
+import { CRYPTO_SWAP_PCT_PER_NIGHT, DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "../paper-account";
 import {
   priceStep,
   type OrderType,
@@ -374,15 +374,21 @@ export function OrderPanel({
                   (bid) price, about 0.03% on crypto. You buy at the ask and close at the bid.
                 </p>
                 <p>
-                  <b>Swap (not charged yet):</b> real brokers also charge or pay a small{" "}
-                  <b>overnight fee</b> on positions still open at the daily rollover (around
-                  midnight server time). It depends on the market, the direction and the interest
-                  rates, and on crypto it is usually a charge. Jaguar doesn&apos;t charge swap yet,
-                  so holding trades for days is a little cheaper here than on a real account.
+                  <b>Swap (overnight fee):</b> like real brokers, Jaguar charges a small fee on
+                  every position still open at the daily rollover, <b>00:00 UTC</b>. On crypto
+                  it&apos;s a cost for both buys and sells: 0.04% of the position value per night.
+                  It builds up on the trade (shown in its P&amp;L and the Swap column) and is
+                  settled when you close. Close before 00:00 UTC to avoid it.
                 </p>
               </InfoTip>
             </span>
             <span className="tabular">−{formatMoney(ticket.estimatedFees)}</span>
+          </div>
+          <div className="text-muted flex justify-between text-[11px]">
+            <span>Overnight swap (if held past 00:00 UTC)</span>
+            <span className="tabular">
+              −{formatMoney(ticket.notional * CRYPTO_SWAP_PCT_PER_NIGHT)} / night
+            </span>
           </div>
         </Section>
 

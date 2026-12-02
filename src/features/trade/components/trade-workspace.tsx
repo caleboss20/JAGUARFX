@@ -27,6 +27,7 @@ import {
   lockReason,
   onPrice,
   placeOrder,
+  settleSwaps,
   todayStats,
   updatePosition,
   usePaperAccount,
@@ -122,7 +123,13 @@ export function TradeWorkspace() {
   const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
   const marketPrice = quote ? (side === "buy" ? quote.ask : quote.bid) : undefined;
 
-  // ---- Run the paper engine: every live tick checks fills, stops and targets ----
+  // ---- Run the paper engine: every live tick checks fills, stops, targets and swap ----
+  useEffect(() => {
+    settleSwaps(); // charge any nights missed while the app was closed
+    // Rollover can pass with no tick for a quiet market: check once a minute too.
+    const id = window.setInterval(() => settleSwaps(), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   useEffect(
     () =>
       onLiveTicks(() => {

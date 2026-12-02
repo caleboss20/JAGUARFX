@@ -200,6 +200,7 @@ export function PositionsPanel({
                   "Price",
                   "Stop loss",
                   "Take profit",
+                  "Swap",
                   "P&L",
                   "",
                 ]}
@@ -256,7 +257,17 @@ export function PositionsPanel({
           {tab === "closed" &&
             (account.closed.length ? (
               <Table
-                head={["Market", "Side", "Size", "Entry", "Exit", "Result", "Net P&L", "Closed"]}
+                head={[
+                  "Market",
+                  "Side",
+                  "Size",
+                  "Entry",
+                  "Exit",
+                  "Result",
+                  "Swap",
+                  "Net P&L",
+                  "Closed",
+                ]}
               >
                 {account.closed.map((t) => (
                   <ClosedRow
@@ -379,6 +390,12 @@ function PositionRow({
       <td className={cell}>{tick ? formatQuote(tick.price) : "—"}</td>
       <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
       <td className={cn(cell, "text-profit")}>{p.takeProfit ? formatQuote(p.takeProfit) : "—"}</td>
+      <td
+        className={cn(cell, (p.swap ?? 0) < 0 ? "text-loss" : "text-muted")}
+        title="Overnight swap charged so far (in P&L)"
+      >
+        {p.swap ? `−$${Math.abs(p.swap).toFixed(2)}` : "—"}
+      </td>
       <td className={cell}>
         <Pnl value={pnl} />
         <span className="text-muted ml-1.5 text-[11px]">
@@ -568,6 +585,9 @@ function ClosedRow({
       <td className={cell}>{formatQuote(t.entry)}</td>
       <td className={cell}>{formatQuote(t.exit)}</td>
       <td className={cn(cell, "text-muted")}>{REASON[t.reason]}</td>
+      <td className={cn(cell, (t.swap ?? 0) < 0 ? "text-loss" : "text-muted")}>
+        {t.swap ? `−$${Math.abs(t.swap).toFixed(2)}` : "—"}
+      </td>
       <td className={cell}>
         <Pnl value={t.pnl} />
       </td>

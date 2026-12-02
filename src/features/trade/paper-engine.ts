@@ -29,6 +29,8 @@ import {
   exitPrice,
   maxDailyLoss,
   PAPER_ACCOUNT,
+  rolloversBetween,
+  swapPerNight,
 } from "./paper-account";
 
 export type Position = {
@@ -42,6 +44,10 @@ export type Position = {
   /** e.g. 10 for 10:1 (older saved trades without it count as 1:1). */
   leverage?: number;
   openedAt: number;
+  /** Overnight swap charged so far (negative = cost); settled into the balance on close. */
+  swap?: number;
+  /** Rollovers already charged (so each night is charged once). */
+  swapNights?: number;
 };
 
 export type PendingOrder = {
@@ -64,7 +70,7 @@ export type ClosedTrade = Omit<Position, "id"> & {
   exit: number;
   closedAt: number;
   reason: CloseReason;
-  /** Net result after entry + exit fees. */
+  /** Net result after entry + exit fees and swap. */
   pnl: number;
   fees: number;
 };
@@ -161,8 +167,33 @@ export function onEngineEvent(listener: (e: EngineEvent) => void) {
 const dir = (side: Side) => (side === "buy" ? 1 : -1);
 
 /** Live P&L as brokers show it: valued at the price you'd close at (incl. spread). */
-export function markPnl(p: Pick<Position, "side" | "entry" | "size">, mid: number) {
-  return unrealizedPnl(p, exitPrice(p.side, mid));
+export function markPnl(p: Pick<Position, "side" | "entry" | "size" | "swap">, mid: number) {
+  // Like MT5: open P&L includes the swap charged so far.
+  return unrealizedPnl(p, exitPrice(p.side, mid)) + (p.swap ?? 0);
+}
+
+/**
+ * Charge swap for every rollover (00:00 UTC) a position has stayed open
+ * through and not been charged for yet. Safe to call often: each night is
+ * charged once. Also catches up nights missed while the app was closed.
+ */
+export function settleSwaps(now = Date.now()) {
+  const s = load();
+  let changed = false;
+  const positions = s.positions.map((p) => {
+    const nights = rolloversBetween(p.openedAt, now);
+    const due = nights - (p.swapNights ?? 0);
+    if (due <= 0) return p;
+    changed = true;
+    const charge = swapPerNight(p.size * p.entry) * due;
+    emit({
+      tone: "loss",
+      title: "Overnight swap charged",
+      detail: `${p.symbol.replace("USDT", "")} ${charge < 0 ? "−" : "+"}$${Math.abs(charge).toFixed(2)}${due > 1 ? ` (${due} nights)` : ""}`,
+    });
+    return { ...p, swap: (p.swap ?? 0) + charge, swapNights: nights };
+  });
+  if (changed) commit({ ...s, positions });
 }
 
 /** Profit or loss of a position at `price`, before exit fees. */
@@ -316,13 +347,15 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
   const gross = unrealizedPnl(p, price);
   const entryFee = p.size * p.entry * FEE_RATE_PER_SIDE;
   const exitFee = p.size * price * FEE_RATE_PER_SIDE;
+  const swap = p.swap ?? 0;
   const trade: ClosedTrade = {
     ...p,
     exit: price,
     closedAt: Date.now(),
     reason,
     fees: entryFee + exitFee,
-    pnl: gross - entryFee - exitFee,
+    swap,
+    pnl: gross - entryFee - exitFee + swap,
   };
   const word =
     reason === "take-profit"
@@ -338,7 +371,7 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
   return {
     ...s,
     // Entry fee was already taken at open; settle the trade and the exit fee now.
-    balance: s.balance + gross - exitFee,
+    balance: s.balance + gross - exitFee + swap,
     positions: s.positions.filter((x) => x.id !== id),
     closed: [trade, ...s.closed].slice(0, 500),
   };
@@ -457,6 +490,7 @@ export function resetAccount(startingBalance = load().startingBalance) {
  * and closes positions whose stop or target was hit.
  */
 export function onPrice(symbol: string, mid: number) {
+  settleSwaps(); // cheap when no rollover has passed
   const { bid, ask } = brokerQuote(mid);
   let s = load();
   let changed = false;
