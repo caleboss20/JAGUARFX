@@ -32,9 +32,11 @@ type ToolDef = {
   hint: string;
   icon: IconType;
   section?: string;
+  /** A one-off action (the bin) instead of a drawing tool. */
+  action?: "delete";
   cursorStyle?: CursorStyle;
 };
-const keyOf = (t: ToolDef) => `${t.tool}:${t.cursorStyle ?? ""}`;
+const keyOf = (t: ToolDef) => `${t.tool}:${t.cursorStyle ?? t.action ?? ""}`;
 type Group = { id: string; title: string; tools: ToolDef[] };
 
 const GROUPS: Group[] = [
@@ -253,12 +255,26 @@ export function DrawingToolbar({
           <Eye className="size-[18px]" strokeWidth={1.4} />
         )}
       </ToolButton>
-      <ToolButton
-        label={hasSelection ? "Delete selected drawing (Delete key)" : "Delete all drawings"}
-        onClick={onDelete}
-      >
-        <Trash2 className="size-[18px]" strokeWidth={1.4} />
-      </ToolButton>
+      <ToolGroup
+        group={{
+          ...TRASH_GROUP,
+          tools: [
+            {
+              ...TRASH_GROUP.tools[0],
+              hint: hasSelection
+                ? "Delete the selected drawing (Delete key)"
+                : "Delete all drawings",
+            },
+          ],
+        }}
+        tool={tool}
+        onToolChange={onToolChange}
+        cursorStyle={cursorStyle}
+        onCursorStyleChange={onCursorStyleChange}
+        favorites={favorites}
+        onToggleFavorite={onToggleFavorite}
+        onAction={onDelete}
+      />
     </div>
   );
 }
@@ -275,6 +291,7 @@ function ToolGroup({
   onCursorStyleChange,
   favorites,
   onToggleFavorite,
+  onAction,
 }: {
   group: Group;
   tool: DrawTool;
@@ -283,6 +300,7 @@ function ToolGroup({
   onCursorStyleChange: (style: CursorStyle) => void;
   favorites: string[];
   onToggleFavorite: (key: string) => void;
+  onAction?: (action: "delete") => void;
 }) {
   const [open, setOpen] = useState(false);
   // The cursor group starts on the saved cursor style.
@@ -291,7 +309,7 @@ function ToolGroup({
   const [shownKey, setShownKey] = useState(keyOf(initial));
   const ref = useRef<HTMLDivElement>(null);
   const shown = group.tools.find((t) => keyOf(t) === shownKey) ?? group.tools[0];
-  const active = group.tools.some((t) => t.tool === tool);
+  const active = group.tools.some((t) => !t.action && t.tool === tool);
   const hasPanel = group.tools.length > 0;
 
   useEffect(() => {
@@ -313,6 +331,7 @@ function ToolGroup({
   function pick(t: ToolDef) {
     setShownKey(keyOf(t));
     setOpen(false);
+    if (t.action) return onAction?.(t.action);
     if (t.cursorStyle) onCursorStyleChange(t.cursorStyle);
     onToolChange(t.tool);
   }
@@ -323,6 +342,7 @@ function ToolGroup({
         label={`${shown.label}: ${shown.hint}`}
         active={active}
         onClick={() => {
+          if (shown.action) return onAction?.(shown.action);
           if (shown.cursorStyle) onCursorStyleChange(shown.cursorStyle);
           onToolChange(tool === shown.tool && shown.tool !== "cursor" ? "cursor" : shown.tool);
         }}
@@ -346,7 +366,7 @@ function ToolGroup({
             "text-muted hover:text-foreground absolute top-1/2 -right-1 grid h-5 w-2.5 -translate-y-1/2 place-items-center transition-opacity",
             open
               ? "opacity-100"
-              : "opacity-50 group-hover/tool:opacity-100 focus-visible:opacity-100",
+              : "opacity-0 group-hover/tool:opacity-100 focus-visible:opacity-100",
           )}
         >
           <svg
@@ -390,7 +410,9 @@ function ToolGroup({
                   onClick={() => pick(t)}
                   className={cn(
                     "flex h-9 w-full items-center gap-3 px-3 text-left text-[12.5px] transition-colors",
-                    t.tool === tool && (!t.cursorStyle || t.cursorStyle === cursorStyle)
+                    !t.action &&
+                      t.tool === tool &&
+                      (!t.cursorStyle || t.cursorStyle === cursorStyle)
                       ? "bg-brand/10 text-brand-ink"
                       : "hover:bg-foreground/5",
                   )}
@@ -414,7 +436,22 @@ function ToolGroup({
 }
 
 /** Every tool in the column, flattened (for the favourites bar). */
-export const ALL_TOOLS: ToolDef[] = GROUPS.flatMap((g) => g.tools);
+/** The bin, as a group so it gets the same hover arrow, panel and favourite star. */
+const TRASH_GROUP: Group = {
+  id: "trash",
+  title: "Remove",
+  tools: [
+    {
+      tool: "cursor",
+      action: "delete",
+      label: "Remove drawings",
+      hint: "Deletes the selected drawing, or all drawings when none is selected",
+      icon: Trash2,
+    },
+  ],
+};
+
+export const ALL_TOOLS: ToolDef[] = [...GROUPS, TRASH_GROUP].flatMap((g) => g.tools);
 export { keyOf as toolKey };
 
 /** Star at the end of a panel row: outline = not a favourite, filled black = favourite. */
@@ -472,7 +509,7 @@ export function FavoritesBar({
   favorites: string[];
   tool: DrawTool;
   cursorStyle: CursorStyle;
-  onPick: (t: { tool: DrawTool; cursorStyle?: CursorStyle }) => void;
+  onPick: (t: { tool: DrawTool; cursorStyle?: CursorStyle; action?: "delete" }) => void;
   /** Top-left in px within the chart area, or null for the default (top centre). */
   position: { x: number; y: number } | null;
   onMove: (p: { x: number; y: number }) => void;
@@ -538,7 +575,7 @@ export function FavoritesBar({
         <ToolButton
           key={keyOf(t)}
           label={`${t.label}: ${t.hint}`}
-          active={t.tool === tool && (!t.cursorStyle || t.cursorStyle === cursorStyle)}
+          active={!t.action && t.tool === tool && (!t.cursorStyle || t.cursorStyle === cursorStyle)}
           onClick={() => onPick(t)}
         >
           <t.icon className="size-[18px]" strokeWidth={1.4} />

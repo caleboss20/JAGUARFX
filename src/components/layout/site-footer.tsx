@@ -89,7 +89,17 @@ export function SiteFooter() {
             </p>
             <p>
               {/* No year: `new Date()` in a prerendered component is flagged under Cache Components */}
-              © {siteConfig.name}. Market data from Binance.
+              © {siteConfig.name}. Market data from Binance.{" "}
+              {/* Required attribution for TradingView Lightweight Charts (see trade-chart.tsx). */}
+              <a
+                href="https://www.tradingview.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground underline-offset-2 hover:underline"
+              >
+                Charts by TradingView
+              </a>
+              .
             </p>
           </div>
           <div className="text-muted flex items-center gap-2 text-sm">

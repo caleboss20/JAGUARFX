@@ -16,9 +16,10 @@
  * Licence / attribution (required by the library):
  *   TradingView Lightweight Charts™, Copyright 2023 TradingView, Inc.
  *   Licensed under the Apache License, Version 2.0 (https://www.tradingview.com/).
- * The library requires a link to https://www.tradingview.com/ on the page. We
- * provide it as "Charts by TradingView" in the bar under the chart, so the
- * on-chart logo is turned off (`attributionLogo: false`). Keep that link.
+ * The library requires a link to https://www.tradingview.com/ on a page users
+ * can see. It lives in the site footer ("Charts by TradingView", site-footer.tsx)
+ * so the chart stays clean and the on-chart logo is off (`attributionLogo: false`).
+ * Keep that footer link.
  */
 import {
   CandlestickSeries,
@@ -196,6 +197,19 @@ export function TradeChart({
   // Candle colours (green & red, ash & black, white & black), same for every chart.
   const [candleStyle, setCandleStyle] = useLocalPref<string>("jaguar-candle-style", "color");
   const candleStyleRef = useRef(candleStyle);
+  // Date-range buttons (1D ... All): the range waiting for its candles to load.
+  const rangeRef = useRef<RangeId | null>(null);
+  const [activeRange, setActiveRange] = useState<RangeId | null>(null);
+  function pickRange(id: RangeId) {
+    const target = RANGES.find((r) => r.id === id)!.interval;
+    setActiveRange(id);
+    if (target === interval) {
+      if (chartRef.current) showRange(chartRef.current, id);
+    } else {
+      rangeRef.current = id; // applied once the new timeframe's candles arrive
+      onIntervalChange(target);
+    }
+  }
   // Volume bars at the bottom: off by default so the chart stays clean.
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
   const showVolumeRef = useRef(showVolume);
@@ -385,9 +399,13 @@ export function TradeChart({
         candles.setData(rows.map(([t, o, h, l, c]) => toBar(t, o, h, l, c)));
         volume.setData(rows.map(([t, o, , , c, v]) => toVolume(t, o, c, v)));
         lastTime = rows.at(-1)![0];
-        chart
-          .timeScale()
-          .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + 4 });
+        const range = rangeRef.current;
+        rangeRef.current = null;
+        if (range) showRange(chart, range);
+        else
+          chart
+            .timeScale()
+            .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + 4 });
         setStatus("ready");
 
         // Live updates start once history is on the chart.
@@ -800,6 +818,7 @@ export function TradeChart({
             tool={drawTool}
             cursorStyle={cursorStyle as CursorStyle}
             onPick={(t) => {
+              if (t.action === "delete") return deleteDrawings();
               if (t.cursorStyle) setCursorStyle(t.cursorStyle);
               setDrawTool(t.tool);
             }}
@@ -884,7 +903,30 @@ export function TradeChart({
         </div>
       </div>
       {/* ---- Footer: candle countdown + live UTC clock (like TradingView) ---- */}
-      <ChartClock interval={interval} />
+      <ChartClock
+        interval={interval}
+        ranges={
+          <div role="group" aria-label="Date range" className="flex items-center gap-0.5">
+            {RANGES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                title={r.title}
+                onClick={() => pickRange(r.id)}
+                aria-pressed={activeRange === r.id}
+                className={cn(
+                  "h-5 rounded px-1.5 font-medium transition-colors",
+                  activeRange === r.id && r.interval === interval
+                    ? "bg-foreground/10 text-foreground"
+                    : "hover:text-foreground hover:bg-foreground/5",
+                )}
+              >
+                {r.id}
+              </button>
+            ))}
+          </div>
+        }
+      />
     </div>
   );
 }
@@ -1037,7 +1079,39 @@ function IntervalMenu({
  * UTC clock. The chart's time axis is in UTC too (Binance's candles are UTC),
  * matching TradingView's default.
  */
-function ChartClock({ interval }: { interval: TradeInterval }) {
+/**
+ * Date-range buttons under the chart (like TradingView): show the last day,
+ * 5 days, month ... on a timeframe that fits that span, e.g. 1M = 1-hour candles.
+ */
+type RangeId = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "All";
+const DAY = 86_400;
+const RANGES: { id: RangeId; interval: TradeInterval; title: string; seconds?: number }[] = [
+  { id: "1D", interval: "5m", seconds: DAY, title: "Last 1 day (5-minute candles)" },
+  { id: "5D", interval: "15m", seconds: 5 * DAY, title: "Last 5 days (15-minute candles)" },
+  { id: "1M", interval: "2h", seconds: 30 * DAY, title: "Last month (2-hour candles)" },
+  { id: "3M", interval: "6h", seconds: 91 * DAY, title: "Last 3 months (6-hour candles)" },
+  { id: "6M", interval: "12h", seconds: 182 * DAY, title: "Last 6 months (12-hour candles)" },
+  { id: "YTD", interval: "1d", title: "Year to date: since 1 January (daily candles)" },
+  { id: "1Y", interval: "1d", seconds: 365 * DAY, title: "Last year (daily candles)" },
+  { id: "5Y", interval: "1w", seconds: 5 * 365 * DAY, title: "Last 5 years (weekly candles)" },
+  { id: "All", interval: "1M", title: "All available history (monthly candles)" },
+];
+
+function showRange(chart: IChartApi, id: RangeId) {
+  const r = RANGES.find((x) => x.id === id)!;
+  const ts = chart.timeScale();
+  if (id === "All") return ts.fitContent();
+  const to = Math.floor(Date.now() / 1000);
+  const from =
+    id === "YTD" ? Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000 : to - (r.seconds ?? DAY);
+  try {
+    ts.setVisibleRange({ from: from as UTCTimestamp, to: to as UTCTimestamp });
+  } catch {
+    ts.fitContent(); // not enough history for that span: show all we have
+  }
+}
+
+function ChartClock({ interval, ranges }: { interval: TradeInterval; ranges?: React.ReactNode }) {
   const [now, setNow] = useState<number | null>(null); // null on the server: no clock mismatch
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -1066,15 +1140,7 @@ function ChartClock({ interval }: { interval: TradeInterval }) {
 
   return (
     <div className="border-border text-muted tabular flex h-7 shrink-0 items-center justify-end gap-4 border-t px-3 text-[10.5px]">
-      {/* Required attribution for TradingView Lightweight Charts (replaces the on-chart logo). */}
-      <a
-        href="https://www.tradingview.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:text-foreground mr-auto transition-colors"
-      >
-        Charts by TradingView
-      </a>
+      <div className="mr-auto">{ranges}</div>
       {countdown && (
         <span title="Time until the current candle closes">
           Candle closes in <span className="text-foreground font-medium">{countdown}</span>
