@@ -19,8 +19,22 @@ import type { DrawTool } from "./drawing-layer";
 type IconType =
   LucideIcon | ((p: { className?: string; strokeWidth?: number }) => React.ReactElement);
 
-/** `section`: heading this tool sits under in the panel (like TradingView's FORECASTING / MEASURERS). */
-type ToolDef = { tool: DrawTool; label: string; hint: string; icon: IconType; section?: string };
+/** Cursor styles from the cursor menu (like TradingView's Cross / Dot / Arrow). */
+export type CursorStyle = "cross" | "dot" | "arrow";
+
+/**
+ * `section`: heading this tool sits under in the panel (like TradingView's
+ * FORECASTING / MEASURERS). `cursorStyle`: for cursor-menu entries.
+ */
+type ToolDef = {
+  tool: DrawTool;
+  label: string;
+  hint: string;
+  icon: IconType;
+  section?: string;
+  cursorStyle?: CursorStyle;
+};
+const keyOf = (t: ToolDef) => `${t.tool}:${t.cursorStyle ?? ""}`;
 type Group = { id: string; title: string; tools: ToolDef[] };
 
 const GROUPS: Group[] = [
@@ -29,10 +43,35 @@ const GROUPS: Group[] = [
     title: "Cursor",
     tools: [
       {
+        section: "Cursors",
         tool: "cursor",
-        label: "Cursor",
-        hint: "Select, move and edit drawings",
+        cursorStyle: "cross",
+        label: "Cross",
+        hint: "Crosshair lines with price and time labels",
         icon: CrosshairIcon,
+      },
+      {
+        section: "Cursors",
+        tool: "cursor",
+        cursorStyle: "dot",
+        label: "Dot",
+        hint: "A small dot, no crosshair lines",
+        icon: DotIcon,
+      },
+      {
+        section: "Cursors",
+        tool: "cursor",
+        cursorStyle: "arrow",
+        label: "Arrow",
+        hint: "A normal pointer, no crosshair lines",
+        icon: ArrowIcon,
+      },
+      {
+        section: "Eraser",
+        tool: "eraser",
+        label: "Eraser",
+        hint: "Click a drawing to delete it",
+        icon: EraserIcon,
       },
     ],
   },
@@ -129,6 +168,8 @@ const GROUPS: Group[] = [
 export function DrawingToolbar({
   tool,
   onToolChange,
+  cursorStyle,
+  onCursorStyleChange,
   magnet,
   onMagnetChange,
   locked,
@@ -137,9 +178,13 @@ export function DrawingToolbar({
   onHiddenChange,
   hasSelection,
   onDelete,
+  favorites,
+  onToggleFavorite,
 }: {
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
+  cursorStyle: CursorStyle;
+  onCursorStyleChange: (style: CursorStyle) => void;
   magnet: boolean;
   onMagnetChange: (on: boolean) => void;
   locked: boolean;
@@ -149,6 +194,9 @@ export function DrawingToolbar({
   hasSelection: boolean;
   /** Deletes the selected drawing, or all drawings when nothing is selected. */
   onDelete: () => void;
+  /** Starred tools (keys), shown in the floating favourites toolbar. */
+  favorites: string[];
+  onToggleFavorite: (key: string) => void;
 }) {
   return (
     <div
@@ -158,7 +206,16 @@ export function DrawingToolbar({
       className="border-border relative z-20 flex w-10 shrink-0 flex-col items-center gap-0.5 border-r py-1.5"
     >
       {GROUPS.map((g) => (
-        <ToolGroup key={g.id} group={g} tool={tool} onToolChange={onToolChange} />
+        <ToolGroup
+          key={g.id}
+          group={g}
+          tool={tool}
+          onToolChange={onToolChange}
+          cursorStyle={cursorStyle}
+          onCursorStyleChange={onCursorStyleChange}
+          favorites={favorites}
+          onToggleFavorite={onToggleFavorite}
+        />
       ))}
 
       <span className="bg-border my-1 h-px w-5" aria-hidden />
@@ -214,17 +271,28 @@ function ToolGroup({
   group,
   tool,
   onToolChange,
+  cursorStyle,
+  onCursorStyleChange,
+  favorites,
+  onToggleFavorite,
 }: {
   group: Group;
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
+  cursorStyle: CursorStyle;
+  onCursorStyleChange: (style: CursorStyle) => void;
+  favorites: string[];
+  onToggleFavorite: (key: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [shownTool, setShownTool] = useState<DrawTool>(group.tools[0].tool);
+  // The cursor group starts on the saved cursor style.
+  const initial =
+    group.tools.find((t) => t.cursorStyle && t.cursorStyle === cursorStyle) ?? group.tools[0];
+  const [shownKey, setShownKey] = useState(keyOf(initial));
   const ref = useRef<HTMLDivElement>(null);
-  const shown = group.tools.find((t) => t.tool === shownTool) ?? group.tools[0];
+  const shown = group.tools.find((t) => keyOf(t) === shownKey) ?? group.tools[0];
   const active = group.tools.some((t) => t.tool === tool);
-  const hasPanel = group.id !== "cursor";
+  const hasPanel = group.tools.length > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -242,10 +310,11 @@ function ToolGroup({
     };
   }, [open]);
 
-  function pick(t: DrawTool) {
-    setShownTool(t);
+  function pick(t: ToolDef) {
+    setShownKey(keyOf(t));
     setOpen(false);
-    onToolChange(t);
+    if (t.cursorStyle) onCursorStyleChange(t.cursorStyle);
+    onToolChange(t.tool);
   }
 
   return (
@@ -253,9 +322,10 @@ function ToolGroup({
       <ToolButton
         label={`${shown.label}: ${shown.hint}`}
         active={active}
-        onClick={() =>
-          onToolChange(tool === shown.tool && shown.tool !== "cursor" ? "cursor" : shown.tool)
-        }
+        onClick={() => {
+          if (shown.cursorStyle) onCursorStyleChange(shown.cursorStyle);
+          onToolChange(tool === shown.tool && shown.tool !== "cursor" ? "cursor" : shown.tool);
+        }}
         onContextMenu={(e) => {
           if (!hasPanel) return;
           e.preventDefault();
@@ -302,7 +372,7 @@ function ToolGroup({
             const section = t.section ?? group.title;
             const prev = i > 0 ? (group.tools[i - 1].section ?? group.title) : null;
             return (
-              <div key={t.tool}>
+              <div key={keyOf(t)}>
                 {section !== prev && (
                   <p
                     className={cn(
@@ -317,21 +387,183 @@ function ToolGroup({
                   key={t.tool}
                   type="button"
                   role="menuitem"
-                  onClick={() => pick(t.tool)}
+                  onClick={() => pick(t)}
                   className={cn(
                     "flex h-9 w-full items-center gap-3 px-3 text-left text-[12.5px] transition-colors",
-                    t.tool === tool ? "bg-brand/10 text-brand-ink" : "hover:bg-foreground/5",
+                    t.tool === tool && (!t.cursorStyle || t.cursorStyle === cursorStyle)
+                      ? "bg-brand/10 text-brand-ink"
+                      : "hover:bg-foreground/5",
                   )}
                   title={t.hint}
                 >
                   <t.icon className="size-[18px] shrink-0" strokeWidth={1.4} />
                   <span className="flex-1">{t.label}</span>
+                  <StarToggle
+                    on={favorites.includes(keyOf(t))}
+                    label={t.label}
+                    onToggle={() => onToggleFavorite(keyOf(t))}
+                  />
                 </button>
               </div>
             );
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Every tool in the column, flattened (for the favourites bar). */
+export const ALL_TOOLS: ToolDef[] = GROUPS.flatMap((g) => g.tools);
+export { keyOf as toolKey };
+
+/** Star at the end of a panel row: outline = not a favourite, filled black = favourite. */
+function StarToggle({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      aria-pressed={on}
+      aria-label={on ? `Remove ${label} from favourites` : `Add ${label} to favourites`}
+      title={on ? "Remove from favourites" : "Add to favourites"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          onToggle();
+        }
+      }}
+      className={cn(
+        "grid size-6 place-items-center rounded transition-colors",
+        on ? "text-foreground" : "text-muted/60 hover:text-foreground",
+      )}
+    >
+      <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+        <path
+          d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"
+          fill={on ? "currentColor" : "none"}
+          stroke="currentColor"
+          strokeWidth={1.3}
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * Floating favourites toolbar over the chart (like TradingView's): a drag
+ * handle and the starred tools. Shown only when there are favourites; drag it
+ * anywhere by the handle, the position is remembered.
+ */
+export function FavoritesBar({
+  favorites,
+  tool,
+  cursorStyle,
+  onPick,
+  position,
+  onMove,
+  onClose,
+}: {
+  favorites: string[];
+  tool: DrawTool;
+  cursorStyle: CursorStyle;
+  onPick: (t: { tool: DrawTool; cursorStyle?: CursorStyle }) => void;
+  /** Top-left in px within the chart area, or null for the default (top centre). */
+  position: { x: number; y: number } | null;
+  onMove: (p: { x: number; y: number }) => void;
+  /** × : remove the bar (un-stars every tool; star one again to bring it back). */
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const tools = ALL_TOOLS.filter((t) => favorites.includes(keyOf(t)));
+  if (tools.length === 0) return null;
+
+  function startDrag(e: React.PointerEvent) {
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const box = el.getBoundingClientRect();
+    const area = parent.getBoundingClientRect();
+    const dx = e.clientX - box.left;
+    const dy = e.clientY - box.top;
+    const move = (ev: PointerEvent) =>
+      onMove({
+        x: Math.min(area.width - box.width, Math.max(0, ev.clientX - area.left - dx)),
+        y: Math.min(area.height - box.height, Math.max(0, ev.clientY - area.top - dy)),
+      });
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="toolbar"
+      aria-label="Favourite drawing tools"
+      className="border-border bg-surface absolute z-20 flex items-center gap-0.5 rounded-lg border p-1 shadow-lg"
+      style={
+        position
+          ? { left: position.x, top: position.y }
+          : { left: "50%", top: 8, transform: "translateX(-50%)" }
+      }
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <span
+        onPointerDown={startDrag}
+        title="Drag to move"
+        className="text-muted grid h-8 w-4 cursor-grab place-items-center active:cursor-grabbing"
+        aria-hidden
+      >
+        <svg viewBox="0 0 6 14" className="h-3.5 w-1.5" fill="currentColor">
+          <circle cx="1.5" cy="2" r="1" />
+          <circle cx="4.5" cy="2" r="1" />
+          <circle cx="1.5" cy="7" r="1" />
+          <circle cx="4.5" cy="7" r="1" />
+          <circle cx="1.5" cy="12" r="1" />
+          <circle cx="4.5" cy="12" r="1" />
+        </svg>
+      </span>
+      {tools.map((t) => (
+        <ToolButton
+          key={keyOf(t)}
+          label={`${t.label}: ${t.hint}`}
+          active={t.tool === tool && (!t.cursorStyle || t.cursorStyle === cursorStyle)}
+          onClick={() => onPick(t)}
+        >
+          <t.icon className="size-[18px]" strokeWidth={1.4} />
+        </ToolButton>
+      ))}
+      <span className="bg-border mx-0.5 h-5 w-px" aria-hidden />
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Remove favourites toolbar"
+        title="Remove this toolbar (un-stars your favourite tools)"
+        className="text-muted hover:text-loss hover:bg-loss/10 grid size-7 place-items-center rounded-md transition-colors"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          aria-hidden
+        >
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
     </div>
   );
 }
@@ -524,6 +756,31 @@ function PremiumDiscountIcon({ className, strokeWidth }: IconProps) {
       <rect x="4" y="4" width="16" height="16" rx="1" />
       <path d="M4 12h16" strokeDasharray="2 2" />
       <path d="M7 8h4M7 16h4" />
+    </svg>
+  );
+}
+
+function DotIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ArrowIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="m6 4 12.5 7.5-5.5 1.5 3.5 6-2 1.2-3.5-6.2-4 3.8z" />
+    </svg>
+  );
+}
+
+function EraserIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="m15 4 6 6-9.5 9.5H6L3 16.5z" />
+      <path d="M9 10l6 6M10.5 19.5H21" />
     </svg>
   );
 }

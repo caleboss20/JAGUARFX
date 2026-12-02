@@ -42,7 +42,7 @@ import { getDrawings, saveDrawings } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
-import { DrawingToolbar } from "./drawing-toolbar";
+import { DrawingToolbar, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useLiveTick } from "@/features/market/live-store";
@@ -182,6 +182,18 @@ export function TradeChart({
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
   const [magnet, setMagnet] = useLocalPref<boolean>("jaguar-draw-magnet", false);
+  const [cursorStyle, setCursorStyle] = useLocalPref<string>("jaguar-cursor-style", "cross");
+  // Favourite tools (starred in the panels) and where their floating bar sits.
+  const [favRaw, setFavRaw] = useLocalPref<string>("jaguar-draw-favorites", "");
+  const favorites = favRaw ? favRaw.split(",") : [];
+  const toggleFavorite = (key: string) =>
+    setFavRaw(
+      (favorites.includes(key) ? favorites.filter((k) => k !== key) : [...favorites, key]).join(
+        ",",
+      ),
+    );
+  const [favPosRaw, setFavPosRaw] = useLocalPref<string>("jaguar-draw-favorites-pos", "");
+  const favPos = favPosRaw ? (JSON.parse(favPosRaw) as { x: number; y: number }) : null;
   const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
   const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
   const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
@@ -273,6 +285,13 @@ export function TradeChart({
       chartRef.current = candlesRef.current = volumeRef.current = null;
     };
   }, []);
+
+  // ---- Cursor style: Cross shows crosshair lines; Dot and Arrow hide them ----
+  useEffect(() => {
+    chartRef.current?.applyOptions({
+      crosshair: { mode: cursorStyle === "cross" ? CrosshairMode.Normal : CrosshairMode.Hidden },
+    });
+  }, [cursorStyle]);
 
   // ---- Load history, then stream live candles, for the current symbol + timeframe ----
   useEffect(() => {
@@ -697,6 +716,8 @@ export function TradeChart({
         <DrawingToolbar
           tool={drawTool}
           onToolChange={setDrawTool}
+          cursorStyle={cursorStyle as CursorStyle}
+          onCursorStyleChange={setCursorStyle}
           magnet={magnet}
           onMagnetChange={setMagnet}
           locked={drawLocked}
@@ -705,9 +726,26 @@ export function TradeChart({
           onHiddenChange={setDrawHidden}
           hasSelection={selectedDrawing !== null}
           onDelete={deleteDrawings}
+          favorites={favorites}
+          onToggleFavorite={toggleFavorite}
         />
-        <div className="relative min-h-0 flex-1">
+        <div
+          className="relative min-h-0 flex-1"
+          style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
+        >
           <div ref={containerRef} className="absolute inset-0" />
+          <FavoritesBar
+            favorites={favorites}
+            tool={drawTool}
+            cursorStyle={cursorStyle as CursorStyle}
+            onPick={(t) => {
+              if (t.cursorStyle) setCursorStyle(t.cursorStyle);
+              setDrawTool(t.tool);
+            }}
+            position={favPos}
+            onMove={(p) => setFavPosRaw(JSON.stringify(p))}
+            onClose={() => setFavRaw("")}
+          />
           <DrawingLayer
             getApis={getApis}
             ready={status === "ready"}
@@ -823,6 +861,15 @@ const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: strin
     active: "border-profit bg-profit text-white",
   },
 ];
+
+/** Mouse cursor over the chart for each cursor style (Dot = small filled circle). */
+const CURSOR_CSS: Record<string, string> = {
+  cross: "crosshair",
+  dot: `url("data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="3" fill="#131722" stroke="#fff" stroke-width="1"/></svg>',
+  )}") 6 6, auto`,
+  arrow: "default",
+};
 
 /** Timeframes shown as chips; the rest live in the menu (EdgeFlo shows 5m 15m 1h 4h D). */
 const QUICK_INTERVALS: TradeInterval[] = ["5m", "15m", "1h", "4h", "1d"];

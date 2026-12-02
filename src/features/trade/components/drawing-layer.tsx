@@ -29,7 +29,7 @@ import {
 } from "../drawings-store";
 
 /** "measure" is the temporary ruler (not saved), the others are saved drawings. */
-export type DrawTool = "cursor" | "measure" | DrawingType;
+export type DrawTool = "cursor" | "eraser" | "measure" | DrawingType;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
@@ -335,6 +335,12 @@ export function DrawingLayer({
   function startDrag(e: React.PointerEvent, d: Drawing, mode: Drag["mode"]) {
     e.stopPropagation();
     e.preventDefault();
+    if (tool === "eraser") {
+      // Eraser: clicking a drawing deletes it.
+      setDrawings(getDrawings(symbol).filter((x) => x.id !== d.id));
+      onSelect(null);
+      return;
+    }
     onSelect(d.id);
     if (locked) return;
     const start = pointFrom(e, false);
@@ -462,7 +468,8 @@ export function DrawingLayer({
     ...drawings.map((d) => (editing?.id === d.id ? editing : d)),
     ...(draft ? [draft] : []),
   ];
-  const interactive = tool === "cursor" && !locked;
+  // Drawings react to the pointer with the cursor (select / move) and the eraser (delete).
+  const interactive = (tool === "cursor" || tool === "eraser") && !locked;
   const hit = interactive ? "stroke" : "none";
 
   return (
@@ -470,8 +477,8 @@ export function DrawingLayer({
       ref={rootRef}
       className="absolute inset-0 z-[5]"
       style={{
-        pointerEvents: tool === "cursor" ? "none" : "auto",
-        cursor: tool === "cursor" ? undefined : "crosshair",
+        pointerEvents: tool === "cursor" || tool === "eraser" ? "none" : "auto",
+        cursor: tool === "cursor" || tool === "eraser" ? undefined : "crosshair",
       }}
       onPointerDown={onDown}
       onPointerMove={onMove}
