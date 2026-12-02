@@ -70,7 +70,12 @@ export const TRADE_INTERVALS = [
   { value: "1d", label: "D", name: "1 day", group: "Days", ms: 86_400_000 },
   { value: "3d", label: "3D", name: "3 days", group: "Days", ms: 259_200_000 },
   { value: "1w", label: "W", name: "1 week", group: "Days", ms: 604_800_000 },
-  { value: "1M", label: "M", name: "1 month", group: "Days", ms: 0 },
+  { value: "1M", label: "M", name: "1 month", group: "Months", ms: 0 },
+  // Binance has no candles longer than 1 month: these are built on our side by
+  // merging monthly candles (quarters Jan/Apr/Jul/Oct, halves Jan/Jul, years).
+  { value: "3M", label: "3M", name: "3 months", group: "Months", ms: 0, months: 3 },
+  { value: "6M", label: "6M", name: "6 months", group: "Months", ms: 0, months: 6 },
+  { value: "12M", label: "12M", name: "12 months", group: "Months", ms: 0, months: 12 },
 ] as const;
 
 export type TradeInterval = (typeof TRADE_INTERVALS)[number]["value"];

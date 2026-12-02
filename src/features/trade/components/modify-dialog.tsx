@@ -9,6 +9,7 @@
  * shown inline if something's wrong.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatMoney, formatQuote, priceDecimals } from "@/lib/format";
 import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo } from "@/features/market/symbols";
@@ -68,104 +69,108 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
     "border-border bg-surface tabular mt-1 h-9 w-full rounded-md border px-3 text-[12.5px] outline-none focus:border-foreground/40";
 
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      aria-labelledby="modify-title"
-      className="bg-surface text-foreground border-border m-auto w-[min(24rem,calc(100vw-2rem))] rounded-xl border p-0 shadow-2xl backdrop:bg-black/40"
-    >
-      <div className="p-5">
-        <h2 id="modify-title" className="text-[15px] font-semibold">
-          Modify {isPending ? `${(item as PendingOrder).type} order` : "position"}
-        </h2>
-        <p className="text-muted mt-1 text-[12px]">
-          {label} · {item.size} {marketInfo(item.symbol)?.displayName.split("/")[0]}
-          {!isPending && (
-            <>
-              {" "}
-              · entry {formatQuote((item as Position).entry)} (can&apos;t change: already filled)
-              {live !== undefined && <> · now {formatQuote(live)}</>}
-            </>
-          )}
-        </p>
+    // Portal to <body>: inside the table cell it inherited right-aligned, no-wrap text.
+    createPortal(
+      <dialog
+        ref={ref}
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+        aria-labelledby="modify-title"
+        className="bg-surface text-foreground border-border tabular m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl border p-0 text-left whitespace-normal shadow-2xl backdrop:bg-black/40"
+      >
+        <div className="p-5">
+          <h2 id="modify-title" className="text-[15px] font-semibold">
+            Modify {isPending ? `${(item as PendingOrder).type} order` : "position"}
+          </h2>
+          <p className="text-muted mt-1 text-[12px]">
+            {label} · {item.size} {marketInfo(item.symbol)?.displayName.split("/")[0]}
+            {!isPending && (
+              <>
+                {" "}
+                · entry {formatQuote((item as Position).entry)} (can&apos;t change: already filled)
+                {live !== undefined && <> · now {formatQuote(live)}</>}
+              </>
+            )}
+          </p>
 
-        <div className="mt-4 space-y-3 text-[11px] font-medium">
-          {isPending && (
-            <label className="text-muted block">
-              Order price
-              <input
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                inputMode="decimal"
-                className={field}
-              />
-            </label>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-loss block">
-              Stop loss
-              <input
-                value={sl}
-                onChange={(e) => setSl(e.target.value)}
-                inputMode="decimal"
-                className={field}
-              />
-              {lossAtSl !== undefined && (
-                <span className="text-muted tabular mt-1 block font-normal">
-                  At stop: {lossAtSl >= 0 ? "+" : "−"}
-                  {formatMoney(Math.abs(lossAtSl))}
-                </span>
-              )}
-            </label>
-            <label className="text-profit block">
-              Take profit (optional)
-              <input
-                value={tp}
-                onChange={(e) => setTp(e.target.value)}
-                inputMode="decimal"
-                placeholder="None"
-                className={field}
-              />
-              {winAtTp !== undefined && (
-                <span className="text-muted tabular mt-1 block font-normal">
-                  At target: +{formatMoney(Math.abs(winAtTp))}
-                </span>
-              )}
-            </label>
+          <div className="mt-4 space-y-3 text-[11px] font-medium">
+            {isPending && (
+              <label className="text-muted block">
+                Order price
+                <input
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  inputMode="decimal"
+                  className={field}
+                />
+              </label>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-loss block">
+                Stop loss
+                <input
+                  value={sl}
+                  onChange={(e) => setSl(e.target.value)}
+                  inputMode="decimal"
+                  className={field}
+                />
+                {lossAtSl !== undefined && (
+                  <span className="text-muted tabular mt-1 block font-normal">
+                    At stop: {lossAtSl >= 0 ? "+" : "−"}
+                    {formatMoney(Math.abs(lossAtSl))}
+                  </span>
+                )}
+              </label>
+              <label className="text-profit block">
+                Take profit (optional)
+                <input
+                  value={tp}
+                  onChange={(e) => setTp(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="None"
+                  className={field}
+                />
+                {winAtTp !== undefined && (
+                  <span className="text-muted tabular mt-1 block font-normal">
+                    At target: +{formatMoney(Math.abs(winAtTp))}
+                  </span>
+                )}
+              </label>
+            </div>
+            {!isPending && live !== undefined && (
+              <p className="text-muted font-normal">
+                Open P&L now: {formatMoney(markPnl(item as Position, live))}
+              </p>
+            )}
           </div>
-          {!isPending && live !== undefined && (
-            <p className="text-muted font-normal">
-              Open P&L now: {formatMoney(markPnl(item as Position, live))}
+
+          {error && (
+            <p role="alert" className="bg-loss/10 text-loss mt-3 rounded-md px-3 py-2 text-[12px]">
+              {error}
             </p>
           )}
-        </div>
 
-        {error && (
-          <p role="alert" className="bg-loss/10 text-loss mt-3 rounded-md px-3 py-2 text-[12px]">
-            {error}
-          </p>
-        )}
-
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={close}
-            className="border-border hover:bg-foreground/5 h-9 rounded-md border px-4 text-[12.5px] font-medium"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            className="bg-foreground text-background h-9 rounded-md px-4 text-[12.5px] font-semibold hover:opacity-90"
-          >
-            Save changes
-          </button>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={close}
+              className="border-border hover:bg-foreground/5 h-9 rounded-md border px-4 text-[12.5px] font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              className="bg-foreground text-background h-9 rounded-md px-4 text-[12.5px] font-semibold hover:opacity-90"
+            >
+              Save changes
+            </button>
+          </div>
         </div>
-      </div>
-    </dialog>
+      </dialog>,
+      document.body,
+    )
   );
 }

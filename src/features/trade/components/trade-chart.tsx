@@ -71,6 +71,34 @@ export type ChartLine = {
   onMove?: (price: number) => void;
 };
 
+/**
+ * Merge monthly candles into N-month candles aligned to the calendar
+ * (3 -> quarters Jan/Apr/Jul/Oct, 6 -> Jan/Jul, 12 -> years), like TradingView.
+ * Open = first month's open, close = last month's close, high/low = extremes,
+ * volume = sum. Each merged candle is stamped with its period's first day (UTC).
+ */
+function mergeMonths(rows: KlineRow[], months: number): KlineRow[] {
+  const out: KlineRow[] = [];
+  let key = -1;
+  for (const [t, o, h, l, c, v] of rows) {
+    const d = new Date(t);
+    const index = d.getUTCFullYear() * 12 + d.getUTCMonth();
+    const k = Math.floor(index / months);
+    if (k !== key) {
+      key = k;
+      const start = k * months;
+      out.push([Date.UTC(Math.floor(start / 12), start % 12, 1), o, h, l, c, v]);
+    } else {
+      const last = out[out.length - 1];
+      last[2] = String(Math.max(Number(last[2]), Number(h)));
+      last[3] = String(Math.min(Number(last[3]), Number(l)));
+      last[4] = c;
+      last[5] = String(Number(last[5]) + Number(v));
+    }
+  }
+  return out;
+}
+
 /** "#16a34a" + 0.4 -> "rgba(22, 163, 74, 0.4)" (the canvas needs real colours). */
 function withAlpha(hex: string, alpha: number) {
   const n = Number.parseInt(hex.replace("#", ""), 16);
@@ -216,15 +244,23 @@ export function TradeChart({
       color: withAlpha(Number(c) >= Number(o) ? palette.profit : palette.loss, 0.35),
     });
 
-    fetch(`${BINANCE_REST_URL}/klines?symbol=${symbol}&interval=${interval}&limit=${HISTORY}`, {
+    // 3M / 6M / 12M: fetch monthly candles and merge them (Binance stops at 1M).
+    const def = TRADE_INTERVALS.find((i) => i.value === interval);
+    const months = def && "months" in def ? def.months : 1;
+    const apiInterval = months > 1 ? "1M" : interval;
+    let monthly: KlineRow[] = [];
+
+    fetch(`${BINANCE_REST_URL}/klines?symbol=${symbol}&interval=${apiInterval}&limit=${HISTORY}`, {
       signal: controller.signal,
     })
       .then((res) => {
         if (!res.ok) throw new Error(`Binance responded ${res.status}`);
         return res.json() as Promise<KlineRow[]>;
       })
-      .then((rows) => {
-        if (cancelled || rows.length === 0) return;
+      .then((raw) => {
+        if (cancelled || raw.length === 0) return;
+        monthly = raw;
+        const rows = months > 1 ? mergeMonths(raw, months) : raw;
         const decimals = priceDecimals(Number(rows.at(-1)![4]));
         candles.applyOptions({
           priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
@@ -239,11 +275,22 @@ export function TradeChart({
 
         // Live updates start once history is on the chart.
         socket = new WebSocket(
-          `${BINANCE_WS_SINGLE_URL}/${symbol.toLowerCase()}@kline_${interval}`,
+          `${BINANCE_WS_SINGLE_URL}/${symbol.toLowerCase()}@kline_${apiInterval}`,
         );
         socket.onmessage = (event) => {
           const { k } = JSON.parse(event.data) as KlineMessage;
-          if (cancelled || k.t < lastTime) return;
+          if (cancelled) return;
+          if (months > 1) {
+            // Update the current month, then rebuild only the newest merged candle.
+            const row: KlineRow = [k.t, k.o, k.h, k.l, k.c, k.v];
+            if (monthly.at(-1)?.[0] === k.t) monthly = [...monthly.slice(0, -1), row];
+            else if (!monthly.length || k.t > monthly.at(-1)![0]) monthly = [...monthly, row];
+            const [t, o, h, l, c, v] = mergeMonths(monthly, months).at(-1)!;
+            candles.update(toBar(t, o, h, l, c));
+            volume.update(toVolume(t, o, c, v));
+            return;
+          }
+          if (k.t < lastTime) return;
           lastTime = k.t;
           candles.update(toBar(k.t, k.o, k.h, k.l, k.c));
           volume.update(toVolume(k.t, k.o, k.c, k.v));
@@ -712,7 +759,7 @@ function IntervalMenu({
       </button>
       {open && (
         <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-48 overflow-y-auto rounded-lg border p-1 shadow-lg">
-          {(["Minutes", "Hours", "Days"] as const).map((group) => (
+          {(["Minutes", "Hours", "Days", "Months"] as const).map((group) => (
             <div key={group} className="py-1">
               <p className="text-muted px-2.5 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase">
                 {group}
