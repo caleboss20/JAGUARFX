@@ -5,6 +5,7 @@
  * the top bar; auto-dismiss after 4s; announced to screen readers.
  */
 import { CheckCircle2, CircleAlert, Info } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { alertFor } from "../alerts";
@@ -18,7 +19,8 @@ export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
       onEngineEvent((e) => {
         alertFor(e); // sound + desktop notification, per the user's alert settings
         setToasts((t) => [...t.slice(-3), e]);
-        setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), 4000);
+        // Toasts with a link stay longer, so there is time to click it.
+        setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), e.link ? 8000 : 4000);
       }),
     [],
   );
@@ -51,6 +53,14 @@ export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
             <div className="min-w-0">
               <p className="text-[13px] font-semibold">{t.title}</p>
               <p className="text-muted tabular truncate text-xs">{t.detail}</p>
+              {t.link && (
+                <Link
+                  href={t.link.href}
+                  className="text-brand-ink mt-1 inline-block text-xs font-semibold hover:underline"
+                >
+                  {t.link.label} →
+                </Link>
+              )}
             </div>
           </div>
         );

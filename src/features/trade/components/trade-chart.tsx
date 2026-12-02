@@ -155,13 +155,13 @@ function mergeMonths(rows: KlineRow[], months: number): KlineRow[] {
 }
 
 /** "#16a34a" + 0.4 -> "rgba(22, 163, 74, 0.4)" (the canvas needs real colours). */
-function withAlpha(hex: string, alpha: number) {
+export function withAlpha(hex: string, alpha: number) {
   const n = Number.parseInt(hex.replace("#", ""), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
 /** Our design tokens, resolved to real colour values for the canvas. */
-function readPalette(el: HTMLElement) {
+export function readPalette(el: HTMLElement) {
   const css = getComputedStyle(el);
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {

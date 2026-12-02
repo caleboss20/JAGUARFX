@@ -18,7 +18,7 @@
  */
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { Suspense, useSyncExternalStore } from "react";
 import { JaguarMark } from "@/components/brand/jaguar-mark";
 import { Logo } from "@/components/layout/logo";
 import { SidebarNav } from "@/components/layout/platform-nav";
@@ -71,7 +71,11 @@ export function PlatformSidebar() {
       </div>
 
       <div className="no-scrollbar sidebar-hidden:hidden flex-1 overflow-y-auto px-2.5 pt-3">
-        <SidebarNav />
+        {/* The nav reads the URL (usePathname): on dynamic pages like /journal/[id]
+            that's only known at request time, so it streams in (Next.js 16). */}
+        <Suspense fallback={null}>
+          <SidebarNav />
+        </Suspense>
       </div>
 
       <div className="sidebar-collapsed:justify-center sidebar-hidden:hidden flex shrink-0 items-center gap-2 px-2.5 py-3">

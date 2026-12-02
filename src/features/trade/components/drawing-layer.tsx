@@ -171,6 +171,7 @@ export function DrawingLayer({
   onSelect,
   onUseLevels,
   riskAmount = 50,
+  snapshot,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -186,8 +187,21 @@ export function DrawingLayer({
   onUseLevels?: (levels: BoxLevels) => void;
   /** $ risked per trade (balance x risk %), for the box's Qty / Amount / Open PnL. */
   riskAmount?: number;
+  /**
+   * Show these drawings instead of the market's saved ones, read-only. The
+   * journal uses it to show a trade's chart exactly as it was at entry.
+   */
+  snapshot?: Drawing[];
 }) {
-  const [drawings, setDrawings] = useDrawings(symbol);
+  const [stored, setStored] = useDrawings(symbol);
+  const drawings = snapshot ?? stored;
+  const readOnly = snapshot !== undefined;
+  const setDrawings = useCallback(
+    (list: Drawing[]) => {
+      if (!readOnly) setStored(list);
+    },
+    [readOnly, setStored],
+  );
   const [draft, setDraftState] = useState<Drawing | null>(null);
   // The in-progress shape also lives in a ref: pointer events can arrive faster
   // than React re-renders, and handlers must always see the latest version.

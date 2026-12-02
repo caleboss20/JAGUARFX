@@ -8,10 +8,23 @@
  * Client Components because they read the current URL to highlight the active item.
  * Both read from the same `platformNav` config, so they can never get out of sync.
  */
+import { FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { platformNav } from "@/config/site";
 import { cn } from "@/lib/utils";
+import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
+import { usePaperAccount } from "@/features/trade/paper-engine";
+
+/** Closed trades whose review isn't finished yet (the Journal badge). */
+function useTradesToReview() {
+  const { closed } = usePaperAccount();
+  const reviews = useReviews();
+  return closed.filter((t) => {
+    const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
+    return done < total;
+  }).length;
+}
 
 /** True when the current URL is this item's page, or a sub-page of it (/journal/123). */
 function useIsActive() {
@@ -21,6 +34,7 @@ function useIsActive() {
 
 export function SidebarNav() {
   const isActive = useIsActive();
+  const toReview = useTradesToReview();
 
   return (
     <nav className="flex flex-col gap-1">
@@ -42,9 +56,28 @@ export function SidebarNav() {
             <Icon className={cn("size-[15px] shrink-0", active && "text-brand-ink")} />
             {/* Collapsed sidebar: label stays for screen readers, `title` shows it on hover */}
             <span className="sidebar-collapsed:sr-only">{label}</span>
+            {href === "/journal" && toReview > 0 && (
+              <span
+                title={`${toReview} trade${toReview > 1 ? "s" : ""} to review`}
+                className="bg-brand text-brand-foreground sidebar-collapsed:hidden ml-auto grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold"
+              >
+                {toReview}
+              </span>
+            )}
           </Link>
         );
       })}
+      {/* Coming next: its own section for practising strategies on past charts. */}
+      <span
+        title="Backtesting: practise a strategy on past charts (coming soon)"
+        className="text-muted/60 sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-[12px]"
+      >
+        <FlaskConical className="size-[15px] shrink-0" />
+        <span className="sidebar-collapsed:sr-only">Backtesting</span>
+        <span className="bg-foreground/5 sidebar-collapsed:hidden ml-auto rounded px-1.5 text-[9.5px] font-semibold tracking-wide uppercase">
+          Soon
+        </span>
+      </span>
     </nav>
   );
 }

@@ -1,0 +1,522 @@
+"use client";
+/**
+ * One trade in the journal (/journal/[id]):
+ *
+ *   ┌ header: BTC/USD · ↑ Buy · Wed, Dec 2 · ‹ Previous | Next ›
+ *   ├ left:  the numbers (result, R, prices, timing, costs)
+ *   └ right: the trade on the chart (captured at entry, replayable),
+ *            "How the trade played out" (Jaguar's read), and your review.
+ *
+ * Everything is filled in automatically except the review, which saves as
+ * you go (no save button to forget).
+ */
+import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { formatMoney, formatQuote } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { CoinBadge } from "@/features/market/components/coin-badge";
+import { usePaperAccount, type ClosedTrade } from "@/features/trade/paper-engine";
+import {
+  EMPTY_REVIEW,
+  reviewProgress,
+  updateReview,
+  useCapture,
+  useReviews,
+  type Execution,
+  type Review,
+  type SetupGrade,
+} from "../journal-store";
+import {
+  excursions,
+  formatDuration,
+  plannedRR,
+  resultR,
+  sessionAt,
+  tradeStory,
+  type Candle,
+} from "../trade-story";
+import { TradeReplayChart, VIEWS, type ViewId } from "./trade-replay-chart";
+
+const REASONS = [
+  "Trend",
+  "Support / resistance",
+  "Break of structure",
+  "Liquidity grab",
+  "Supply / demand zone",
+  "Fibonacci level",
+  "Candle pattern",
+  "News",
+];
+const MISTAKES = [
+  "None",
+  "Entered too early",
+  "Entered too late",
+  "No clear setup",
+  "Moved my stop",
+  "Closed too early",
+  "Risked too much",
+  "Revenge trade",
+  "Chased the price (FOMO)",
+];
+const FEELINGS = [
+  "😌 Calm",
+  "💪 Confident",
+  "🤩 Excited",
+  "😬 Nervous",
+  "🤑 Greedy",
+  "😨 Afraid",
+  "😤 Frustrated",
+  "🥱 Bored",
+];
+
+const marketName = (symbol: string) =>
+  TICKER_SYMBOLS.find((m) => m.symbol === symbol)?.displayName ?? symbol;
+const dateLabel = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+const timeLabel = (ms: number) =>
+  new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+export function TradeReview({ id }: { id: string }) {
+  const account = usePaperAccount();
+  const trades = account.closed; // newest first
+  const index = trades.findIndex((t) => t.id === id);
+  const trade = trades[index];
+
+  if (!trade) {
+    return (
+      <div className="text-muted mx-auto max-w-md py-24 text-center text-sm">
+        <p>This trade isn&apos;t in the current paper account.</p>
+        <Link href="/journal" className="text-brand-ink mt-3 inline-block font-semibold">
+          ← Back to the journal
+        </Link>
+      </div>
+    );
+  }
+  // Remount per trade, so the chart and the read start fresh.
+  return (
+    <TradeReviewBody
+      key={trade.id}
+      trade={trade}
+      newer={trades[index - 1]?.id}
+      older={trades[index + 1]?.id}
+    />
+  );
+}
+
+function TradeReviewBody({
+  trade,
+  newer,
+  older,
+}: {
+  trade: ClosedTrade;
+  newer?: string;
+  older?: string;
+}) {
+  const capture = useCapture(trade.id);
+  const review = useReviews()[trade.id] ?? EMPTY_REVIEW;
+  const [view, setView] = useState<ViewId>("entry");
+  const [story, setStory] = useState<{ candles: Candle[]; barMs: number } | null>(null);
+  const buy = trade.side === "buy";
+  const r = resultR(trade);
+  const rr = plannedRR(trade);
+  const ex = story ? excursions(trade, story.candles, story.barMs) : null;
+
+  return (
+    <div className="mx-auto max-w-[1400px] px-6 py-6">
+      {/* ---- Header ---- */}
+      <Link
+        href="/journal"
+        className="text-muted hover:text-foreground inline-flex items-center gap-1 text-[12px]"
+      >
+        <ArrowLeft className="size-3.5" /> Journal
+      </Link>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="flex items-center gap-2.5 text-[22px] font-semibold tracking-tight">
+          <CoinBadge symbol={trade.symbol} className="size-7 text-[10px]" />
+          {marketName(trade.symbol)}
+          <span className="text-muted">·</span>
+          <span className={cn("flex items-center gap-1", buy ? "text-profit" : "text-loss")}>
+            {buy ? <ArrowUp className="size-5" /> : <ArrowDown className="size-5" />}
+            {buy ? "Buy" : "Sell"}
+          </span>
+          <span className="text-muted">·</span>
+          <span className="text-muted font-medium">{dateLabel(trade.openedAt)}</span>
+        </h1>
+        <span className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[11px] font-semibold">
+          Journaled automatically
+        </span>
+        <div className="ml-auto flex">
+          <NavLink id={newer} label="Newer trade" icon="left" />
+          <NavLink id={older} label="Older trade" icon="right" />
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-[340px_1fr]">
+        {/* ---- The numbers ---- */}
+        <section className="border-border bg-surface rounded-xl border p-5">
+          <h2 className="text-[13px] font-semibold">The numbers</h2>
+          <p
+            className={cn(
+              "tabular mt-3 text-[32px] font-semibold tracking-tight",
+              trade.pnl >= 0 ? "text-profit" : "text-loss",
+            )}
+          >
+            {trade.pnl >= 0 ? "+" : "−"}
+            {formatMoney(Math.abs(trade.pnl))}
+          </p>
+          <p className="text-muted text-[11px]">Result after costs</p>
+
+          <Group title="Result">
+            <Row label="In R (vs what you risked)">
+              <span className={r >= 0 ? "text-profit" : "text-loss"}>
+                {r >= 0 ? "+" : ""}
+                {r.toFixed(2)}R
+              </span>
+            </Row>
+            <Row label="Planned reward : risk">{rr ? `1 : ${rr.toFixed(2)}` : "No target"}</Row>
+            <Row label="How it ended">
+              {trade.reason === "take-profit"
+                ? "Target hit"
+                : trade.reason === "stop-loss"
+                  ? "Stop hit"
+                  : "Closed by hand"}
+            </Row>
+          </Group>
+          <Group title="Prices">
+            <Row label="Entry → exit">
+              {formatQuote(trade.entry)} → {formatQuote(trade.exit)}
+            </Row>
+            <Row label="Stop loss">{formatQuote(trade.initialStopLoss ?? trade.stopLoss)}</Row>
+            <Row label="Take profit">
+              {trade.takeProfit !== undefined ? formatQuote(trade.takeProfit) : "Not set"}
+            </Row>
+            <Row label="Size">{trade.size}</Row>
+          </Group>
+          <Group title="Timing">
+            <Row label="Opened">{timeLabel(trade.openedAt)}</Row>
+            <Row label="Held for">{formatDuration(trade.closedAt - trade.openedAt)}</Row>
+            <Row label="Session">{sessionAt(trade.openedAt)}</Row>
+          </Group>
+          <Group title="Costs">
+            <Row label="Fees">{formatMoney(trade.fees)}</Row>
+            <Row label="Overnight swap">{formatMoney(trade.swap ?? 0)}</Row>
+          </Group>
+        </section>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* ---- The trade on the chart ---- */}
+          <section className="border-border bg-surface rounded-xl border p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div>
+                <h2 className="text-[13px] font-semibold">The trade on the chart</h2>
+                <p className="text-muted text-[11px]">
+                  Captured automatically when you entered
+                  {capture?.drawings.length
+                    ? `, with your ${capture.drawings.length} drawing${capture.drawings.length > 1 ? "s" : ""}`
+                    : ""}
+                  . Press play to relive it.
+                </p>
+              </div>
+              <div role="tablist" className="bg-foreground/5 ml-auto flex rounded-lg p-0.5">
+                {VIEWS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === v.id}
+                    title={v.hint}
+                    onClick={() => setView(v.id)}
+                    className={cn(
+                      "h-7 rounded-md px-3 text-[12px] font-medium transition-colors",
+                      view === v.id ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
+                    )}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-3">
+              <TradeReplayChart
+                trade={trade}
+                drawings={capture?.drawings ?? []}
+                view={view}
+                onCandles={
+                  view === "entry" ? (candles, barMs) => setStory({ candles, barMs }) : undefined
+                }
+              />
+            </div>
+          </section>
+
+          {/* ---- Jaguar's read ---- */}
+          <section className="border-border bg-surface rounded-xl border p-5">
+            <h2 className="text-[13px] font-semibold">How the trade played out</h2>
+            <p className="text-muted text-[11px]">
+              Jaguar read the candles from your entry to your exit.
+            </p>
+            {ex ? (
+              <>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <Stat label="Best it got" value={`+${ex.bestR.toFixed(2)}R`} tone="profit" />
+                  <Stat label="Worst it got" value={`${ex.worstR.toFixed(2)}R`} tone="loss" />
+                  <Stat
+                    label="You kept"
+                    value={`${r >= 0 ? "+" : ""}${r.toFixed(2)}R`}
+                    tone={r >= 0 ? "profit" : "loss"}
+                  />
+                </div>
+                <ul className="mt-3 space-y-2">
+                  {tradeStory(trade, ex).map((i) => (
+                    <li
+                      key={i.text}
+                      className={cn(
+                        "rounded-lg border-l-[3px] px-3 py-2 text-[13px] leading-relaxed",
+                        i.tone === "good" && "border-profit bg-profit/5",
+                        i.tone === "warn" && "border-brand bg-brand/5",
+                        i.tone === "info" && "border-border bg-foreground/[0.03]",
+                      )}
+                    >
+                      {i.text}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-muted mt-3 text-[12px]">Reading the candles…</p>
+            )}
+          </section>
+
+          <ReviewForm tradeId={trade.id} review={review} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Your review (autosaves)
+// ---------------------------------------------------------------------------
+
+function ReviewForm({ tradeId, review }: { tradeId: string; review: Review }) {
+  const save = (patch: Partial<Review>) => updateReview(tradeId, patch);
+  const toggle = (list: string[], item: string) => {
+    if (item === "None") return list.includes("None") ? [] : ["None"];
+    const next = list.filter((x) => x !== "None");
+    return next.includes(item) ? next.filter((x) => x !== item) : [...next, item];
+  };
+  const { done, total } = reviewProgress(review);
+
+  return (
+    <section className="border-border bg-surface rounded-xl border p-5">
+      <div className="flex items-center gap-3">
+        <div>
+          <h2 className="text-[13px] font-semibold">Your review</h2>
+          <p className="text-muted text-[11px]">Saved as you go. Honest answers, better trader.</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2 text-[11px]">
+          <span className="text-muted">
+            {done} of {total} answered
+          </span>
+          <span className="bg-foreground/10 h-1.5 w-24 overflow-hidden rounded-full">
+            <span
+              className="bg-brand block h-full rounded-full transition-[width]"
+              style={{ width: `${(done / total) * 100}%` }}
+            />
+          </span>
+          {done === total && <Check className="text-profit size-4" aria-label="Review complete" />}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-5 md:grid-cols-2">
+        <Field label="Did you follow your plan?">
+          <Chips
+            options={["Yes", "No"]}
+            selected={review.followedPlan === undefined ? [] : [review.followedPlan ? "Yes" : "No"]}
+            onPick={(v) => save({ followedPlan: v === "Yes" })}
+          />
+        </Field>
+        <Field label="How good was the setup?" hint="A+ = textbook, C = weak">
+          <Chips
+            options={["A+", "A", "B", "C"]}
+            selected={review.setup ? [review.setup] : []}
+            onPick={(v) => save({ setup: v as SetupGrade })}
+          />
+        </Field>
+        <Field label="How well did you carry it out?">
+          <Chips
+            options={["Great", "Good", "Okay", "Poor"]}
+            selected={review.execution ? [review.execution] : []}
+            onPick={(v) => save({ execution: v as Execution })}
+          />
+        </Field>
+        <Field label="How did you feel going in?">
+          <Chips
+            options={FEELINGS}
+            selected={review.feelingIn ? [review.feelingIn] : []}
+            onPick={(v) => save({ feelingIn: v })}
+          />
+        </Field>
+        <Field label="Why did you take it?" hint="Pick all that apply">
+          <Chips
+            options={REASONS}
+            selected={review.reasons}
+            onPick={(v) => save({ reasons: toggle(review.reasons, v) })}
+          />
+        </Field>
+        <Field label="Any mistakes?" hint="Pick all that apply">
+          <Chips
+            options={MISTAKES}
+            selected={review.mistakes}
+            onPick={(v) => save({ mistakes: toggle(review.mistakes, v) })}
+          />
+        </Field>
+        <Field label="How did you feel getting out?">
+          <Chips
+            options={FEELINGS}
+            selected={review.feelingOut ? [review.feelingOut] : []}
+            onPick={(v) => save({ feelingOut: v })}
+          />
+        </Field>
+        <Field label="How did you manage it?">
+          <input
+            defaultValue={review.management}
+            onChange={(e) => save({ management: e.target.value })}
+            placeholder="e.g. Took half at 1R, moved my stop to entry"
+            className="border-border bg-surface focus:border-foreground/40 h-9 w-full rounded-md border px-3 text-[13px] outline-none"
+          />
+        </Field>
+      </div>
+      <Field label="Notes" className="mt-5">
+        <textarea
+          defaultValue={review.note}
+          onChange={(e) => save({ note: e.target.value })}
+          rows={4}
+          placeholder="What went well? What will you do differently next time?"
+          className="border-border bg-surface focus:border-foreground/40 w-full rounded-md border px-3 py-2 text-[13px] leading-relaxed outline-none"
+        />
+      </Field>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Small pieces
+// ---------------------------------------------------------------------------
+
+function NavLink({ id, label, icon }: { id?: string; label: string; icon: "left" | "right" }) {
+  const cls =
+    "border-border flex h-8 items-center gap-1 border px-3 text-[12px] first:rounded-l-md last:rounded-r-md";
+  const content = (
+    <>
+      {icon === "left" && <ChevronLeft className="size-3.5" />}
+      {label}
+      {icon === "right" && <ChevronRight className="size-3.5" />}
+    </>
+  );
+  return id ? (
+    <Link href={`/journal/${id}`} className={cn(cls, "hover:bg-foreground/5")}>
+      {content}
+    </Link>
+  ) : (
+    <span className={cn(cls, "text-muted opacity-50")} aria-disabled>
+      {content}
+    </span>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="border-border mt-4 border-t pt-3">
+      <p className="text-muted text-[10.5px] font-semibold tracking-[0.1em] uppercase">{title}</p>
+      <dl className="mt-1.5 space-y-1.5">{children}</dl>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+      <dt className="text-muted">{label}</dt>
+      <dd className="tabular text-right font-medium">{children}</dd>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone: "profit" | "loss" }) {
+  return (
+    <div className="bg-foreground/[0.03] rounded-lg px-3 py-2">
+      <p className="text-muted text-[11px]">{label}</p>
+      <p
+        className={cn(
+          "tabular text-[16px] font-semibold",
+          tone === "profit" ? "text-profit" : "text-loss",
+        )}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <p className="text-[12px] font-medium">
+        {label}
+        {hint && <span className="text-muted ml-1.5 font-normal">{hint}</span>}
+      </p>
+      <div className="mt-1.5">{children}</div>
+    </div>
+  );
+}
+
+function Chips({
+  options,
+  selected,
+  onPick,
+}: {
+  options: string[];
+  selected: string[];
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const on = selected.includes(o);
+        return (
+          <button
+            key={o}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(o)}
+            className={cn(
+              "h-7 rounded-full border px-3 text-[12px] transition-colors",
+              on
+                ? "border-brand bg-brand/15 text-brand-ink font-medium"
+                : "border-border text-muted hover:text-foreground hover:border-foreground/30",
+            )}
+          >
+            {o}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

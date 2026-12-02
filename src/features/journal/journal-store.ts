@@ -1,0 +1,163 @@
+/**
+ * The trade journal's own data, saved in this browser (localStorage):
+ *
+ *   - captures: what the chart looked like when each trade OPENED (your
+ *     drawings at that moment). Taken automatically by the paper engine, so
+ *     the journal can show and replay the trade exactly as you saw it.
+ *   - reviews:  your answers about each closed trade (plan followed, setup
+ *     grade, feelings, notes...), saved as you type.
+ *
+ * Both are keyed by the trade id (a position keeps its id when it closes).
+ * The trades themselves live in the paper engine's history (ClosedTrade).
+ */
+import { useSyncExternalStore } from "react";
+import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export type Capture = {
+  /** When the capture was taken (ms). */
+  at: number;
+  /** A copy of the market's drawings at entry. */
+  drawings: Drawing[];
+};
+
+export type SetupGrade = "A+" | "A" | "B" | "C";
+export type Execution = "Great" | "Good" | "Okay" | "Poor";
+
+export type Review = {
+  followedPlan?: boolean;
+  setup?: SetupGrade;
+  execution?: Execution;
+  /** Why you took the trade (chips). */
+  reasons: string[];
+  /** What went wrong (chips). "None" counts as answered. */
+  mistakes: string[];
+  feelingIn?: string;
+  feelingOut?: string;
+  /** How you managed it: partials, moving the stop... */
+  management: string;
+  note: string;
+  updatedAt?: number;
+};
+
+export const EMPTY_REVIEW: Review = { reasons: [], mistakes: [], management: "", note: "" };
+
+/** The questions counted for "x of 7 answered". */
+export function reviewProgress(r: Review): { done: number; total: number } {
+  const answered = [
+    r.followedPlan !== undefined,
+    r.setup !== undefined,
+    r.execution !== undefined,
+    r.reasons.length > 0,
+    r.mistakes.length > 0,
+    r.feelingIn !== undefined,
+    r.note.trim().length > 0,
+  ];
+  return { done: answered.filter(Boolean).length, total: answered.length };
+}
+
+// ---------------------------------------------------------------------------
+// Storage (one JSON blob per kind; small, so simple is fine)
+// ---------------------------------------------------------------------------
+
+const CAPTURES_KEY = "jaguar-journal-captures-v1";
+const REVIEWS_KEY = "jaguar-journal-reviews-v1";
+const MAX_CAPTURES = 500; // oldest are dropped first
+
+const listeners = new Set<() => void>();
+const memory = new Map<string, string>(); // fallback when storage is blocked
+const cache = new Map<string, { raw: string | null; value: unknown }>();
+
+function read<T>(key: string, fallback: T): T {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(key);
+  } catch {
+    raw = memory.get(key) ?? null;
+  }
+  const hit = cache.get(key);
+  if (hit && hit.raw === raw) return hit.value as T; // stable snapshot for React
+  let value: T = fallback;
+  try {
+    if (raw) value = JSON.parse(raw) as T;
+  } catch {}
+  cache.set(key, { raw, value });
+  return value;
+}
+
+function write(key: string, value: unknown) {
+  const raw = JSON.stringify(value);
+  try {
+    localStorage.setItem(key, raw);
+  } catch {
+    memory.set(key, raw);
+  }
+  listeners.forEach((l) => l());
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  // Other tabs (e.g. the Trade page) change the journal too.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === CAPTURES_KEY || e.key === REVIEWS_KEY) onChange();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+type Captures = Record<string, Capture>;
+type Reviews = Record<string, Review>;
+const NO_CAPTURES: Captures = {};
+const NO_REVIEWS: Reviews = {};
+
+// ---------------------------------------------------------------------------
+// Captures
+// ---------------------------------------------------------------------------
+
+/** Called by the paper engine when a position opens: keep a copy of the chart's drawings. */
+export function captureEntry(tradeId: string, symbol: string) {
+  const all = { ...read<Captures>(CAPTURES_KEY, NO_CAPTURES) };
+  all[tradeId] = { at: Date.now(), drawings: getDrawings(symbol) };
+  const ids = Object.keys(all);
+  if (ids.length > MAX_CAPTURES) {
+    ids
+      .sort((a, b) => all[a].at - all[b].at)
+      .slice(0, ids.length - MAX_CAPTURES)
+      .forEach((id) => delete all[id]);
+  }
+  write(CAPTURES_KEY, all);
+}
+
+export function useCapture(tradeId: string): Capture | undefined {
+  const all = useSyncExternalStore(
+    subscribe,
+    () => read<Captures>(CAPTURES_KEY, NO_CAPTURES),
+    () => NO_CAPTURES,
+  );
+  return all[tradeId];
+}
+
+// ---------------------------------------------------------------------------
+// Reviews
+// ---------------------------------------------------------------------------
+
+export function useReviews(): Reviews {
+  return useSyncExternalStore(
+    subscribe,
+    () => read<Reviews>(REVIEWS_KEY, NO_REVIEWS),
+    () => NO_REVIEWS,
+  );
+}
+
+/** Merge changes into a trade's review (saved immediately). */
+export function updateReview(tradeId: string, patch: Partial<Review>) {
+  const all = read<Reviews>(REVIEWS_KEY, NO_REVIEWS);
+  const next = { ...EMPTY_REVIEW, ...all[tradeId], ...patch, updatedAt: Date.now() };
+  write(REVIEWS_KEY, { ...all, [tradeId]: next });
+}

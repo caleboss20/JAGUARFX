@@ -32,6 +32,7 @@ import {
   rolloversBetween,
   swapPerNight,
 } from "./paper-account";
+import { captureEntry } from "@/features/journal/journal-store";
 
 export type Position = {
   id: string;
@@ -40,6 +41,8 @@ export type Position = {
   size: number;
   entry: number;
   stopLoss: number;
+  /** The stop when the trade opened (the stop may be moved later). Sets what 1R is. */
+  initialStopLoss?: number;
   takeProfit?: number;
   /** e.g. 10 for 10:1 (older saved trades without it count as 1:1). */
   leverage?: number;
@@ -90,6 +93,8 @@ export type AlertKind = "filled" | "entry" | "tp" | "sl" | "closed" | "placed" |
 
 export type EngineEvent = {
   id: string;
+  /** Optional follow-up link shown on the toast, e.g. "Review in journal". */
+  link?: { href: string; label: string };
   tone: "profit" | "loss" | "neutral";
   title: string;
   detail: string;
@@ -414,18 +419,21 @@ export function placeOrder(req: OrderRequest): string | null {
   const label = `${req.size} ${req.displayName.split("/")[0]}`;
   if (req.type === "market") {
     const fee = req.size * req.price * FEE_RATE_PER_SIDE;
+    const id = uid();
+    captureEntry(id, req.symbol); // journal: remember the chart (your drawings) at entry
     commit({
       ...s,
       balance: s.balance - fee,
       positions: [
         ...s.positions,
         {
-          id: uid(),
+          id,
           symbol: req.symbol,
           side: req.side,
           size: req.size,
           entry: req.price,
           stopLoss: req.stopLoss,
+          initialStopLoss: req.stopLoss,
           takeProfit: req.takeProfit,
           leverage: req.leverage,
           openedAt: Date.now(),
@@ -493,7 +501,9 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
     tone: trade.pnl >= 0 ? "profit" : "loss",
     kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
     title: word,
-    detail: `${p.symbol.replace("USDT", "")} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)}`,
+    detail: `${p.symbol.replace("USDT", "")} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · saved to your journal`,
+    // Every closed trade is journaled automatically (charts included); this invites the review.
+    link: { href: `/journal/${trade.id}`, label: "Review it" },
   });
   return {
     ...s,
@@ -639,6 +649,7 @@ export function onPrice(symbol: string, mid: number) {
     if (!reached) continue;
     if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
     const fee = o.size * o.price * FEE_RATE_PER_SIDE;
+    captureEntry(o.id, o.symbol); // journal: remember the chart (your drawings) at entry
     s = {
       ...s,
       balance: s.balance - fee,
@@ -652,6 +663,7 @@ export function onPrice(symbol: string, mid: number) {
           size: o.size,
           entry: o.price,
           stopLoss: o.stopLoss,
+          initialStopLoss: o.stopLoss,
           takeProfit: o.takeProfit,
           leverage: o.leverage,
           openedAt: Date.now(),
