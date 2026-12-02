@@ -144,6 +144,55 @@ const GROUPS: Group[] = [
         hint: "Click a point: horizontal and vertical line together",
         icon: CrossLineIcon,
       },
+      {
+        section: "Channels",
+        tool: "channel",
+        label: "Parallel channel",
+        hint: "Click two points for the trend, then a third for the other side",
+        icon: ChannelIcon,
+      },
+      {
+        section: "Channels",
+        tool: "regression",
+        label: "Regression trend",
+        hint: "Click two candles: best-fit line through the closes, with a band around it",
+        icon: RegressionIcon,
+      },
+      {
+        section: "Channels",
+        tool: "flat",
+        label: "Flat top/bottom",
+        hint: "Click two points for the sloped side, then a third for the flat side",
+        icon: FlatIcon,
+      },
+      {
+        section: "Channels",
+        tool: "disjoint",
+        label: "Disjoint channel",
+        hint: "Click two points, then a third: the other side mirrors the slope (a widening wedge)",
+        icon: DisjointIcon,
+      },
+      {
+        section: "Pitchforks",
+        tool: "pitchfork",
+        label: "Pitchfork",
+        hint: "Click the pivot, then the two swings after it",
+        icon: PitchforkIcon,
+      },
+      {
+        section: "Pitchforks",
+        tool: "schiff",
+        label: "Schiff pitchfork",
+        hint: "Like the pitchfork, but the start is moved halfway up: better for steep moves",
+        icon: PitchforkIcon,
+      },
+      {
+        section: "Pitchforks",
+        tool: "mschiff",
+        label: "Modified Schiff pitchfork",
+        hint: "Start moved to the middle of the first swing",
+        icon: PitchforkIcon,
+      },
     ],
   },
   {
@@ -941,6 +990,52 @@ function CrossLineIcon({ className, strokeWidth }: IconProps) {
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M12 3v7M12 14v7M3 12h7M14 12h7" />
       <circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function ChannelIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 14 15 4M9 20 21 10" />
+      <circle cx="3.5" cy="13.5" r="1.6" />
+      <circle cx="15" cy="4.5" r="1.6" />
+    </svg>
+  );
+}
+
+function RegressionIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 13 21 5M3 19 21 11" />
+      <path d="M3 16 21 8" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
+function FlatIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 18 21 8M3 5h18" />
+      <circle cx="4" cy="17.5" r="1.6" />
+    </svg>
+  );
+}
+
+function DisjointIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 10 21 4M3 14 21 20" />
+      <circle cx="3.5" cy="10" r="1.6" />
+    </svg>
+  );
+}
+
+function PitchforkIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 20 12 12M12 12 21 4M8 8l5 5M14 6l7-2M16 16l5-6" />
+      <circle cx="3.5" cy="19.5" r="1.6" />
     </svg>
   );
 }

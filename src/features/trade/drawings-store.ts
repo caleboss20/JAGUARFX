@@ -27,6 +27,19 @@ export type Drawing =
         b: DrawingPoint;
       }
     | { id: string; type: "hline"; a: DrawingPoint }
+    /**
+     * Three-click tools: channels (a-b main line, c sets the other side) and
+     * pitchforks (a = pivot, b and c = the two swings).
+     */
+    | {
+        id: string;
+        type: "channel" | "flat" | "disjoint" | "pitchfork" | "schiff" | "mschiff";
+        a: DrawingPoint;
+        b: DrawingPoint;
+        c: DrawingPoint;
+      }
+    /** Regression trend: best-fit line through the closes from a to b, with a ±2 std-dev band. */
+    | { id: string; type: "regression"; a: DrawingPoint; b: DrawingPoint }
     /** One-click lines: horizontal ray (from a to the right), vertical line, crossline. */
     | { id: string; type: "hray" | "vline" | "cross"; a: DrawingPoint }
     /** A text note anchored at a time + price. */

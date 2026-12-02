@@ -39,7 +39,17 @@ const COLOR = "#2962ff";
 const LINE_TYPES = new Set(["trend", "ray", "extended", "infoline", "angle"]);
 const ONE_CLICK_LINES = new Set(["hray", "vline", "cross"]);
 /** Drawings whose look the style bar can change. */
-const STYLEABLE = new Set([...LINE_TYPES, ...ONE_CLICK_LINES, "hline", "rect", "text"]);
+/** Tools drawn with three clicks (the third sets the channel width / second swing). */
+const THREE_POINT = new Set(["channel", "flat", "disjoint", "pitchfork", "schiff", "mschiff"]);
+const STYLEABLE = new Set([
+  ...LINE_TYPES,
+  ...ONE_CLICK_LINES,
+  ...THREE_POINT,
+  "regression",
+  "hline",
+  "rect",
+  "text",
+]);
 const STYLE_KEY = "jaguar-draw-style";
 export const SWATCHES = [
   { color: "#2962ff", name: "Blue" },
@@ -93,7 +103,7 @@ type Apis = { chart: IChartApi; series: ISeriesApi<"Candlestick"> };
 type Bar = { time: number; open: number; high: number; low: number; close: number };
 type Drag = {
   id: string;
-  mode: "move" | "a" | "b" | "tp" | "sl";
+  mode: "move" | "a" | "b" | "c" | "tp" | "sl";
   start: DrawingPoint;
   orig: Drawing;
 };
@@ -140,6 +150,8 @@ export function DrawingLayer({
   // The in-progress shape also lives in a ref: pointer events can arrive faster
   // than React re-renders, and handlers must always see the latest version.
   const draftRef = useRef<Drawing | null>(null);
+  /** Three-click tools: 1 = placing b, 2 = placing c. */
+  const stageRef = useRef<1 | 2>(1);
   const setDraft = (d: Drawing | null) => {
     draftRef.current = d;
     setDraftState(d);
@@ -335,11 +347,24 @@ export function DrawingLayer({
     }
     const current = draftRef.current;
     if (current && current.type === tool && "b" in current) {
-      // second click of click-click drawing
+      if (THREE_POINT.has(tool) && stageRef.current === 1) {
+        // second click of a three-click tool: fix b, now place c
+        stageRef.current = 2;
+        setDraft({ ...current, b: pt, c: pt } as Drawing);
+        return;
+      }
+      // last click
       setDraft(null);
-      return add({ ...current, b: pt });
+      return add(
+        (THREE_POINT.has(tool) ? { ...current, c: pt } : { ...current, b: pt }) as Drawing,
+      );
     }
-    setDraft({ id: newDrawingId(), type: tool, a: pt, b: pt } as Drawing);
+    stageRef.current = 1;
+    setDraft(
+      (THREE_POINT.has(tool)
+        ? { id: newDrawingId(), type: tool, a: pt, b: pt, c: pt }
+        : { id: newDrawingId(), type: tool, a: pt, b: pt }) as Drawing,
+    );
   }
   function onMove(e: React.PointerEvent) {
     const m = measureRef.current;
@@ -351,7 +376,15 @@ export function DrawingLayer({
     const current = draftRef.current;
     if (!current) return;
     const pt = pointFrom(e);
-    if (pt) setDraft({ ...current, b: pt } as Drawing);
+    if (!pt) return;
+    if (THREE_POINT.has(current.type) && stageRef.current === 2)
+      setDraft({ ...current, c: pt } as Drawing);
+    else
+      setDraft({
+        ...current,
+        b: pt,
+        ...(THREE_POINT.has(current.type) ? { c: pt } : {}),
+      } as Drawing);
   }
   function onUp(e: React.PointerEvent) {
     const start = downAt.current;
@@ -368,6 +401,11 @@ export function DrawingLayer({
     if (!draft || !start || !("b" in draft)) return;
     // Dragged far enough: finish now (otherwise wait for a second click).
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) {
+      if (THREE_POINT.has(draft.type)) {
+        // dragged the first line: now click to place the third point
+        if (stageRef.current === 1) stageRef.current = 2;
+        return;
+      }
       setDraft(null);
       add(draft);
     }
@@ -419,8 +457,10 @@ export function DrawingLayer({
             ? { ...o, a: { ...o.a, price: o.a.price + dp } }
             : !("b" in o)
               ? { ...o, a: shift(o.a) }
-              : { ...o, a: shift(o.a), b: shift(o.b) };
-      } else if ("b" in o && (mode === "a" || mode === "b")) {
+              : "c" in o
+                ? { ...o, a: shift(o.a), b: shift(o.b), c: shift(o.c) }
+                : { ...o, a: shift(o.a), b: shift(o.b) };
+      } else if ("b" in o && (mode === "a" || mode === "b" || (mode === "c" && "c" in o))) {
         latest = { ...o, [mode]: pt };
       }
       setEditing(latest);
@@ -967,6 +1007,187 @@ export function DrawingLayer({
                     style={{ pointerEvents: "none" }}
                   />
                   {handles}
+                </g>
+              );
+            }
+
+            if (d.type === "regression") {
+              // Least-squares line through the closes between the two points, ±2 std dev.
+              const t0 = Math.min(d.a.time, d.b.time);
+              const t1 = Math.max(d.a.time, d.b.time);
+              const pts = bars.filter((k) => k.time >= t0 && k.time <= t1);
+              if (pts.length < 2) return null;
+              const m = pts.length;
+              const xs = pts.map((_, k) => k);
+              const mx = (m - 1) / 2;
+              const my = pts.reduce((sum, k) => sum + k.close, 0) / m;
+              let sxy = 0;
+              let sxx = 0;
+              xs.forEach((x, k) => {
+                sxy += (x - mx) * (pts[k].close - my);
+                sxx += (x - mx) ** 2;
+              });
+              const slope = sxx ? sxy / sxx : 0;
+              const at = (k: number) => my + slope * (k - mx);
+              const sd = Math.sqrt(
+                pts.reduce((sum, k, idx) => sum + (k.close - at(idx)) ** 2, 0) / m,
+              );
+              const xA = timeToX(pts[0].time);
+              const xB = timeToX(pts[m - 1].time);
+              const y = (v: number) => series.priceToCoordinate(v);
+              const yc0 = y(at(0));
+              const yc1 = y(at(m - 1));
+              const yu0 = y(at(0) + 2 * sd);
+              const yu1 = y(at(m - 1) + 2 * sd);
+              const yl0 = y(at(0) - 2 * sd);
+              const yl1 = y(at(m - 1) - 2 * sd);
+              if ([xA, xB, yc0, yc1, yu0, yu1, yl0, yl1].some((v) => v === null)) return null;
+              const st = styleOf(d);
+              const sw = st.width + (selected ? 0.5 : 0);
+              return (
+                <g key={d.id}>
+                  <polygon
+                    points={`${xA},${yu0} ${xB},${yu1} ${xB},${yl1} ${xA},${yl0}`}
+                    fill={st.color}
+                    fillOpacity={0.08}
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  <line x1={xA!} y1={yu0!} x2={xB!} y2={yu1!} stroke={st.color} strokeWidth={sw} />
+                  <line x1={xA!} y1={yl0!} x2={xB!} y2={yl1!} stroke={st.color} strokeWidth={sw} />
+                  <line
+                    x1={xA!}
+                    y1={yc0!}
+                    x2={xB!}
+                    y2={yc1!}
+                    stroke={st.color}
+                    strokeWidth={sw}
+                    strokeDasharray="5 4"
+                  />
+                  {handles}
+                </g>
+              );
+            }
+
+            if (THREE_POINT.has(d.type) && "c" in d) {
+              const c = xy(d.c);
+              if (c.x === null || c.y === null) return null;
+              const st = styleOf(d);
+              const sw = st.width + (selected ? 0.5 : 0);
+              const da = dashArray(st.dash, st.width);
+              /** Point far along p -> q (lines that run on to the right). */
+              const far = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+                const k = 5000 / (Math.hypot(q.x - p.x, q.y - p.y) || 1);
+                return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
+              };
+              const ln = (
+                p: { x: number; y: number },
+                q: { x: number; y: number },
+                extra?: object,
+              ) => (
+                <line
+                  x1={p.x}
+                  y1={p.y}
+                  x2={q.x}
+                  y2={q.y}
+                  stroke={st.color}
+                  strokeWidth={sw}
+                  strokeDasharray={da}
+                  {...extra}
+                />
+              );
+              const poly = (ps: { x: number; y: number }[]) => (
+                <polygon
+                  points={ps.map((q) => `${q.x},${q.y}`).join(" ")}
+                  fill={st.color}
+                  fillOpacity={0.08}
+                  style={{
+                    pointerEvents: interactive ? "all" : "none",
+                    cursor: interactive ? "move" : undefined,
+                  }}
+                  onPointerDown={(e) => startDrag(e, d, "move")}
+                />
+              );
+              const A = { x: a.x, y: a.y };
+              const B = { x: b.x, y: b.y };
+              const C = { x: c.x, y: c.y };
+              let body: React.ReactNode;
+              if (d.type === "channel") {
+                // parallel line through c (vertical offset from the a-b line)
+                const onLine = B.x === A.x ? A.y : A.y + ((B.y - A.y) * (C.x - A.x)) / (B.x - A.x);
+                const off = C.y - onLine;
+                const A2 = { x: A.x, y: A.y + off };
+                const B2 = { x: B.x, y: B.y + off };
+                body = (
+                  <>
+                    {poly([A, B, B2, A2])}
+                    {ln(A, B)}
+                    {ln(A2, B2)}
+                    {ln(
+                      { x: A.x, y: A.y + off / 2 },
+                      { x: B.x, y: B.y + off / 2 },
+                      { strokeDasharray: "5 4", strokeWidth: 1 },
+                    )}
+                  </>
+                );
+              } else if (d.type === "flat") {
+                const A2 = { x: A.x, y: C.y };
+                const B2 = { x: B.x, y: C.y };
+                body = (
+                  <>
+                    {poly([A, B, B2, A2])}
+                    {ln(A, B)}
+                    {ln(A2, B2)}
+                  </>
+                );
+              } else if (d.type === "disjoint") {
+                // second line starts level with c and mirrors the first line's slope
+                const A2 = { x: A.x, y: C.y };
+                const B2 = { x: B.x, y: C.y - (B.y - A.y) };
+                body = (
+                  <>
+                    {poly([A, B, B2, A2])}
+                    {ln(A, B)}
+                    {ln(A2, B2)}
+                  </>
+                );
+              } else {
+                // Pitchforks: median line from the pivot through the middle of b-c,
+                // with parallel tines through b and c. Schiff variants move the pivot.
+                const P =
+                  d.type === "schiff"
+                    ? { x: A.x, y: (A.y + B.y) / 2 }
+                    : d.type === "mschiff"
+                      ? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }
+                      : A;
+                const M = { x: (B.x + C.x) / 2, y: (B.y + C.y) / 2 };
+                const dir = { x: M.x - P.x, y: M.y - P.y };
+                const Bf = far(B, { x: B.x + dir.x, y: B.y + dir.y });
+                const Cf = far(C, { x: C.x + dir.x, y: C.y + dir.y });
+                body = (
+                  <>
+                    {poly([B, Bf, Cf, C])}
+                    {ln(P, far(P, M))}
+                    {ln(B, Bf)}
+                    {ln(C, Cf)}
+                    {ln(B, C, { strokeWidth: 1 })}
+                    {P !== A && ln(A, P, { strokeDasharray: "3 3", strokeWidth: 1 })}
+                  </>
+                );
+              }
+              return (
+                <g key={d.id}>
+                  {body}
+                  {selected && interactive && (
+                    <>
+                      <Handle x={A.x} y={A.y} onDown={(e) => startDrag(e, d, "a")} />
+                      <Handle x={B.x} y={B.y} onDown={(e) => startDrag(e, d, "b")} />
+                      <Handle x={C.x} y={C.y} onDown={(e) => startDrag(e, d, "c")} />
+                    </>
+                  )}
                 </g>
               );
             }
