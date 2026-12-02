@@ -4,17 +4,14 @@
  *
  * The theme is just a `dark` class on <html>: all colours are CSS variables
  * that `.dark` overrides (see globals.css). The choice is saved in
- * localStorage, and THEME_SCRIPT (rendered in the root layout's <head>)
+ * localStorage, and PREFS_SCRIPT (prefs-script.ts, rendered in the root layout's <head>)
  * re-applies it before the first paint, so the page never flashes the wrong theme.
  */
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
-const STORAGE_KEY = "jaguar-theme";
-
-/** Runs before React loads: applies a saved "dark" choice to <html>. Keep it tiny. */
-export const THEME_SCRIPT = `try{if(localStorage.getItem("${STORAGE_KEY}")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+import { THEME_STORAGE_KEY as STORAGE_KEY } from "./prefs-script";
 
 // Subscribe to <html class> changes so every toggle on the page stays in sync.
 function subscribe(onChange: () => void) {

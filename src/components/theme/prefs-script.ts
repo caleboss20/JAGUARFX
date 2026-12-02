@@ -1,0 +1,17 @@
+/**
+ * Saved UI preferences that must apply BEFORE first paint (no flash):
+ *   - theme:   <html class="dark">
+ *   - sidebar: <html data-sidebar="collapsed">
+ *
+ * A plain module (not "use client") so the server root layout can read these
+ * strings; the client components that change the preferences import the same keys.
+ */
+export const THEME_STORAGE_KEY = "jaguar-theme";
+export const SIDEBAR_STORAGE_KEY = "jaguar-sidebar";
+
+/** Runs synchronously in <head>. Keep it tiny and never let it throw. */
+export const PREFS_SCRIPT =
+  `try{var d=document.documentElement;` +
+  `if(localStorage.getItem("${THEME_STORAGE_KEY}")==="dark")d.classList.add("dark");` +
+  `if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="collapsed")d.dataset.sidebar="collapsed"` +
+  `}catch(e){}`;

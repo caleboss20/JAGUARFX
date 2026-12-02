@@ -1,0 +1,55 @@
+"use client";
+/**
+ * Shown instead of the trading terminal on phones and tablets (below lg).
+ *
+ * PRODUCT DECISION: the terminal is desktop-first for now. Charting, sizing a
+ * position and watching guardrails at the same time needs a big screen; a
+ * phone version comes later. Until then we explain that, and make it easy to
+ * carry the link over to a laptop.
+ */
+import { Check, Copy, Laptop } from "lucide-react";
+import { useState } from "react";
+import { ButtonLink } from "@/components/ui/button";
+
+export function DesktopOnlyNotice() {
+  const [copied, setCopied] = useState(false);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked: the address bar still has the link.
+    }
+  }
+
+  return (
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-6 pt-10 pb-28 text-center">
+      <span className="bg-brand/15 text-brand-ink grid size-16 place-items-center rounded-2xl">
+        <Laptop className="size-8" />
+      </span>
+      <h1 className="font-display mt-6 text-3xl font-semibold tracking-tight">
+        Open Jaguar on your laptop
+      </h1>
+      <p className="text-muted mt-3 max-w-sm leading-relaxed">
+        The trading terminal is built for a bigger screen, so you can see your chart, risk and
+        guardrails at once. The phone version is on its way.
+      </p>
+
+      <div className="mt-8 flex w-full max-w-xs flex-col gap-3">
+        <button
+          type="button"
+          onClick={copyLink}
+          className="bg-brand text-brand-foreground hover:bg-brand/90 flex h-12 items-center justify-center gap-2 rounded-full font-medium transition-colors"
+        >
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+          {copied ? "Link copied" : "Copy link for later"}
+        </button>
+        <ButtonLink href="/journal" variant="secondary" className="h-12 rounded-full text-base">
+          Open your journal
+        </ButtonLink>
+      </div>
+    </div>
+  );
+}

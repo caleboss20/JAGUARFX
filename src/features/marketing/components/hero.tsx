@@ -122,7 +122,7 @@ export function Hero() {
 
         {/* Full-width stacked buttons on phones, side by side from sm up */}
         <div className="reveal-3d mt-10 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <ButtonLink href="/dashboard" className="h-12 rounded-full px-7 text-base">
+          <ButtonLink href="/trade" className="h-12 rounded-full px-7 text-base">
             Start paper trading
             <ArrowRight className="size-4" />
           </ButtonLink>

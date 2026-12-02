@@ -7,33 +7,33 @@
  *
  * Responsive behaviour (mobile-first):
  *   - < md (phones):   slim top bar with the logo + bottom tab bar
- *   - >= md (tablet+): fixed left sidebar, no top bar
+ *   - >= md (tablet+): collapsible left sidebar, no top bar
+ *
+ * <main> has no padding: each page sets its own, because the Trade page is
+ * a full-bleed workspace while the others are regular padded pages.
  *
  * TODO (auth milestone): redirect visitors who aren't signed in.
  */
 import { Logo } from "@/components/layout/logo";
-import { MobileTabBar, SidebarNav } from "@/components/layout/platform-nav";
+import { MobileTabBar } from "@/components/layout/platform-nav";
+import { PlatformSidebar } from "@/components/layout/platform-sidebar";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh">
       {/* Desktop / tablet sidebar */}
-      <aside className="border-border bg-surface sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 border-r p-4 md:flex">
-        <Logo />
-        <SidebarNav />
-      </aside>
+      <PlatformSidebar />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="border-border bg-background/80 sticky top-0 z-30 flex h-14 items-center border-b px-4 backdrop-blur md:hidden">
+        <header className="border-border bg-background/80 sticky top-0 z-30 flex h-14 items-center justify-between border-b px-4 backdrop-blur md:hidden">
           <Logo />
+          <ThemeToggle />
         </header>
 
-        {/*
-          min-w-0 stops wide content (tables, charts) from stretching the page sideways.
-          pb-24 on mobile leaves room so the bottom tab bar never covers content.
-        */}
-        <main className="min-w-0 flex-1 px-4 pt-6 pb-24 md:px-8 md:pb-8">{children}</main>
+        {/* min-w-0 stops wide content (tables, charts) from stretching the page sideways. */}
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
 
       <MobileTabBar />

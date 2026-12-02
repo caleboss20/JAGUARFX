@@ -56,7 +56,7 @@ export function MobileMenu() {
             >
               Log in
             </ButtonLink>
-            <ButtonLink href="/dashboard" onClick={close} className="h-11 rounded-full">
+            <ButtonLink href="/trade" onClick={close} className="h-11 rounded-full">
               Start paper trading
             </ButtonLink>
           </div>

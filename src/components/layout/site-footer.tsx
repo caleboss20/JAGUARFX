@@ -51,7 +51,7 @@ export function SiteFooter() {
               <ShieldCheck className="text-profit size-4" />
               $0 of your real money at risk while you practise
             </p>
-            <ButtonLink href="/dashboard" className="mt-7 h-11 rounded-full px-6">
+            <ButtonLink href="/trade" className="mt-7 h-11 rounded-full px-6">
               Start paper trading
               <ArrowRight className="size-4" />
             </ButtonLink>

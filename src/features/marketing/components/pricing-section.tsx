@@ -28,7 +28,7 @@ const PLANS = [
       "Tilt Meter",
       "Trading License progress",
     ],
-    cta: { label: "Start paper trading", href: "/dashboard" },
+    cta: { label: "Start paper trading", href: "/trade" },
     highlighted: true,
   },
   {

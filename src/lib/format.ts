@@ -36,3 +36,28 @@ export function formatPrice(value: number): string {
 export function formatPercent(value: number): string {
   return percent.format(value / 100);
 }
+
+/**
+ * How many decimals a price needs to be useful, by its size:
+ * BTC 64,123.45 -> 2 · ADA 0.4521 -> 4 · DOGE 0.12345 -> 5.
+ * Used by the chart's price scale and the order panel, so they always agree.
+ */
+export function priceDecimals(price: number): number {
+  if (price >= 10) return 2;
+  if (price >= 1) return 3;
+  if (price >= 0.1) return 4;
+  return 5;
+}
+
+/** A bare price (no "$") with the right number of decimals: 64123.4 -> "64,123.40". */
+export function formatQuote(price: number, decimals = priceDecimals(price)): string {
+  return price.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+/** Account money (balance, P&L): always 2 decimals, unlike prices. 0 -> "$0.00" */
+export function formatMoney(value: number): string {
+  return usd.format(value);
+}

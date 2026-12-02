@@ -8,7 +8,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import { InlineScript } from "@/components/theme/inline-script";
-import { THEME_SCRIPT } from "@/components/theme/theme-toggle";
+import { PREFS_SCRIPT } from "@/components/theme/prefs-script";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Matches --color-background in each theme so mobile browser chrome blends in
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f8" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
   ],
   // Lets the page extend under the iPhone notch/home bar; we then use
@@ -50,8 +50,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        {/* Applies the saved theme before first paint (no flash of the wrong theme) */}
-        <InlineScript html={THEME_SCRIPT} />
+        {/* Applies the saved theme + sidebar state before first paint (no flash) */}
+        <InlineScript html={PREFS_SCRIPT} />
       </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

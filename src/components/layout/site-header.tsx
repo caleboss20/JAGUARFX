@@ -57,7 +57,7 @@ export function SiteHeader() {
           >
             <UserRound className="size-5" />
           </Link>
-          <ButtonLink href="/dashboard" className="hidden h-10 rounded-full px-5 md:inline-flex">
+          <ButtonLink href="/trade" className="hidden h-10 rounded-full px-5 md:inline-flex">
             Start paper trading
           </ButtonLink>
           <MobileMenu />

@@ -31,15 +31,17 @@ export function SidebarNav() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
+            title={label}
             className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors",
               active
                 ? "bg-surface-raised text-foreground"
                 : "text-muted hover:bg-surface-raised/60 hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-4", active && "text-brand-ink")} />
-            {label}
+            <Icon className={cn("size-4 shrink-0", active && "text-brand-ink")} />
+            {/* Collapsed sidebar: label stays for screen readers, `title` shows it on hover */}
+            <span className="sidebar-collapsed:sr-only">{label}</span>
           </Link>
         );
       })}

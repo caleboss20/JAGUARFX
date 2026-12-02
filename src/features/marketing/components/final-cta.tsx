@@ -24,7 +24,7 @@ export function FinalCta() {
             Open a free paper account in seconds. Real prices, zero risk.
           </p>
           <ButtonLink
-            href="/dashboard"
+            href="/trade"
             className="mt-10 h-12 w-full rounded-full px-7 text-base sm:w-auto"
           >
             Start paper trading

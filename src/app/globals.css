@@ -13,23 +13,24 @@
 
 @theme {
   /*
-   * LIGHT is the default theme (clean and bright, like EdgeFlo).
+   * LIGHT is the default theme: pure white like TradingView, no grey page
+   * background. Panels are separated by thin border lines, not grey gaps.
    * DARK values live in the `.dark, .theme-dark` block further down and simply
    * override these same variables, so every token utility follows the theme.
    */
 
   /* ---- Surfaces: layered from page background to raised controls ---- */
-  --color-background: #f7f7f8; /* page background */
+  --color-background: #ffffff; /* page background */
   --color-surface: #ffffff; /* cards, panels */
-  --color-surface-raised: #f0f0f2; /* hover states, inputs */
-  --color-border: #e4e4e8; /* 1px dividers and outlines */
+  --color-surface-raised: #f2f3f5; /* hover states, inputs, segmented controls */
+  --color-border: #e0e3eb; /* 1px dividers and outlines (TradingView's divider grey) */
   /* The PAGE background. Unlike --color-background it is NOT overridden inside
      a `.theme-dark` island, so a dark island (the hero) can fade into the page. */
-  --color-page: #f7f7f8;
+  --color-page: #ffffff;
 
   /* ---- Text ---- */
-  --color-foreground: #111113; /* primary text */
-  --color-muted: #6b6b76; /* secondary text, labels */
+  --color-foreground: #131722; /* primary text */
+  --color-muted: #6a6d78; /* secondary text, labels */
 
   /* ---- Brand: Jaguar amber (orange + a touch of yellow, like a jaguar's coat). Use sparingly ---- */
   --color-brand: #ffa31a; /* fills: buttons, lines, glows */
@@ -66,6 +67,9 @@
 
 /* `dark:` utilities: active when <html class="dark">. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* `sidebar-collapsed:` utilities: active when the platform sidebar is collapsed
+   (<html data-sidebar="collapsed">, see platform-sidebar.tsx). */
+@custom-variant sidebar-collapsed (&:where([data-sidebar="collapsed"] *));
 
 /*
  * DARK theme. Applied to:
