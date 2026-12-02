@@ -7,12 +7,14 @@
  *   └ right: the trade on the chart (captured at entry, replayable),
  *            "How the trade played out" (Jaguar's read), and your review.
  *
- * Everything is filled in automatically except the review, which saves as
- * you go (no save button to forget).
+ * Everything is filled in automatically except the review. It saves as you
+ * go (nothing is lost if you leave), and a Save button confirms it and takes
+ * you to the next trade still waiting for a review.
  */
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TICKER_SYMBOLS } from "@/features/market/symbols";
@@ -88,6 +90,13 @@ export function TradeReview({ id }: { id: string }) {
   const trades = account.closed; // newest first
   const index = trades.findIndex((t) => t.id === id);
   const trade = trades[index];
+  const reviews = useReviews();
+  // The next trade (newest first) that still has unanswered questions.
+  const nextToReview = trades.find((t) => {
+    if (t.id === id) return false;
+    const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
+    return done < total;
+  })?.id;
 
   if (!trade) {
     return (
@@ -106,6 +115,7 @@ export function TradeReview({ id }: { id: string }) {
       trade={trade}
       newer={trades[index - 1]?.id}
       older={trades[index + 1]?.id}
+      nextToReview={nextToReview}
     />
   );
 }
@@ -114,10 +124,12 @@ function TradeReviewBody({
   trade,
   newer,
   older,
+  nextToReview,
 }: {
   trade: ClosedTrade;
   newer?: string;
   older?: string;
+  nextToReview?: string;
 }) {
   const capture = useCapture(trade.id);
   const review = useReviews()[trade.id] ?? EMPTY_REVIEW;
@@ -160,7 +172,8 @@ function TradeReviewBody({
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[340px_1fr]">
         {/* ---- The numbers ---- */}
-        <section className="border-border bg-surface rounded-xl border p-5">
+        {/* Sticky on wide screens: the numbers stay in view while you scroll the review. */}
+        <section className="border-border bg-surface rounded-xl border p-5 lg:sticky lg:top-6 lg:self-start">
           <h2 className="text-[13px] font-semibold">The numbers</h2>
           <p
             className={cn(
@@ -293,7 +306,7 @@ function TradeReviewBody({
             )}
           </section>
 
-          <ReviewForm tradeId={trade.id} review={review} />
+          <ReviewForm tradeId={trade.id} review={review} nextToReview={nextToReview} />
         </div>
       </div>
     </div>
@@ -304,8 +317,28 @@ function TradeReviewBody({
 // Your review (autosaves)
 // ---------------------------------------------------------------------------
 
-function ReviewForm({ tradeId, review }: { tradeId: string; review: Review }) {
-  const save = (patch: Partial<Review>) => updateReview(tradeId, patch);
+function ReviewForm({
+  tradeId,
+  review,
+  nextToReview,
+}: {
+  tradeId: string;
+  review: Review;
+  nextToReview?: string;
+}) {
+  const router = useRouter();
+  // "Saved" flashes after every change, so you can see nothing is lost.
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const t = setTimeout(() => setJustSaved(false), 1500);
+    return () => clearTimeout(t);
+  }, [justSaved]);
+  const save = (patch: Partial<Review>) => {
+    updateReview(tradeId, patch);
+    setJustSaved(true);
+  };
+  const finish = () => router.push(nextToReview ? `/journal/${nextToReview}` : "/journal");
   const toggle = (list: string[], item: string) => {
     if (item === "None") return list.includes("None") ? [] : ["None"];
     const next = list.filter((x) => x !== "None");
@@ -402,6 +435,27 @@ function ReviewForm({ tradeId, review }: { tradeId: string; review: Review }) {
           className="border-border bg-surface focus:border-foreground/40 w-full rounded-md border px-3 py-2 text-[13px] leading-relaxed outline-none"
         />
       </Field>
+
+      <div className="border-border mt-5 flex flex-wrap items-center gap-3 border-t pt-4">
+        <p
+          aria-live="polite"
+          className={cn(
+            "flex items-center gap-1.5 text-[12px] transition-colors",
+            justSaved ? "text-profit font-semibold" : "text-muted",
+          )}
+        >
+          <Check className="size-3.5" />
+          {justSaved ? "Saved" : "Your answers are saved automatically"}
+        </p>
+        <button
+          type="button"
+          onClick={finish}
+          className="bg-brand text-brand-foreground ml-auto inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold hover:opacity-90"
+        >
+          <Check className="size-4" />
+          {nextToReview ? "Save & review next trade" : "Save & back to journal"}
+        </button>
+      </div>
     </section>
   );
 }
