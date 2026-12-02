@@ -502,7 +502,7 @@ export function TradeChart({
           spec.kind === "sl"
             ? p.loss
             : spec.kind === "tp"
-              ? p.profit
+              ? TP_BLUE
               : spec.style === "position"
                 ? p.brand
                 : p.foreground;
@@ -983,6 +983,9 @@ export type ChartMarker = {
 };
 
 /** Levels you can drop onto the chart with a click. */
+/** Take-profit lines are blue (TradingView style), so they never blend in with green candles. */
+const TP_BLUE = "#2962ff";
+
 export type PlaceKind = "entry" | "sl" | "tp";
 
 const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: string }[] = [
@@ -1002,7 +1005,7 @@ const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: strin
     kind: "tp",
     label: "TP",
     hint: "Click the chart where your take profit should be",
-    active: "border-profit bg-profit text-white",
+    active: "border-[#2962ff] bg-[#2962ff] text-white",
   },
 ];
 
