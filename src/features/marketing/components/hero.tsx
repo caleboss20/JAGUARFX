@@ -1,34 +1,32 @@
 /**
  * Homepage hero, in two beats (like TradingView's "Look first / Then leap."):
  *
- *   BEAT 1 (the first screen): just the jaguar, the live price strip and one
- *   giant headline. No buttons, no clutter. A small "Scroll" cue invites the
- *   visitor down. It still feels alive:
+ *   BEAT 1 (the first screen): just the jaguar and one giant, centered headline.
+ *   No buttons, no clutter. It still feels alive:
  *     - a cursor "flashlight" + parallax on the photo (<HeroSpotlight />)
- *     - floating live price cards with sparklines (<LivePriceCard />)
- *     - prices flashing green/red in the ticker, a light sweep on the headline
+ *     - a light sweep across "Trade like one."
+ *     - candlesticks as full stops: red (bearish) after "Wait like a jaguar",
+ *       green (bullish) after "Trade like one" (<HeadlineCandle />)
  *
- *   BEAT 2 (after scrolling): the pitch, the call-to-action buttons and the
- *   glass feature cards, which fade up as they enter the screen.
+ *   SCROLLING (3D): as the visitor scrolls away from beat 1, the headline
+ *   tilts back and sinks into the screen and the photo zooms toward them.
+ *   Then beat 2 rises up out of depth.
+ *
+ *   BEAT 2: the pitch, the call-to-action buttons and the glass feature cards.
  *
  * Server Component: everything here is HTML + CSS. All motion is pure CSS
- * (`animate-*` tokens and the `.reveal` scroll animation in globals.css),
- * so the hero ships no JavaScript of its own, and motion switches off for
- * users who enable "reduce motion".
+ * (`animate-*` and the scroll-driven `.scroll-*` / `.reveal-3d` classes in
+ * globals.css), so the hero ships no JavaScript of its own.
  *
- * Composition: the photo is anchored to the bottom (object-position y 100%) on
- * md+, which keeps the jaguar's eyes well above the headline.
- *
- * The navbar is `fixed` and transparent over this section (see SiteHeader),
- * so the section starts at the very top of the page and pads itself by 4rem.
+ * The navbar is `fixed` and transparent over this section (see SiteHeader).
  *
  * Photo: Marc Nesen on Pexels (free license), see README > Credits.
  */
 import Image from "next/image";
 import { ArrowRight, BadgeCheck, ChevronDown, Gauge, NotebookPen, ShieldCheck } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { LivePriceCard } from "@/features/market/components/live-price-card";
 import heroJaguar from "@/assets/images/hero-jaguar.jpg";
+import { HeadlineCandle } from "./headline-candle";
 import { HeroSpotlight } from "./hero-spotlight";
 
 const FEATURES = [
@@ -38,58 +36,61 @@ const FEATURES = [
   { icon: NotebookPen, title: "Auto Journal", text: "Every trade logged, nothing typed" },
 ] as const;
 
-export function Hero({ ticker }: { ticker: React.ReactNode }) {
+export function Hero() {
   return (
     <>
       {/* ================= BEAT 1: the first screen ================= */}
-      <section className="relative isolate flex min-h-svh flex-col overflow-hidden">
-        {/* Photo with cursor flashlight + parallax (client), then static color grading */}
-        <HeroSpotlight>
-          <Image
-            src={heroJaguar}
-            alt=""
-            fill
-            preload // largest element on screen (LCP), so load it first
-            placeholder="blur" // tiny blurred preview while the full image loads
-            sizes="100vw"
-            className="animate-ken-burns object-cover object-[35%_40%] brightness-[0.65] saturate-[0.6] md:object-[40%_100%]"
-          />
-        </HeroSpotlight>
+      {/* hero-timeline: exposes this section's scroll progress to the .scroll-* animations */}
+      <section className="hero-timeline relative isolate flex min-h-svh flex-col overflow-hidden">
+        {/* Photo with cursor flashlight + parallax; zooms toward you as you scroll away.
+            The wrapper's mask fades the photo out before the section's bottom edge,
+            so the zoomed photo can never leave a visible seam there. */}
+        <div className="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_70%,transparent_97%)]">
+          <HeroSpotlight className="scroll-zoom">
+            <Image
+              src={heroJaguar}
+              alt=""
+              fill
+              preload // largest element on screen (LCP), so load it first
+              placeholder="blur" // tiny blurred preview while the full image loads
+              sizes="100vw"
+              className="animate-ken-burns object-cover object-[35%_40%] brightness-[0.65] saturate-[0.6] md:object-[40%_100%]"
+            />
+          </HeroSpotlight>
+        </div>
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          {/* Darkens the photo as you scroll away (see .scroll-darken) */}
+          <div className="scroll-darken bg-background absolute inset-0 opacity-0" />
           {/* Fade into the page background at the bottom (also makes the headline readable) */}
-          <div className="via-background/50 to-background absolute inset-0 bg-gradient-to-b from-transparent from-40% via-75%" />
+          <div className="via-background/50 to-background absolute inset-0 bg-gradient-to-b from-transparent from-40% via-75% to-95%" />
           {/* Vignette: darkens the corners and edges */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgb(10_10_11/0.85)_100%)]" />
           {/* Darker top so the transparent navbar stays readable */}
           <div className="from-background/80 absolute inset-x-0 top-0 h-40 bg-gradient-to-b to-transparent" />
         </div>
 
-        {/* Floating live price cards (large screens only). Outer div bobs, the card fades in. */}
-        <div className="animate-float absolute top-[30%] right-[6%] hidden [animation-delay:-2s] lg:block">
-          <LivePriceCard symbol="BTCUSDT" label="BTC/USD" />
-        </div>
-        <div className="animate-float absolute top-[46%] left-[5%] hidden lg:block">
-          <LivePriceCard symbol="ETHUSDT" label="ETH/USD" />
-        </div>
-
-        {/* Live price strip, directly under the fixed 4rem navbar */}
-        <div id="markets" aria-label="Live market prices" className="pt-16">
-          <div className="border-y border-white/10 bg-black/30 backdrop-blur-md">{ticker}</div>
-        </div>
-
-        {/* The headline, pinned to the bottom of the first screen.
-            Each line slides up from behind a mask (overflow-hidden + animate-rise). */}
-        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-end px-4 pb-28 text-center md:px-6 md:pb-32">
+        {/* The headline, centered on the screen (pt-16 offsets the 4rem navbar so it's
+            centered in the VISIBLE area). Wrapper: recedes into the screen on scroll.
+            Lines: slide up from behind a mask on load (overflow-hidden + animate-rise). */}
+        <div className="scroll-recede mx-auto flex w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 pt-16 pb-16 text-center md:px-6">
           <h1 className="font-display text-[clamp(3.25rem,10.5vw,10rem)] leading-[0.92] font-semibold tracking-[-0.045em]">
             <span className="block overflow-hidden pb-[0.06em]">
-              <span className="animate-rise block">Wait like a jaguar.</span>
+              <span className="animate-rise block">
+                Wait like a jaguar
+                {/* Red bearish candle as the full stop (the real "." stays for screen readers) */}
+                <span className="sr-only">.</span>
+                <HeadlineCandle trend="down" delay={700} />
+              </span>
             </span>
             <span className="block overflow-hidden pb-[0.06em]">
               <span className="animate-rise block [animation-delay:150ms]">
                 {/* Lime text with a bright band of light sweeping across it */}
                 <span className="animate-text-shine bg-[linear-gradient(110deg,var(--color-brand)_40%,#f6ffd6_50%,var(--color-brand)_60%)] [background-size:250%_100%] bg-clip-text text-transparent">
-                  Trade like one.
+                  Trade like one
                 </span>
+                {/* Green bullish candle as the full stop */}
+                <span className="sr-only">.</span>
+                <HeadlineCandle trend="up" delay={1000} />
               </span>
             </span>
           </h1>
@@ -105,18 +106,18 @@ export function Hero({ ticker }: { ticker: React.ReactNode }) {
         </a>
       </section>
 
-      {/* ================= BEAT 2: revealed on scroll ================= */}
+      {/* ================= BEAT 2: rises out of depth on scroll ================= */}
       <section
         id="get-started"
-        className="mx-auto flex max-w-7xl scroll-mt-20 flex-col items-center px-4 pt-12 pb-24 text-center md:px-6 md:pt-16 md:pb-32"
+        className="mx-auto flex max-w-7xl scroll-mt-20 flex-col items-center px-4 pt-12 pb-32 text-center md:px-6 md:pt-16 md:pb-40"
       >
-        <p className="reveal text-foreground/60 max-w-3xl text-2xl leading-snug font-medium tracking-tight md:text-4xl">
+        <p className="reveal-3d text-foreground/60 max-w-3xl text-2xl leading-snug font-medium tracking-tight md:text-4xl">
           Practise on paper with real prices. Guardrails stop your worst habits.{" "}
           <span className="text-foreground">Go live only when you&apos;ve earned it.</span>
         </p>
 
         {/* Full-width stacked buttons on phones, side by side from sm up */}
-        <div className="reveal mt-10 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+        <div className="reveal-3d mt-10 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
           <ButtonLink href="/dashboard" className="h-12 rounded-full px-7 text-base">
             Start paper trading
             <ArrowRight className="size-4" />
@@ -130,10 +131,15 @@ export function Hero({ ticker }: { ticker: React.ReactNode }) {
           </ButtonLink>
         </div>
 
-        {/* Glass feature cards: 2 columns on phones, 4 on desktop */}
+        {/* Glass feature cards: 2 columns on phones, 4 on desktop.
+            Each card's reveal range is shifted a little, so they rise one after another. */}
         <ul className="mt-16 grid w-full max-w-5xl grid-cols-2 gap-3 text-left md:grid-cols-4">
           {FEATURES.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} className="glass reveal relative overflow-hidden rounded-lg p-4">
+            <li
+              key={title}
+              className="glass reveal-3d relative overflow-hidden rounded-lg p-4"
+              style={{ animationRange: `entry ${i * 10}% entry ${70 + i * 10}%` }}
+            >
               {/* Light sweep that passes over each card, offset per card */}
               <span
                 aria-hidden

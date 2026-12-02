@@ -7,10 +7,12 @@
  * (navbar vs. sidebar) without affecting URLs.
  */
 import { SiteHeader } from "@/components/layout/site-header";
+import { SmoothScroll } from "@/components/layout/smooth-scroll";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <SmoothScroll />
       <SiteHeader />
       <main className="flex-1">{children}</main>
     </>

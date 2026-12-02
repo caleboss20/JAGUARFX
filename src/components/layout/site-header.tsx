@@ -29,7 +29,10 @@ export function SiteHeader() {
       <div className="relative mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 md:px-6 lg:px-10">
         <Logo className="mr-2 lg:mr-6" />
 
-        <SymbolSearch />
+        {/* Search grows to fill the free space (up to a max width) on tablet and desktop */}
+        <div className="md:max-w-md md:flex-1 xl:max-w-xl">
+          <SymbolSearch />
+        </div>
 
         <nav className="ml-2 hidden items-center lg:flex">
           {marketingNav.map((item) => (

@@ -14,8 +14,15 @@
  * moves when the user moves), but the parallax shift is skipped.
  */
 import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
 
-export function HeroSpotlight({ children }: { children: React.ReactNode }) {
+export function HeroSpotlight({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,7 +66,7 @@ export function HeroSpotlight({ children }: { children: React.ReactNode }) {
       aria-hidden
       // Defaults: light rests on the jaguar's eyes, no parallax offset.
       style={{ "--px": "42%", "--py": "32%", "--mx": "0", "--my": "0" } as React.CSSProperties}
-      className="absolute inset-0 -z-10 overflow-hidden"
+      className={cn("absolute inset-0 -z-10 overflow-hidden", className)}
     >
       {/* Parallax: the photo drifts opposite to the cursor, max ~14px */}
       <div className="absolute -inset-6 [transform:translate3d(calc(var(--mx)*-14px),calc(var(--my)*-14px),0)] transition-transform duration-700 ease-out">

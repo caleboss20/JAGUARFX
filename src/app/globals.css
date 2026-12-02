@@ -48,8 +48,9 @@
   --animate-nudge: nudge 2s ease-in-out infinite; /* "scroll down" hint */
   --animate-flash-up: flash-up 0.9s ease-out; /* price ticked up */
   --animate-flash-down: flash-down 0.9s ease-out; /* price ticked down */
-  --animate-float: float 7s ease-in-out infinite; /* gentle bobbing for floating cards */
   --animate-text-shine: text-shine 5s ease-in-out infinite; /* light sweep across headline */
+  --animate-candle-grow: candle-grow 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; /* candle forms */
+  --animate-candle-tick: candle-tick 2.6s ease-in-out infinite; /* live candle "breathing" */
 }
 
 /* Price flashes: a quick green/red highlight that fades out. */
@@ -66,13 +67,20 @@
   }
 }
 
-@keyframes float {
+/* Headline candlesticks: a candle forms (grows from its open price),
+   then keeps "ticking" a little like a live, still-open candle. */
+@keyframes candle-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes candle-tick {
   0%,
   100% {
-    transform: translateY(0);
+    transform: scaleY(1);
   }
   50% {
-    transform: translateY(-10px);
+    transform: scaleY(0.78);
   }
 }
 
@@ -110,15 +118,106 @@
 }
 
 /*
- * Scroll-reveal: elements with `.reveal` fade up as they scroll into view.
- * Pure CSS (scroll-driven animations), no JavaScript. Browsers that don't
- * support it simply show the element normally.
+ * ---------------------------------------------------------------------------
+ * 3D SCROLL ANIMATIONS (pure CSS "scroll-driven animations", no JavaScript)
+ * ---------------------------------------------------------------------------
+ * These animations are tied to the scroll position instead of time: scroll
+ * down and they play forward, scroll up and they rewind. Because they only
+ * move when the user scrolls, they also stay on with "reduce motion".
+ *
+ *   .hero-timeline     put on the hero <section>: names its scroll progress "--hero"
+ *   .scroll-recede     headline tilts back and sinks INTO the screen as you leave the hero
+ *   .scroll-zoom       photo zooms TOWARD you as you leave the hero
+ *   .scroll-darken     black layer fading in over the photo as you leave the hero
+ *   .reveal-3d         rises up out of depth (tilted, far away) as it enters the screen
+ *   .reveal            simple fade-up as it enters the screen
+ *
+ * Browsers without support (e.g. Firefox today) just show everything normally.
  */
 @supports (animation-timeline: view()) {
+  .hero-timeline {
+    view-timeline-name: --hero;
+  }
+
+  /* "exit 0%..100%" = from the hero filling the screen until it has scrolled away */
+  .scroll-recede {
+    transform-origin: 50% 50%;
+    animation: recede linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  .scroll-zoom {
+    animation: zoom-toward linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  /* A black layer that fades in over the photo (much cheaper than animating a filter) */
+  .scroll-darken {
+    animation: darken linear both;
+    animation-timeline: --hero;
+    animation-range: exit 0% exit 100%;
+  }
+  /* Tell the browser up front which properties will animate, so it can put
+     these layers on the GPU and keep scrolling at a steady frame rate. */
+  .scroll-recede,
+  .scroll-zoom,
+  .scroll-darken,
+  .reveal-3d {
+    will-change: transform, opacity;
+  }
+  /* "entry 0% .. entry 100%" = from the element's top edge entering the screen
+     until the whole element is visible. Finishing at "fully visible" matters:
+     elements near the end of the page can't scroll any higher, so a longer
+     range would leave them stuck half-animated. Override the range per
+     element (e.g. inline style) to stagger a group. */
+  .reveal-3d {
+    transform-origin: 50% 0%;
+    animation: rise-3d linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 100%;
+  }
   .reveal {
     animation: fade-up linear both;
     animation-timeline: view();
     animation-range: entry 5% cover 25%;
+  }
+}
+
+/* perspective(): gives transforms real depth, like a camera 1200px away. */
+/* Only transform + opacity are animated: the two properties browsers can
+   animate on the GPU without repainting, which keeps scrolling smooth.
+   (Filters like blur() force a full repaint every frame and cause stutter.) */
+@keyframes recede {
+  /* Hold full opacity for the first part of the scroll, then fade */
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: perspective(1200px) translate3d(0, -4vh, -360px) rotateX(22deg);
+    opacity: 0;
+  }
+}
+@keyframes zoom-toward {
+  to {
+    transform: scale(1.25);
+  }
+}
+@keyframes darken {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
+@keyframes rise-3d {
+  from {
+    transform: perspective(1200px) translate3d(0, 120px, -320px) rotateX(-35deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }
 
@@ -197,18 +296,18 @@ html::-webkit-scrollbar {
  *
  * Many people get "reduce motion" without choosing it (e.g. Windows'
  * "Animation effects" switch). So instead of killing ALL animation, we only
- * remove the kinds that can cause discomfort: large movement, zooming,
- * parallax and continuous floating. Subtle, non-moving feedback stays:
- * fades, color flashes on price changes, light sweeps, and the cursor
- * flashlight (which only moves when the user moves the mouse).
- * The ticker keeps scrolling because users can pause it by hovering/touching.
+ * remove motion that plays BY ITSELF and can cause discomfort: slow zooms
+ * and entrance slides. We keep:
+ *   - subtle feedback: fades, price color flashes, light sweeps
+ *   - user-driven motion: the cursor flashlight and the 3D scroll effects,
+ *     which only move while the user is moving the mouse / scrolling.
+ * PRODUCT DECISION: if accessibility testing shows the 3D scroll effects
+ * bother people, add `.scroll-recede, .scroll-zoom, .reveal-3d...` here.
  */
 @media (prefers-reduced-motion: reduce) {
   .animate-ken-burns,
-  .animate-float,
   .animate-nudge,
-  .animate-rise,
-  .reveal {
+  .animate-rise {
     animation: none !important;
   }
   /* Fade-ups become plain fades (no sliding). */

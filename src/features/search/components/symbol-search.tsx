@@ -74,10 +74,11 @@ export function SymbolSearch() {
       <button
         type="button"
         onClick={open}
-        className="text-muted hidden h-10 w-60 items-center gap-2 rounded-full bg-white/10 px-4 text-sm transition-colors hover:bg-white/15 md:flex"
+        // w-full: the navbar decides the width (it lets the pill grow into free space).
+        className="text-muted hidden h-11 w-full items-center gap-3 rounded-full bg-white/10 px-5 text-[15px] transition-colors hover:bg-white/15 md:flex"
       >
-        <Search className="size-4" />
-        <span>Search markets</span>
+        <Search className="size-[18px]" />
+        <span>Search markets, e.g. BTC</span>
         <kbd className="ml-auto font-sans text-xs opacity-70">Ctrl+K</kbd>
       </button>
 
@@ -94,6 +95,8 @@ export function SymbolSearch() {
       <dialog
         ref={dialogRef}
         aria-label="Symbol search"
+        // Let the results list scroll natively instead of the page's smooth scroll (Lenis).
+        data-lenis-prevent
         // Clicking the dark backdrop (which counts as clicking the <dialog> itself) closes it.
         onClick={(e) => e.target === e.currentTarget && close()}
         className={cn(

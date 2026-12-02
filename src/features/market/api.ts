@@ -25,7 +25,7 @@ type BinanceTicker24h = {
  *   every few minutes. So 10,000 visitors = a handful of Binance requests,
  *   not 10,000. It also lets Next.js include the prices in the prerendered
  *   HTML, so the page loads instantly with real numbers.
- *   Second-by-second updates are handled in the browser by <LiveTicker />.
+ *   Second-by-second updates come from the browser's live store (live-store.ts).
  *
  * Returns `null` on failure so the page can show a fallback instead of crashing.
  */
