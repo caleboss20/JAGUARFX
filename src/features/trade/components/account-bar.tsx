@@ -9,11 +9,12 @@
  * with every closed trade. Each label has an (i) explaining it. The Trade
  * button opens the order panel; the last icon folds / unfolds it.
  */
-import { Info, PanelRightClose, PanelRightOpen, RotateCcw } from "lucide-react";
+import { PanelRightClose, PanelRightOpen, RotateCcw } from "lucide-react";
+import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DEFAULT_GUARDRAILS } from "../paper-account";
-import { resetAccount, todayStats, usePaperAccount } from "../paper-engine";
+import { freeMargin, resetAccount, todayStats, usedMargin, usePaperAccount } from "../paper-engine";
 import { useOpenPnl } from "../use-open-pnl";
 import { confirmAction } from "./confirm-dialog";
 
@@ -30,7 +31,7 @@ export function AccountBar({
   const lossPct = (today.lossUsed / DEFAULT_GUARDRAILS.maxDailyLoss) * 100;
 
   return (
-    <header className="border-border bg-surface flex h-14 shrink-0 items-center gap-6 border-b px-5">
+    <header className="border-border bg-surface relative z-30 flex h-14 shrink-0 items-center gap-6 border-b px-5">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <h1 className="text-[15px] leading-tight font-semibold tracking-tight">Trading</h1>
@@ -43,22 +44,112 @@ export function AccountBar({
         </p>
       </div>
 
-      <dl className="flex shrink-0 items-center gap-7">
-        <Stat label="Balance" info="Cash in your paper account, after closed trades and fees.">
+      <dl className="flex shrink-0 items-center gap-5">
+        <Stat
+          label="Balance"
+          info={
+            <>
+              <p>
+                The <b>cash</b> in your paper account. It only changes when a trade <b>closes</b>:
+                profits are added, losses are taken away.
+              </p>
+              <p>
+                Open trades don&apos;t change it until you close them; that&apos;s what Open P&L and
+                Equity show.
+              </p>
+            </>
+          }
+        >
           {formatMoney(account.balance)}
         </Stat>
-        <Stat label="Open P&L" info="Unrealised profit or loss of your open positions, live.">
+        <Stat
+          label="Open P&L"
+          info={
+            <>
+              <p>
+                How much your <b>open</b> trades are up or down right now, updated with every price
+                tick.
+              </p>
+              <p>
+                A new trade starts slightly <b>negative</b>: you buy at the higher (ask) price but
+                would close at the lower (bid) price. That gap is the spread, your trading cost.
+              </p>
+            </>
+          }
+        >
           <span className={cn(openPnl > 0 && "text-profit", openPnl < 0 && "text-loss")}>
             {openPnl > 0 ? "+" : ""}
             {formatMoney(openPnl)}
           </span>
         </Stat>
-        <Stat label="Equity" info="Balance plus open P&L: what the account is worth right now.">
+        <Stat
+          label="Equity"
+          info={
+            <>
+              <p>
+                <b>Balance + Open P&L</b>: what your account would be worth if you closed everything
+                right now.
+              </p>
+              <p>Example: balance $10,000 and a trade up $35 means equity $10,035.</p>
+            </>
+          }
+        >
           {formatMoney(account.balance + openPnl)}
         </Stat>
         <Stat
+          label="Margin"
+          info={
+            <>
+              <p>
+                Money <b>locked</b> to hold your open trades (and pending orders): position value ÷
+                leverage.
+              </p>
+              <p>
+                Example: a $5,000 BTC position at 10:1 locks <b>$500</b>. It&apos;s set when you
+                open and doesn&apos;t move with profit or loss. You get it back when the trade
+                closes.
+              </p>
+              <p>
+                Margin is not a fee and not your risk: your stop loss decides how much you can lose.
+              </p>
+            </>
+          }
+        >
+          {formatMoney(usedMargin(account))}
+        </Stat>
+        <Stat
+          label="Free margin"
+          info={
+            <>
+              <p>
+                <b>Equity − Margin</b>: what&apos;s left for new trades.
+              </p>
+              <p>
+                It drops when you open a trade (margin gets locked),{" "}
+                <b>rises when your trades are in profit</b> and falls when they&apos;re losing.
+              </p>
+              <p>
+                If a new trade needs more margin than this, Jaguar blocks it and shows you how to
+                fix it.
+              </p>
+            </>
+          }
+        >
+          {formatMoney(freeMargin(account, openPnl))}
+        </Stat>
+        <Stat
           label="Daily loss"
-          info={`Losses taken today. At ${formatMoney(DEFAULT_GUARDRAILS.maxDailyLoss)} trading locks until tomorrow.`}
+          info={
+            <>
+              <p>
+                Losses from trades you <b>closed today</b>, against your daily limit.
+              </p>
+              <p>
+                When it reaches the limit, trading <b>locks until tomorrow</b>. This guardrail stops
+                revenge trading: one bad day can&apos;t turn into a blown account.
+              </p>
+            </>
+          }
         >
           <span className="flex items-center gap-2">
             <span className={cn(today.lossUsed > 0 && "text-loss")}>
@@ -134,16 +225,19 @@ function Stat({
   children,
 }: {
   label: string;
-  info: string;
+  info: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div>
       <dt className="text-muted flex items-center gap-1 text-[11px]">
         {label}
-        <span title={info} aria-label={info} className="cursor-help">
-          <Info className="size-3" />
-        </span>
+        <InfoTip
+          title={label}
+          align={label === "Daily loss" || label === "Free margin" ? "right" : "left"}
+        >
+          {info}
+        </InfoTip>
       </dt>
       <dd className="tabular text-[12.5px] font-semibold whitespace-nowrap">{children}</dd>
     </div>

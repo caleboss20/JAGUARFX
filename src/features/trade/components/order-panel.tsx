@@ -23,14 +23,14 @@ import { useId } from "react";
 import { formatMoney, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { InfoTip } from "@/components/ui/info-tip";
 import { MarketPicker } from "./market-picker";
 import { TradeExplainer } from "./trade-explainer";
 
 const parseLevel = (s: string) => (s.trim() === "" || !(Number(s) > 0) ? undefined : Number(s));
 import type { BookTicker } from "@/features/market/use-book-ticker";
-import { DEFAULT_GUARDRAILS } from "../paper-account";
+import { DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "../paper-account";
 import {
-  FEE_RATE_PER_SIDE,
   priceStep,
   type OrderType,
   type Side,
@@ -65,6 +65,8 @@ export function OrderPanel({
   locked,
   onPlace,
   balance,
+  leverage,
+  onLeverageChange,
 }: {
   symbol: string;
   onSymbolChange: (symbol: string) => void;
@@ -84,6 +86,8 @@ export function OrderPanel({
   locked: string | null;
   onPlace: () => void;
   balance: number;
+  leverage: number;
+  onLeverageChange: (leverage: number) => void;
 }) {
   const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
   const asset = market.displayName.split("/")[0];
@@ -236,7 +240,23 @@ export function OrderPanel({
               onChange={(v) => onFieldsChange({ riskPercent: v })}
             />
             <div>
-              <span className="text-muted text-[11px] font-medium">Position size</span>
+              <span className="text-muted flex items-center gap-1 text-[11px] font-medium">
+                Position size
+                <InfoTip title="Position size" align="right">
+                  <p>
+                    How much of the coin you buy or sell, worked out <b>for you</b>:{" "}
+                    <b>risk $ ÷ distance to your stop</b>.
+                  </p>
+                  <p>
+                    Example: risk $50, stop $500 away from entry → 0.1 BTC. A wider stop gives a
+                    smaller size, so the risk stays $50 either way.
+                  </p>
+                  <p>
+                    Forex calls this the lot size (1 lot = 100,000 units). Crypto counts it in
+                    coins.
+                  </p>
+                </InfoTip>
+              </span>
               <div className="bg-surface-raised tabular mt-1.5 flex h-9 items-center justify-between rounded-lg px-3 text-[12.5px] font-semibold">
                 {ticket.size > 0 ? ticket.size.toFixed(ticket.sizeDecimals) : "—"}
                 <span className="text-muted text-[11px] font-normal">{asset} · auto</span>
@@ -246,13 +266,81 @@ export function OrderPanel({
               </span>
             </div>
           </div>
+
+          {/* Leverage: changes the margin set aside, never the risk */}
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-muted flex items-center gap-1 text-[11px] font-medium">
+                Leverage
+                <InfoTip title="Leverage">
+                  <p>
+                    Lets you hold a position <b>bigger than your cash</b>. At 10:1, $500 of margin
+                    holds a $5,000 position. Jaguar defaults crypto to 10:1, like TradingView&apos;s
+                    paper trading.
+                  </p>
+                  <p>
+                    In Jaguar it <b>doesn&apos;t change your risk</b>: the size comes from your
+                    stop, so you still lose only your chosen amount at the stop. It only changes how
+                    much margin is locked.
+                  </p>
+                  <p>
+                    Careful: with high leverage it&apos;s tempting to use very tight stops, which
+                    makes positions huge and the spread costs big.
+                  </p>
+                </InfoTip>
+              </span>
+              <span className="text-muted tabular text-[11px]">
+                Margin{" "}
+                <span className="text-foreground font-semibold">{formatMoney(ticket.margin)}</span>
+              </span>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Leverage"
+              className="bg-surface-raised mt-1.5 grid grid-cols-5 rounded-lg p-1"
+            >
+              {LEVERAGE_OPTIONS.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="radio"
+                  aria-checked={l === leverage}
+                  onClick={() => onLeverageChange(l)}
+                  className={cn(
+                    "tabular h-7 rounded-md text-[12px] font-medium transition-colors",
+                    l === leverage
+                      ? "bg-surface text-foreground shadow-sm"
+                      : "text-muted hover:text-foreground",
+                  )}
+                >
+                  {l}:1
+                </button>
+              ))}
+            </div>
+          </div>
         </Section>
 
         {/* ---- Result ---- */}
         <Section title="Risk : reward">
           <RiskRewardBar ticket={ticket} />
           <div className="text-muted flex justify-between text-[11px]">
-            <span>Est. fees ({(FEE_RATE_PER_SIDE * 100).toFixed(1)}% in + out)</span>
+            <span className="flex items-center gap-1">
+              Spread cost (no commission)
+              <InfoTip title="Trading costs" align="right">
+                <p>
+                  Jaguar works like a broker <b>Standard account</b> (e.g. Exness Standard): no
+                  commission. Your cost is the <b>spread</b>, the gap between the buy (ask) and sell
+                  (bid) price, about 0.03% on crypto. You buy at the ask and close at the bid.
+                </p>
+                <p>
+                  <b>Swap (not charged yet):</b> real brokers also charge or pay a small{" "}
+                  <b>overnight fee</b> on positions still open at the daily rollover (around
+                  midnight server time). It depends on the market, the direction and the interest
+                  rates, and on crypto it is usually a charge. Jaguar doesn&apos;t charge swap yet,
+                  so holding trades for days is a little cheaper here than on a real account.
+                </p>
+              </InfoTip>
+            </span>
             <span className="tabular">−{formatMoney(ticket.estimatedFees)}</span>
           </div>
         </Section>
@@ -264,6 +352,7 @@ export function OrderPanel({
           takeProfit={parseLevel(fields.takeProfit)}
           riskPercent={parseLevel(fields.riskPercent)}
           balance={balance}
+          leverage={leverage}
           side={side}
           orderType={orderType}
           asset={asset}
@@ -273,7 +362,13 @@ export function OrderPanel({
           <ul className="space-y-2">
             {generalIssues.map((issue) => (
               <li key={issue.message}>
-                <IssueNote issue={issue} onFix={onFieldsChange} />
+                <IssueNote
+                  issue={issue}
+                  onFix={({ leverage: lev, ...patch }) => {
+                    if (lev) onLeverageChange(Number(lev));
+                    onFieldsChange(patch);
+                  }}
+                />
               </li>
             ))}
           </ul>
@@ -330,7 +425,7 @@ function IssueNote({
   issue: TicketIssue;
   id?: string;
   /** Applies a one-click fix (new field values) offered with the issue. */
-  onFix?: (patch: Partial<TicketFields>) => void;
+  onFix?: (patch: Partial<TicketFields> & { leverage?: string }) => void;
 }) {
   const Icon = issue.level === "error" ? OctagonX : AlertTriangle;
   return (

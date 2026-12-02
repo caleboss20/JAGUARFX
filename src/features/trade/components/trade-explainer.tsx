@@ -15,7 +15,7 @@
 import { GraduationCap } from "lucide-react";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { FEE_RATE_PER_SIDE, type OrderType, type Side, type Ticket } from "../order-math";
+import { type OrderType, type Side, type Ticket } from "../order-math";
 import { useLocalPref } from "../use-local-pref";
 
 const GLOSSARY = [
@@ -24,12 +24,24 @@ const GLOSSARY = [
     text: "How much of the coin you buy or sell. In crypto it's counted in coins (0.08 BTC). In forex a 'lot' is a fixed bundle: 1 lot = 100,000 units, 0.01 = a micro lot.",
   },
   {
+    term: "Spread",
+    text: "The gap between the buy (ask) and sell (bid) price. It's how Standard accounts charge you instead of a commission.",
+  },
+  {
+    term: "Swap (overnight fee)",
+    text: "A small fee real brokers charge (or sometimes pay) on positions still open at the daily rollover. Jaguar doesn't charge it yet.",
+  },
+  {
+    term: "Equity & free margin",
+    text: "Equity = balance + open profit/loss. Free margin = equity minus the margin locked in open trades. Profits raise it, losses lower it.",
+  },
+  {
     term: "Margin",
     text: "Money set aside to hold the position. With no leverage it's the full position value; with 10× leverage it would be a tenth of it.",
   },
   {
     term: "Leverage",
-    text: "Borrowing to hold a bigger position than your cash. It multiplies wins AND losses, so Jaguar's paper account doesn't use it.",
+    text: "Holding a bigger position than your cash, e.g. 10:1 means $1,000 of margin controls $10,000. In Jaguar your stop still caps the loss at your chosen risk, but bigger positions move faster, so keep stops sensible.",
   },
   {
     term: "Stop loss / take profit",
@@ -52,6 +64,7 @@ export function TradeExplainer({
   takeProfit,
   riskPercent,
   balance,
+  leverage,
   side,
   orderType,
   asset,
@@ -62,6 +75,7 @@ export function TradeExplainer({
   takeProfit: number | undefined;
   riskPercent: number | undefined;
   balance: number;
+  leverage: number;
   side: Side;
   orderType: OrderType;
   asset: string;
@@ -114,9 +128,20 @@ export function TradeExplainer({
               </Step>
               <Step n={4} title="Position value & margin">
                 {buy ? "Buying" : "Selling"} {ticket.size.toFixed(ticket.sizeDecimals)} {asset} at{" "}
-                {formatQuote(entry)} is worth <b>{formatMoney(ticket.notional)}</b>. With no
-                leverage that full amount is your margin, so it must fit in your balance (
-                {Math.round((ticket.notional / balance) * 100)}% of it here).
+                {formatQuote(entry)} is worth <b>{formatMoney(ticket.notional)}</b>.{" "}
+                {leverage > 1 ? (
+                  <>
+                    At <b>{leverage}:1</b> leverage you only set aside{" "}
+                    <b>{formatMoney(ticket.margin)}</b> of your balance as margin (
+                    {Math.round((ticket.margin / balance) * 100)}% of it). Leverage doesn&apos;t
+                    change your risk: you still lose {formatMoney(ticket.lossAtStop)} at the stop.
+                  </>
+                ) : (
+                  <>
+                    With no leverage that full amount is your margin, so it must fit in your balance
+                    ({Math.round((ticket.notional / balance) * 100)}% of it here).
+                  </>
+                )}
               </Step>
               <Step n={5} title="What can happen">
                 {takeProfit !== undefined && ticket.rewardAtTarget !== undefined ? (
@@ -136,10 +161,11 @@ export function TradeExplainer({
                   </>
                 )}
               </Step>
-              <Step n={6} title="Fees">
-                About <b>{formatMoney(ticket.estimatedFees)}</b>:{" "}
-                {(FEE_RATE_PER_SIDE * 100).toFixed(1)}% when you enter and{" "}
-                {(FEE_RATE_PER_SIDE * 100).toFixed(1)}% when you exit.
+              <Step n={6} title="Trading costs (the spread)">
+                About <b>{formatMoney(ticket.estimatedFees)}</b>. Like a broker Standard account
+                there&apos;s no commission: you buy at the slightly higher <b>ask</b> price and
+                close at the slightly lower <b>bid</b>. That gap is the spread, so a new trade
+                starts a little negative.
               </Step>
             </ol>
           )}

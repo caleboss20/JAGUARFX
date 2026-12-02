@@ -13,13 +13,14 @@
  *     R:R     = reward $ ÷ risk $
  */
 import { priceDecimals } from "@/lib/format";
-import { DEFAULT_GUARDRAILS } from "./paper-account";
+import { CRYPTO_SPREAD_PCT, DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "./paper-account";
 
 export type Side = "buy" | "sell";
 export type OrderType = "market" | "limit" | "stop";
 
 /** Paper fees: a typical exchange taker fee, charged on entry and on exit. */
-export const FEE_RATE_PER_SIDE = 0.001; // 0.1%
+/** Commission per side. 0: Jaguar models a Standard account (cost = spread, see paper-account.ts). */
+export const FEE_RATE_PER_SIDE = 0;
 
 export type TicketInput = {
   side: Side;
@@ -32,12 +33,19 @@ export type TicketInput = {
   balance: number;
   /** Live market price, to check limit/stop entries are on the right side. */
   marketPrice: number | undefined;
+  /** e.g. 10 for 10:1. Margin = position value / leverage. */
+  leverage: number;
+  /** Balance not already set aside as margin for open positions / pending orders. */
+  freeMargin: number;
 };
 
 export type TicketField = "entryPrice" | "stopLoss" | "takeProfit" | "riskPercent";
 
 /** A one-click fix offered with an issue: new values for some ticket fields. */
-export type TicketFix = { label: string; patch: Partial<Record<TicketField, string>> };
+export type TicketFix = {
+  label: string;
+  patch: Partial<Record<TicketField | "leverage", string>>;
+};
 
 /** A problem with the ticket. `field` puts it right under that input (inline error). */
 export type TicketIssue = {
@@ -54,6 +62,8 @@ export type Ticket = {
   sizeDecimals: number;
   /** Position value at entry (size × entry). */
   notional: number;
+  /** Part of the balance set aside to hold it: notional / leverage. */
+  margin: number;
   /** Actual loss at the stop after rounding the size (≤ riskAmount). */
   lossAtStop: number;
   rewardAtTarget: number | undefined;
@@ -92,6 +102,7 @@ const floorTo = (value: number, decimals: number) =>
 
 export function computeTicket(input: TicketInput): Ticket {
   const { side, type, entry, stopLoss, takeProfit, riskPercent, balance, marketPrice } = input;
+  const { leverage, freeMargin } = input;
   const issues: TicketIssue[] = [];
   // Risk in $ only needs the balance and risk %, so it shows even while other fields are wrong.
   const riskAmount =
@@ -101,6 +112,7 @@ export function computeTicket(input: TicketInput): Ticket {
     size: 0,
     sizeDecimals: 0,
     notional: 0,
+    margin: 0,
     lossAtStop: 0,
     rewardAtTarget: undefined,
     riskReward: undefined,
@@ -172,11 +184,13 @@ export function computeTicket(input: TicketInput): Ticket {
   const decimals = sizeDecimals(entry);
   const size = floorTo(riskAmount / stopDistance, decimals);
   const notional = size * entry;
+  const margin = notional / leverage;
   const lossAtStop = size * stopDistance;
   const rewardAtTarget = takeProfit !== undefined ? size * Math.abs(takeProfit - entry) : undefined;
   const riskReward =
     rewardAtTarget !== undefined && lossAtStop > 0 ? rewardAtTarget / lossAtStop : undefined;
-  const estimatedFees = notional * FEE_RATE_PER_SIDE * 2;
+  // Round-trip cost: one spread (in at the ask, out at the bid) + any commission.
+  const estimatedFees = notional * (CRYPTO_SPREAD_PCT + FEE_RATE_PER_SIDE * 2);
 
   // ---- Guardrails and sanity checks ----
   if (size <= 0) {
@@ -192,24 +206,29 @@ export function computeTicket(input: TicketInput): Ticket {
       field: "riskPercent",
     });
   }
-  if (notional > balance) {
-    // Paper account v1 has no leverage, so the position can't cost more than the balance.
-    // Rule of thumb: the stop must be at least as far away (in %) as the % you risk.
+  if (margin > freeMargin) {
+    // The margin this position needs doesn't fit in the free margin.
+    // Fixes: lower the risk, widen the stop, or (if allowed) use more leverage.
     const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
     const stopPct = (stopDistance / entry) * 100;
-    const maxRisk = Math.floor(stopPct * 100) / 100; // biggest risk % this stop allows
-    const minDistance = (riskAmount * entry) / balance; // tightest stop this risk allows
+    const room = freeMargin * leverage; // biggest position value that fits
+    const maxRisk = Math.floor(((room * stopDistance) / entry / balance) * 100 * 100) / 100;
+    const minDistance = (riskAmount * entry) / Math.max(room, 1); // tightest stop that fits
     const dp = priceDecimals(entry);
     const widened = isBuy
       ? Math.floor((entry - minDistance) * 10 ** dp) / 10 ** dp
       : Math.ceil((entry + minDistance) * 10 ** dp) / 10 ** dp;
+    const needed = LEVERAGE_OPTIONS.find((l) => l > leverage && notional / l <= freeMargin);
     issues.push({
       level: "error",
       message:
         `Risking ${usd(riskAmount)} with a stop only ${stopPct.toFixed(2)}% away needs a ` +
-        `${usd(notional)} position, more than your ${usd(balance)} balance. ` +
-        `Paper trading has no leverage.`,
+        `${usd(notional)} position. At ${leverage}:1 that's ${usd(margin)} of margin, but you ` +
+        `only have ${usd(freeMargin)} free.`,
       fixes: [
+        ...(needed
+          ? [{ label: `Use ${needed}:1 leverage`, patch: { leverage: String(needed) } }]
+          : []),
         ...(maxRisk > 0
           ? [{ label: `Lower risk to ${maxRisk}%`, patch: { riskPercent: String(maxRisk) } }]
           : []),
@@ -221,6 +240,17 @@ export function computeTicket(input: TicketInput): Ticket {
     issues.push({
       level: "warning",
       message: "You're risking more than you could make (R:R below 1:1).",
+    });
+  }
+  // Tight stops + big (leveraged) positions: fees can eat the whole trade.
+  if (size > 0 && estimatedFees > lossAtStop * 0.5) {
+    const pct = Math.round((estimatedFees / lossAtStop) * 100);
+    issues.push({
+      level: "warning",
+      message:
+        `Trading costs (about $${estimatedFees.toFixed(2)}) are ${pct}% of your $${lossAtStop.toFixed(2)} risk. ` +
+        `A stop this tight makes the position big, and the spread grows with it. ` +
+        `A wider stop means a smaller position and lower costs.`,
     });
   }
   if (takeProfit === undefined) {
@@ -236,6 +266,7 @@ export function computeTicket(input: TicketInput): Ticket {
     rewardAtTarget,
     riskReward,
     estimatedFees,
+    margin,
     issues,
     ok: !issues.some((i) => i.level === "error"),
   };

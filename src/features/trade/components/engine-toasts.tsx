@@ -1,14 +1,15 @@
 "use client";
 /**
  * Small notifications for paper-engine events (fills, stops, targets, cancels).
- * Top-right of the workspace, auto-dismiss after 4s, announced to screen readers.
+ * Bottom-right of the CHART (like TradingView), clear of the order panel and
+ * the top bar; auto-dismiss after 4s; announced to screen readers.
  */
 import { CheckCircle2, CircleAlert, Info } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { onEngineEvent, type EngineEvent } from "../paper-engine";
 
-export function EngineToasts() {
+export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
   const [toasts, setToasts] = useState<EngineEvent[]>([]);
 
   useEffect(
@@ -23,7 +24,10 @@ export function EngineToasts() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed top-20 right-4 z-50 flex w-80 flex-col gap-2"
+      className={cn(
+        "pointer-events-none fixed bottom-16 z-50 flex w-80 flex-col-reverse gap-2",
+        orderPanelOpen ? "right-[346px]" : "right-4", // order panel is 330px wide
+      )}
     >
       {toasts.map((t) => {
         const Icon = t.tone === "profit" ? CheckCircle2 : t.tone === "loss" ? CircleAlert : Info;

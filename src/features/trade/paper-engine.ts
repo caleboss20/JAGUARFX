@@ -15,12 +15,15 @@
  * Simplifications (paper v1, documented on purpose):
  *   - Stops and targets fill exactly at their level (no slippage).
  *   - Background checks use the last traded price from the live ticker.
- *   - Fees: FEE_RATE_PER_SIDE on entry and again on exit, taken from the balance.
+ *   - Costs like a broker Standard account: no commission, a spread around the
+ *     market price (buy at the ask, sell / close at the bid; see paper-account.ts).
+ *     Stops, targets and pending orders trigger on the correct side of the spread.
  *   - No leverage: positions can't be bigger than the balance.
  */
 import { useSyncExternalStore } from "react";
+import { getLiveTick } from "@/features/market/live-store";
 import { FEE_RATE_PER_SIDE, type Side } from "./order-math";
-import { DEFAULT_GUARDRAILS, PAPER_ACCOUNT } from "./paper-account";
+import { brokerQuote, DEFAULT_GUARDRAILS, exitPrice, PAPER_ACCOUNT } from "./paper-account";
 
 export type Position = {
   id: string;
@@ -30,6 +33,8 @@ export type Position = {
   entry: number;
   stopLoss: number;
   takeProfit?: number;
+  /** e.g. 10 for 10:1 (older saved trades without it count as 1:1). */
+  leverage?: number;
   openedAt: number;
 };
 
@@ -42,6 +47,7 @@ export type PendingOrder = {
   size: number;
   stopLoss: number;
   takeProfit?: number;
+  leverage?: number;
   createdAt: number;
 };
 
@@ -121,6 +127,11 @@ function subscribe(listener: () => void) {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+/** Current account state, for non-React code (tests, background checks). */
+export function getPaperState(): PaperState {
+  return load();
+}
+
 /** The whole paper account. Server render / hydration see the empty starting account. */
 export function usePaperAccount(): PaperState {
   return useSyncExternalStore(subscribe, load, () => INITIAL);
@@ -139,6 +150,11 @@ export function onEngineEvent(listener: (e: EngineEvent) => void) {
 // ---------------------------------------------------------------------------
 
 const dir = (side: Side) => (side === "buy" ? 1 : -1);
+
+/** Live P&L as brokers show it: valued at the price you'd close at (incl. spread). */
+export function markPnl(p: Pick<Position, "side" | "entry" | "size">, mid: number) {
+  return unrealizedPnl(p, exitPrice(p.side, mid));
+}
 
 /** Profit or loss of a position at `price`, before exit fees. */
 export function unrealizedPnl(p: Pick<Position, "side" | "entry" | "size">, price: number) {
@@ -162,6 +178,32 @@ export function todayStats(s: PaperState) {
     lossUsed,
     lossLeft: Math.max(0, DEFAULT_GUARDRAILS.maxDailyLoss - lossUsed),
   };
+}
+
+/** Balance set aside as margin: open positions + pending orders (value / leverage). */
+export function usedMargin(s: PaperState) {
+  const m = (size: number, price: number, lev = 1) => (size * price) / lev;
+  return (
+    s.positions.reduce((sum, p) => sum + m(p.size, p.entry, p.leverage), 0) +
+    s.pending.reduce((sum, o) => sum + m(o.size, o.price, o.leverage), 0)
+  );
+}
+
+/** Balance still available to open new positions. */
+/** Open P&L of all positions at the current live prices, closing side of the spread. */
+export function openPnlNow(s: PaperState) {
+  return s.positions.reduce((sum, p) => {
+    const t = getLiveTick(p.symbol);
+    return t ? sum + markPnl(p, t.price) : sum;
+  }, 0);
+}
+
+/**
+ * Free margin, the broker way: EQUITY (balance + open P&L) minus margin used.
+ * Profit on open trades raises it; losses lower it.
+ */
+export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
+  return Math.max(0, s.balance + openPnl - usedMargin(s));
 }
 
 /** Why trading is locked right now, or null when it's open. */
@@ -188,6 +230,7 @@ export type OrderRequest = {
   size: number;
   stopLoss: number;
   takeProfit?: number;
+  leverage: number;
 };
 
 /** Returns an error message, or null when the order was accepted. */
@@ -195,7 +238,8 @@ export function placeOrder(req: OrderRequest): string | null {
   const s = load();
   const locked = lockReason(s);
   if (locked) return locked;
-  if (req.size * req.price > s.balance) return "Not enough balance for this position.";
+  if ((req.size * req.price) / req.leverage > freeMargin(s))
+    return "Not enough free margin for this position.";
 
   const label = `${req.size} ${req.displayName.split("/")[0]}`;
   if (req.type === "market") {
@@ -213,6 +257,7 @@ export function placeOrder(req: OrderRequest): string | null {
           entry: req.price,
           stopLoss: req.stopLoss,
           takeProfit: req.takeProfit,
+          leverage: req.leverage,
           openedAt: Date.now(),
         },
       ],
@@ -236,6 +281,7 @@ export function placeOrder(req: OrderRequest): string | null {
           size: req.size,
           stopLoss: req.stopLoss,
           takeProfit: req.takeProfit,
+          leverage: req.leverage,
           createdAt: Date.now(),
         },
       ],
@@ -283,8 +329,10 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
   };
 }
 
-export function closePosition(id: string, price: number) {
-  commit(closeIn(load(), id, price, "manual"));
+/** Close at market: `mid` is the live price; longs fill at the bid, shorts at the ask. */
+export function closePosition(id: string, mid: number) {
+  const p = load().positions.find((x) => x.id === id);
+  if (p) commit(closeIn(load(), id, exitPrice(p.side, mid), "manual"));
 }
 
 /** Close every open position at its symbol's current price. */
@@ -292,7 +340,7 @@ export function closeAll(priceFor: (symbol: string) => number | undefined) {
   let s = load();
   for (const p of s.positions) {
     const price = priceFor(p.symbol);
-    if (price !== undefined) s = closeIn(s, p.id, price, "manual");
+    if (price !== undefined) s = closeIn(s, p.id, exitPrice(p.side, price), "manual");
   }
   commit(s);
 }
@@ -351,13 +399,15 @@ export function resetAccount() {
  * Feed a new price for one symbol: fills pending orders that were reached
  * and closes positions whose stop or target was hit.
  */
-export function onPrice(symbol: string, price: number) {
+export function onPrice(symbol: string, mid: number) {
+  const { bid, ask } = brokerQuote(mid);
   let s = load();
   let changed = false;
 
   // ---- Pending orders ----
   for (const o of s.pending) {
     if (o.symbol !== symbol) continue;
+    const price = o.side === "buy" ? ask : bid; // buys fill at the ask, sells at the bid
     const buy = o.side === "buy";
     // Limit buy: at or below. Stop buy: at or above. Sells mirrored.
     const reached =
@@ -385,6 +435,7 @@ export function onPrice(symbol: string, price: number) {
           entry: o.price,
           stopLoss: o.stopLoss,
           takeProfit: o.takeProfit,
+          leverage: o.leverage,
           openedAt: Date.now(),
         },
       ],
@@ -400,6 +451,7 @@ export function onPrice(symbol: string, price: number) {
   // ---- Stops and targets ----
   for (const p of s.positions) {
     if (p.symbol !== symbol) continue;
+    const price = p.side === "buy" ? bid : ask; // longs exit at the bid, shorts at the ask
     const buy = p.side === "buy";
     if (buy ? price <= p.stopLoss : price >= p.stopLoss) {
       s = closeIn(s, p.id, p.stopLoss, "stop-loss");

@@ -23,6 +23,7 @@ import { TICKER_SYMBOLS, type TradeInterval } from "@/features/market/symbols";
 import { useBookTicker } from "@/features/market/use-book-ticker";
 import { computeTicket, defaultLevels, type OrderType, type Side } from "../order-math";
 import {
+  freeMargin,
   lockReason,
   onPrice,
   placeOrder,
@@ -32,6 +33,8 @@ import {
   watchedSymbols,
 } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
+import { brokerQuote, DEFAULT_LEVERAGE } from "../paper-account";
+import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
@@ -84,13 +87,21 @@ export function TradeWorkspace() {
   const columnRef = useRef<HTMLDivElement>(null);
 
   const account = usePaperAccount();
+  const openPnl = useOpenPnl();
+  // Leverage for crypto: TradingView's paper default (10:1), remembered per trader.
+  const [leverage, setLeverage] = useLocalPref<number>(
+    "jaguar-leverage-crypto",
+    DEFAULT_LEVERAGE.crypto,
+  );
   const locked = lockReason(account);
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
   // for every market) to keep the ticket usable instantly.
   const book = useBookTicker(symbol);
   const lastTrade = useLiveTick(symbol);
-  const quote = book ?? (lastTrade ? { bid: lastTrade.price, ask: lastTrade.price } : undefined);
+  // Exchange mid price -> broker-style quote with a Standard-account spread.
+  const mid = book ? (book.bid + book.ask) / 2 : lastTrade?.price;
+  const quote = mid !== undefined ? brokerQuote(mid) : undefined;
   const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
   const marketPrice = quote ? (side === "buy" ? quote.ask : quote.bid) : undefined;
 
@@ -135,6 +146,8 @@ export function TradeWorkspace() {
     riskPercent: parse(fields.riskPercent),
     balance: account.balance,
     marketPrice,
+    leverage,
+    freeMargin: freeMargin(account, openPnl),
   });
 
   // ---- Lines on the chart ----
@@ -272,6 +285,7 @@ export function TradeWorkspace() {
       size: ticket.size,
       stopLoss: parse(fields.stopLoss)!,
       takeProfit: parse(fields.takeProfit),
+      leverage,
     });
     if (error) {
       window.alert(error);
@@ -339,12 +353,14 @@ export function TradeWorkspace() {
               locked={locked}
               onPlace={place}
               balance={account.balance}
+              leverage={leverage}
+              onLeverageChange={setLeverage}
             />
           </aside>
         )}
       </div>
 
-      <EngineToasts />
+      <EngineToasts orderPanelOpen={orderPanelOpen} />
       <ConfirmHost />
     </div>
   );

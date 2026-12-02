@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { getLiveTick, onLiveTicks } from "@/features/market/live-store";
-import { usePaperAccount, unrealizedPnl } from "./paper-engine";
+import { markPnl, usePaperAccount } from "./paper-engine";
 
 export function useOpenPnl(): number {
   const account = usePaperAccount();
@@ -15,7 +15,7 @@ export function useOpenPnl(): number {
     () =>
       account.positions.reduce((sum, p) => {
         const tick = getLiveTick(p.symbol);
-        return tick ? sum + unrealizedPnl(p, tick.price) : sum;
+        return tick ? sum + markPnl(p, tick.price) : sum;
       }, 0),
     () => 0,
   );

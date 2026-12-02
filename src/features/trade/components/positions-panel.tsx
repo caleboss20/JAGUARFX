@@ -23,7 +23,7 @@ import {
   cancelOrder,
   closeAll,
   closePosition,
-  unrealizedPnl,
+  markPnl,
   updatePosition,
   usePaperAccount,
   type ClosedTrade,
@@ -297,7 +297,7 @@ function SideCell({ side }: { side: "buy" | "sell" }) {
 
 /** What closing now would add to the balance: P&L minus entry + exit fees. */
 function netIfClosed(p: Position, price: number) {
-  return unrealizedPnl(p, price) - p.size * (p.entry + price) * FEE_RATE_PER_SIDE;
+  return markPnl(p, price) - p.size * (p.entry + price) * FEE_RATE_PER_SIDE;
 }
 
 const sizeText = (n: number) => String(Number(n.toPrecision(6)));
@@ -315,7 +315,7 @@ function Pnl({ value }: { value: number }) {
 
 function PositionRow({ p }: { p: Position }) {
   const tick = useLiveTick(p.symbol);
-  const pnl = tick ? unrealizedPnl(p, tick.price) : 0;
+  const pnl = tick ? markPnl(p, tick.price) : 0;
   const pct = (pnl / (p.entry * p.size)) * 100;
   return (
     <tr className={row}>
