@@ -54,7 +54,9 @@ export type Drawing =
           | "mschiff"
           | "fibext"
           | "fibchannel"
-          | "sector";
+          | "sector"
+          | "triangle"
+          | "curve";
         a: DrawingPoint;
         b: DrawingPoint;
         c: DrawingPoint;
@@ -78,6 +80,22 @@ export type Drawing =
         type: "pricerange" | "daterange" | "dprange" | "forecast" | "ghost" | "vprofile";
         a: DrawingPoint;
         b: DrawingPoint;
+      }
+    /** Shapes from two points: arrow line, circle (centre a, edge b), ellipse (box a-b). */
+    | { id: string; type: "arrow" | "circle" | "ellipse"; a: DrawingPoint; b: DrawingPoint }
+    /** Callout: a pointer at `a`, a text box at `b`. Price note: `a`'s price shown at `b`. */
+    | { id: string; type: "callout"; a: DrawingPoint; b: DrawingPoint; text: string }
+    | { id: string; type: "pricenote"; a: DrawingPoint; b: DrawingPoint }
+    /** One-click marks: arrow up / down, flag, price label. */
+    | { id: string; type: "arrowup" | "arrowdown" | "flag" | "pricelabel"; a: DrawingPoint }
+    /** A pinned note: a dot at `a` with a text bubble. */
+    | { id: string; type: "note"; a: DrawingPoint; text: string }
+    /** Freehand brush / highlighter, and a click-by-click path (`a` = first point). */
+    | {
+        id: string;
+        type: "brush" | "highlighter" | "path";
+        a: DrawingPoint;
+        points: DrawingPoint[];
       }
     /** One-click anchors: VWAP and volume profile from `a` to the latest candle. */
     | { id: string; type: "vwap" | "avprofile"; a: DrawingPoint }

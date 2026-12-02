@@ -262,12 +262,84 @@ const GROUPS: Group[] = [
     title: "Shapes",
     tools: [
       {
+        section: "Brushes",
+        tool: "brush",
+        label: "Brush",
+        hint: "Hold the mouse and draw freely",
+        icon: BrushIcon,
+      },
+      {
+        section: "Brushes",
+        tool: "highlighter",
+        label: "Highlighter",
+        hint: "Hold the mouse and mark over candles with a see-through stroke",
+        icon: HighlighterIcon,
+      },
+      {
+        section: "Arrows",
+        tool: "arrow",
+        label: "Arrow",
+        hint: "Click the start, then where it points",
+        icon: ArrowLineIcon,
+      },
+      {
+        section: "Arrows",
+        tool: "arrowup",
+        label: "Arrow mark up",
+        hint: "Click a candle: green arrow (a buy idea)",
+        icon: ArrowUpMarkIcon,
+      },
+      {
+        section: "Arrows",
+        tool: "arrowdown",
+        label: "Arrow mark down",
+        hint: "Click a candle: red arrow (a sell idea)",
+        icon: ArrowDownMarkIcon,
+      },
+      {
+        section: "Shapes",
         tool: "rect",
         label: "Rectangle",
         hint: "Click two corners (or drag)",
         icon: RectangleIcon,
       },
       {
+        section: "Shapes",
+        tool: "circle",
+        label: "Circle",
+        hint: "Click the centre, then the edge",
+        icon: CircleIcon,
+      },
+      {
+        section: "Shapes",
+        tool: "ellipse",
+        label: "Ellipse",
+        hint: "Click two corners of the box it fits in",
+        icon: EllipseIcon,
+      },
+      {
+        section: "Shapes",
+        tool: "triangle",
+        label: "Triangle",
+        hint: "Click three corners",
+        icon: TriangleIcon,
+      },
+      {
+        section: "Shapes",
+        tool: "path",
+        label: "Path",
+        hint: "Click each corner, double-click (or Enter) to finish: ends in an arrow",
+        icon: PathIcon,
+      },
+      {
+        section: "Shapes",
+        tool: "curve",
+        label: "Curve",
+        hint: "Click the start and end, then a third point to bend it",
+        icon: CurveIcon,
+      },
+      {
+        section: "Shapes",
         tool: "zone",
         label: "Supply / demand zone",
         hint: "Drag over the zone: grey box that extends to the right",
@@ -284,6 +356,36 @@ const GROUPS: Group[] = [
         label: "Text",
         hint: "Click to add a note, type, Enter to save (double-click to edit)",
         icon: TextIcon,
+      },
+      {
+        tool: "note",
+        label: "Note",
+        hint: "Click to pin a note bubble to a candle",
+        icon: NoteIcon,
+      },
+      {
+        tool: "callout",
+        label: "Callout",
+        hint: "Click what you're pointing at, then where the text box goes",
+        icon: CalloutIcon,
+      },
+      {
+        tool: "pricelabel",
+        label: "Price label",
+        hint: "Click a price: a tag showing that exact price",
+        icon: PriceLabelIcon,
+      },
+      {
+        tool: "pricenote",
+        label: "Price note",
+        hint: "Click a price, then where its label goes",
+        icon: PriceNoteIcon,
+      },
+      {
+        tool: "flag",
+        label: "Flag mark",
+        hint: "Click a candle to flag it",
+        icon: FlagIcon,
       },
     ],
   },
@@ -1319,6 +1421,134 @@ function DatePriceRangeIcon({ className, strokeWidth }: IconProps) {
     <svg {...iconBase(strokeWidth)} className={className}>
       <rect x="4" y="4" width="16" height="16" rx="1" />
       <path d="M12 7v10M7 12h10" />
+    </svg>
+  );
+}
+
+function BrushIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 17c3 0 3-4 6-4s2 5 5 5 4-8 7-10" />
+    </svg>
+  );
+}
+
+function HighlighterIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="m14 4 6 6-8 8H6v-6z" />
+      <path d="M4 21h8" />
+    </svg>
+  );
+}
+
+function ArrowLineIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 20 20 4M12 4h8v8" />
+    </svg>
+  );
+}
+
+function ArrowUpMarkIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="m12 4-6 7h4v8h4v-8h4z" />
+    </svg>
+  );
+}
+
+function ArrowDownMarkIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="m12 20-6-7h4V5h4v8h4z" />
+    </svg>
+  );
+}
+
+function CircleIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="1" />
+    </svg>
+  );
+}
+
+function EllipseIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <ellipse cx="12" cy="12" rx="9" ry="5.5" />
+    </svg>
+  );
+}
+
+function TriangleIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M12 4 21 19H3z" />
+    </svg>
+  );
+}
+
+function PathIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 18 9 9l5 6 6-9M16 6h4v4" />
+    </svg>
+  );
+}
+
+function CurveIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 19C6 5 18 5 21 19" />
+    </svg>
+  );
+}
+
+function NoteIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 4h16v11H9l-5 5z" />
+      <path d="M8 8h8M8 11h5" />
+    </svg>
+  );
+}
+
+function CalloutIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <rect x="9" y="3" width="12" height="8" rx="1.5" />
+      <path d="M11 11 4 20" />
+      <circle cx="4" cy="20" r="1" />
+    </svg>
+  );
+}
+
+function PriceLabelIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 8h12l4 4-4 4H4z" />
+      <path d="M8 12h5" />
+    </svg>
+  );
+}
+
+function PriceNoteIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <circle cx="5" cy="18" r="1.6" />
+      <path d="M6 17 12 9" />
+      <rect x="11" y="4" width="10" height="6" rx="1" />
+    </svg>
+  );
+}
+
+function FlagIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M6 21V4h11l-3 4 3 4H6" />
     </svg>
   );
 }

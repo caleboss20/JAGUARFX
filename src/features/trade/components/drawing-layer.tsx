@@ -51,6 +51,8 @@ const THREE_POINT = new Set([
   "fibext",
   "fibchannel",
   "sector",
+  "triangle",
+  "curve",
 ]);
 const STYLEABLE = new Set([
   ...LINE_TYPES,
@@ -58,6 +60,16 @@ const STYLEABLE = new Set([
   ...THREE_POINT,
   "regression",
   "vwap",
+  "arrow",
+  "circle",
+  "ellipse",
+  "brush",
+  "highlighter",
+  "path",
+  "flag",
+  "pricenote",
+  "callout",
+  "note",
   "hline",
   "rect",
   "text",
@@ -282,6 +294,9 @@ export function DrawingLayer({
         e.preventDefault();
         setDrawings(getDrawings(symbol).filter((d) => d.id !== selectedId));
         onSelect(null);
+      } else if (e.key === "Enter" && draftRef.current?.type === "path") {
+        // Same as a double-click on the chart: finishes the path.
+        rootRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       } else if (e.key === "Escape") {
         setDraft(null);
         setMeasure(null);
@@ -473,6 +488,7 @@ export function DrawingLayer({
     setDrawings([...getDrawings(symbol), d]); // latest saved list, never a stale copy
     onSelect(d.id);
     onToolChange("cursor");
+    if (d.type === "callout" && !d.text) setTextEdit({ id: d.id, value: "" });
   }
 
   // ---- Drawing with a tool armed ----
@@ -498,6 +514,29 @@ export function DrawingLayer({
       return add({ id: newDrawingId(), type: tool, a: pt });
     if (tool === "vwap" || tool === "avprofile")
       return add({ id: newDrawingId(), type: tool, a: pt });
+    if (tool === "arrowup" || tool === "arrowdown" || tool === "flag" || tool === "pricelabel")
+      return add({ id: newDrawingId(), type: tool, a: pt });
+    if (tool === "note") {
+      const note: Drawing = { id: newDrawingId(), type: "note", a: pt, text: "" };
+      add(note);
+      setTextEdit({ id: note.id, value: "" });
+      return;
+    }
+    if (tool === "brush" || tool === "highlighter") {
+      // Freehand: points are added while the button is held, finished on release.
+      setDraft({ id: newDrawingId(), type: tool, a: pt, points: [pt] });
+      return;
+    }
+    if (tool === "path") {
+      // Each click adds a corner; double-click or Enter finishes.
+      const cur = draftRef.current;
+      if (cur && cur.type === "path") {
+        setDraft({ ...cur, points: [...cur.points.slice(0, -1), pt, pt] });
+      } else {
+        setDraft({ id: newDrawingId(), type: "path", a: pt, points: [pt, pt] });
+      }
+      return;
+    }
     if (tool === "text") {
       // Place an empty note and open the editor right there.
       const note: Drawing = { id: newDrawingId(), type: "text", a: pt, text: "" };
@@ -543,7 +582,9 @@ export function DrawingLayer({
         ? { id: newDrawingId(), type: tool, a: pt, b: pt, c: pt }
         : tool === "barspattern"
           ? { id: newDrawingId(), type: tool, a: pt, b: pt, pattern: [] }
-          : { id: newDrawingId(), type: tool, a: pt, b: pt }) as Drawing,
+          : tool === "callout"
+            ? { id: newDrawingId(), type: tool, a: pt, b: pt, text: "" }
+            : { id: newDrawingId(), type: tool, a: pt, b: pt }) as Drawing,
     );
   }
   function onMove(e: React.PointerEvent) {
@@ -555,8 +596,16 @@ export function DrawingLayer({
     }
     const current = draftRef.current;
     if (!current) return;
-    const pt = pointFrom(e);
+    const pt = pointFrom(e, false);
     if (!pt) return;
+    if (current.type === "brush" || current.type === "highlighter") {
+      if (e.buttons & 1) setDraft({ ...current, points: [...current.points, pt] });
+      return;
+    }
+    if (current.type === "path") {
+      setDraft({ ...current, points: [...current.points.slice(0, -1), pt] });
+      return;
+    }
     if (THREE_POINT.has(current.type) && stageRef.current === 2)
       setDraft({ ...current, c: pt } as Drawing);
     else
@@ -578,6 +627,11 @@ export function DrawingLayer({
       return;
     }
     const draft = draftRef.current;
+    if (draft && (draft.type === "brush" || draft.type === "highlighter")) {
+      setDraft(null);
+      if (draft.points.length > 1) add(draft);
+      return;
+    }
     if (!draft || !start || !("b" in draft)) return;
     // Dragged far enough: finish now (otherwise wait for a second click).
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) {
@@ -589,6 +643,18 @@ export function DrawingLayer({
       setDraft(null);
       add(draft);
     }
+  }
+
+  /** Finish a path: drop the live (mouse) point, keep it if it has 2+ corners. */
+  function finishPath() {
+    const cur = draftRef.current;
+    if (!cur || cur.type !== "path") return;
+    setDraft(null);
+    // A double-click also adds the same point twice: drop repeats at the end.
+    const pts = cur.points
+      .slice(0, -1)
+      .filter((p, i, all) => i === 0 || p.time !== all[i - 1].time || p.price !== all[i - 1].price);
+    if (pts.length > 1) add({ ...cur, points: pts });
   }
 
   // ---- Selecting / moving / reshaping with the cursor ----
@@ -631,6 +697,8 @@ export function DrawingLayer({
         } else if (mode === "sl" && (long ? pt.price < o.a.price : pt.price > o.a.price)) {
           latest = { ...o, sl: pt.price };
         }
+      } else if (mode === "move" && "points" in o) {
+        latest = { ...o, a: shift(o.a), points: o.points.map(shift) };
       } else if (mode === "move") {
         latest =
           o.type === "hline"
@@ -775,6 +843,7 @@ export function DrawingLayer({
       onPointerMove={onMove}
       onPointerUp={onUp}
       onWheel={forwardWheel}
+      onDoubleClick={() => tool === "path" && finishPath()}
     >
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
         <defs>
@@ -995,6 +1064,185 @@ export function DrawingLayer({
                   {selected && interactive && (
                     <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "move")} />
                   )}
+                </g>
+              );
+            }
+            if (d.type === "brush" || d.type === "highlighter" || d.type === "path") {
+              const pts = d.points
+                .map((p) => xy(p))
+                .filter(
+                  (p): p is { x: NonNullable<typeof p.x>; y: NonNullable<typeof p.y> } =>
+                    p.x !== null && p.y !== null,
+                );
+              if (pts.length < 2) return null;
+              const st = styleOf(d);
+              const hl = d.type === "highlighter";
+              const sw = hl ? 14 : st.width + (selected ? 0.5 : 0);
+              const line = pts.map((p) => `${p.x},${p.y}`).join(" ");
+              const last = pts[pts.length - 1];
+              const prev = pts[pts.length - 2];
+              const ang = Math.atan2(last.y - prev.y, last.x - prev.x);
+              const head = (o: number) =>
+                `${last.x - 9 * Math.cos(ang + o)},${last.y - 9 * Math.sin(ang + o)}`;
+              return (
+                <g key={d.id}>
+                  <polyline
+                    points={line}
+                    fill="none"
+                    stroke={st.color}
+                    strokeWidth={sw}
+                    strokeOpacity={hl ? 0.35 : 1}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={hl ? undefined : dashArray(st.dash, sw)}
+                    style={{ pointerEvents: "none" }}
+                  />
+                  {d.type === "path" && (
+                    <polyline
+                      points={`${head(0.45)} ${last.x},${last.y} ${head(-0.45)}`}
+                      fill="none"
+                      stroke={st.color}
+                      strokeWidth={sw}
+                      style={{ pointerEvents: "none" }}
+                    />
+                  )}
+                  <polyline
+                    points={line}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={Math.max(10, sw)}
+                    style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {selected &&
+                    interactive &&
+                    pts.map((p, i) => (
+                      <circle
+                        key={i}
+                        cx={p.x}
+                        cy={p.y}
+                        r={2.5}
+                        fill="#fff"
+                        stroke="#2962ff"
+                        style={{ pointerEvents: "none" }}
+                      />
+                    ))}
+                </g>
+              );
+            }
+
+            if (
+              d.type === "arrowup" ||
+              d.type === "arrowdown" ||
+              d.type === "flag" ||
+              d.type === "pricelabel" ||
+              d.type === "note"
+            ) {
+              if (a.x === null) return null;
+              const body = {
+                style: {
+                  pointerEvents: interactive ? "all" : "none",
+                  cursor: interactive ? "move" : undefined,
+                } as React.CSSProperties,
+                onPointerDown: (e: React.PointerEvent) => startDrag(e, d, "move"),
+              };
+              const ring = selected && (
+                <circle
+                  cx={a.x}
+                  cy={a.y}
+                  r={14}
+                  fill="none"
+                  stroke="#2962ff"
+                  strokeDasharray="3 3"
+                  style={{ pointerEvents: "none" }}
+                />
+              );
+              if (d.type === "arrowup" || d.type === "arrowdown") {
+                // TradingView's arrow marks: green up below the candle, red down above it.
+                const up = d.type === "arrowup";
+                const s = up ? 1 : -1;
+                const col = up ? "#089981" : TV_LOSS;
+                return (
+                  <g key={d.id}>
+                    <path
+                      d={`M ${a.x} ${a.y} l -8 ${8 * s} h 5 v ${10 * s} h 6 v ${-10 * s} h 5 z`}
+                      fill={col}
+                      {...body}
+                    />
+                    {ring}
+                  </g>
+                );
+              }
+              if (d.type === "flag") {
+                const col = styleOf(d).color;
+                return (
+                  <g key={d.id}>
+                    <line x1={a.x} x2={a.x} y1={a.y} y2={a.y - 22} stroke={col} strokeWidth={1.5} />
+                    <path
+                      d={`M ${a.x} ${a.y - 22} h 14 l -4 5 l 4 5 h -14 z`}
+                      fill={col}
+                      {...body}
+                    />
+                    {ring}
+                  </g>
+                );
+              }
+              if (d.type === "pricelabel") {
+                const text = formatQuote(d.a.price);
+                const w = text.length * 6.6 + 14;
+                return (
+                  <g key={d.id}>
+                    <path
+                      d={`M ${a.x} ${a.y} l 6 -8 h ${w / 2 - 6} v -18 h ${-w} v 18 h ${w / 2 - 6} z`}
+                      fill="#2962ff"
+                      {...body}
+                    />
+                    <text
+                      x={a.x}
+                      y={a.y - 13}
+                      textAnchor="middle"
+                      fontSize={11}
+                      fontWeight={600}
+                      fill="#fff"
+                      className="tabular"
+                      style={{ pointerEvents: "none" }}
+                    >
+                      {text}
+                    </text>
+                    {ring}
+                  </g>
+                );
+              }
+              // note: a dot with a speech bubble
+              const col = styleOf(d).color;
+              const noteText = "text" in d ? d.text : "";
+              const w = Math.min(240, Math.max(60, noteText.length * 6.6 + 16));
+              return (
+                <g key={d.id}>
+                  <circle cx={a.x} cy={a.y} r={5} fill={col} {...body} />
+                  {noteText && (
+                    <g>
+                      <rect
+                        x={a.x - 12}
+                        y={a.y - 38}
+                        width={w}
+                        height={26}
+                        rx={4}
+                        fill={col}
+                        {...body}
+                      />
+                      <text
+                        x={a.x - 4}
+                        y={a.y - 21}
+                        fontSize={12}
+                        fill="#fff"
+                        style={{ pointerEvents: "none" }}
+                      >
+                        {noteText.length > 34 ? noteText.slice(0, 33) + "…" : noteText}
+                      </text>
+                    </g>
+                  )}
+                  {ring}
                 </g>
               );
             }
@@ -1284,6 +1532,174 @@ export function DrawingLayer({
 
             // Plain numbers (already checked above) so callbacks below keep them.
             const [ax, ay, bx, by] = [a.x, a.y, b.x, b.y];
+
+            if (
+              d.type === "arrow" ||
+              d.type === "circle" ||
+              d.type === "ellipse" ||
+              d.type === "pricenote" ||
+              d.type === "callout"
+            ) {
+              const st = styleOf(d);
+              const sw = st.width + (selected ? 0.5 : 0);
+              const body = {
+                style: {
+                  pointerEvents: interactive ? "all" : "none",
+                  cursor: interactive ? "move" : undefined,
+                } as React.CSSProperties,
+                onPointerDown: (e: React.PointerEvent) => startDrag(e, d, "move"),
+              };
+              const lineHit = (
+                <line
+                  x1={ax}
+                  y1={ay}
+                  x2={bx}
+                  y2={by}
+                  stroke="transparent"
+                  strokeWidth={10}
+                  style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                  onPointerDown={(e) => startDrag(e, d, "move")}
+                />
+              );
+              if (d.type === "arrow") {
+                const ang = Math.atan2(by - ay, bx - ax);
+                const head = (o: number) =>
+                  `${bx - 11 * Math.cos(ang + o)},${by - 11 * Math.sin(ang + o)}`;
+                return (
+                  <g key={d.id}>
+                    {lineHit}
+                    <line
+                      x1={ax}
+                      y1={ay}
+                      x2={bx}
+                      y2={by}
+                      stroke={st.color}
+                      strokeWidth={sw}
+                      strokeDasharray={dashArray(st.dash, sw)}
+                      style={{ pointerEvents: "none" }}
+                    />
+                    <polygon
+                      points={`${head(0.4)} ${bx},${by} ${head(-0.4)}`}
+                      fill={st.color}
+                      style={{ pointerEvents: "none" }}
+                    />
+                    {handles}
+                  </g>
+                );
+              }
+              if (d.type === "circle" || d.type === "ellipse") {
+                const circle = d.type === "circle";
+                const r = Math.hypot(bx - ax, by - ay);
+                return (
+                  <g key={d.id}>
+                    <ellipse
+                      cx={circle ? ax : (ax + bx) / 2}
+                      cy={circle ? ay : (ay + by) / 2}
+                      rx={circle ? r : Math.abs(bx - ax) / 2}
+                      ry={circle ? r : Math.abs(by - ay) / 2}
+                      fill={st.color}
+                      fillOpacity={d.noFill ? 0 : 0.1}
+                      stroke={st.color}
+                      strokeWidth={sw}
+                      strokeDasharray={dashArray(st.dash, sw)}
+                      {...body}
+                    />
+                    {handles}
+                  </g>
+                );
+              }
+              // price note and callout: a pointer line from a to a label at b
+              const text = d.type === "callout" ? d.text : formatQuote(d.a.price);
+              const w = Math.min(260, Math.max(50, text.length * 6.8 + 16));
+              return (
+                <g key={d.id}>
+                  {lineHit}
+                  <line
+                    x1={ax}
+                    y1={ay}
+                    x2={bx}
+                    y2={by}
+                    stroke={st.color}
+                    strokeWidth={1}
+                    style={{ pointerEvents: "none" }}
+                  />
+                  <circle cx={ax} cy={ay} r={3} fill={st.color} style={{ pointerEvents: "none" }} />
+                  {text && (
+                    <g>
+                      <rect
+                        x={bx - w / 2}
+                        y={by - 13}
+                        width={w}
+                        height={26}
+                        rx={4}
+                        fill={d.type === "callout" ? st.color : "var(--color-surface)"}
+                        stroke={st.color}
+                        {...body}
+                      />
+                      <text
+                        x={bx}
+                        y={by + 4}
+                        textAnchor="middle"
+                        fontSize={12}
+                        fontWeight={500}
+                        fill={d.type === "callout" ? "#fff" : st.color}
+                        className="tabular"
+                        style={{ pointerEvents: "none" }}
+                      >
+                        {text.length > 38 ? text.slice(0, 37) + "…" : text}
+                      </text>
+                    </g>
+                  )}
+                  {handles}
+                </g>
+              );
+            }
+
+            if ((d.type === "triangle" || d.type === "curve") && "c" in d) {
+              const c = xy(d.c);
+              if (c.x === null || c.y === null) return null;
+              const st = styleOf(d);
+              const sw = st.width + (selected ? 0.5 : 0);
+              const shape =
+                d.type === "triangle"
+                  ? `M ${ax} ${ay} L ${bx} ${by} L ${c.x} ${c.y} Z`
+                  : `M ${ax} ${ay} Q ${c.x} ${c.y} ${bx} ${by}`;
+              return (
+                <g key={d.id}>
+                  <path
+                    d={shape}
+                    fill={d.type === "triangle" ? st.color : "none"}
+                    fillOpacity={d.noFill ? 0 : 0.1}
+                    stroke={st.color}
+                    strokeWidth={sw}
+                    strokeDasharray={dashArray(st.dash, sw)}
+                    style={{
+                      pointerEvents: interactive
+                        ? d.type === "triangle"
+                          ? "all"
+                          : "stroke"
+                        : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {d.type === "curve" && (
+                    <path
+                      d={shape}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={10}
+                      style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                      onPointerDown={(e) => startDrag(e, d, "move")}
+                    />
+                  )}
+                  {handles}
+                  {selected && interactive && (
+                    <Handle x={c.x} y={c.y} onDown={(e) => startDrag(e, d, "c")} />
+                  )}
+                </g>
+              );
+            }
 
             if (d.type === "pricerange" || d.type === "daterange" || d.type === "dprange") {
               return (
@@ -2514,11 +2930,9 @@ export function DrawingLayer({
                   <label className="block">
                     <span className="text-muted mb-1 block">Text shown on the drawing</span>
                     <textarea
-                      value={d.label ?? (d.type === "text" ? d.text : "")}
+                      value={"text" in d ? d.text : (d.label ?? "")}
                       onChange={(e) =>
-                        patch(
-                          d.type === "text" ? { text: e.target.value } : { label: e.target.value },
-                        )
+                        patch("text" in d ? { text: e.target.value } : { label: e.target.value })
                       }
                       rows={3}
                       placeholder="e.g. Weekly resistance"
@@ -2564,15 +2978,17 @@ export function DrawingLayer({
       {textEdit &&
         (() => {
           const note = drawings.find((d) => d.id === textEdit.id);
-          if (!note || note.type !== "text") return null;
-          const p = xy(note.a);
+          if (!note || !("text" in note)) return null;
+          const p = xy(note.type === "callout" ? note.b : note.a);
           if (p.x === null || p.y === null) return null;
           // Enter saves; Esc / empty text removes a new note, or keeps the old text.
           const finish = (save: boolean) => {
             const list = getDrawings(symbol);
             const value = textEdit.value.trim();
             if (save && value) {
-              setDrawings(list.map((d) => (d.id === note.id ? { ...note, text: value } : d)));
+              setDrawings(
+                list.map((d) => (d.id === note.id ? ({ ...note, text: value } as Drawing) : d)),
+              );
             } else if (!note.text) {
               setDrawings(list.filter((d) => d.id !== note.id));
               onSelect(null);
