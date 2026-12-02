@@ -43,12 +43,6 @@ export function AccountBar({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <h1 className="sr-only">Trading</h1>
         <MarketPicker variant="header" symbol={symbol} onChange={onSymbolChange} />
-        <span
-          className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
-          title="Paper trading: practice money, live prices"
-        >
-          Paper
-        </span>
       </div>
 
       <dl className="flex shrink-0 items-center gap-10">
