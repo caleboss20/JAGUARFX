@@ -3,7 +3,8 @@
  * The journal home (/journal): a month at a glance, then the trades.
  *
  *  - Calendar: each day tinted by how big its result was (a heatmap, not
- *    just green / red), one dot per trade, and a "Week" column at the end
+ *    just green / red), a "3W · 2L" count, one dot per trade in the order
+ *    they closed (so "lost, lost, then won" is visible), and a "Week" column at the end
  *    of every row so the weekly breakdown sits right where you read it.
  *  - Summary: the month's result with its growth line, win rate, what an
  *    average trade earns (in R), wins vs losses side by side, and the spread
@@ -200,7 +201,7 @@ export function JournalView() {
                     aria-pressed={selected}
                     aria-label={
                       d
-                        ? `${date.toDateString()}: ${d.trades} trade${d.trades > 1 ? "s" : ""}, ${formatIn(d.total, unit)}`
+                        ? `${date.toDateString()}: ${d.trades} trade${d.trades > 1 ? "s" : ""} (${d.wins} won, ${d.trades - d.wins} lost), ${formatIn(d.total, unit)}`
                         : date.toDateString()
                     }
                     style={{ background: tint(d?.total ?? 0, level) }}
@@ -225,6 +226,17 @@ export function JournalView() {
                       {date.getDate()}
                     </span>
                     {d && !outside && (
+                      <span
+                        className={cn(
+                          "absolute top-1.5 right-1.5 text-[10px] font-semibold",
+                          deep ? "text-white/90" : "text-muted",
+                        )}
+                        aria-hidden
+                      >
+                        {d.wins}W · {d.trades - d.wins}L
+                      </span>
+                    )}
+                    {d && !outside && (
                       <>
                         <span
                           className={cn(
@@ -234,18 +246,28 @@ export function JournalView() {
                         >
                           {formatIn(d.total, unit)}
                         </span>
-                        {/* One dot per trade: green = win, red = loss */}
-                        <span className="mt-0.5 flex gap-0.5" aria-hidden>
-                          {Array.from({ length: Math.min(d.trades, 8) }, (_, i) => (
+                        {/* One dot per trade, in the order they closed: green = win, red = loss */}
+                        <span className="mt-0.5 flex items-center gap-0.5" aria-hidden>
+                          {d.sequence.slice(0, 8).map((won, i) => (
                             <span
                               key={i}
                               className={cn(
                                 "size-1.5 rounded-full",
-                                i < d.wins ? "bg-profit" : "bg-loss",
+                                won ? "bg-profit" : "bg-loss",
                                 deep && "ring-1 ring-white/80",
                               )}
                             />
                           ))}
+                          {d.trades > 8 && (
+                            <span
+                              className={cn(
+                                "ml-0.5 text-[9px] font-semibold",
+                                deep ? "text-white/90" : "text-muted",
+                              )}
+                            >
+                              +{d.trades - 8}
+                            </span>
+                          )}
                         </span>
                       </>
                     )}

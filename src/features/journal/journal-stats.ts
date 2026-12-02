@@ -26,7 +26,13 @@ export function valueIn(t: StatTrade, unit: Unit, startingBalance: number): numb
   return t.pnl;
 }
 
-export type DayStats = { trades: number; wins: number; total: number };
+export type DayStats = {
+  trades: number;
+  wins: number;
+  total: number;
+  /** Each trade's outcome in the order it closed (true = win), e.g. lost, lost, won. */
+  sequence: boolean[];
+};
 
 /** Per-day totals (in `unit`) for every day that had a closed trade. */
 export function byDay(
@@ -35,11 +41,13 @@ export function byDay(
   startingBalance: number,
 ): Map<string, DayStats> {
   const days = new Map<string, DayStats>();
-  for (const t of trades) {
+  const inOrder = [...trades].sort((a, b) => a.closedAt - b.closedAt);
+  for (const t of inOrder) {
     const key = dayKey(t.closedAt);
-    const d = days.get(key) ?? { trades: 0, wins: 0, total: 0 };
+    const d = days.get(key) ?? { trades: 0, wins: 0, total: 0, sequence: [] };
     d.trades += 1;
     if (t.pnl > 0) d.wins += 1;
+    d.sequence.push(t.pnl > 0);
     d.total += valueIn(t, unit, startingBalance);
     days.set(key, d);
   }

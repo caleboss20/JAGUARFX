@@ -46,7 +46,7 @@ export const TERMS = {
   },
   heatmap: {
     title: "Calendar colours",
-    body: "Green days made money, red days lost. Like GitHub's activity squares, the deeper the colour, the bigger the day: your biggest win of the month is the deepest green. Each dot is one trade: green won, red lost. The last column adds up the week.",
+    body: 'Green days made money, red days lost. Like GitHub\'s activity squares, the deeper the colour, the bigger the day: your biggest win of the month is the deepest green. "3W · 2L" means 3 trades won and 2 lost that day. The dots are those trades in the order they closed (green won, red lost), so you can spot a day like "lost, lost, then forced more trades". The last column adds up the week.',
   },
   bestItGot: {
     title: "Best it got",

@@ -70,8 +70,18 @@ describe("byDay", () => {
       trades: 2,
       wins: 1,
       total: 5,
+      sequence: [true, false], // same close time: kept in the order given
     });
     expect(days.size).toBe(3);
+  });
+  it("keeps each day's wins and losses in the order they closed", () => {
+    const at = (id: string, pnl: number, hour: number): StatTrade => ({
+      ...trade(id, pnl, 2026, 11, 2),
+      closedAt: new Date(2026, 11, 2, hour).getTime(),
+    });
+    // Given newest first (like the account), read back oldest first.
+    const day = byDay([at("e", 9, 15), at("d", -5, 11), at("c", -5, 9)], "$", 10_000);
+    expect(day.get("2026-12-02")?.sequence).toEqual([false, false, true]);
   });
 });
 
