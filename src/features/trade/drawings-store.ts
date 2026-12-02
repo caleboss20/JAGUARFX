@@ -17,6 +17,8 @@ export type DrawingPoint = { time: number; price: number };
 export type Drawing =
   | { id: string; type: "trend"; a: DrawingPoint; b: DrawingPoint }
   | { id: string; type: "hline"; a: DrawingPoint }
+  /** A text note anchored at a time + price. */
+  | { id: string; type: "text"; a: DrawingPoint; text: string }
   | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
   /** Fibonacci retracement: `a` = swing start (level 1), `b` = swing end (level 0). */
   | { id: string; type: "fib"; a: DrawingPoint; b: DrawingPoint }

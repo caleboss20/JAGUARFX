@@ -108,6 +108,8 @@ export function DrawingLayer({
   /** A drawing being moved / reshaped (shown live, saved on release). */
   const [editing, setEditing] = useState<Drawing | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  /** The text note being typed / edited (inline editor over the chart). */
+  const [textEdit, setTextEdit] = useState<{ id: string; value: string } | null>(null);
   /** The ruler: temporary, shown until the next click or Esc (like TradingView). */
   const [measure, setMeasureState] = useState<{
     a: DrawingPoint;
@@ -264,6 +266,13 @@ export function DrawingLayer({
       return;
     }
     if (tool === "hline") return add({ id: newDrawingId(), type: "hline", a: pt });
+    if (tool === "text") {
+      // Place an empty note and open the editor right there.
+      const note: Drawing = { id: newDrawingId(), type: "text", a: pt, text: "" };
+      add(note);
+      setTextEdit({ id: note.id, value: "" });
+      return;
+    }
     if (tool === "long" || tool === "short") {
       // One click places the box: stop ~8% of the visible price range away,
       // target twice as far (1:2), 20 candles wide. Then drag to adjust.
@@ -360,8 +369,10 @@ export function DrawingLayer({
         latest =
           o.type === "hline"
             ? { ...o, a: { ...o.a, price: o.a.price + dp } }
-            : { ...o, a: shift(o.a), b: shift(o.b) };
-      } else if (o.type !== "hline" && (mode === "a" || mode === "b")) {
+            : o.type === "text"
+              ? { ...o, a: shift(o.a) }
+              : { ...o, a: shift(o.a), b: shift(o.b) };
+      } else if (o.type !== "hline" && o.type !== "text" && (mode === "a" || mode === "b")) {
         latest = { ...o, [mode]: pt };
       }
       setEditing(latest);
@@ -477,6 +488,51 @@ export function DrawingLayer({
             const selected = d.id === selectedId || d.id === draft?.id;
             const a = xy(d.a);
             if (a.y === null) return null;
+
+            if (d.type === "text") {
+              if (textEdit?.id === d.id || a.x === null) return null; // the editor shows instead
+              const tw = Math.max(20, d.text.length * 7.6);
+              return (
+                <g key={d.id}>
+                  {selected && (
+                    <rect
+                      x={a.x - 4}
+                      y={a.y - 15}
+                      width={tw + 8}
+                      height={22}
+                      rx={3}
+                      fill={COLOR}
+                      fillOpacity={0.08}
+                      stroke={COLOR}
+                      strokeWidth={1}
+                    />
+                  )}
+                  <text
+                    x={a.x}
+                    y={a.y}
+                    fontSize={13}
+                    fontWeight={500}
+                    fill={COLOR}
+                    style={{ pointerEvents: "none" }}
+                  >
+                    {d.text}
+                  </text>
+                  <rect
+                    x={a.x - 4}
+                    y={a.y - 15}
+                    width={tw + 8}
+                    height={22}
+                    fill="transparent"
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                    onDoubleClick={() => !locked && setTextEdit({ id: d.id, value: d.text })}
+                  />
+                </g>
+              );
+            }
 
             if (d.type === "hline") {
               return (
@@ -813,6 +869,42 @@ export function DrawingLayer({
           );
         })()}
       </svg>
+      {textEdit &&
+        (() => {
+          const note = drawings.find((d) => d.id === textEdit.id);
+          if (!note || note.type !== "text") return null;
+          const p = xy(note.a);
+          if (p.x === null || p.y === null) return null;
+          // Enter saves; Esc / empty text removes a new note, or keeps the old text.
+          const finish = (save: boolean) => {
+            const list = getDrawings(symbol);
+            const value = textEdit.value.trim();
+            if (save && value) {
+              setDrawings(list.map((d) => (d.id === note.id ? { ...note, text: value } : d)));
+            } else if (!note.text) {
+              setDrawings(list.filter((d) => d.id !== note.id));
+              onSelect(null);
+            }
+            setTextEdit(null);
+          };
+          return (
+            <input
+              autoFocus
+              value={textEdit.value}
+              placeholder="Type a note, Enter to save"
+              onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") finish(true);
+                if (e.key === "Escape") finish(false);
+              }}
+              onBlur={() => finish(true)}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="border-brand bg-surface text-foreground absolute z-20 h-7 w-56 rounded-md border px-2 text-[13px] shadow-md outline-none"
+              style={{ left: p.x - 4, top: p.y - 18, pointerEvents: "auto" }}
+            />
+          );
+        })()}
       {(() => {
         const box = shapes.find(
           (d) => d.id === selectedId && (d.type === "long" || d.type === "short"),

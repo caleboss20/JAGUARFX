@@ -32,6 +32,12 @@ const TOOLS: { tool: DrawTool; label: string; hint: string; icon: IconType }[] =
     icon: ShortPositionIcon,
   },
   {
+    tool: "text",
+    label: "Text",
+    hint: "Click to add a note, type, Enter to save (double-click a note to edit)",
+    icon: TextIcon,
+  },
+  {
     tool: "fib",
     label: "Fibonacci retracement",
     hint: "Click the swing start, then the swing end",
@@ -280,6 +286,14 @@ function FibIcon({ className, strokeWidth }: IconProps) {
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M3 4h18M3 9h18M3 14h18M3 20h18" />
       <path d="M6 20 18 4" strokeDasharray="1.5 2.5" />
+    </svg>
+  );
+}
+
+function TextIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M5 5h14M12 5v14M9.5 19h5" />
     </svg>
   );
 }
