@@ -32,6 +32,12 @@ const TOOLS: { tool: DrawTool; label: string; hint: string; icon: IconType }[] =
     icon: ShortPositionIcon,
   },
   {
+    tool: "fib",
+    label: "Fibonacci retracement",
+    hint: "Click the swing start, then the swing end",
+    icon: FibIcon,
+  },
+  {
     tool: "measure",
     label: "Measure",
     hint: "Click two points to measure price change, bars and time",
@@ -264,6 +270,16 @@ function RulerIcon({ className, strokeWidth }: IconProps) {
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M3.5 16.5 16.5 3.5l4 4-13 13z" />
       <path d="m7 13 2 2M10 10l1.5 1.5M13 7l2 2" />
+    </svg>
+  );
+}
+
+function FibIcon({ className, strokeWidth }: IconProps) {
+  // TradingView's Fib retracement icon: stacked level lines crossed by a dotted swing line.
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 4h18M3 9h18M3 14h18M3 20h18" />
+      <path d="M6 20 18 4" strokeDasharray="1.5 2.5" />
     </svg>
   );
 }

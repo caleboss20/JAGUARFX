@@ -35,6 +35,17 @@ export type DrawTool = "cursor" | "measure" | DrawingType;
 const COLOR = "#2962ff";
 /** TradingView's position-tool colours (teal target, red stop) and their soft zone fills. */
 const TV_PROFIT = "#089981";
+/** TradingView's default Fibonacci levels and colours. */
+const FIB_LEVELS = [
+  { level: 0, color: "#787b86" },
+  { level: 0.236, color: "#f23645" },
+  { level: 0.382, color: "#ff9800" },
+  { level: 0.5, color: "#4caf50" },
+  { level: 0.618, color: "#089981" },
+  { level: 0.786, color: "#00bcd4" },
+  { level: 1, color: "#787b86" },
+  { level: 1.618, color: "#2962ff" },
+];
 const TV_LOSS = "#f23645";
 const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
@@ -616,6 +627,70 @@ export function DrawingLayer({
                 <Handle x={b.x} y={b.y} onDown={(e) => startDrag(e, d, "b")} />
               </>
             );
+
+            if (d.type === "fib") {
+              // TradingView's Fibonacci retracement: level 0 at the end point,
+              // level 1 at the start, coloured lines with soft bands between them.
+              const x1 = Math.min(a.x, b.x);
+              const x2 = Math.max(a.x, b.x);
+              const levelY = FIB_LEVELS.map((l) => ({
+                ...l,
+                price: d.b.price + (d.a.price - d.b.price) * l.level,
+              })).map((l) => ({ ...l, y: series.priceToCoordinate(l.price) }));
+              return (
+                <g key={d.id}>
+                  {levelY.slice(0, -1).map((l, i) => {
+                    const next = levelY[i + 1];
+                    if (l.y === null || next.y === null) return null;
+                    return (
+                      <rect
+                        key={`band-${l.level}`}
+                        x={x1}
+                        y={Math.min(l.y, next.y)}
+                        width={x2 - x1}
+                        height={Math.abs(next.y - l.y)}
+                        fill={next.color}
+                        fillOpacity={0.12}
+                        style={{
+                          pointerEvents: interactive ? "all" : "none",
+                          cursor: interactive ? "move" : undefined,
+                        }}
+                        onPointerDown={(e) => startDrag(e, d, "move")}
+                      />
+                    );
+                  })}
+                  {levelY.map((l) =>
+                    l.y === null ? null : (
+                      <g key={`lvl-${l.level}`} style={{ pointerEvents: "none" }}>
+                        <line x1={x1} x2={x2} y1={l.y} y2={l.y} stroke={l.color} strokeWidth={1} />
+                        <text
+                          x={x1 - 4}
+                          y={l.y + 4}
+                          textAnchor="end"
+                          fontSize={10.5}
+                          fill={l.color}
+                          className="tabular"
+                        >
+                          {l.level} ({formatQuote(l.price)})
+                        </text>
+                      </g>
+                    ),
+                  )}
+                  {/* dashed trend line joining the two points */}
+                  <line
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke="#787b86"
+                    strokeWidth={1}
+                    strokeDasharray="4 3"
+                    style={{ pointerEvents: "none" }}
+                  />
+                  {handles}
+                </g>
+              );
+            }
 
             if (d.type === "trend") {
               return (

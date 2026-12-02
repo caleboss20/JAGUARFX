@@ -18,6 +18,8 @@ export type Drawing =
   | { id: string; type: "trend"; a: DrawingPoint; b: DrawingPoint }
   | { id: string; type: "hline"; a: DrawingPoint }
   | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
+  /** Fibonacci retracement: `a` = swing start (level 1), `b` = swing end (level 0). */
+  | { id: string; type: "fib"; a: DrawingPoint; b: DrawingPoint }
   /**
    * Long / short position box (TradingView's position tool): `a` = entry
    * (start time + entry price), `b.time` = right edge, plus stop and target prices.
