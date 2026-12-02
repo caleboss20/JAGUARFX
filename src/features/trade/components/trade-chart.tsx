@@ -37,11 +37,27 @@ import {
   LineStyle,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { Camera, ChevronDown, Expand, Maximize2, Minimize, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Camera,
+  ChevronDown,
+  Expand,
+  Maximize2,
+  Minimize,
+  Redo2,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CandleStyleMenu, candleColors, volumeBase } from "./candle-style";
-import { getDrawings, saveDrawings } from "../drawings-store";
+import {
+  getDrawings,
+  redoDrawings,
+  saveDrawings,
+  undoDrawings,
+  useDrawingHistory,
+} from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
@@ -221,6 +237,7 @@ export function TradeChart({
 
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
+  const history = useDrawingHistory(symbol);
   const [magnet, setMagnet] = useLocalPref<boolean>("jaguar-draw-magnet", false);
   // Candle colours (green & red, ash & black, white & black), same for every chart.
   const [candleStyle, setCandleStyle] = useLocalPref<string>("jaguar-candle-style", "color");
@@ -256,6 +273,25 @@ export function TradeChart({
   const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
   const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
   const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+
+  // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
+  // (not while typing in a box, where the keys belong to the text).
+  useEffect(() => {
+    if (compact) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const el = e.target;
+      if (el instanceof Element && el.closest("input, textarea, select, [contenteditable='true']"))
+        return;
+      const k = e.key.toLowerCase();
+      const redo = k === "y" || (k === "z" && e.shiftKey);
+      if (k !== "z" && !redo) return;
+      e.preventDefault();
+      if (redo ? redoDrawings(symbol) : undoDrawings(symbol)) setSelectedDrawing(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [symbol, compact]);
   const getApis = useCallback(
     () =>
       chartRef.current && candlesRef.current
@@ -852,6 +888,25 @@ export function TradeChart({
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {!compact && (
+            <>
+              <ToolButton
+                label="Undo (Ctrl+Z)"
+                onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
+                disabled={!history.canUndo}
+              >
+                <Undo2 className="size-4" />
+              </ToolButton>
+              <ToolButton
+                label="Redo (Ctrl+Y)"
+                onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
+                disabled={!history.canRedo}
+              >
+                <Redo2 className="size-4" />
+              </ToolButton>
+              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+            </>
+          )}
           {toolbarExtra}
           <CandleStyleMenu
             style={candleStyle}
@@ -1111,18 +1166,21 @@ function ToolButton({
   label,
   onClick,
   children,
+  disabled = false,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={label}
       title={label}
-      className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md transition-colors"
+      className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-35"
     >
       {children}
     </button>

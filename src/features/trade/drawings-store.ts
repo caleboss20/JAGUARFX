@@ -177,14 +177,74 @@ export function getDrawings(symbol: string): Drawing[] {
   return getList(symbol);
 }
 
-export function saveDrawings(symbol: string, list: Drawing[]) {
-  const raw = JSON.stringify(list);
+function writeRaw(symbol: string, raw: string) {
   try {
     localStorage.setItem(KEY(symbol), raw);
   } catch {
     memory.set(symbol, raw);
   }
   listeners.forEach((l) => l());
+}
+
+// ---- Undo / redo (per market, for this visit) ----
+// Every save remembers the list it replaced. Rapid saves (typing a label,
+// ticking several fib levels) within HISTORY_MERGE_MS count as one step.
+const HISTORY_LIMIT = 100;
+const HISTORY_MERGE_MS = 600;
+const undoStacks = new Map<string, string[]>();
+const redoStacks = new Map<string, string[]>();
+const lastPush = new Map<string, number>();
+const stack = (m: Map<string, string[]>, symbol: string) => {
+  let s = m.get(symbol);
+  if (!s) m.set(symbol, (s = []));
+  return s;
+};
+
+export function saveDrawings(symbol: string, list: Drawing[]) {
+  const raw = JSON.stringify(list);
+  const before = readRaw(symbol) ?? "[]";
+  if (raw === before) return;
+  const now = Date.now();
+  if (now - (lastPush.get(symbol) ?? 0) > HISTORY_MERGE_MS) {
+    const undo = stack(undoStacks, symbol);
+    undo.push(before);
+    if (undo.length > HISTORY_LIMIT) undo.shift();
+  }
+  lastPush.set(symbol, now);
+  redoStacks.set(symbol, []);
+  writeRaw(symbol, raw);
+}
+
+/** Step back one change. Returns false when there's nothing to undo. */
+export function undoDrawings(symbol: string): boolean {
+  const prev = stack(undoStacks, symbol).pop();
+  if (prev === undefined) return false;
+  stack(redoStacks, symbol).push(readRaw(symbol) ?? "[]");
+  lastPush.set(symbol, 0);
+  writeRaw(symbol, prev);
+  return true;
+}
+
+/** Re-apply the last undone change. Returns false when there's nothing to redo. */
+export function redoDrawings(symbol: string): boolean {
+  const next = stack(redoStacks, symbol).pop();
+  if (next === undefined) return false;
+  stack(undoStacks, symbol).push(readRaw(symbol) ?? "[]");
+  lastPush.set(symbol, 0);
+  writeRaw(symbol, next);
+  return true;
+}
+
+/** Whether undo / redo have anything to do (re-renders when that changes). */
+export function useDrawingHistory(symbol: string): { canUndo: boolean; canRedo: boolean } {
+  const key = useSyncExternalStore(
+    subscribe,
+    () =>
+      `${(undoStacks.get(symbol)?.length ?? 0) > 0}|${(redoStacks.get(symbol)?.length ?? 0) > 0}`,
+    () => "false|false",
+  );
+  const [u, r] = key.split("|");
+  return { canUndo: u === "true", canRedo: r === "true" };
 }
 
 export function useDrawings(symbol: string): [Drawing[], (list: Drawing[]) => void] {
