@@ -41,7 +41,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
-import { DrawingLayer, type DrawTool } from "./drawing-layer";
+import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
 import { DrawingToolbar } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -144,6 +144,7 @@ export function TradeChart({
   onPlace,
   markers,
   focusRange,
+  onUseLevels,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
@@ -159,6 +160,8 @@ export function TradeChart({
   markers?: ChartMarker[];
   /** Scroll the chart to show this time span (ms); re-applied when `key` changes. */
   focusRange?: { key: string; from: number; to: number };
+  /** A position box's "Use in order": fill the order panel with its levels. */
+  onUseLevels?: (levels: BoxLevels) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -707,6 +710,7 @@ export function TradeChart({
             hidden={drawHidden}
             selectedId={selectedDrawing}
             onSelect={setSelectedDrawing}
+            onUseLevels={onUseLevels}
           />
 
           {placeMode && (

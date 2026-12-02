@@ -35,7 +35,20 @@ const COLOR = "#2962ff";
 
 type Apis = { chart: IChartApi; series: ISeriesApi<"Candlestick"> };
 type Bar = { time: number; open: number; high: number; low: number; close: number };
-type Drag = { id: string; mode: "move" | "a" | "b"; start: DrawingPoint; orig: Drawing };
+type Drag = {
+  id: string;
+  mode: "move" | "a" | "b" | "tp" | "sl";
+  start: DrawingPoint;
+  orig: Drawing;
+};
+
+/** Levels of a position box, handed to the order panel ("Use in order"). */
+export type BoxLevels = {
+  side: "buy" | "sell";
+  entry: number;
+  stopLoss: number;
+  takeProfit: number;
+};
 
 export function DrawingLayer({
   getApis,
@@ -48,6 +61,7 @@ export function DrawingLayer({
   hidden,
   selectedId,
   onSelect,
+  onUseLevels,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -59,6 +73,8 @@ export function DrawingLayer({
   hidden: boolean;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** "Use in order": copy a position box's entry / stop / target to the order panel. */
+  onUseLevels?: (levels: BoxLevels) => void;
 }) {
   const [drawings, setDrawings] = useDrawings(symbol);
   const [draft, setDraftState] = useState<Drawing | null>(null);
@@ -195,6 +211,24 @@ export function DrawingLayer({
     if (!pt) return;
     downAt.current = { x: e.clientX, y: e.clientY };
     if (tool === "hline") return add({ id: newDrawingId(), type: "hline", a: pt });
+    if (tool === "long" || tool === "short") {
+      // One click places the box: stop ~8% of the visible price range away,
+      // target twice as far (1:2), 20 candles wide. Then drag to adjust.
+      const h = rootRef.current?.clientHeight ?? 400;
+      const top = series.coordinateToPrice(0);
+      const bottom = series.coordinateToPrice(h);
+      const risk =
+        top !== null && bottom !== null ? Math.abs(top - bottom) * 0.08 : pt.price * 0.01;
+      const dir = tool === "long" ? 1 : -1;
+      return add({
+        id: newDrawingId(),
+        type: tool,
+        a: pt,
+        b: { time: pt.time + step * 20, price: pt.price },
+        sl: pt.price - dir * risk,
+        tp: pt.price + dir * risk * 2,
+      });
+    }
     const current = draftRef.current;
     if (current && current.type === tool && "b" in current) {
       // second click of click-click drawing
@@ -239,12 +273,27 @@ export function DrawingLayer({
       const dp = pt.price - drag.start.price;
       const shift = (p: DrawingPoint) => ({ time: p.time + dt, price: p.price + dp });
       const o = drag.orig;
-      if (mode === "move") {
+      if (o.type === "long" || o.type === "short") {
+        const long = o.type === "long";
+        if (mode === "move") {
+          latest = { ...o, a: shift(o.a), b: shift(o.b), sl: o.sl + dp, tp: o.tp + dp };
+        } else if (mode === "a") {
+          // Entry: move the price (stop / target keep their distance) and the start time.
+          const d = pt.price - o.a.price;
+          latest = { ...o, a: pt, b: { ...o.b, price: pt.price }, sl: o.sl + d, tp: o.tp + d };
+        } else if (mode === "b" && pt.time > o.a.time) {
+          latest = { ...o, b: { time: pt.time, price: o.a.price } };
+        } else if (mode === "tp" && (long ? pt.price > o.a.price : pt.price < o.a.price)) {
+          latest = { ...o, tp: pt.price };
+        } else if (mode === "sl" && (long ? pt.price < o.a.price : pt.price > o.a.price)) {
+          latest = { ...o, sl: pt.price };
+        }
+      } else if (mode === "move") {
         latest =
           o.type === "hline"
             ? { ...o, a: { ...o.a, price: o.a.price + dp } }
             : { ...o, a: shift(o.a), b: shift(o.b) };
-      } else if (o.type !== "hline") {
+      } else if (o.type !== "hline" && (mode === "a" || mode === "b")) {
         latest = { ...o, [mode]: pt };
       }
       setEditing(latest);
@@ -331,6 +380,111 @@ export function DrawingLayer({
 
             const b = xy(d.b);
             if (a.x === null || b.x === null || b.y === null) return null;
+
+            if (d.type === "long" || d.type === "short") {
+              const yTp = series.priceToCoordinate(d.tp);
+              const ySl = series.priceToCoordinate(d.sl);
+              if (yTp === null || ySl === null) return null;
+              const x1 = Math.min(a.x, b.x);
+              const w = Math.max(4, Math.abs(b.x - a.x));
+              const pct = (v: number) => ((v - d.a.price) / d.a.price) * 100;
+              const rr = Math.abs(d.tp - d.a.price) / Math.abs(d.a.price - d.sl);
+              const tag = (y: number, above: boolean, fill: string, text: string) => (
+                <g transform={`translate(${x1 + w / 2}, ${above ? y - 12 : y + 12})`}>
+                  <rect x={-78} y={-9} width={156} height={18} rx={3} style={{ fill }} />
+                  <text
+                    x={0}
+                    y={4}
+                    textAnchor="middle"
+                    fontSize={10.5}
+                    fill="#fff"
+                    className="tabular"
+                  >
+                    {text}
+                  </text>
+                </g>
+              );
+              const tpAbove = yTp < a.y;
+              return (
+                <g key={d.id}>
+                  {/* target zone (green) and stop zone (red) */}
+                  <rect
+                    x={x1}
+                    y={Math.min(a.y, yTp)}
+                    width={w}
+                    height={Math.abs(yTp - a.y)}
+                    style={{
+                      fill: "var(--color-profit)",
+                      fillOpacity: 0.16,
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  <rect
+                    x={x1}
+                    y={Math.min(a.y, ySl)}
+                    width={w}
+                    height={Math.abs(ySl - a.y)}
+                    style={{
+                      fill: "var(--color-loss)",
+                      fillOpacity: 0.16,
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  <line
+                    x1={x1}
+                    x2={x1 + w}
+                    y1={a.y}
+                    y2={a.y}
+                    style={{ stroke: "var(--color-muted)" }}
+                    strokeWidth={1.5}
+                  />
+                  {tag(
+                    yTp,
+                    tpAbove,
+                    "var(--color-profit)",
+                    `Target ${formatQuote(d.tp)} (${pct(d.tp) >= 0 ? "+" : ""}${pct(d.tp).toFixed(2)}%)`,
+                  )}
+                  {tag(
+                    ySl,
+                    !tpAbove,
+                    "var(--color-loss)",
+                    `Stop ${formatQuote(d.sl)} (${pct(d.sl) >= 0 ? "+" : ""}${pct(d.sl).toFixed(2)}%)`,
+                  )}
+                  <g transform={`translate(${x1 + w / 2}, ${a.y})`}>
+                    <rect
+                      x={-58}
+                      y={-9}
+                      width={116}
+                      height={18}
+                      rx={3}
+                      style={{ fill: "var(--color-foreground)" }}
+                    />
+                    <text
+                      x={0}
+                      y={4}
+                      textAnchor="middle"
+                      fontSize={10.5}
+                      className="tabular"
+                      style={{ fill: "var(--color-background)" }}
+                    >
+                      {d.type === "long" ? "Long" : "Short"} · R:R {rr.toFixed(2)}
+                    </text>
+                  </g>
+                  {selected && interactive && (
+                    <>
+                      <Handle x={x1} y={yTp} onDown={(e) => startDrag(e, d, "tp")} />
+                      <Handle x={x1} y={ySl} onDown={(e) => startDrag(e, d, "sl")} />
+                      <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "a")} />
+                      <Handle x={b.x} y={a.y} onDown={(e) => startDrag(e, d, "b")} />
+                    </>
+                  )}
+                </g>
+              );
+            }
             const handles = selected && interactive && (
               <>
                 <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "a")} />
@@ -390,6 +544,34 @@ export function DrawingLayer({
           })}
         </g>
       </svg>
+      {(() => {
+        const box = shapes.find(
+          (d) => d.id === selectedId && (d.type === "long" || d.type === "short"),
+        );
+        if (!box || !onUseLevels || (box.type !== "long" && box.type !== "short")) return null;
+        const bx = timeToX(box.b.time);
+        const by = series.priceToCoordinate(box.a.price);
+        if (bx === null || by === null) return null;
+        return (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() =>
+              onUseLevels({
+                side: box.type === "long" ? "buy" : "sell",
+                entry: box.a.price,
+                stopLoss: box.sl,
+                takeProfit: box.tp,
+              })
+            }
+            className="bg-brand text-brand-foreground hover:bg-brand/90 absolute z-10 rounded-md px-2.5 py-1 text-[11px] font-semibold shadow-md"
+            style={{ left: Math.min(bx + 8, width - 110), top: by - 12, pointerEvents: "auto" }}
+            title="Copy this entry, stop and target into the order panel"
+          >
+            Use in order
+          </button>
+        );
+      })()}
     </div>
   );
 }

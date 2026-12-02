@@ -47,6 +47,7 @@ import {
   type TradeSelection,
 } from "./positions-panel";
 import { RoutineBanner } from "./routine-banner";
+import type { BoxLevels } from "./drawing-layer";
 import { TradeChart, type ChartLine, type ChartMarker, type PlaceKind } from "./trade-chart";
 
 const toField = (n: number) => n.toFixed(priceDecimals(n));
@@ -388,6 +389,25 @@ export function TradeWorkspace() {
     false,
   );
 
+  /** Position box -> order panel: side, entry (limit / stop), stop loss and target. */
+  function useBoxLevels(l: BoxLevels) {
+    setOrderPanelOpen(true);
+    setSide(l.side);
+    // Changing side would re-seed default levels: mark this side as seeded so the box's levels win.
+    setSeededKey(`${symbol}|${l.side}`);
+    setFields((f) => ({
+      ...f,
+      entryPrice: toField(l.entry),
+      stopLoss: toField(l.stopLoss),
+      takeProfit: toField(l.takeProfit),
+    }));
+    const mid = quote ? (quote.bid + quote.ask) / 2 : undefined;
+    if (mid !== undefined) {
+      const near = Math.abs(l.entry - mid) / mid < 0.0005; // within 0.05%: just enter now
+      setOrderType(near ? "market" : (l.side === "buy") === l.entry < mid ? "limit" : "stop");
+    }
+  }
+
   async function place() {
     if (!ticket.ok || entry === undefined) return;
     if (!skipOrderConfirm) {
@@ -481,6 +501,7 @@ export function TradeWorkspace() {
               markers={chartMarkers}
               focusRange={focusOnChart}
               placeMode={placeMode}
+              onUseLevels={useBoxLevels}
               onPlaceModeChange={setPlaceMode}
               onPlace={placeOnChart}
             />

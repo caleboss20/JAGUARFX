@@ -17,7 +17,19 @@ export type DrawingPoint = { time: number; price: number };
 export type Drawing =
   | { id: string; type: "trend"; a: DrawingPoint; b: DrawingPoint }
   | { id: string; type: "hline"; a: DrawingPoint }
-  | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint };
+  | { id: string; type: "rect"; a: DrawingPoint; b: DrawingPoint }
+  /**
+   * Long / short position box (TradingView's position tool): `a` = entry
+   * (start time + entry price), `b.time` = right edge, plus stop and target prices.
+   */
+  | {
+      id: string;
+      type: "long" | "short";
+      a: DrawingPoint;
+      b: DrawingPoint;
+      sl: number;
+      tp: number;
+    };
 
 export type DrawingType = Drawing["type"];
 

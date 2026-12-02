@@ -17,6 +17,8 @@ import {
   Slash,
   Square,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   Unlock,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +30,18 @@ const TOOLS: { tool: DrawTool; label: string; hint: string; icon: LucideIcon }[]
   { tool: "trend", label: "Trend line", hint: "Click two points (or drag)", icon: Slash },
   { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: Minus },
   { tool: "rect", label: "Rectangle", hint: "Click two corners (or drag)", icon: Square },
+  {
+    tool: "long",
+    label: "Long position",
+    hint: "Click your entry: plan a buy with stop and target",
+    icon: TrendingUp,
+  },
+  {
+    tool: "short",
+    label: "Short position",
+    hint: "Click your entry: plan a sell with stop and target",
+    icon: TrendingDown,
+  },
 ];
 
 export function DrawingToolbar({
