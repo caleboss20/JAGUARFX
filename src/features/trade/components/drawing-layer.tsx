@@ -790,7 +790,6 @@ export function DrawingLayer({
                     />
                   )}
                   {label(yHi + 14, "Premium", "#787b86")}
-                  {label(yMid - 5, `50% (${formatQuote(mid)})`, "#787b86")}
                   {label(yLo - 6, "Discount", "#787b86")}
                   {handles}
                 </g>
