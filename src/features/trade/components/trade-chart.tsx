@@ -148,6 +148,8 @@ export function TradeChart({
   riskAmount,
   quote,
   onQuickTrade,
+  compact = false,
+  toolbarExtra,
 }: {
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
@@ -171,6 +173,10 @@ export function TradeChart({
   quote?: { bid: number; ask: number };
   /** SELL / BUY on the chart: open the order panel on that side, as a market order. */
   onQuickTrade?: (side: "buy" | "sell") => void;
+  /** Inactive pane of a multi-chart layout: no drawing tools column. */
+  compact?: boolean;
+  /** Extra controls at the right of the toolbar (the layout picker). */
+  toolbarExtra?: React.ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -689,6 +695,7 @@ export function TradeChart({
         )}
 
         <div className="ml-auto flex items-center gap-0.5">
+          {toolbarExtra}
           <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
             <ZoomOut className="size-4" />
           </ToolButton>
@@ -713,29 +720,31 @@ export function TradeChart({
 
       {/* ---- Drawing tools column + chart canvas ---- */}
       <div className="flex min-h-0 flex-1">
-        <DrawingToolbar
-          tool={drawTool}
-          onToolChange={setDrawTool}
-          cursorStyle={cursorStyle as CursorStyle}
-          onCursorStyleChange={setCursorStyle}
-          magnet={magnet}
-          onMagnetChange={setMagnet}
-          locked={drawLocked}
-          onLockedChange={setDrawLocked}
-          hidden={drawHidden}
-          onHiddenChange={setDrawHidden}
-          hasSelection={selectedDrawing !== null}
-          onDelete={deleteDrawings}
-          favorites={favorites}
-          onToggleFavorite={toggleFavorite}
-        />
+        {!compact && (
+          <DrawingToolbar
+            tool={drawTool}
+            onToolChange={setDrawTool}
+            cursorStyle={cursorStyle as CursorStyle}
+            onCursorStyleChange={setCursorStyle}
+            magnet={magnet}
+            onMagnetChange={setMagnet}
+            locked={drawLocked}
+            onLockedChange={setDrawLocked}
+            hidden={drawHidden}
+            onHiddenChange={setDrawHidden}
+            hasSelection={selectedDrawing !== null}
+            onDelete={deleteDrawings}
+            favorites={favorites}
+            onToggleFavorite={toggleFavorite}
+          />
+        )}
         <div
           className="relative min-h-0 flex-1"
           style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
         >
           <div ref={containerRef} className="absolute inset-0" />
           <FavoritesBar
-            favorites={favorites}
+            favorites={compact ? [] : favorites}
             tool={drawTool}
             cursorStyle={cursorStyle as CursorStyle}
             onPick={(t) => {

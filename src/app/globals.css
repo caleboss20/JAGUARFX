@@ -34,7 +34,7 @@
 
   /* ---- Brand: Jaguar amber (orange + a touch of yellow, like a jaguar's coat). Use sparingly ---- */
   --color-brand: #ffa31a; /* fills: buttons, lines, glows */
-  --color-brand-foreground: #0a0a0b; /* text placed ON the brand color */
+  --color-brand-foreground: #ffffff; /* text placed ON the brand color (white, like the user asked) */
   --color-brand-ink: #b35c00; /* amber TEXT: darker in light mode so it stays readable */
 
   /* ---- Trading semantics: ONLY for profit / loss, never decoration ---- */

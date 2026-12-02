@@ -124,7 +124,9 @@ export function AlertSettingsMenu() {
                     }}
                     className={cn(
                       "h-6 flex-1 rounded text-[11px] font-medium",
-                      s.style === st.id ? "bg-foreground text-background" : "hover:bg-foreground/5",
+                      s.style === st.id
+                        ? "bg-brand text-brand-foreground"
+                        : "hover:bg-foreground/5",
                     )}
                   >
                     {st.label}
@@ -232,8 +234,8 @@ function Switch({
     >
       <span
         className={cn(
-          "absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform",
-          on ? "translate-x-4.5" : "translate-x-0.5",
+          "absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform",
+          on ? "translate-x-4" : "translate-x-0",
         )}
       />
     </button>
