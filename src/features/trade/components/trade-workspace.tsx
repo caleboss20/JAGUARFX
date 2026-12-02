@@ -602,11 +602,13 @@ export function TradeWorkspace() {
       />
       <RoutineBanner />
 
-      <div className="flex min-h-0 flex-1">
+      {/* Panels float on a soft grey canvas with thin gaps (like TradingView):
+          the chart gets its own clean card instead of sharing borders. */}
+      <div className="bg-surface-raised flex min-h-0 flex-1 gap-1 p-1">
         {/* ---- Chart + positions ---- */}
-        <div ref={columnRef} className="flex min-w-0 flex-1 flex-col">
+        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-1">
           {preview && preview === side && orderType === "market" && (
-            <div className="border-border bg-surface absolute top-[118px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
+            <div className="border-border bg-surface absolute top-[52px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
               <span
                 className={
                   preview === "buy" ? "text-profit font-semibold" : "text-loss font-semibold"
@@ -635,7 +637,7 @@ export function TradeWorkspace() {
           <section
             aria-label="Chart"
             className={cn(
-              "relative min-h-0 flex-1",
+              "border-border bg-surface relative min-h-0 flex-1 overflow-hidden rounded-md border",
               positionsMax && positionsOpen && !positionsHidden && "hidden",
             )}
           >
@@ -741,7 +743,7 @@ export function TradeWorkspace() {
             <section
               aria-label="Positions"
               className={cn(
-                "border-border shrink-0 border-t",
+                "border-border bg-surface shrink-0 overflow-hidden rounded-md border",
                 positionsMax && positionsOpen && "min-h-0 flex-1",
               )}
               style={
@@ -781,7 +783,10 @@ export function TradeWorkspace() {
 
         {/* ---- Order panel (folded away completely; the top bar's Trade button brings it back) ---- */}
         {orderPanelOpen && (
-          <aside aria-label="Order panel" className="border-border w-[330px] shrink-0 border-l">
+          <aside
+            aria-label="Order panel"
+            className="border-border bg-surface w-[330px] shrink-0 overflow-hidden rounded-md border"
+          >
             <OrderPanel
               symbol={symbol}
               onSymbolChange={setSymbol}

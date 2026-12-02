@@ -39,7 +39,7 @@ export function AccountBar({
   const openPnl = useOpenPnl();
 
   return (
-    <header className="border-border bg-surface relative z-30 flex h-14 shrink-0 items-center gap-6 border-b px-5">
+    <header className="border-border bg-surface relative z-30 flex h-12 shrink-0 items-center gap-6 border-b px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <h1 className="sr-only">Trading</h1>
         <MarketPicker variant="header" symbol={symbol} onChange={onSymbolChange} />
