@@ -1,0 +1,82 @@
+"use client";
+/**
+ * Navigation for the trading platform, in two responsive forms:
+ *   - <SidebarNav />   desktop/tablet (md and up): vertical list in the sidebar
+ *   - <MobileTabBar /> phones (below md): fixed bottom tab bar, like most trading
+ *                      apps, because it's reachable with one thumb
+ *
+ * Client Components because they read the current URL to highlight the active item.
+ * Both read from the same `platformNav` config, so they can never get out of sync.
+ */
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { platformNav } from "@/config/site";
+import { cn } from "@/lib/utils";
+
+/** True when the current URL is this item's page, or a sub-page of it (/journal/123). */
+function useIsActive() {
+  const pathname = usePathname();
+  return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function SidebarNav() {
+  const isActive = useIsActive();
+
+  return (
+    <nav className="flex flex-col gap-1">
+      {platformNav.map(({ label, href, icon: Icon }) => {
+        const active = isActive(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+              active
+                ? "bg-surface-raised text-foreground"
+                : "text-muted hover:bg-surface-raised/60 hover:text-foreground",
+            )}
+          >
+            <Icon className={cn("size-4", active && "text-brand")} />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function MobileTabBar() {
+  const isActive = useIsActive();
+
+  return (
+    <nav
+      aria-label="Main"
+      // pb-[env(safe-area-inset-bottom)] keeps tabs above the iPhone home indicator.
+      className="border-border bg-surface/95 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+    >
+      <ul className="grid grid-cols-4">
+        {platformNav.map(({ label, href, icon: Icon }) => {
+          const active = isActive(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                // h-16 = 64px tall: comfortably above the 44px minimum touch target.
+                className={cn(
+                  "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium",
+                  active ? "text-brand" : "text-muted",
+                )}
+              >
+                <Icon className="size-5" />
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

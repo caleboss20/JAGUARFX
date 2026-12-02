@@ -35,14 +35,14 @@ Most trading tools show you your mistakes **after** they happen. Jaguar is built
 
 ## Tech stack
 
-| Layer       | Choice                                        | Why                                                    |
-| ----------- | --------------------------------------------- | ------------------------------------------------------ |
-| Framework   | [Next.js 16](https://nextjs.org) (App Router) | Server Components, streaming, Partial Prerendering     |
-| UI          | React 19 + TypeScript (strict)                | Type safety across the whole app                       |
-| Styling     | Tailwind CSS v4                               | Design tokens in CSS, no runtime cost                  |
-| Fonts       | Geist + Geist Mono via `next/font`            | Self-hosted; monospace digits keep prices from jumping |
-| Market data | Binance public API + WebSocket                | Free, real-time, no API key (crypto first)             |
-| Quality     | ESLint, Prettier, `tsc`                       | Consistent, reviewable code                            |
+| Layer       | Choice                                        | Why                                                  |
+| ----------- | --------------------------------------------- | ---------------------------------------------------- |
+| Framework   | [Next.js 16](https://nextjs.org) (App Router) | Server Components, streaming, Partial Prerendering   |
+| UI          | React 19 + TypeScript (strict)                | Type safety across the whole app                     |
+| Styling     | Tailwind CSS v4                               | Design tokens in CSS, no runtime cost                |
+| Fonts       | Geist + Geist Mono via `next/font`            | Self-hosted; tabular digits keep prices from jumping |
+| Market data | Binance public API + WebSocket                | Free, real-time, no API key (crypto first)           |
+| Quality     | ESLint, Prettier, `tsc`                       | Consistent, reviewable code                          |
 
 ---
 
@@ -156,7 +156,18 @@ Use token classes (`bg-surface`, `text-muted`, `text-brand`, `text-profit`, `tex
 | ----------------- | --------------------------------------------------------------- |
 | `brand` (lime)    | Primary CTA, active states. **Sparingly**: about one per screen |
 | `profit` / `loss` | **Only** P&L and price direction. Never decoration              |
-| `.tabular`        | Every number that updates (prices, P&L)                         |
+| `.tabular`        | Every number that updates (fixed-width digits, same font)       |
+
+### 6. Mobile-first, always
+
+Traders check positions on their phones, so every screen is designed for a **375px phone first**, then enhanced for larger screens.
+
+- Write base classes for mobile, then add `sm:` / `md:` / `lg:` for bigger screens (e.g. `text-3xl md:text-6xl`). Never the other way around.
+- Breakpoints: **phone** < 768px · **tablet** `md` ≥ 768px · **desktop** `lg` ≥ 1024px.
+- Navigation: phones get a bottom tab bar (platform) or hamburger menu (marketing). Tablets and desktops get the sidebar or inline links.
+- Touch targets are at least **44px** tall. No horizontal page scrolling. Wide content (tables, charts) scrolls inside its own container.
+- Fixed bars respect the iPhone notch and home bar via `env(safe-area-inset-*)`.
+- **Definition of done:** every feature is checked at 375px, 768px and 1280px.
 
 ---
 
@@ -172,6 +183,13 @@ Use token classes (`bg-surface`, `text-muted`, `text-brand`, `text-profit`, `tex
 - [ ] Trading License, Tilt Meter, What If Replay, Prop Challenge
 - [ ] Broker connections (paper first): Binance testnet, Alpaca, OANDA, cTrader / TradeLocker
 - [ ] AI trading coach
+
+---
+
+## Credits
+
+- Hero photo: [Black jaguar close-up](https://www.pexels.com/photo/close-up-of-a-black-panther-in-natural-habitat-34016237/) by **Marc Nesen** on Pexels ([Pexels license](https://www.pexels.com/license/): free for commercial use).
+- Market data: [Binance public market data](https://data-api.binance.vision).
 
 ---
 

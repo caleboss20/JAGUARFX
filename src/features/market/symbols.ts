@@ -1,17 +1,22 @@
 /**
- * Symbols we show on the homepage ticker.
+ * Crypto symbols we support today (homepage ticker, symbol search, live store).
+ * `name` is the human-readable asset name shown in search results.
  *
  * Kept in a separate, dependency-free file so BOTH the server (initial fetch)
  * and the client (live WebSocket) can import it without pulling server code
  * into the browser bundle.
  */
 export const TICKER_SYMBOLS = [
-  { symbol: "BTCUSDT", displayName: "BTC/USD" },
-  { symbol: "ETHUSDT", displayName: "ETH/USD" },
-  { symbol: "SOLUSDT", displayName: "SOL/USD" },
-  { symbol: "BNBUSDT", displayName: "BNB/USD" },
-  { symbol: "XRPUSDT", displayName: "XRP/USD" },
-  { symbol: "DOGEUSDT", displayName: "DOGE/USD" },
+  { symbol: "BTCUSDT", displayName: "BTC/USD", name: "Bitcoin" },
+  { symbol: "ETHUSDT", displayName: "ETH/USD", name: "Ethereum" },
+  { symbol: "SOLUSDT", displayName: "SOL/USD", name: "Solana" },
+  { symbol: "BNBUSDT", displayName: "BNB/USD", name: "BNB" },
+  { symbol: "XRPUSDT", displayName: "XRP/USD", name: "XRP" },
+  { symbol: "DOGEUSDT", displayName: "DOGE/USD", name: "Dogecoin" },
+  { symbol: "ADAUSDT", displayName: "ADA/USD", name: "Cardano" },
+  { symbol: "AVAXUSDT", displayName: "AVAX/USD", name: "Avalanche" },
+  { symbol: "LINKUSDT", displayName: "LINK/USD", name: "Chainlink" },
+  { symbol: "LTCUSDT", displayName: "LTC/USD", name: "Litecoin" },
 ] as const;
 
 /**

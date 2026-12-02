@@ -1,31 +1,62 @@
+/**
+ * Public navbar for the marketing pages, modelled on TradingView's:
+ *
+ *   [Logo] [Search (Ctrl+K)] [Markets] [Features] [Pricing]   ...   [user] [Start paper trading]
+ *
+ * - 64px tall, fixed to the top, transparent over the hero, solid after scrolling
+ *   (handled by <HeaderShell />).
+ * - Rounded "pill" controls with a soft hover background.
+ * - Phones: logo + search icon + user icon + hamburger menu.
+ *
+ * Server Component: only <HeaderShell />, <SymbolSearch /> and <MobileMenu />
+ * ship JavaScript, because they're the only interactive parts.
+ *
+ * Because the header is `fixed`, pages using this layout start underneath it:
+ * the first section must add `pt-16` (the hero already does).
+ */
 import Link from "next/link";
+import { UserRound } from "lucide-react";
 import { marketingNav } from "@/config/site";
 import { ButtonLink } from "@/components/ui/button";
+import { SymbolSearch } from "@/features/search/components/symbol-search";
+import { HeaderShell } from "./header-shell";
 import { Logo } from "./logo";
+import { MobileMenu } from "./mobile-menu";
 
-/** Public navbar for the marketing pages. Server Component: no interactivity needed yet. */
 export function SiteHeader() {
   return (
-    <header className="border-border bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-        <div className="flex items-center gap-8">
-          <Logo />
-          <nav className="text-muted hidden gap-6 text-sm md:flex">
-            {marketingNav.map((item) => (
-              <Link key={item.href} href={item.href} className="hover:text-foreground">
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Hidden on very small screens so the main CTA always fits */}
-          <ButtonLink href="/dashboard" variant="ghost" className="hidden sm:inline-flex">
-            Log in
+    <HeaderShell>
+      <div className="relative mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 md:px-6 lg:px-10">
+        <Logo className="mr-2 lg:mr-6" />
+
+        <SymbolSearch />
+
+        <nav className="ml-2 hidden items-center lg:flex">
+          {marketingNav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="text-foreground rounded-full px-4 py-2 text-base font-medium transition-colors hover:bg-white/10"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1 md:gap-2">
+          <Link
+            href="/dashboard"
+            aria-label="Log in"
+            className="text-foreground grid size-10 place-items-center rounded-full transition-colors hover:bg-white/10"
+          >
+            <UserRound className="size-5" />
+          </Link>
+          <ButtonLink href="/dashboard" className="hidden h-10 rounded-full px-5 md:inline-flex">
+            Start paper trading
           </ButtonLink>
-          <ButtonLink href="/dashboard">Start paper trading</ButtonLink>
+          <MobileMenu />
         </div>
       </div>
-    </header>
+    </HeaderShell>
   );
 }

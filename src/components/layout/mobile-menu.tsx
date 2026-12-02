@@ -1,0 +1,67 @@
+"use client";
+/**
+ * Hamburger menu for the marketing navbar, shown below the `lg` breakpoint
+ * (that's where the inline nav links are hidden).
+ *
+ * Client Component because it holds open/closed state. The rest of the
+ * navbar stays a Server Component.
+ */
+import { useState } from "react";
+import Link from "next/link";
+import { Menu, X } from "lucide-react";
+import { marketingNav } from "@/config/site";
+import { ButtonLink } from "@/components/ui/button";
+
+export function MobileMenu() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
+  return (
+    <div className="lg:hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="mobile-menu"
+        aria-label={open ? "Close menu" : "Open menu"}
+        className="text-foreground grid size-10 place-items-center rounded-full hover:bg-white/10"
+      >
+        {open ? <X className="size-5" /> : <Menu className="size-5" />}
+      </button>
+
+      {open && (
+        // Full-width panel directly under the 64px (h-16) navbar.
+        <div
+          id="mobile-menu"
+          className="bg-background absolute inset-x-0 top-16 border-b border-white/10 px-4 pt-2 pb-6"
+        >
+          <nav className="flex flex-col">
+            {marketingNav.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={close}
+                className="text-foreground border-b border-white/10 py-4 text-base font-medium"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-6 flex flex-col gap-3">
+            <ButtonLink
+              href="/dashboard"
+              variant="secondary"
+              onClick={close}
+              className="h-11 rounded-full"
+            >
+              Log in
+            </ButtonLink>
+            <ButtonLink href="/dashboard" onClick={close} className="h-11 rounded-full">
+              Start paper trading
+            </ButtonLink>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
