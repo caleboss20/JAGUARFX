@@ -29,6 +29,25 @@ import {
   type DrawingType,
   type DrawingStyle,
 } from "../drawings-store";
+import {
+  arrowMarkerPoints,
+  controlThrough,
+  dashArray,
+  FIB_ARC_LEVELS,
+  FIB_CHANNEL_LEVELS,
+  FIB_CIRCLE_LEVELS,
+  FIB_EXT_LEVELS,
+  FIB_FAN_LEVELS,
+  FIB_LEVEL_SETS,
+  FIB_LEVELS,
+  FIB_TIME_ZONES,
+  fibColor,
+  rotatedRectCorners,
+  TIME_ZONE_COLORS,
+  toClosedPath,
+  toPoints,
+  type LineStyle,
+} from "../drawing-geometry";
 
 /** "measure" is the temporary ruler (not saved), the others are saved drawings. */
 export type DrawTool = "cursor" | "eraser" | "measure" | DrawingType;
@@ -91,14 +110,11 @@ export const SWATCHES = [
   { color: "#ff9800", name: "Orange" },
   { color: "#9c27b0", name: "Purple" },
 ];
-type LineStyle = { color: string; width: number; dash: "solid" | "dashed" | "dotted" };
 const styleOf = (d: DrawingStyle): LineStyle => ({
   color: d.color ?? COLOR,
   width: d.width ?? 1.5,
   dash: d.dash ?? "solid",
 });
-const dashArray = (dash: LineStyle["dash"], w: number) =>
-  dash === "dashed" ? `${w * 4} ${w * 3}` : dash === "dotted" ? `${w} ${w * 2}` : undefined;
 /** The style you used last, so new lines come out the way you like them. */
 function lastStyle(): DrawingStyle {
   try {
@@ -114,52 +130,6 @@ function saveLastStyle(s: DrawingStyle) {
 }
 /** TradingView's position-tool colours (teal target, red stop) and their soft zone fills. */
 const TV_PROFIT = "#089981";
-/** TradingView's default Fibonacci levels and colours. */
-const FIB_LEVELS = [
-  { level: 0, color: "#787b86" },
-  { level: 0.236, color: "#f23645" },
-  { level: 0.382, color: "#ff9800" },
-  { level: 0.5, color: "#4caf50" },
-  { level: 0.618, color: "#089981" },
-  { level: 0.786, color: "#00bcd4" },
-  { level: 1, color: "#787b86" },
-  { level: 1.618, color: "#2962ff" },
-];
-/** Colours for fib levels that the retracement does not use. */
-const FIB_EXTRA_COLORS: Record<string, string> = {
-  "0.25": "#ff9800",
-  "0.75": "#00bcd4",
-  "1.272": "#9c27b0",
-  "2.618": "#f23645",
-};
-const fibColor = (level: number) =>
-  FIB_LEVELS.find((l) => l.level === level)?.color ?? FIB_EXTRA_COLORS[String(level)] ?? "#787b86";
-const FIB_EXT_LEVELS = [0, 0.382, 0.618, 1, 1.272, 1.618, 2.618];
-const FIB_CHANNEL_LEVELS = [0, 0.382, 0.5, 0.618, 1, 1.618];
-const FIB_TIME_ZONES = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55];
-const TIME_ZONE_COLORS = [
-  "#787b86",
-  "#2962ff",
-  "#2962ff",
-  "#089981",
-  "#ff9800",
-  "#f23645",
-  "#9c27b0",
-  "#00bcd4",
-];
-const FIB_FAN_LEVELS = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1];
-const FIB_CIRCLE_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
-const FIB_ARC_LEVELS = [0.382, 0.5, 0.618, 1];
-/** Levels you can switch on / off in Settings, per Fibonacci tool. */
-const FIB_LEVEL_SETS: Partial<Record<string, number[]>> = {
-  fib: FIB_LEVELS.map((l) => l.level),
-  fibext: FIB_EXT_LEVELS,
-  fibchannel: FIB_CHANNEL_LEVELS,
-  fibtime: FIB_TIME_ZONES,
-  fibfan: FIB_FAN_LEVELS,
-  fibcircle: FIB_CIRCLE_LEVELS,
-  fibarc: FIB_ARC_LEVELS,
-};
 const TV_LOSS = "#f23645";
 const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
@@ -1616,23 +1586,9 @@ export function DrawingLayer({
               }
               if (d.type === "arrowmarker") {
                 // A solid, chunky arrow from a (tail) to b (tip).
-                const len = Math.hypot(bx - ax, by - ay) || 1;
-                const [ux, uy] = [(bx - ax) / len, (by - ay) / len];
-                const [nx, ny] = [-uy, ux];
-                const headLen = Math.min(len * 0.45, 12 + st.width * 4);
-                const headW = 7 + st.width * 2.5;
-                const shaftW = 2 + st.width;
-                const [hx, hy] = [bx - ux * headLen, by - uy * headLen];
-                const p = (x: number, y: number, k: number) => `${x + nx * k},${y + ny * k}`;
-                const poly = [
-                  p(ax, ay, shaftW * 0.4),
-                  p(hx, hy, shaftW),
-                  p(hx, hy, headW),
-                  `${bx},${by}`,
-                  p(hx, hy, -headW),
-                  p(hx, hy, -shaftW),
-                  p(ax, ay, -shaftW * 0.4),
-                ].join(" ");
+                const poly = toPoints(
+                  arrowMarkerPoints({ x: ax, y: ay }, { x: bx, y: by }, st.width),
+                );
                 return (
                   <g key={d.id}>
                     <polygon points={poly} fill={st.color} {...body} />
@@ -1717,6 +1673,11 @@ export function DrawingLayer({
             ) {
               const c = xy(d.c);
               if (c.x === null || c.y === null) return null;
+              const [pa, pb, pc] = [
+                { x: ax, y: ay },
+                { x: bx, y: by },
+                { x: c.x, y: c.y },
+              ];
               const st = styleOf(d);
               const sw = st.width + (selected ? 0.5 : 0);
               const filled = d.type !== "curve";
@@ -1724,15 +1685,11 @@ export function DrawingLayer({
               if (d.type === "triangle") shape = `M ${ax} ${ay} L ${bx} ${by} L ${c.x} ${c.y} Z`;
               else if (d.type === "rotrect") {
                 // a-b is one side; c sets how wide the box is (square to a-b).
-                const len = Math.hypot(bx - ax, by - ay) || 1;
-                const [nx, ny] = [-(by - ay) / len, (bx - ax) / len];
-                const k = (c.x - ax) * nx + (c.y - ay) * ny;
-                shape = `M ${ax} ${ay} L ${bx} ${by} L ${bx + nx * k} ${by + ny * k} L ${ax + nx * k} ${ay + ny * k} Z`;
+                shape = toClosedPath(rotatedRectCorners(pa, pb, pc));
               } else {
                 // curve / arc pass through c halfway along
-                const qx = 2 * c.x - (ax + bx) / 2;
-                const qy = 2 * c.y - (ay + by) / 2;
-                const ctl = d.type === "arc" ? `${qx} ${qy}` : `${c.x} ${c.y}`;
+                const q = d.type === "arc" ? controlThrough(pa, pb, pc) : pc;
+                const ctl = `${q.x} ${q.y}`;
                 shape = `M ${ax} ${ay} Q ${ctl} ${bx} ${by}${d.type === "arc" ? " Z" : ""}`;
               }
               return (

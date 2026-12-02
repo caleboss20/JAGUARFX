@@ -212,7 +212,9 @@ export function saveDrawings(symbol: string, list: Drawing[]) {
   const before = readRaw(symbol) ?? "[]";
   if (raw === before) return;
   const now = Date.now();
-  if (now - (lastPush.get(symbol) ?? 0) > HISTORY_MERGE_MS) {
+  const last = lastPush.get(symbol);
+  // A new undo step, unless this save follows the previous one very closely.
+  if (last === undefined || now - last > HISTORY_MERGE_MS) {
     const undo = stack(undoStacks, symbol);
     undo.push(before);
     if (undo.length > HISTORY_LIMIT) undo.shift();
@@ -227,7 +229,7 @@ export function undoDrawings(symbol: string): boolean {
   const prev = stack(undoStacks, symbol).pop();
   if (prev === undefined) return false;
   stack(redoStacks, symbol).push(readRaw(symbol) ?? "[]");
-  lastPush.set(symbol, 0);
+  lastPush.delete(symbol); // the next save always starts a fresh step
   writeRaw(symbol, prev);
   return true;
 }
@@ -237,7 +239,7 @@ export function redoDrawings(symbol: string): boolean {
   const next = stack(redoStacks, symbol).pop();
   if (next === undefined) return false;
   stack(undoStacks, symbol).push(readRaw(symbol) ?? "[]");
-  lastPush.set(symbol, 0);
+  lastPush.delete(symbol); // the next save always starts a fresh step
   writeRaw(symbol, next);
   return true;
 }
