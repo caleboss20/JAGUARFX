@@ -30,7 +30,7 @@ const STATS = [
 
 export function ConditionsSection() {
   return (
-    <section id="features" className="overflow-hidden py-24 md:py-32">
+    <section id="markets" className="scroll-mt-20 overflow-hidden py-24 md:py-32">
       <Container className="grid items-center gap-14 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
         {/* ---- Stats ---- */}
         <div>

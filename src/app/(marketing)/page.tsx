@@ -15,7 +15,10 @@ import { Suspense } from "react";
 import { LicenseSection } from "@/features/license/components/license-section";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
 import { ConditionsSection } from "@/features/marketing/components/conditions-section";
+import { FeaturesSection } from "@/features/marketing/components/features-section";
+import { FinalCta } from "@/features/marketing/components/final-cta";
 import { Hero } from "@/features/marketing/components/hero";
+import { PricingSection } from "@/features/marketing/components/pricing-section";
 
 export default function HomePage() {
   return (
@@ -26,6 +29,9 @@ export default function HomePage() {
       <Hero />
       <ConditionsSection />
       <LicenseSection />
+      <FeaturesSection />
+      <PricingSection />
+      <FinalCta />
     </>
   );
 }
