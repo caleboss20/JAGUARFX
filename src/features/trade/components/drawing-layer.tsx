@@ -17,6 +17,7 @@
  *   lock / hide  drawings can't be edited / aren't shown
  */
 import type { IChartApi, ISeriesApi, Logical } from "lightweight-charts";
+import { BringToFront, Copy, Lock, SendToBack, Settings2, Unlock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatQuote } from "@/lib/format";
 import {
@@ -131,6 +132,16 @@ const TIME_ZONE_COLORS = [
 const FIB_FAN_LEVELS = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1];
 const FIB_CIRCLE_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
 const FIB_ARC_LEVELS = [0.382, 0.5, 0.618, 1];
+/** Levels you can switch on / off in Settings, per Fibonacci tool. */
+const FIB_LEVEL_SETS: Partial<Record<string, number[]>> = {
+  fib: FIB_LEVELS.map((l) => l.level),
+  fibext: FIB_EXT_LEVELS,
+  fibchannel: FIB_CHANNEL_LEVELS,
+  fibtime: FIB_TIME_ZONES,
+  fibfan: FIB_FAN_LEVELS,
+  fibcircle: FIB_CIRCLE_LEVELS,
+  fibarc: FIB_ARC_LEVELS,
+};
 const TV_LOSS = "#f23645";
 const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
@@ -204,6 +215,11 @@ export function DrawingLayer({
   const [hovered, setHovered] = useState<string | null>(null);
   /** The text note being typed / edited (inline editor over the chart). */
   const [textEdit, setTextEdit] = useState<{ id: string; value: string } | null>(null);
+  /** Drawing whose Settings window is open, and which tab. */
+  const [settings, setSettings] = useState<{
+    id: string;
+    tab: "style" | "text" | "coords";
+  } | null>(null);
   /** The ruler: temporary, shown until the next click or Esc (like TradingView). */
   const [measure, setMeasureState] = useState<{
     a: DrawingPoint;
@@ -586,7 +602,7 @@ export function DrawingLayer({
       return;
     }
     onSelect(d.id);
-    if (locked) return;
+    if (locked || d.locked) return;
     const start = pointFrom(e, false);
     if (!start) return;
     const drag: Drag = { id: d.id, mode, start, orig: d };
@@ -785,7 +801,7 @@ export function DrawingLayer({
                       height={22}
                       rx={3}
                       fill={styleOf(d).color}
-                      fillOpacity={0.08}
+                      fillOpacity={d.noFill ? 0 : 0.08}
                       stroke={styleOf(d).color}
                       strokeWidth={1}
                     />
@@ -1205,10 +1221,12 @@ export function DrawingLayer({
               // level 1 at the start, coloured lines with soft bands between them.
               const x1 = Math.min(a.x, b.x);
               const x2 = Math.max(a.x, b.x);
-              const levelY = FIB_LEVELS.map((l) => ({
-                ...l,
-                price: d.b.price + (d.a.price - d.b.price) * l.level,
-              })).map((l) => ({ ...l, y: series.priceToCoordinate(l.price) }));
+              const levelY = FIB_LEVELS.filter((l) => !d.hiddenLevels?.includes(l.level))
+                .map((l) => ({
+                  ...l,
+                  price: d.b.price + (d.a.price - d.b.price) * l.level,
+                }))
+                .map((l) => ({ ...l, y: series.priceToCoordinate(l.price) }));
               return (
                 <g key={d.id}>
                   {levelY.slice(0, -1).map((l, i) => {
@@ -1222,7 +1240,7 @@ export function DrawingLayer({
                         width={x2 - x1}
                         height={Math.abs(next.y - l.y)}
                         fill={next.color}
-                        fillOpacity={0.12}
+                        fillOpacity={d.noFill ? 0 : 0.12}
                         style={{
                           pointerEvents: interactive ? "all" : "none",
                           cursor: interactive ? "move" : undefined,
@@ -1455,7 +1473,7 @@ export function DrawingLayer({
                   <path
                     d={`M ${ax} ${ay} L ${bx} ${by} A ${r} ${r} 0 0 ${delta > 0 ? 1 : 0} ${ex} ${ey} Z`}
                     fill={st.color}
-                    fillOpacity={0.12}
+                    fillOpacity={d.noFill ? 0 : 0.12}
                     stroke={st.color}
                     strokeWidth={st.width}
                     strokeDasharray={dashArray(st.dash, st.width)}
@@ -1490,15 +1508,17 @@ export function DrawingLayer({
                 // Trend-based extension: the a-b move, projected again from c.
                 const x1 = c.x;
                 const x2 = c.x + Math.max(Math.abs(bx - ax), 60);
-                const rows = FIB_EXT_LEVELS.map((level) => {
-                  const price = d.c.price + (d.b.price - d.a.price) * level;
-                  return {
-                    level,
-                    price,
-                    y: series.priceToCoordinate(price),
-                    color: fibColor(level),
-                  };
-                });
+                const rows = FIB_EXT_LEVELS.filter((l) => !d.hiddenLevels?.includes(l)).map(
+                  (level) => {
+                    const price = d.c.price + (d.b.price - d.a.price) * level;
+                    return {
+                      level,
+                      price,
+                      y: series.priceToCoordinate(price),
+                      color: fibColor(level),
+                    };
+                  },
+                );
                 return (
                   <g key={d.id}>
                     {rows.slice(0, -1).map((l, i) => {
@@ -1512,7 +1532,7 @@ export function DrawingLayer({
                           width={x2 - x1}
                           height={Math.abs(next.y - l.y)}
                           fill={next.color}
-                          fillOpacity={0.12}
+                          fillOpacity={d.noFill ? 0 : 0.12}
                           {...body}
                         />
                       );
@@ -1557,12 +1577,14 @@ export function DrawingLayer({
               const span = d.b.time - d.a.time || 1;
               const shift =
                 d.c.price - (d.a.price + ((d.b.price - d.a.price) * (d.c.time - d.a.time)) / span);
-              const rows = FIB_CHANNEL_LEVELS.map((level) => ({
-                level,
-                color: fibColor(level),
-                y0: series.priceToCoordinate(d.a.price + shift * level),
-                y1: series.priceToCoordinate(d.b.price + shift * level),
-              }));
+              const rows = FIB_CHANNEL_LEVELS.filter((l) => !d.hiddenLevels?.includes(l)).map(
+                (level) => ({
+                  level,
+                  color: fibColor(level),
+                  y0: series.priceToCoordinate(d.a.price + shift * level),
+                  y1: series.priceToCoordinate(d.b.price + shift * level),
+                }),
+              );
               const right = Math.max(ax, bx);
               return (
                 <g key={d.id}>
@@ -1574,7 +1596,7 @@ export function DrawingLayer({
                         key={`band-${l.level}`}
                         points={`${ax},${l.y0} ${bx},${l.y1} ${bx},${next.y1} ${ax},${next.y0}`}
                         fill={next.color}
-                        fillOpacity={0.12}
+                        fillOpacity={d.noFill ? 0 : 0.12}
                         {...body}
                       />
                     );
@@ -1613,7 +1635,7 @@ export function DrawingLayer({
               const gap = d.b.time - d.a.time;
               return (
                 <g key={d.id}>
-                  {FIB_TIME_ZONES.map((n, i) => {
+                  {FIB_TIME_ZONES.filter((l) => !d.hiddenLevels?.includes(l)).map((n, i) => {
                     const x = timeToX(d.a.time + gap * n);
                     if (x === null) return null;
                     const col = TIME_ZONE_COLORS[i % TIME_ZONE_COLORS.length];
@@ -1660,16 +1682,18 @@ export function DrawingLayer({
               // Speed resistance fan: rays from a through fib fractions of the a-b rise.
               const dx = bx - ax || 1;
               const k = Math.max(1, ((dx > 0 ? width : 0) - ax) / dx);
-              const rays = FIB_FAN_LEVELS.map((level) => {
-                const ty = ay + (by - ay) * level;
-                return {
-                  level,
-                  ty,
-                  ex: ax + dx * k,
-                  ey: ay + (ty - ay) * k,
-                  color: fibColor(level),
-                };
-              });
+              const rays = FIB_FAN_LEVELS.filter((l) => !d.hiddenLevels?.includes(l)).map(
+                (level) => {
+                  const ty = ay + (by - ay) * level;
+                  return {
+                    level,
+                    ty,
+                    ex: ax + dx * k,
+                    ey: ay + (ty - ay) * k,
+                    color: fibColor(level),
+                  };
+                },
+              );
               return (
                 <g key={d.id}>
                   {rays.slice(0, -1).map((r, i) => {
@@ -1679,7 +1703,7 @@ export function DrawingLayer({
                         key={`band-${r.level}`}
                         points={`${ax},${ay} ${r.ex},${r.ey} ${next.ex},${next.ey}`}
                         fill={next.color}
-                        fillOpacity={0.08}
+                        fillOpacity={d.noFill ? 0 : 0.08}
                         style={{ pointerEvents: "none" }}
                       />
                     );
@@ -1726,7 +1750,9 @@ export function DrawingLayer({
               // Circles: centred on a. Arcs: half circles around b, on a's side.
               const radius = Math.hypot(bx - ax, by - ay);
               const circle = d.type === "fibcircle";
-              const levels = circle ? FIB_CIRCLE_LEVELS : FIB_ARC_LEVELS;
+              const levels = (circle ? FIB_CIRCLE_LEVELS : FIB_ARC_LEVELS).filter(
+                (l) => !d.hiddenLevels?.includes(l),
+              );
               const cx = circle ? ax : bx;
               const cy = circle ? ay : by;
               const below = ay > by;
@@ -1822,7 +1848,7 @@ export function DrawingLayer({
                   <polygon
                     points={`${xA},${yu0} ${xB},${yu1} ${xB},${yl1} ${xA},${yl0}`}
                     fill={st.color}
-                    fillOpacity={0.08}
+                    fillOpacity={d.noFill ? 0 : 0.08}
                     style={{
                       pointerEvents: interactive ? "all" : "none",
                       cursor: interactive ? "move" : undefined,
@@ -1876,7 +1902,7 @@ export function DrawingLayer({
                 <polygon
                   points={ps.map((q) => `${q.x},${q.y}`).join(" ")}
                   fill={st.color}
-                  fillOpacity={0.08}
+                  fillOpacity={d.noFill ? 0 : 0.08}
                   style={{
                     pointerEvents: interactive ? "all" : "none",
                     cursor: interactive ? "move" : undefined,
@@ -2084,6 +2110,26 @@ export function DrawingLayer({
               </g>
             );
           })}
+          {shapes.map((d) => {
+            if (!d.label || d.type === "text") return null;
+            const pa = xy(d.a);
+            const pb = "b" in d ? xy(d.b) : pa;
+            if (pa.x === null || pa.y === null || pb.x === null || pb.y === null) return null;
+            return (
+              <text
+                key={`label-${d.id}`}
+                x={(pa.x + pb.x) / 2}
+                y={Math.min(pa.y, pb.y) - 6}
+                textAnchor="middle"
+                fontSize={12}
+                fontWeight={500}
+                fill={styleOf(d).color}
+                style={{ pointerEvents: "none" }}
+              >
+                {d.label}
+              </text>
+            );
+          })}
           {measure && renderMeasure(measure)}
         </g>
         {(() => {
@@ -2158,8 +2204,33 @@ export function DrawingLayer({
       {(() => {
         // Style bar above the chart for the selected drawing (like TradingView's).
         const sel = drawings.find((d) => d.id === selectedId);
-        if (!sel || !STYLEABLE.has(sel.type) || !interactive) return null;
+        if (!sel || !interactive) return null;
         const st = styleOf(sel);
+        const styleable = STYLEABLE.has(sel.type);
+        const patchSel = (patch: Partial<Drawing>) =>
+          setDrawings(
+            getDrawings(symbol).map((x) => (x.id === sel.id ? ({ ...x, ...patch } as Drawing) : x)),
+          );
+        const reorder = (toFront: boolean) => {
+          const list = getDrawings(symbol);
+          const me = list.find((x) => x.id === sel.id);
+          if (!me) return;
+          const rest = list.filter((x) => x.id !== sel.id);
+          setDrawings(toFront ? [...rest, me] : [me, ...rest]);
+        };
+        const clone = () => {
+          const shift = (pt: DrawingPoint) => ({ time: pt.time + step * 5, price: pt.price });
+          const copy = { ...sel, id: newDrawingId(), locked: false } as Drawing & {
+            a: DrawingPoint;
+            b?: DrawingPoint;
+            c?: DrawingPoint;
+          };
+          copy.a = shift(copy.a);
+          if (copy.b) copy.b = shift(copy.b);
+          if (copy.c) copy.c = shift(copy.c);
+          setDrawings([...getDrawings(symbol), copy]);
+          onSelect(copy.id);
+        };
         const update = (patch: DrawingStyle) => {
           setDrawings(getDrawings(symbol).map((x) => (x.id === sel.id ? { ...x, ...patch } : x)));
           saveLastStyle({ ...st, ...patch });
@@ -2173,41 +2244,44 @@ export function DrawingLayer({
             style={{ pointerEvents: "auto" }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {SWATCHES.map((c) => (
-              <button
-                key={c.color}
-                type="button"
-                title={c.name}
-                aria-label={`${c.name} colour`}
-                aria-pressed={st.color === c.color}
-                onClick={() => update({ color: c.color })}
-                className={btn}
-              >
+            {styleable &&
+              SWATCHES.map((c) => (
+                <button
+                  key={c.color}
+                  type="button"
+                  title={c.name}
+                  aria-label={`${c.name} colour`}
+                  aria-pressed={st.color === c.color}
+                  onClick={() => update({ color: c.color })}
+                  className={btn}
+                >
+                  <span
+                    className={
+                      "border-foreground/20 block size-4 rounded-full border" +
+                      (st.color === c.color ? " ring-brand ring-2 ring-offset-1" : "")
+                    }
+                    style={{ background: c.color }}
+                  />
+                </button>
+              ))}
+            {styleable && (
+              <label className={btn + " cursor-pointer"} title="Any colour">
                 <span
-                  className={
-                    "border-foreground/20 block size-4 rounded-full border" +
-                    (st.color === c.color ? " ring-brand ring-2 ring-offset-1" : "")
-                  }
-                  style={{ background: c.color }}
+                  className="block size-4 rounded-full"
+                  style={{
+                    background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)",
+                  }}
                 />
-              </button>
-            ))}
-            <label className={btn + " cursor-pointer"} title="Any colour">
-              <span
-                className="block size-4 rounded-full"
-                style={{
-                  background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)",
-                }}
-              />
-              <input
-                type="color"
-                value={st.color}
-                onChange={(e) => update({ color: e.target.value })}
-                className="sr-only"
-                aria-label="Pick any colour"
-              />
-            </label>
-            {sel.type !== "text" && (
+                <input
+                  type="color"
+                  value={st.color}
+                  onChange={(e) => update({ color: e.target.value })}
+                  className="sr-only"
+                  aria-label="Pick any colour"
+                />
+              </label>
+            )}
+            {styleable && sel.type !== "text" && (
               <>
                 <span className="bg-border mx-1 h-5 w-px" aria-hidden />
                 {[1, 1.5, 2, 3].map((w) => (
@@ -2247,6 +2321,55 @@ export function DrawingLayer({
                 ))}
               </>
             )}
+            {styleable && <span className="bg-border mx-1 h-5 w-px" aria-hidden />}
+            <button
+              type="button"
+              title="Settings: style, text and exact prices"
+              aria-label="Drawing settings"
+              onClick={() => setSettings({ id: sel.id, tab: "style" })}
+              className={btn}
+            >
+              <Settings2 className="size-4" />
+            </button>
+            <button
+              type="button"
+              title={
+                sel.locked ? "Unlock: allow moving again" : "Lock: stop it being moved by accident"
+              }
+              aria-label={sel.locked ? "Unlock drawing" : "Lock drawing"}
+              aria-pressed={!!sel.locked}
+              onClick={() => patchSel({ locked: !sel.locked })}
+              className={btn + (sel.locked ? " bg-foreground/10 text-brand-ink" : "")}
+            >
+              {sel.locked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
+            </button>
+            <button
+              type="button"
+              title="Clone: make a copy"
+              aria-label="Clone drawing"
+              onClick={clone}
+              className={btn}
+            >
+              <Copy className="size-4" />
+            </button>
+            <button
+              type="button"
+              title="Bring to front"
+              aria-label="Bring to front"
+              onClick={() => reorder(true)}
+              className={btn}
+            >
+              <BringToFront className="size-4" />
+            </button>
+            <button
+              type="button"
+              title="Send to back"
+              aria-label="Send to back"
+              onClick={() => reorder(false)}
+              className={btn}
+            >
+              <SendToBack className="size-4" />
+            </button>
             <span className="bg-border mx-1 h-5 w-px" aria-hidden />
             <button
               type="button"
@@ -2272,6 +2395,172 @@ export function DrawingLayer({
           </div>
         );
       })()}
+      {settings &&
+        (() => {
+          const d = drawings.find((x) => x.id === settings.id);
+          if (!d) return null;
+          const st = styleOf(d);
+          const patch = (p: Partial<Drawing>) =>
+            setDrawings(
+              getDrawings(symbol).map((x) => (x.id === d.id ? ({ ...x, ...p } as Drawing) : x)),
+            );
+          const levels = FIB_LEVEL_SETS[d.type];
+          const hidden = d.hiddenLevels ?? [];
+          const points = (["a", "b", "c"] as const).filter((k) => k in d) as ("a" | "b" | "c")[];
+          const pointName = { a: "Point 1", b: "Point 2", c: "Point 3" };
+          const tabBtn = (id: "style" | "text" | "coords", label: string) => (
+            <button
+              type="button"
+              onClick={() => setSettings({ id: d.id, tab: id })}
+              className={
+                "relative h-9 px-3 text-[12px] " +
+                (settings.tab === id
+                  ? "text-foreground font-semibold"
+                  : "text-muted hover:text-foreground")
+              }
+            >
+              {label}
+              {settings.tab === id && (
+                <span className="bg-brand absolute inset-x-3 bottom-0 h-0.5 rounded-full" />
+              )}
+            </button>
+          );
+          return (
+            <div
+              role="dialog"
+              aria-label="Drawing settings"
+              className="border-border bg-surface absolute top-12 right-2 z-40 w-80 rounded-lg border shadow-2xl"
+              style={{ pointerEvents: "auto" }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.key === "Escape" && setSettings(null)}
+            >
+              <div className="border-border flex items-center border-b pl-1">
+                {tabBtn("style", "Style")}
+                {tabBtn("text", "Text")}
+                {tabBtn("coords", "Coordinates")}
+                <button
+                  type="button"
+                  onClick={() => setSettings(null)}
+                  aria-label="Close settings"
+                  className="text-muted hover:text-foreground ml-auto grid size-9 place-items-center"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="max-h-80 space-y-3 overflow-y-auto p-3 text-[12px]">
+                {settings.tab === "style" && (
+                  <>
+                    {STYLEABLE.has(d.type) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-muted w-14">Colour</span>
+                        {SWATCHES.map((c) => (
+                          <button
+                            key={c.color}
+                            type="button"
+                            title={c.name}
+                            aria-label={`${c.name} colour`}
+                            onClick={() => patch({ color: c.color })}
+                            className={
+                              "border-foreground/20 size-5 rounded-full border" +
+                              (st.color === c.color ? " ring-brand ring-2 ring-offset-1" : "")
+                            }
+                            style={{ background: c.color }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {levels && (
+                      <div>
+                        <p className="text-muted mb-1.5">Levels (untick to hide)</p>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {levels.map((lv) => (
+                            <label key={lv} className="tabular flex items-center gap-1.5">
+                              <input
+                                type="checkbox"
+                                checked={!hidden.includes(lv)}
+                                onChange={(e) =>
+                                  patch({
+                                    hiddenLevels: e.target.checked
+                                      ? hidden.filter((h) => h !== lv)
+                                      : [...hidden, lv],
+                                  })
+                                }
+                              />
+                              {lv}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={!d.noFill}
+                        onChange={(e) => patch({ noFill: !e.target.checked })}
+                      />
+                      Background fill
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={!!d.locked}
+                        onChange={(e) => patch({ locked: e.target.checked })}
+                      />
+                      Lock (can&apos;t be moved by accident)
+                    </label>
+                  </>
+                )}
+                {settings.tab === "text" && (
+                  <label className="block">
+                    <span className="text-muted mb-1 block">Text shown on the drawing</span>
+                    <textarea
+                      value={d.label ?? (d.type === "text" ? d.text : "")}
+                      onChange={(e) =>
+                        patch(
+                          d.type === "text" ? { text: e.target.value } : { label: e.target.value },
+                        )
+                      }
+                      rows={3}
+                      placeholder="e.g. Weekly resistance"
+                      className="border-border bg-surface focus:border-brand w-full rounded-md border p-2 outline-none"
+                    />
+                  </label>
+                )}
+                {settings.tab === "coords" &&
+                  points.map((k) => {
+                    const pt = (d as unknown as Record<string, DrawingPoint>)[k];
+                    return (
+                      <div key={k} className="flex items-center gap-2">
+                        <span className="text-muted w-14">{pointName[k]}</span>
+                        <input
+                          type="number"
+                          step="any"
+                          defaultValue={pt.price}
+                          aria-label={`${pointName[k]} price`}
+                          onBlur={(e) => {
+                            const v = Number(e.target.value);
+                            if (v > 0) patch({ [k]: { ...pt, price: v } } as Partial<Drawing>);
+                          }}
+                          onKeyDown={(e) =>
+                            e.key === "Enter" && (e.target as HTMLInputElement).blur()
+                          }
+                          className="border-border bg-surface tabular focus:border-brand h-8 w-28 rounded-md border px-2 outline-none"
+                        />
+                        <span className="text-muted tabular truncate text-[10.5px]">
+                          {new Date(pt.time * 1000).toLocaleString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          );
+        })()}
       {textEdit &&
         (() => {
           const note = drawings.find((d) => d.id === textEdit.id);

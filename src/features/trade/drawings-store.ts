@@ -15,7 +15,19 @@ import { useCallback, useSyncExternalStore } from "react";
 export type DrawingPoint = { time: number; price: number };
 
 /** Look of a drawing, chosen in the style bar (missing = the default blue, 1.5px, solid). */
-export type DrawingStyle = { color?: string; width?: number; dash?: "solid" | "dashed" | "dotted" };
+export type DrawingStyle = {
+  color?: string;
+  width?: number;
+  dash?: "solid" | "dashed" | "dotted";
+  /** Can't be moved or reshaped until unlocked (still selectable). */
+  locked?: boolean;
+  /** Text shown on the drawing (Settings > Text). */
+  label?: string;
+  /** Fib levels switched off in Settings. */
+  hiddenLevels?: number[];
+  /** Background fill switched off (fib bands, channels, shapes). */
+  noFill?: boolean;
+};
 
 export type Drawing =
   /** Two-point lines: trend, ray (extends past b), extended (both ways), info line, trend angle. */
