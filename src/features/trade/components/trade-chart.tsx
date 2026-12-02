@@ -39,6 +39,7 @@ import {
 import { Camera, ChevronDown, Expand, Maximize2, Minimize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CandleStyleMenu, candleColors, volumeBase } from "./candle-style";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
@@ -192,6 +193,12 @@ export function TradeChart({
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
   const [magnet, setMagnet] = useLocalPref<boolean>("jaguar-draw-magnet", false);
+  // Candle colours (green & red, ash & black, white & black), same for every chart.
+  const [candleStyle, setCandleStyle] = useLocalPref<string>("jaguar-candle-style", "color");
+  const candleStyleRef = useRef(candleStyle);
+  // Volume bars at the bottom: off by default so the chart stays clean.
+  const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
+  const showVolumeRef = useRef(showVolume);
   const [cursorStyle, setCursorStyle] = useLocalPref<string>("jaguar-cursor-style", "cross");
   // Favourite tools (starred in the panels) and where their floating bar sits.
   const [favRaw, setFavRaw] = useLocalPref<string>("jaguar-draw-favorites", "");
@@ -250,6 +257,7 @@ export function TradeChart({
     });
     const candles = chart.addSeries(CandlestickSeries, { borderVisible: false });
     const volume = chart.addSeries(HistogramSeries, {
+      visible: showVolumeRef.current,
       priceScaleId: "", // its own overlay scale...
       priceFormat: { type: "volume" },
       lastValueVisible: false,
@@ -274,12 +282,7 @@ export function TradeChart({
           horzLine: { labelBackgroundColor: p.foreground },
         },
       });
-      candles.applyOptions({
-        upColor: p.profit,
-        downColor: p.loss,
-        wickUpColor: p.profit,
-        wickDownColor: p.loss,
-      });
+      candles.applyOptions(candleColors(candleStyleRef.current, p));
     };
     applyTheme();
     const observer = new MutationObserver(applyTheme);
@@ -295,6 +298,33 @@ export function TradeChart({
       chartRef.current = candlesRef.current = volumeRef.current = null;
     };
   }, []);
+
+  // ---- Candle colours: recolour candles and volume when the style changes ----
+  useEffect(() => {
+    candleStyleRef.current = candleStyle;
+    const el = containerRef.current;
+    if (!el || !candlesRef.current) return;
+    const p = readPalette(el);
+    candlesRef.current.applyOptions(candleColors(candleStyle, p));
+    const candles = candlesRef.current.data() as { time: Time; open?: number; close?: number }[];
+    const volume = volumeRef.current;
+    if (volume) {
+      const bars = volume.data() as { time: Time; value?: number }[];
+      const dir = new Map(candles.map((c) => [c.time, (c.close ?? 0) >= (c.open ?? 0)]));
+      volume.setData(
+        bars.map((b) => ({
+          time: b.time,
+          value: b.value ?? 0,
+          color: withAlpha(volumeBase(candleStyle, p, dir.get(b.time) ?? true), 0.35),
+        })),
+      );
+    }
+  }, [candleStyle]);
+
+  useEffect(() => {
+    showVolumeRef.current = showVolume;
+    volumeRef.current?.applyOptions({ visible: showVolume });
+  }, [showVolume]);
 
   // ---- Cursor style: Cross shows crosshair lines; Dot and Arrow hide them ----
   useEffect(() => {
@@ -328,7 +358,7 @@ export function TradeChart({
     const toVolume = (t: number, o: string, c: string, v: string) => ({
       time: (t / 1000) as UTCTimestamp,
       value: Number(v),
-      color: withAlpha(Number(c) >= Number(o) ? palette.profit : palette.loss, 0.35),
+      color: withAlpha(volumeBase(candleStyleRef.current, palette, Number(c) >= Number(o)), 0.35),
     });
 
     // 3M / 6M / 12M: fetch monthly candles and merge them (Binance stops at 1M).
@@ -708,6 +738,12 @@ export function TradeChart({
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {toolbarExtra}
+          <CandleStyleMenu
+            style={candleStyle}
+            onChange={setCandleStyle}
+            showVolume={showVolume}
+            onShowVolumeChange={setShowVolume}
+          />
           <span className="contents @max-[38rem]:hidden">
             <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
               <ZoomOut className="size-4" />

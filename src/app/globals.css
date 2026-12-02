@@ -70,6 +70,8 @@
 /* `sidebar-collapsed:` utilities: active when the platform sidebar is collapsed
    (<html data-sidebar="collapsed">, see platform-sidebar.tsx). */
 @custom-variant sidebar-collapsed (&:where([data-sidebar="collapsed"] *));
+/* `sidebar-hidden:` utilities: the sidebar is fully hidden (<html data-sidebar="hidden">). */
+@custom-variant sidebar-hidden (&:where([data-sidebar="hidden"] *));
 
 /*
  * DARK theme. Applied to:

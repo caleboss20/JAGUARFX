@@ -13,5 +13,5 @@ export const SIDEBAR_STORAGE_KEY = "jaguar-sidebar";
 export const PREFS_SCRIPT =
   `try{var d=document.documentElement;` +
   `if(localStorage.getItem("${THEME_STORAGE_KEY}")==="dark")d.classList.add("dark");` +
-  `if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="collapsed")d.dataset.sidebar="collapsed"` +
+  `var sb=localStorage.getItem("${SIDEBAR_STORAGE_KEY}");if(sb==="collapsed"||sb==="hidden")d.dataset.sidebar=sb` +
   `}catch(e){}`;

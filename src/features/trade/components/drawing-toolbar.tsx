@@ -346,7 +346,7 @@ function ToolGroup({
             "text-muted hover:text-foreground absolute top-1/2 -right-1 grid h-5 w-2.5 -translate-y-1/2 place-items-center transition-opacity",
             open
               ? "opacity-100"
-              : "opacity-0 group-hover/tool:opacity-100 focus-visible:opacity-100",
+              : "opacity-50 group-hover/tool:opacity-100 focus-visible:opacity-100",
           )}
         >
           <svg
