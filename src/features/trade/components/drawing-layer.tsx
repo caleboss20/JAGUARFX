@@ -32,6 +32,11 @@ export type DrawTool = "cursor" | DrawingType;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
+/** TradingView's position-tool colours (teal target, red stop) and their soft zone fills. */
+const TV_PROFIT = "#089981";
+const TV_LOSS = "#f23645";
+const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
+const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
 
 type Apis = { chart: IChartApi; series: ISeriesApi<"Candlestick"> };
 type Bar = { time: number; open: number; high: number; low: number; close: number };
@@ -87,6 +92,7 @@ export function DrawingLayer({
   };
   /** A drawing being moved / reshaped (shown live, saved on release). */
   const [editing, setEditing] = useState<Drawing | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
   const [, setVersion] = useState(0); // bump = re-render with fresh pixel positions
   const rootRef = useRef<HTMLDivElement>(null);
   const downAt = useRef<{ x: number; y: number } | null>(null);
@@ -382,98 +388,75 @@ export function DrawingLayer({
             if (a.x === null || b.x === null || b.y === null) return null;
 
             if (d.type === "long" || d.type === "short") {
+              // TradingView / EdgeFlo look: soft teal target zone, soft pink stop
+              // zone, no borders; tags only while selected or hovered.
               const yTp = series.priceToCoordinate(d.tp);
               const ySl = series.priceToCoordinate(d.sl);
               if (yTp === null || ySl === null) return null;
+              const ay: number = a.y; // narrowed for the helpers below
               const x1 = Math.min(a.x, b.x);
               const w = Math.max(4, Math.abs(b.x - a.x));
-              const pct = (v: number) => ((v - d.a.price) / d.a.price) * 100;
+              const pct = (v: number) => Math.abs(((v - d.a.price) / d.a.price) * 100);
               const rr = Math.abs(d.tp - d.a.price) / Math.abs(d.a.price - d.sl);
-              const tag = (y: number, above: boolean, fill: string, text: string) => (
-                <g transform={`translate(${x1 + w / 2}, ${above ? y - 12 : y + 12})`}>
-                  <rect x={-78} y={-9} width={156} height={18} rx={3} style={{ fill }} />
-                  <text
-                    x={0}
-                    y={4}
-                    textAnchor="middle"
-                    fontSize={10.5}
-                    fill="#fff"
-                    className="tabular"
-                  >
-                    {text}
-                  </text>
-                </g>
-              );
+              const showTags = selected || hovered === d.id;
               const tpAbove = yTp < a.y;
-              return (
-                <g key={d.id}>
-                  {/* target zone (green) and stop zone (red) */}
-                  <rect
-                    x={x1}
-                    y={Math.min(a.y, yTp)}
-                    width={w}
-                    height={Math.abs(yTp - a.y)}
-                    style={{
-                      fill: "var(--color-profit)",
-                      fillOpacity: 0.16,
-                      pointerEvents: interactive ? "all" : "none",
-                      cursor: interactive ? "move" : undefined,
-                    }}
-                    onPointerDown={(e) => startDrag(e, d, "move")}
-                  />
-                  <rect
-                    x={x1}
-                    y={Math.min(a.y, ySl)}
-                    width={w}
-                    height={Math.abs(ySl - a.y)}
-                    style={{
-                      fill: "var(--color-loss)",
-                      fillOpacity: 0.16,
-                      pointerEvents: interactive ? "all" : "none",
-                      cursor: interactive ? "move" : undefined,
-                    }}
-                    onPointerDown={(e) => startDrag(e, d, "move")}
-                  />
-                  <line
-                    x1={x1}
-                    x2={x1 + w}
-                    y1={a.y}
-                    y2={a.y}
-                    style={{ stroke: "var(--color-muted)" }}
-                    strokeWidth={1.5}
-                  />
-                  {tag(
-                    yTp,
-                    tpAbove,
-                    "var(--color-profit)",
-                    `Target ${formatQuote(d.tp)} (${pct(d.tp) >= 0 ? "+" : ""}${pct(d.tp).toFixed(2)}%)`,
-                  )}
-                  {tag(
-                    ySl,
-                    !tpAbove,
-                    "var(--color-loss)",
-                    `Stop ${formatQuote(d.sl)} (${pct(d.sl) >= 0 ? "+" : ""}${pct(d.sl).toFixed(2)}%)`,
-                  )}
-                  <g transform={`translate(${x1 + w / 2}, ${a.y})`}>
-                    <rect
-                      x={-58}
-                      y={-9}
-                      width={116}
-                      height={18}
-                      rx={3}
-                      style={{ fill: "var(--color-foreground)" }}
-                    />
+              const zone = (y: number, fill: string) => (
+                <rect
+                  x={x1}
+                  y={Math.min(ay, y)}
+                  width={w}
+                  height={Math.abs(y - ay)}
+                  fill={fill}
+                  style={{
+                    pointerEvents: interactive ? "all" : "none",
+                    cursor: interactive ? "move" : undefined,
+                  }}
+                  onPointerEnter={() => setHovered(d.id)}
+                  onPointerLeave={() => setHovered((h) => (h === d.id ? null : h))}
+                  onPointerDown={(e) => startDrag(e, d, "move")}
+                />
+              );
+              const tag = (y: number, fill: string, text: string) => {
+                const tw = text.length * 6 + 16;
+                return (
+                  <g transform={`translate(${x1 + w / 2}, ${y})`} style={{ pointerEvents: "none" }}>
+                    <rect x={-tw / 2} y={-10} width={tw} height={20} rx={2} fill={fill} />
                     <text
                       x={0}
                       y={4}
                       textAnchor="middle"
-                      fontSize={10.5}
+                      fontSize={11}
+                      fill="#fff"
                       className="tabular"
-                      style={{ fill: "var(--color-background)" }}
                     >
-                      {d.type === "long" ? "Long" : "Short"} · R:R {rr.toFixed(2)}
+                      {text}
                     </text>
                   </g>
+                );
+              };
+              return (
+                <g key={d.id}>
+                  {zone(yTp, TV_PROFIT_FILL)}
+                  {zone(ySl, TV_LOSS_FILL)}
+                  {showTags && (
+                    <>
+                      {tag(
+                        tpAbove ? Math.min(yTp, a.y) - 14 : Math.max(yTp, a.y) + 14,
+                        TV_PROFIT,
+                        `Target: ${formatQuote(d.tp)} (${pct(d.tp).toFixed(2)}%)`,
+                      )}
+                      {tag(
+                        tpAbove ? Math.max(ySl, a.y) + 14 : Math.min(ySl, a.y) - 14,
+                        TV_LOSS,
+                        `Stop: ${formatQuote(d.sl)} (${pct(d.sl).toFixed(2)}%)`,
+                      )}
+                      {tag(
+                        a.y,
+                        "#787b86",
+                        `Entry: ${formatQuote(d.a.price)} · Risk/Reward ${rr.toFixed(2)}`,
+                      )}
+                    </>
+                  )}
                   {selected && interactive && (
                     <>
                       <Handle x={x1} y={yTp} onDown={(e) => startDrag(e, d, "tp")} />

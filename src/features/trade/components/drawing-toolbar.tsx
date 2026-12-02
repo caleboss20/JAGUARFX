@@ -17,15 +17,16 @@ import {
   Slash,
   Square,
   Trash2,
-  TrendingDown,
-  TrendingUp,
   Unlock,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DrawTool } from "./drawing-layer";
 
-const TOOLS: { tool: DrawTool; label: string; hint: string; icon: LucideIcon }[] = [
+type IconType =
+  LucideIcon | ((p: { className?: string; strokeWidth?: number }) => React.ReactElement);
+
+const TOOLS: { tool: DrawTool; label: string; hint: string; icon: IconType }[] = [
   { tool: "cursor", label: "Cursor", hint: "Select, move and edit drawings", icon: MousePointer2 },
   { tool: "trend", label: "Trend line", hint: "Click two points (or drag)", icon: Slash },
   { tool: "hline", label: "Horizontal line", hint: "Click a price", icon: Minus },
@@ -34,13 +35,13 @@ const TOOLS: { tool: DrawTool; label: string; hint: string; icon: LucideIcon }[]
     tool: "long",
     label: "Long position",
     hint: "Click your entry: plan a buy with stop and target",
-    icon: TrendingUp,
+    icon: LongPositionIcon,
   },
   {
     tool: "short",
     label: "Short position",
     hint: "Click your entry: plan a sell with stop and target",
-    icon: TrendingDown,
+    icon: ShortPositionIcon,
   },
 ];
 
@@ -158,5 +159,59 @@ function ToolButton({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Position-tool icons in TradingView's style: a box split by the entry line,
+ * with a small arrow in the target half (up for long, down for short).
+ */
+function LongPositionIcon({
+  className,
+  strokeWidth = 1.75,
+}: {
+  className?: string;
+  strokeWidth?: number;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M4 14h16" />
+      <path d="m9 9.5 3-3 3 3" />
+    </svg>
+  );
+}
+
+function ShortPositionIcon({
+  className,
+  strokeWidth = 1.75,
+}: {
+  className?: string;
+  strokeWidth?: number;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M4 10h16" />
+      <path d="m9 14.5 3 3 3-3" />
+    </svg>
   );
 }
