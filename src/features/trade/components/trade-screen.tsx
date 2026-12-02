@@ -1,15 +1,15 @@
 "use client";
 /**
- * Mounts the trading workspace only on laptop / desktop screens (lg, 1024px+).
+ * Mounts the trading workspace only on tablet-sized screens and up (md, 768px+).
  *
- * The platform layout already shows "Open Jaguar on your laptop" below lg and
+ * The platform layout already shows "Open Jaguar on a tablet or laptop" below md and
  * hides the page with CSS; this makes sure phones never even MOUNT the
  * workspace, so they don't open the chart's WebSockets.
  */
 import { useSyncExternalStore } from "react";
 import { TradeWorkspace } from "./trade-workspace";
 
-const QUERY = "(min-width: 1024px)"; // Tailwind's `lg`
+const QUERY = "(min-width: 768px)"; // Tailwind's `md`
 
 function subscribe(onChange: () => void) {
   const mql = window.matchMedia(QUERY);

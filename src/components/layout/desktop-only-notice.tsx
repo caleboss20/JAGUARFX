@@ -1,11 +1,11 @@
 "use client";
 /**
  * Shown instead of the whole platform (dashboard, trade, journal, performance)
- * on phones and tablets (below lg). Rendered by app/(platform)/layout.tsx.
+ * on phones (below md, 768px). Rendered by app/(platform)/layout.tsx.
  *
- * PRODUCT DECISION: the platform is desktop-first for now. Charting, sizing a
- * position and watching guardrails at the same time needs a big screen; a
- * phone version comes later. Until then we explain that, and make it easy to
+ * PRODUCT DECISION: the platform needs at least a tablet for now. Charting,
+ * sizing a position and watching guardrails at the same time needs a big
+ * screen; a phone version comes later. Until then we explain that, and make it easy to
  * carry the link over to a laptop.
  */
 import { Check, Copy, Laptop } from "lucide-react";
@@ -33,7 +33,7 @@ export function DesktopOnlyNotice() {
         <Laptop className="size-8" />
       </span>
       <h1 className="font-display mt-6 text-3xl font-semibold tracking-tight">
-        Open Jaguar on your laptop
+        Open Jaguar on a tablet or laptop
       </h1>
       <p className="text-muted mt-3 max-w-sm leading-relaxed">
         The Jaguar platform is built for a bigger screen, so you can see your chart, risk and

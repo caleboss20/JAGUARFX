@@ -42,14 +42,14 @@ export function AccountBar({
   const openPnl = useOpenPnl();
 
   return (
-    <header className="border-border bg-surface relative z-30 flex h-12 shrink-0 items-center gap-6 border-b px-4">
+    <header className="border-border bg-surface relative z-30 flex h-12 shrink-0 items-center gap-3 border-b px-3 lg:gap-6 lg:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <h1 className="sr-only">Trading</h1>
         <MarketPicker variant="header" symbol={symbol} onChange={onSymbolChange} />
         {extra}
       </div>
 
-      <dl className="flex shrink-0 items-center gap-10">
+      <dl className="flex shrink-0 items-center gap-5 lg:gap-10">
         <Stat
           label="Balance"
           info={
@@ -87,26 +87,29 @@ export function AccountBar({
             {formatMoney(openPnl)}
           </span>
         </Stat>
-        <Stat
-          label="Equity"
-          info={
-            <>
-              <p>
-                <b>Balance + Open P&L</b>: what your account would be worth if you closed everything
-                right now.
-              </p>
-              <p>Example: balance $10,000 and a trade up $35 means equity $10,035.</p>
-            </>
-          }
-        >
-          {formatMoney(account.balance + openPnl)}
-        </Stat>
-        <MarginHealth
-          used={usedMargin(account)}
-          positions={positionMargin(account)}
-          free={freeMargin(account, openPnl)}
-          equity={account.balance + openPnl}
-        />
+        {/* Tablets: only Balance and Open P&L fit; the rest shows from laptop width. */}
+        <div className="hidden lg:contents">
+          <Stat
+            label="Equity"
+            info={
+              <>
+                <p>
+                  <b>Balance + Open P&L</b>: what your account would be worth if you closed
+                  everything right now.
+                </p>
+                <p>Example: balance $10,000 and a trade up $35 means equity $10,035.</p>
+              </>
+            }
+          >
+            {formatMoney(account.balance + openPnl)}
+          </Stat>
+          <MarginHealth
+            used={usedMargin(account)}
+            positions={positionMargin(account)}
+            free={freeMargin(account, openPnl)}
+            equity={account.balance + openPnl}
+          />
+        </div>
       </dl>
 
       <div className="flex shrink-0 items-center gap-1.5">

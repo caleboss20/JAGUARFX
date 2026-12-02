@@ -623,7 +623,7 @@ export function TradeWorkspace() {
 
       {/* Panels float on a soft grey canvas with thin gaps (like TradingView):
           the chart gets its own clean card instead of sharing borders. */}
-      <div className="bg-surface-raised flex min-h-0 flex-1 gap-1 p-1">
+      <div className="bg-surface-raised relative flex min-h-0 flex-1 gap-1 p-1">
         {/* ---- Chart + positions ---- */}
         <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-1">
           {preview && preview === side && orderType === "market" && (
@@ -802,11 +802,13 @@ export function TradeWorkspace() {
           )}
         </div>
 
-        {/* ---- Order panel (folded away completely; the top bar's Trade button brings it back) ---- */}
+        {/* ---- Order panel (folded away completely; the top bar's Trade button brings it back).
+             Laptops: a column beside the chart. Tablets (< lg): it floats over the
+             chart's right side instead, so the chart keeps its full width. ---- */}
         {orderPanelOpen && (
           <aside
             aria-label="Order panel"
-            className="border-border bg-surface w-[330px] shrink-0 overflow-hidden rounded-md border"
+            className="border-border bg-surface w-[330px] shrink-0 overflow-hidden rounded-md border max-lg:absolute max-lg:inset-y-1 max-lg:right-1 max-lg:z-40 max-lg:shadow-2xl"
           >
             <OrderPanel
               symbol={symbol}

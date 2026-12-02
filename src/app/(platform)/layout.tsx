@@ -5,11 +5,11 @@
  * Layouts persist across navigation: moving from /dashboard to /journal
  * keeps the sidebar mounted and only swaps the page content.
  *
- * Desktop-first for now (PRODUCT DECISION):
- *   - < lg (phones, tablets): <DesktopOnlyNotice /> "Open Jaguar on your laptop"
+ * Big screens first (PRODUCT DECISION):
+ *   - < md (phones): <DesktopOnlyNotice /> "Open Jaguar on a tablet or laptop"
  *     for EVERY platform page. The phone version (bottom tab bar, see
  *     MobileTabBar in platform-nav.tsx) comes later.
- *   - >= lg (laptop / desktop): collapsible left sidebar + the page
+ *   - >= md (tablet, laptop, desktop): collapsible left sidebar + the page
  *
  * <main> has no padding: each page sets its own, because the Trade page is
  * a full-bleed workspace while the others are regular padded pages.
@@ -22,13 +22,13 @@ import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      {/* Phones and tablets */}
-      <div className="lg:hidden">
+      {/* Phones */}
+      <div className="md:hidden">
         <DesktopOnlyNotice />
       </div>
 
-      {/* Laptop / desktop */}
-      <div className="hide-scrollbars hidden min-h-dvh lg:flex">
+      {/* Tablet / laptop / desktop */}
+      <div className="hide-scrollbars hidden min-h-dvh md:flex">
         <PlatformSidebar />
         {/* min-w-0 stops wide content (tables, charts) from stretching the page sideways. */}
         <main className="min-w-0 flex-1">{children}</main>
