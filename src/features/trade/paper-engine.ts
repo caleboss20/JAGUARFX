@@ -85,11 +85,16 @@ export type PaperState = {
 };
 
 /** Something worth telling the trader about (shown as a toast). */
+/** What happened, for alerts (sounds / desktop notifications). */
+export type AlertKind = "filled" | "entry" | "tp" | "sl" | "closed" | "placed" | "swap" | "info";
+
 export type EngineEvent = {
   id: string;
   tone: "profit" | "loss" | "neutral";
   title: string;
   detail: string;
+  /** Event type for alerts; plain info messages have none. */
+  kind?: AlertKind;
 };
 
 const STORAGE_KEY = "jaguar-paper-v1";
@@ -193,6 +198,7 @@ export function settleSwaps(now = Date.now()) {
     const charge = swapPerNight(p.size * p.entry) * due;
     emit({
       tone: "loss",
+      kind: "swap",
       title: "Overnight swap charged",
       detail: `${p.symbol.replace("USDT", "")} ${charge < 0 ? "−" : "+"}$${Math.abs(charge).toFixed(2)}${due > 1 ? ` (${due} nights)` : ""}`,
     });
@@ -315,6 +321,7 @@ export function placeOrder(req: OrderRequest): string | null {
     });
     emit({
       tone: "neutral",
+      kind: "filled",
       title: `${req.side === "buy" ? "Bought" : "Sold"} ${label}`,
       detail: `${req.displayName} filled at ${req.price.toLocaleString("en-US")}`,
     });
@@ -339,6 +346,7 @@ export function placeOrder(req: OrderRequest): string | null {
     });
     emit({
       tone: "neutral",
+      kind: "placed",
       title: `${req.type === "limit" ? "Limit" : "Stop"} ${req.side} placed`,
       detail: `${label} ${req.displayName} at ${req.price.toLocaleString("en-US")}`,
     });
@@ -370,6 +378,7 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
         : "Position closed";
   emit({
     tone: trade.pnl >= 0 ? "profit" : "loss",
+    kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
     title: word,
     detail: `${p.symbol.replace("USDT", "")} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)}`,
   });
@@ -539,7 +548,8 @@ export function onPrice(symbol: string, mid: number) {
     changed = true;
     emit({
       tone: "neutral",
-      title: `${o.type === "limit" ? "Limit" : "Stop"} order filled`,
+      kind: "entry",
+      title: `${o.type === "limit" ? "Limit" : "Stop"} order filled: entry hit`,
       detail: `${o.side === "buy" ? "Bought" : "Sold"} ${o.size} at ${o.price.toLocaleString("en-US")}`,
     });
   }

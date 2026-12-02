@@ -24,6 +24,7 @@ import {
   usePaperAccount,
 } from "../paper-engine";
 import { useOpenPnl } from "../use-open-pnl";
+import { AlertSettingsMenu } from "./alert-settings";
 import { confirmAction } from "./confirm-dialog";
 
 export function AccountBar({
@@ -111,6 +112,7 @@ export function AccountBar({
       </dl>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        <AlertSettingsMenu />
         <NewAccountMenu />
         {!orderPanelOpen && (
           <button

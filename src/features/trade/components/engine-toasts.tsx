@@ -7,6 +7,7 @@
 import { CheckCircle2, CircleAlert, Info } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { alertFor } from "../alerts";
 import { onEngineEvent, type EngineEvent } from "../paper-engine";
 
 export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
@@ -15,6 +16,7 @@ export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
   useEffect(
     () =>
       onEngineEvent((e) => {
+        alertFor(e); // sound + desktop notification, per the user's alert settings
         setToasts((t) => [...t.slice(-3), e]);
         setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), 4000);
       }),

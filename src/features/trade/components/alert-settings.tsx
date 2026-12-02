@@ -1,0 +1,241 @@
+"use client";
+/**
+ * Bell in the top bar: what alerts you, and how. Sound on/off, volume, sound
+ * style, desktop notifications and a per-event list (entry hit, TP hit, SL
+ * hit, ...). Every change is saved at once; "Test" plays the sound.
+ */
+import { Bell, BellOff, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import {
+  ALERT_EVENT_LABELS,
+  ALERT_SETTINGS_KEY,
+  desktopSupported,
+  playAlertSound,
+  readAlertSettings,
+  requestDesktopPermission,
+  type AlertSettings,
+  type AlertStyle,
+} from "../alerts";
+
+const STYLES: { id: AlertStyle; label: string }[] = [
+  { id: "chime", label: "Chime" },
+  { id: "bell", label: "Bell" },
+  { id: "digital", label: "Digital" },
+];
+
+export function AlertSettingsMenu() {
+  const [open, setOpen] = useState(false);
+  const [s, setS] = useState<AlertSettings | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  function save(next: AlertSettings) {
+    setS(next);
+    try {
+      localStorage.setItem(ALERT_SETTINGS_KEY, JSON.stringify(next));
+    } catch {
+      // storage full / blocked: settings last for this visit only
+    }
+  }
+
+  async function toggleDesktop(on: boolean) {
+    if (!s) return;
+    if (!on) return save({ ...s, desktop: false });
+    const p = await requestDesktopPermission();
+    if (p === "granted") {
+      setNote(null);
+      save({ ...s, desktop: true });
+    } else if (p === "unsupported") {
+      setNote("This browser can't show desktop notifications.");
+    } else {
+      setNote(
+        "Notifications are blocked for this site. Allow them in your browser's site settings (the icon left of the address bar), then try again.",
+      );
+    }
+  }
+
+  const muted = s ? !s.sound : false;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          if (!open) setS(readAlertSettings());
+          setNote(null);
+          setOpen((o) => !o);
+        }}
+        aria-expanded={open}
+        aria-label="Alert settings"
+        title="Alerts: sounds and notifications"
+        className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-9 place-items-center rounded-md"
+      >
+        {muted ? <BellOff className="size-4" /> : <Bell className="size-4" />}
+      </button>
+      {open && s && (
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-2 w-72 rounded-lg border p-3 text-[12px] shadow-xl">
+          <p className="font-semibold">Trade alerts</p>
+          <p className="text-muted mt-1 text-[10.5px] leading-snug">
+            Hear a sound when your entry, take profit or stop loss is hit, even if you&apos;re
+            looking at another tab.
+          </p>
+
+          <Row label="Sound">
+            <Switch on={s.sound} onChange={(v) => save({ ...s, sound: v })} label="Sound" />
+          </Row>
+
+          <div className={cn("space-y-2.5", !s.sound && "pointer-events-none opacity-40")}>
+            <div className="flex items-center gap-2">
+              <span className="text-muted w-14 shrink-0">Volume</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(s.volume * 100)}
+                onChange={(e) => save({ ...s, volume: Number(e.target.value) / 100 })}
+                aria-label="Alert volume"
+                className="accent-brand h-1 flex-1"
+              />
+              <span className="tabular text-muted w-8 text-right">
+                {Math.round(s.volume * 100)}%
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-muted w-14 shrink-0">Sound</span>
+              <div className="border-border flex flex-1 rounded-md border p-0.5">
+                {STYLES.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...s, style: st.id };
+                      save(next);
+                      playAlertSound("tp", next);
+                    }}
+                    className={cn(
+                      "h-6 flex-1 rounded text-[11px] font-medium",
+                      s.style === st.id ? "bg-foreground text-background" : "hover:bg-foreground/5",
+                    )}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-1.5">
+              {(
+                [
+                  ["entry", "Entry"],
+                  ["tp", "TP"],
+                  ["sl", "SL"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => playAlertSound(k, s)}
+                  className="border-border hover:bg-foreground/5 flex h-7 flex-1 items-center justify-center gap-1 rounded-md border text-[11px] font-medium"
+                  title={`Test the ${ALERT_EVENT_LABELS[k].toLowerCase()} sound`}
+                >
+                  <Play className="size-3" /> {l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {desktopSupported() && (
+            <Row
+              label="Desktop notifications"
+              hint="A pop-up from your computer, even when the browser is minimised."
+            >
+              <Switch
+                on={s.desktop}
+                onChange={(v) => void toggleDesktop(v)}
+                label="Desktop notifications"
+              />
+            </Row>
+          )}
+          {note && <p className="text-loss mt-1.5 text-[10.5px] leading-snug">{note}</p>}
+
+          <p className="text-muted mt-3 mb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
+            Alert me when
+          </p>
+          <div className="space-y-1">
+            {(Object.keys(ALERT_EVENT_LABELS) as (keyof AlertSettings["events"])[]).map((k) => (
+              <label key={k} className="flex cursor-pointer items-center gap-2 py-0.5">
+                <input
+                  type="checkbox"
+                  checked={s.events[k]}
+                  onChange={(e) => save({ ...s, events: { ...s.events, [k]: e.target.checked } })}
+                  className="accent-brand size-3.5"
+                />
+                {ALERT_EVENT_LABELS[k]}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="border-border mt-3 mb-2.5 flex items-center gap-2 border-t pt-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{label}</p>
+        {hint && <p className="text-muted text-[10.5px] leading-snug">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Switch({
+  on,
+  onChange,
+  label,
+}: {
+  on: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={cn(
+        "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+        on ? "bg-brand" : "bg-foreground/20",
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform",
+          on ? "translate-x-4.5" : "translate-x-0.5",
+        )}
+      />
+    </button>
+  );
+}
