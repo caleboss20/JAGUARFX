@@ -2,8 +2,10 @@
 /**
  * Top bar of the Trade page, laid out like EdgeFlo's:
  *
- *   Trading                         Balance   Open P&L   Equity    Margin health ▾   [Trade] [⇥]
- *   Execute and manage paper trades $10,000   +$0.00     $10,000   N/A
+ *   [BTC] BTC/USD 59,712 ▾  Paper     Balance   Open P&L   Equity    Margin health ▾   [Trade] [⇥]
+ *         Bitcoin  −2.31%             $10,000   +$0.00     $10,000   N/A
+
+ * The symbol box at the top left picks the market (like TradingView's).
  *
  * Four numbers with room to breathe, like EdgeFlo. Margin used, free margin
  * and margin level live in the "Margin health" dropdown; the daily loss
@@ -19,29 +21,34 @@ import { freeMargin, positionMargin, usedMargin, usePaperAccount } from "../pape
 import { useOpenPnl } from "../use-open-pnl";
 import { AccountMenu } from "./account-menu";
 import { AlertSettingsMenu } from "./alert-settings";
+import { MarketPicker } from "./market-picker";
 
 export function AccountBar({
   orderPanelOpen,
   onOrderPanelChange,
+  symbol,
+  onSymbolChange,
 }: {
   orderPanelOpen: boolean;
   onOrderPanelChange: (open: boolean) => void;
+  /** The market on the (active) chart; picked from the top-left symbol box. */
+  symbol: string;
+  onSymbolChange: (symbol: string) => void;
 }) {
   const account = usePaperAccount();
   const openPnl = useOpenPnl();
 
   return (
     <header className="border-border bg-surface relative z-30 flex h-14 shrink-0 items-center gap-6 border-b px-5">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <h1 className="text-[14px] leading-tight font-semibold tracking-tight">Trading</h1>
-          <span className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[10.5px] font-semibold">
-            Paper
-          </span>
-        </div>
-        <p className="text-muted truncate text-[10.5px]">
-          Execute and manage your paper trades with live charts and guardrails.
-        </p>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <h1 className="sr-only">Trading</h1>
+        <MarketPicker variant="header" symbol={symbol} onChange={onSymbolChange} />
+        <span
+          className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
+          title="Paper trading: practice money, live prices"
+        >
+          Paper
+        </span>
       </div>
 
       <dl className="flex shrink-0 items-center gap-10">

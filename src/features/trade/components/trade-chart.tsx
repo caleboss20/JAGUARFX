@@ -152,6 +152,7 @@ export function TradeChart({
   quote,
   onQuickTrade,
   compact = false,
+  showLegend = true,
   toolbarExtra,
   toolsSlot,
 }: {
@@ -179,6 +180,11 @@ export function TradeChart({
   onQuickTrade?: (side: "buy" | "sell") => void;
   /** Inactive pane of a multi-chart layout: no drawing tools column. */
   compact?: boolean;
+  /**
+   * The "BTC/USD · 5m  price  change" line at the top left. Off for a single
+   * chart: the header's symbol box already says which market it is.
+   */
+  showLegend?: boolean;
   /** Extra controls at the right of the toolbar (the layout picker). */
   toolbarExtra?: React.ReactNode;
   /** Multi-chart: render the drawing tools column here (full height, left of all charts). */
@@ -870,7 +876,12 @@ export function TradeChart({
 
           {/* SELL / BUY, under the legend (like TradingView): live prices and the spread */}
           {quote && onQuickTrade && (
-            <div className="absolute top-8 left-3 z-10 flex items-center gap-1.5">
+            <div
+              className={cn(
+                "absolute left-3 z-10 flex items-center gap-1.5",
+                showLegend ? "top-8" : "top-2",
+              )}
+            >
               <button
                 type="button"
                 onClick={() => onQuickTrade("sell")}
@@ -896,21 +907,23 @@ export function TradeChart({
           )}
 
           {/* Legend, top-left over the chart: "BTC/USD · 5m ●  59,712.40 −2.31%" */}
-          <div className="pointer-events-none absolute top-2 left-3 z-10 flex items-center gap-2 text-[12px]">
-            <span className="font-semibold">{displayName}</span>
-            <span className="text-muted">
-              · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
-            </span>
-            <span className="bg-profit size-1.5 rounded-full" title="Live" />
-            {tick && (
-              <>
-                <span className="tabular font-medium">{formatQuote(tick.price)}</span>
-                <span className={cn("tabular", change >= 0 ? "text-profit" : "text-loss")}>
-                  {formatPercent(change)}
-                </span>
-              </>
-            )}
-          </div>
+          {showLegend && (
+            <div className="pointer-events-none absolute top-2 left-3 z-10 flex items-center gap-2 text-[12px]">
+              <span className="font-semibold">{displayName}</span>
+              <span className="text-muted">
+                · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
+              </span>
+              <span className="bg-profit size-1.5 rounded-full" title="Live" />
+              {tick && (
+                <>
+                  <span className="tabular font-medium">{formatQuote(tick.price)}</span>
+                  <span className={cn("tabular", change >= 0 ? "text-profit" : "text-loss")}>
+                    {formatPercent(change)}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Covers the chart until the candles are in (no half-drawn or stale chart). */}
           {status !== "ready" && (

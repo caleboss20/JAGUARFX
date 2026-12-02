@@ -594,7 +594,12 @@ export function TradeWorkspace() {
 
   return (
     <div className="bg-background flex h-dvh flex-col">
-      <AccountBar orderPanelOpen={orderPanelOpen} onOrderPanelChange={setOrderPanelOpen} />
+      <AccountBar
+        orderPanelOpen={orderPanelOpen}
+        onOrderPanelChange={setOrderPanelOpen}
+        symbol={symbol}
+        onSymbolChange={setSymbol}
+      />
       <RoutineBanner />
 
       <div className="flex min-h-0 flex-1">
@@ -698,6 +703,7 @@ export function TradeWorkspace() {
                         <TradeChart
                           symbol={symbol}
                           displayName={market.displayName}
+                          showLegend={count > 1}
                           interval={interval}
                           onIntervalChange={setInterval}
                           lines={chartLines}

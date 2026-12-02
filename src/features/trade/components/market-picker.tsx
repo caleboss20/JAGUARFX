@@ -21,13 +21,20 @@ import { marketInfo, TICKER_SYMBOLS } from "@/features/market/symbols";
 export function MarketPicker({
   symbol,
   onChange,
+  variant = "panel",
 }: {
   symbol: string;
   onChange: (symbol: string) => void;
+  /** "header": the compact symbol box at the top left of the page (like TradingView). */
+  variant?: "panel" | "header";
 }) {
   const [open, setOpen] = useState(false);
-  /** Where the floating list goes: just left of the order panel, level with the picker. */
-  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  /**
+   * Where the floating list goes. Panel: just left of the order panel, level
+   * with the picker. Header: straight under the symbol box.
+   */
+  const [pos, setPos] = useState<React.CSSProperties>({ top: 0, right: 0 });
+  const header = variant === "header";
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -82,10 +89,14 @@ export function MarketPicker({
           const btn = rootRef.current?.getBoundingClientRect();
           const panel = rootRef.current?.closest("aside")?.getBoundingClientRect();
           if (btn) {
-            setPos({
-              top: Math.max(8, Math.min(btn.top, window.innerHeight - 440)),
-              right: window.innerWidth - (panel?.left ?? btn.left) + 8,
-            });
+            setPos(
+              header
+                ? { top: btn.bottom + 6, left: btn.left }
+                : {
+                    top: Math.max(8, Math.min(btn.top, window.innerHeight - 440)),
+                    right: window.innerWidth - (panel?.left ?? btn.left) + 8,
+                  },
+            );
           }
           setOpen((o) => !o);
           setActive(0);
@@ -93,9 +104,13 @@ export function MarketPicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
+        aria-label={header ? `Market: ${market.displayName}. Change market` : undefined}
+        title={header ? "Change market" : undefined}
         className={cn(
-          "border-border bg-surface hover:border-foreground/25 flex w-full items-center gap-3 rounded-xl border p-2.5 pr-3 text-left transition-colors",
-          open && "border-foreground/40",
+          header
+            ? "hover:bg-foreground/5 -ml-2 flex items-center gap-2.5 rounded-lg px-2 py-1 text-left transition-colors"
+            : "border-border bg-surface hover:border-foreground/25 flex w-full items-center gap-3 rounded-xl border p-2.5 pr-3 text-left transition-colors",
+          open && (header ? "bg-foreground/5" : "border-foreground/40"),
         )}
       >
         <CoinBadge symbol={symbol} className="size-6 text-[9px]" />
@@ -112,7 +127,7 @@ export function MarketPicker({
       {open && (
         <div
           className="border-border bg-surface animate-fade-up fixed z-50 w-80 overflow-hidden rounded-xl border shadow-2xl"
-          style={{ top: pos.top, right: pos.right }}
+          style={pos}
         >
           <label className="border-border flex items-center gap-2 border-b px-3">
             <Search className="text-muted size-4" />
