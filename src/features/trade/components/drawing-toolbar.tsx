@@ -12,7 +12,7 @@
  * 32px buttons; the active group is tinted amber.
  */
 import { Eye, EyeOff, Lock, Magnet, Trash2, Unlock, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { DrawTool } from "./drawing-layer";
 
@@ -408,6 +408,25 @@ function ToolGroup({
   onAction?: (action: "delete") => void;
 }) {
   const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  /** Keeps the open panel inside the window: shifted up and scrolling if it is long. */
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const anchor = ref.current?.getBoundingClientRect();
+      const panel = panelRef.current;
+      if (!anchor || !panel) return;
+      const margin = 8;
+      const maxHeight = window.innerHeight - margin * 2;
+      const height = Math.min(panel.scrollHeight, maxHeight);
+      const overflow = anchor.top + height - (window.innerHeight - margin);
+      panel.style.maxHeight = `${maxHeight}px`;
+      panel.style.top = `${overflow > 0 ? -Math.min(overflow, anchor.top - margin) : 0}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
   // The cursor group starts on the saved cursor style.
   const initial =
     group.tools.find((t) => t.cursorStyle && t.cursorStyle === cursorStyle) ?? group.tools[0];
@@ -489,9 +508,10 @@ function ToolGroup({
 
       {open && (
         <div
+          ref={panelRef}
           role="menu"
           aria-label={`${group.title} tools`}
-          className="border-border bg-surface animate-fade-up absolute top-0 left-full z-50 ml-2 w-60 rounded-lg border py-1.5 shadow-xl"
+          className="border-border bg-surface animate-fade-up absolute top-0 left-full z-50 ml-2 w-60 overflow-y-auto overscroll-contain rounded-lg border py-1.5 shadow-xl"
         >
           {group.tools.map((t, i) => {
             const section = t.section ?? group.title;
