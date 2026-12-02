@@ -51,7 +51,7 @@ import { cn } from "@/lib/utils";
 import { useLiveTick } from "@/features/market/live-store";
 import {
   BINANCE_REST_URL,
-  BINANCE_WS_SINGLE_URL,
+  BINANCE_WS_URL,
   TRADE_INTERVALS,
   type TradeInterval,
 } from "@/features/market/symbols";
@@ -62,7 +62,22 @@ const HISTORY = 500;
 const VISIBLE = 120;
 
 type KlineRow = [number, string, string, string, string, string, ...unknown[]];
-type KlineMessage = { k: { t: number; o: string; h: string; l: string; c: string; v: string } };
+type KlineMessage = {
+  E: number;
+  k: { t: number; o: string; h: string; l: string; c: string; v: string };
+};
+/** One trade from Binance's aggTrade stream: price and trade time (ms). */
+type AggTradeMessage = { p: string; T: number };
+
+/** Length of one candle in ms ("1m" -> 60000); 0 for months, which vary in length. */
+function intervalMs(interval: string): number {
+  const m = /^(\d+)([smhdw])$/.exec(interval);
+  if (!m) return 0;
+  const unit = { s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 }[
+    m[2] as "s" | "m" | "h" | "d" | "w"
+  ];
+  return Number(m[1]) * unit;
+}
 
 /**
  * One horizontal line on the chart.
@@ -431,13 +446,54 @@ export function TradeChart({
             .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + 4 });
         setStatus("ready");
 
-        // Live updates start once history is on the chart.
+        // Live updates start once history is on the chart. Two streams on one
+        // socket: the candle stream (exact OHLC + volume, but only every ~2 s)
+        // and every single trade, which moves the last candle in real time
+        // like TradingView instead of in 2-second jumps.
+        const lastRow = rows.at(-1)!;
+        let bar = {
+          time: lastRow[0],
+          open: Number(lastRow[1]),
+          high: Number(lastRow[2]),
+          low: Number(lastRow[3]),
+          close: Number(lastRow[4]),
+        };
+        const barMs = months > 1 ? 0 : intervalMs(apiInterval);
+        let tradeAt = 0; // time of the newest trade drawn
+        let frame = 0; // at most one redraw per screen frame, however many trades arrive
+        const paint = () => {
+          frame = 0;
+          if (cancelled) return;
+          candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
+        };
+        const lower = symbol.toLowerCase();
         socket = new WebSocket(
-          `${BINANCE_WS_SINGLE_URL}/${symbol.toLowerCase()}@kline_${apiInterval}`,
+          `${BINANCE_WS_URL}?streams=${lower}@kline_${apiInterval}${months > 1 ? "" : `/${lower}@aggTrade`}`,
         );
         socket.onmessage = (event) => {
-          const { k } = JSON.parse(event.data) as KlineMessage;
+          const msg = JSON.parse(event.data) as { data: KlineMessage | AggTradeMessage };
           if (cancelled) return;
+          if ("p" in msg.data) {
+            const price = Number(msg.data.p);
+            const at = msg.data.T;
+            tradeAt = Math.max(tradeAt, at);
+            if (barMs && at >= bar.time + barMs) {
+              // A new candle has started: open it now, the candle stream catches up.
+              const start = Math.floor(at / barMs) * barMs;
+              bar = { time: start, open: price, high: price, low: price, close: price };
+              lastTime = start;
+            } else if (at >= bar.time) {
+              bar = {
+                ...bar,
+                high: Math.max(bar.high, price),
+                low: Math.min(bar.low, price),
+                close: price,
+              };
+            } else return;
+            if (!frame) frame = requestAnimationFrame(paint);
+            return;
+          }
+          const { k } = msg.data;
           if (months > 1) {
             // Update the current month, then rebuild only the newest merged candle.
             const row: KlineRow = [k.t, k.o, k.h, k.l, k.c, k.v];
@@ -450,7 +506,19 @@ export function TradeChart({
           }
           if (k.t < lastTime) return;
           lastTime = k.t;
-          candles.update(toBar(k.t, k.o, k.h, k.l, k.c));
+          const fromStream = toBar(k.t, k.o, k.h, k.l, k.c);
+          // Keep newer trade extremes the candle message hasn't caught up with yet.
+          bar =
+            bar.time === k.t
+              ? {
+                  time: k.t,
+                  open: fromStream.open,
+                  high: Math.max(fromStream.high, bar.high),
+                  low: Math.min(fromStream.low, bar.low),
+                  close: msg.data.E >= tradeAt ? fromStream.close : bar.close,
+                }
+              : { ...fromStream, time: k.t };
+          candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
           volume.update(toVolume(k.t, k.o, k.c, k.v));
         };
       })
