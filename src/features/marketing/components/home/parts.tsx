@@ -60,7 +60,10 @@ export function Card({
   );
 }
 
-/** A real screenshot of the app in a dark frame with a top "window" bar. */
+/**
+ * A real screenshot of the app in a frame with a top "window" bar. Each picture
+ * has a dark and a light version, shown to match the site's theme.
+ */
 export function Screenshot({
   src,
   alt,
@@ -84,6 +87,7 @@ export function Screenshot({
         <span className="bg-foreground/15 size-2.5 rounded-full" />
         <span className="bg-foreground/15 size-2.5 rounded-full" />
       </div>
+      {/* Dark screenshot on the dark site, light screenshot (name-light.webp) on the light site */}
       <Image
         src={src}
         alt={alt}
@@ -91,7 +95,15 @@ export function Screenshot({
         height={1250}
         sizes="(min-width: 1440px) 1300px, 92vw"
         preload={priority}
-        className="block h-auto w-full"
+        className="block h-auto w-full [.light_&]:hidden"
+      />
+      <Image
+        src={src.replace(/\.webp$/, "-light.webp")}
+        alt={alt}
+        width={2000}
+        height={1250}
+        sizes="(min-width: 1440px) 1300px, 92vw"
+        className="hidden h-auto w-full [.light_&]:block"
       />
     </div>
   );

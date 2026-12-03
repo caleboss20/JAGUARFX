@@ -43,10 +43,6 @@ export function AuthScreen({ mode }: { mode: Mode }) {
 function Showcase() {
   return (
     <section className="border-foreground/[0.06] bg-surface relative isolate hidden overflow-hidden rounded-[2rem] border lg:sticky lg:top-5 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:self-start">
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgb(255_163_26/0.10),transparent_70%)]"
-      />
       <div className="px-12 pt-12 text-center">
         <Logo className="justify-center" />
         <h1 className="mx-auto mt-10 max-w-md text-[clamp(2.2rem,3.6vw,3.3rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
@@ -58,18 +54,14 @@ function Showcase() {
         </p>
       </div>
       <div className="relative mt-auto flex flex-1 items-end justify-center px-10 pb-10">
-        <div
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-[radial-gradient(ellipse_55%_50%_at_50%_60%,rgb(255_163_26/0.22),transparent_70%)]"
-        />
         <Image
           src="/home/3d/coins.webp"
           alt=""
-          width={830}
-          height={716}
+          width={753}
+          height={636}
           sizes="420px"
           preload
-          className="w-full max-w-[420px] drop-shadow-[0_30px_40px_rgb(0_0_0/0.45)]"
+          className="w-full max-w-[420px]"
         />
       </div>
     </section>

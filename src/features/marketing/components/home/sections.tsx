@@ -136,7 +136,7 @@ function Art({ name, className }: { name: string; className?: string }) {
       width={640}
       height={640}
       sizes="200px"
-      className={cn("object-contain drop-shadow-[0_18px_30px_rgb(0_0_0/0.35)]", className)}
+      className={cn("object-contain", className)}
     />
   );
 }
@@ -151,7 +151,7 @@ export function WhyJaguar() {
         <div className="mx-auto mt-14 grid max-w-6xl gap-4 md:grid-cols-3">
           {WHY.map((w) =>
             "big" in w ? (
-              <Card key={w.title} className="p-8 md:col-span-2 md:p-10">
+              <Card key={w.title} glow={false} className="p-8 md:col-span-2 md:p-10">
                 <div className="grid items-center gap-6 sm:grid-cols-[1fr_auto]">
                   <div className="sm:order-first">
                     <h3 className="text-2xl font-semibold tracking-tight md:text-[28px]">
@@ -384,9 +384,9 @@ export function FinalCta() {
   return (
     <section className="pt-12 pb-28 md:pb-36">
       <Container>
-        {/* Glowing amber frame, like the big prop-firm sites' closing banner */}
-        <div className="from-brand/70 via-brand/15 to-brand/60 mx-auto max-w-6xl rounded-[2rem] bg-gradient-to-r p-[2px] shadow-[0_0_80px_-20px_rgb(255_163_26/0.45)]">
-          <div className="bg-background relative isolate grid items-center gap-6 overflow-hidden rounded-[calc(2rem-2px)] px-7 py-12 md:px-14 md:py-16 lg:grid-cols-[1.1fr_1fr]">
+        {/* Thin frame, like the big prop-firm sites' closing banner */}
+        <div className="from-foreground/[0.14] via-foreground/[0.05] to-foreground/[0.14] mx-auto max-w-6xl rounded-[2rem] bg-gradient-to-r p-px">
+          <div className="bg-surface relative isolate grid items-center gap-6 overflow-hidden rounded-[calc(2rem-1px)] px-7 py-12 md:px-14 md:py-16 lg:grid-cols-[1.1fr_1fr]">
             <div>
               <h2 className="text-brand-ink text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
                 Wait like a jaguar.
@@ -410,15 +410,11 @@ export function FinalCta() {
               </div>
             </div>
             <div className="relative -my-6 lg:-my-16">
-              <div
-                aria-hidden
-                className="absolute inset-0 -z-10 bg-[radial-gradient(closest-side,rgb(255_163_26/0.38),transparent)] blur-2xl"
-              />
               <Image
                 src="/home/3d/emblem.webp"
                 alt=""
-                width={730}
-                height={417}
+                width={718}
+                height={416}
                 sizes="(min-width: 1024px) 520px, 90vw"
                 className="mx-auto w-full max-w-[520px]"
               />
