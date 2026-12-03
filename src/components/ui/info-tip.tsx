@@ -7,7 +7,8 @@
  *   <InfoTip title="Free margin">Equity minus margin: …</InfoTip>
  */
 import { Info, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 export function InfoTip({
@@ -24,12 +25,41 @@ export function InfoTip({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLSpanElement>(null);
   const id = useId();
+  // The card floats above everything (fixed, in a portal) and is kept inside
+  // the window, so panels with hidden overflow can never cut it off.
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const b = ref.current?.getBoundingClientRect();
+      const c = card.current;
+      if (!b || !c) return;
+      const w = c.offsetWidth;
+      const h = c.offsetHeight;
+      const gap = 8;
+      let left = align === "right" ? b.right - w : b.left;
+      left = Math.min(Math.max(gap, left), window.innerWidth - w - gap);
+      let top = b.bottom + gap;
+      if (top + h > window.innerHeight - gap) top = Math.max(gap, b.top - h - gap); // flip above
+      setPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !card.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -46,7 +76,10 @@ export function InfoTip({
     <span ref={ref} className={cn("relative inline-flex", className)}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setPos(null);
+          setOpen((o) => !o);
+        }}
         aria-label={`What is ${title}?`}
         aria-expanded={open}
         aria-controls={id}
@@ -57,32 +90,33 @@ export function InfoTip({
       >
         <Info className="size-3" />
       </button>
-      {open && (
-        <span
-          id={id}
-          role="dialog"
-          aria-label={title}
-          className={cn(
-            "border-border bg-surface text-foreground animate-fade-up absolute top-full z-50 mt-2 block w-72 rounded-lg border p-3 text-left shadow-xl",
-            align === "right" ? "right-0" : "left-0",
-          )}
-        >
-          <span className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold">{title}</span>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close"
-              className="text-muted hover:text-foreground -m-1 grid size-6 place-items-center rounded"
-            >
-              <X className="size-3.5" />
-            </button>
-          </span>
-          <span className="text-muted [&_b]:text-foreground mt-1.5 block space-y-1.5 text-[12px] leading-relaxed font-normal whitespace-normal">
-            {children}
-          </span>
-        </span>
-      )}
+      {open &&
+        createPortal(
+          <span
+            ref={card}
+            id={id}
+            role="dialog"
+            aria-label={title}
+            style={pos ?? { top: 0, left: 0, visibility: "hidden" }}
+            className="border-border bg-surface text-foreground animate-fade-up fixed z-[100] block w-72 max-w-[calc(100vw-16px)] rounded-lg border p-3 text-left shadow-xl"
+          >
+            <span className="flex items-start justify-between gap-2">
+              <span className="text-[12px] font-semibold">{title}</span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="text-muted hover:text-foreground -m-1 grid size-6 place-items-center rounded"
+              >
+                <X className="size-3.5" />
+              </button>
+            </span>
+            <span className="text-muted [&_b]:text-foreground mt-1.5 block space-y-1.5 text-[12px] leading-relaxed font-normal whitespace-normal">
+              {children}
+            </span>
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
