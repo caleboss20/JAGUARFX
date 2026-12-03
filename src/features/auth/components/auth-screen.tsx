@@ -14,12 +14,12 @@
  * the marketing tick box OFF by default.
  */
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Eye, EyeOff, Info, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { SiteThemeToggle } from "@/components/theme/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
-import { HeroGem } from "@/features/marketing/components/home/hero-gem";
 import { cn } from "@/lib/utils";
 
 type Mode = "signup" | "login";
@@ -42,7 +42,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
 /** Left side: the brand card with the live diamond. Hidden on phones to keep the form first. */
 function Showcase() {
   return (
-    <section className="border-foreground/[0.06] bg-surface relative isolate hidden overflow-hidden rounded-[2rem] border lg:flex lg:flex-col">
+    <section className="border-foreground/[0.06] bg-surface relative isolate hidden overflow-hidden rounded-[2rem] border lg:sticky lg:top-5 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:flex-col lg:self-start">
       <div
         aria-hidden
         className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgb(255_163_26/0.10),transparent_70%)]"
@@ -57,8 +57,20 @@ function Showcase() {
           in your journal. Nothing to lose while you learn.
         </p>
       </div>
-      <div className="relative mt-auto h-[46vh] min-h-[320px] [mask-image:radial-gradient(ellipse_65%_65%_at_50%_50%,black_45%,transparent_100%)]">
-        <HeroGem className="h-full w-full" />
+      <div className="relative mt-auto flex flex-1 items-end justify-center px-10 pb-10">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-[radial-gradient(ellipse_55%_50%_at_50%_60%,rgb(255_163_26/0.22),transparent_70%)]"
+        />
+        <Image
+          src="/home/3d/coins.webp"
+          alt=""
+          width={830}
+          height={716}
+          sizes="420px"
+          preload
+          className="w-full max-w-[420px] drop-shadow-[0_30px_40px_rgb(0_0_0/0.45)]"
+        />
       </div>
     </section>
   );
