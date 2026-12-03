@@ -194,12 +194,13 @@ export function Pricing() {
                 </li>
               ))}
             </ul>
-            <ButtonLink
-              href="/trade"
-              className="mt-10 h-12 rounded-xl text-base font-semibold md:mt-auto"
-            >
-              Start paper trading
-            </ButtonLink>
+            {/* mt-auto + pt-10: always a clear gap above the button, and both
+                cards' buttons line up at the bottom */}
+            <div className="mt-auto pt-10">
+              <ButtonLink href="/trade" className="h-12 w-full rounded-xl text-base font-semibold">
+                Start paper trading
+              </ButtonLink>
+            </div>
           </Card>
           <Card glow={false} className="flex flex-col p-8 md:p-10">
             <div className="flex items-center justify-between gap-3">
@@ -219,6 +220,14 @@ export function Pricing() {
                 </li>
               ))}
             </ul>
+            <div className="mt-auto pt-10">
+              <a
+                href="#how"
+                className="bg-foreground/[0.06] hover:bg-foreground/[0.1] flex h-12 w-full items-center justify-center rounded-xl text-base font-semibold transition-colors"
+              >
+                How to earn your License
+              </a>
+            </div>
           </Card>
         </div>
         <p className="text-muted mt-8 text-center text-xs">

@@ -6,7 +6,9 @@
  *
  * - Counts once, the first time at least 40% of it is on screen.
  * - Server HTML (and no-JavaScript visitors) show the final value.
- * - People who turn off motion in their system just see the final value.
+ * - Still counts when Windows / macOS animations are turned off: nothing
+ *   moves across the screen, only digits change, so it is safe for people
+ *   who get dizzy from motion.
  * - tabular-nums keeps the width steady while the digits change.
  */
 import { useEffect, useRef, useState } from "react";
@@ -35,7 +37,7 @@ export function CountUp({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el) return;
     setValue(from);
     let frame = 0;
     const run = () => {

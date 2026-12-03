@@ -730,15 +730,15 @@ body {
     transform: translateY(-8px);
   }
 }
+/*
+ * With system animations turned off (common on Windows), the endless loops
+ * stop. The hover lift stays: it is small, short and only follows the
+ * pointer, which is fine for people who get dizzy from motion.
+ */
 @media (prefers-reduced-motion: reduce) {
   .site-public .art-float,
   .site-public .emblem-spin {
     animation: none;
-  }
-  .site-public .hover-card,
-  .site-public .hover-card-light,
-  .site-public .art-pop {
-    transition: none;
   }
 }
 
