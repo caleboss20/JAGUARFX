@@ -1,0 +1,263 @@
+/**
+ * "Why traders choose Jaguar": a bento of solid cards, laid out like
+ * EquityEdge's "Why should you join" section:
+ *
+ *   [ real person + 3D tiles ] [ shield      ] [ journal book ]
+ *   [ coin stack ] [ plan on the chart: line, stop and target  ]
+ *   [ bell        ] [ candlesticks ] [ globe                    ]
+ *
+ * - Big gold 3D objects (public/home/3d, rendered for Jaguar in three.js)
+ *   are cropped by the card edges, so they feel solid, not like icons.
+ * - Titles: first words white, the rest grey (EquityEdge style).
+ *
+ * Server Component, no JavaScript.
+ */
+import Image from "next/image";
+import { Container } from "@/components/layout/container";
+import { cn } from "@/lib/utils";
+import { SectionHeading } from "./parts";
+
+export function WhyJaguar() {
+  return (
+    <section className="py-24 md:py-32">
+      <Container>
+        <SectionHeading intro="Most tools show you your mistakes after they cost you. Jaguar steps in before.">
+          Why traders <span className="dim">choose</span> Jaguar
+        </SectionHeading>
+
+        <div className="mx-auto mt-14 grid max-w-6xl gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {/* Row 1 */}
+          <PersonCard />
+          <Tile
+            title="Guardrails"
+            dim="that work"
+            text="A daily loss limit, a cap on trades and on risk. Lock them, or just get warned."
+            art="shield"
+            artClass="-bottom-10 left-1/2 w-[62%] -translate-x-1/2"
+          />
+          <Tile
+            title="A journal"
+            dim="that fills itself"
+            text="Charts, prices, timing and costs saved for every trade. You add how it felt."
+            art="book"
+            artClass="-right-6 -bottom-16 w-[48%] rotate-6"
+          />
+
+          {/* Row 2 */}
+          <Tile
+            title="Several"
+            dim="paper accounts"
+            text="One per strategy, or a fresh one for each challenge. Switch in one click."
+            art="accounts"
+            artClass="-bottom-2 -left-4 w-[62%]"
+            textSide="right"
+          />
+          <PlanCard />
+
+          {/* Row 3 */}
+          <Tile
+            title="Alerts"
+            dim="that find you"
+            text="Sounds and desktop notifications when an order fills or a stop or target is hit."
+            art="bell"
+            artClass="-right-4 -bottom-12 w-[50%] -rotate-6"
+          />
+          <Tile
+            title="Pro chart"
+            dim="tools"
+            text="Dozens of drawing tools, patterns, indicators and chart types."
+            art="candles"
+            artClass="-bottom-10 left-1/2 w-[64%] -translate-x-1/2"
+          />
+          <Tile
+            title="News before"
+            dim="it moves you"
+            text="Live headlines and a calendar that warns you before a big report."
+            art="globe"
+            artClass="-right-10 -bottom-12 w-[72%]"
+            className="md:col-span-2 lg:col-span-1"
+          />
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/** Card shell: solid, no border glow. */
+function Shell({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "bg-surface relative isolate h-[360px] overflow-hidden rounded-3xl md:h-[400px]",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Title({ title, dim, text }: { title: string; dim: string; text: string }) {
+  return (
+    <>
+      <h3 className="text-[26px] leading-[1.1] font-semibold tracking-[-0.02em] md:text-[28px]">
+        {title}
+        <br />
+        <span className="dim">{dim}</span>
+      </h3>
+      <p className="text-muted mt-3 max-w-[260px] text-[15px] leading-relaxed">{text}</p>
+    </>
+  );
+}
+
+function Tile({
+  title,
+  dim,
+  text,
+  art,
+  artClass,
+  textSide = "left",
+  className,
+}: {
+  title: string;
+  dim: string;
+  text: string;
+  art: string;
+  artClass: string;
+  textSide?: "left" | "right";
+  className?: string;
+}) {
+  return (
+    <Shell className={className}>
+      <Image
+        src={`/home/3d/${art}.webp`}
+        alt=""
+        width={640}
+        height={640}
+        sizes="(min-width: 1024px) 300px, 60vw"
+        className={cn("pointer-events-none absolute -z-10 h-auto", artClass)}
+      />
+      <div className={cn("p-8", textSide === "right" && "ml-auto w-[58%] pl-0 text-right")}>
+        <Title title={title} dim={dim} text={text} />
+      </div>
+    </Shell>
+  );
+}
+
+/**
+ * A real person (cut out of the studio photo), with two small 3D app tiles
+ * floating beside him.
+ * Photo: Gustavo Rangel on Pexels (free licence; cropped, the phone's logo
+ * covered, the studio background removed).
+ */
+function PersonCard() {
+  return (
+    <Shell>
+      <Image
+        src="/home/trader.webp"
+        alt="A smiling young trader holding up his phone"
+        width={1000}
+        height={1239}
+        sizes="(min-width: 1024px) 380px, 90vw"
+        className="absolute inset-x-0 top-4 -z-20 mx-auto h-[105%] w-auto max-w-none"
+      />
+      <Image
+        src="/home/3d/tileChart.webp"
+        alt=""
+        width={387}
+        height={400}
+        sizes="90px"
+        className="absolute top-[7%] left-[7%] -z-10 w-[64px] md:w-[76px]"
+      />
+      <Image
+        src="/home/3d/tileClaw.webp"
+        alt=""
+        width={375}
+        height={400}
+        sizes="90px"
+        className="absolute top-[30%] right-[6%] -z-10 w-[62px] md:w-[72px]"
+      />
+      {/* fade the photo into the card so the title reads */}
+      <div
+        aria-hidden
+        className="from-surface via-surface/85 absolute inset-x-0 bottom-0 -z-10 h-1/2 bg-gradient-to-t to-transparent"
+      />
+      <div className="absolute inset-x-0 bottom-0 p-8 text-center">
+        <h3 className="text-[26px] leading-[1.1] font-semibold tracking-[-0.02em] md:text-[28px]">
+          Made for real people
+        </h3>
+        <p className="text-muted mt-2 text-[15px]">
+          Plain English on every screen, built for people starting out.
+        </p>
+      </div>
+    </Shell>
+  );
+}
+
+/**
+ * Wide card: a price line with the trader's stop and target, like the trade
+ * plan you set on the chart. Green and red here ARE profit and loss.
+ */
+function PlanCard() {
+  // A made-up price path: dips toward the stop, then runs to the target.
+  const path =
+    "M0 150 L40 142 L70 156 L100 138 L130 150 L160 128 L185 140 L215 120 L240 132 L270 104 L300 112 L330 86 L355 96 L385 66 L410 74 L440 48 L470 56 L500 30";
+  return (
+    <Shell className="md:col-span-2 lg:col-span-2">
+      <div className="p-8">
+        <Title
+          title="Your plan,"
+          dim="on the chart"
+          text="Tick your entry checklist before you trade. Jaguar records how many boxes you ticked."
+        />
+      </div>
+      <svg
+        viewBox="0 0 500 180"
+        preserveAspectRatio="none"
+        aria-hidden
+        className="absolute right-0 bottom-0 -z-10 h-[62%] w-[78%]"
+      >
+        <defs>
+          <linearGradient id="plan-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="var(--color-brand)" stopOpacity="0.22" />
+            <stop offset="1" stopColor="var(--color-brand)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${path} L500 180 L0 180 Z`} fill="url(#plan-fill)" />
+        <path
+          d={path}
+          fill="none"
+          stroke="var(--color-brand)"
+          strokeWidth="2.5"
+          vectorEffect="non-scaling-stroke"
+        />
+        <line
+          x1="0"
+          x2="500"
+          y1="166"
+          y2="166"
+          stroke="var(--color-loss)"
+          strokeDasharray="5 5"
+          strokeOpacity="0.7"
+          vectorEffect="non-scaling-stroke"
+        />
+        <line
+          x1="0"
+          x2="500"
+          y1="30"
+          y2="30"
+          stroke="var(--color-profit)"
+          strokeDasharray="5 5"
+          strokeOpacity="0.7"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <span className="bg-profit absolute top-[34%] right-6 rounded-full px-3.5 py-1.5 text-sm font-semibold text-white md:top-[36%]">
+        Target +2R
+      </span>
+      <span className="bg-loss absolute right-[38%] bottom-3 rounded-full px-3.5 py-1.5 text-sm font-semibold text-white">
+        Stop -1R
+      </span>
+    </Shell>
+  );
+}

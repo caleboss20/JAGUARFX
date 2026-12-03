@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { Container } from "@/components/layout/container";
 import { Card, SectionHeading, Screenshot } from "./parts";
 
@@ -74,106 +73,6 @@ export function Steps() {
           <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
             Start step one, free
           </ButtonLink>
-        </div>
-      </Container>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 2. Why Jaguar (bento grid)
-// ---------------------------------------------------------------------------
-
-const WHY = [
-  {
-    art: "shield",
-    title: "Guardrails that work",
-    text: "A daily loss limit, a maximum number of trades and a risk cap per trade. Lock them, or just get warned: your choice.",
-    big: true,
-  },
-  {
-    art: "target",
-    title: "Your plan, on the chart",
-    text: "Tick your entry checklist before you trade. Jaguar records how many boxes you ticked.",
-  },
-  {
-    art: "book",
-    title: "A journal that fills itself",
-    text: "Charts, prices, timing and costs are saved for every trade. You only add how it felt.",
-  },
-  {
-    art: "candles",
-    title: "Pro chart tools",
-    text: "Dozens of drawing tools, patterns, Gann, indicators and chart types, in a chart you already know how to use.",
-  },
-  {
-    art: "globe",
-    title: "News before it moves you",
-    text: "An economic calendar and live headlines, with a heads-up on the ticket before a big report.",
-  },
-  {
-    art: "stack",
-    title: "Several paper accounts",
-    text: "Keep one account per strategy, or a fresh one for each challenge, and switch in one click.",
-  },
-  {
-    art: "bell",
-    title: "Alerts that find you",
-    text: "Sounds and desktop notifications when an order fills or a stop or target is hit.",
-    big: true,
-  },
-] as const;
-
-/**
- * A gold 3D object rendered for Jaguar (public/home/3d, made in three.js:
- * see public/home/3d/README.md). Decorative: the card's title says it all.
- */
-function Art({ name, className }: { name: string; className?: string }) {
-  return (
-    <Image
-      src={`/home/3d/${name}.webp`}
-      alt=""
-      width={640}
-      height={640}
-      sizes="200px"
-      className={cn("object-contain", className)}
-    />
-  );
-}
-
-export function WhyJaguar() {
-  return (
-    <section className="py-24 md:py-32">
-      <Container>
-        <SectionHeading intro="Most tools show you your mistakes after they cost you. Jaguar steps in before.">
-          Why traders <span className="dim">choose</span> Jaguar
-        </SectionHeading>
-        <div className="mx-auto mt-14 grid max-w-6xl gap-4 md:grid-cols-3">
-          {WHY.map((w) =>
-            "big" in w ? (
-              <Card key={w.title} glow={false} className="p-8 md:col-span-2 md:p-10">
-                <div className="grid items-center gap-6 sm:grid-cols-[1fr_auto]">
-                  <div className="sm:order-first">
-                    <h3 className="text-2xl font-semibold tracking-tight md:text-[28px]">
-                      {w.title}
-                    </h3>
-                    <p className="text-muted mt-3 max-w-md text-[15px] leading-relaxed md:text-base">
-                      {w.text}
-                    </p>
-                  </div>
-                  <Art name={w.art} className="order-first size-36 sm:order-none md:size-48" />
-                </div>
-              </Card>
-            ) : (
-              <Card key={w.title} glow={false} className="p-8">
-                <Art name={w.art} className="size-28" />
-                <h3 className="mt-6 text-xl font-semibold tracking-tight md:text-[22px]">
-                  {w.title}
-                </h3>
-                <p className="text-muted mt-2.5 max-w-md text-[15px] leading-relaxed">{w.text}</p>
-              </Card>
-            ),
-          )}
         </div>
       </Container>
     </section>
@@ -383,45 +282,46 @@ export function Faq() {
 export function FinalCta() {
   return (
     <section className="pt-12 pb-28 md:pb-36">
-      <Container>
-        {/* Thin frame, like the big prop-firm sites' closing banner */}
-        <div className="from-foreground/[0.14] via-foreground/[0.05] to-foreground/[0.14] mx-auto max-w-6xl rounded-[2rem] bg-gradient-to-r p-px">
-          <div className="bg-surface relative isolate grid items-center gap-6 overflow-hidden rounded-[calc(2rem-1px)] px-7 py-12 md:px-14 md:py-16 lg:grid-cols-[1.1fr_1fr]">
-            <div>
-              <h2 className="text-brand-ink text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
-                Wait like a jaguar.
-                <br />
-                Trade like one.
-              </h2>
-              <p className="text-muted mt-5 max-w-md text-[17px] leading-relaxed md:text-lg">
-                Open a free paper account in seconds. Real prices, real rules, zero risk.
-              </p>
-              <div className="mt-9 flex flex-wrap gap-3">
-                <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
-                  Start paper trading
-                  <ArrowRight className="size-4" />
-                </ButtonLink>
-                <a
-                  href="#platform"
-                  className="text-foreground border-foreground/[0.08] bg-foreground/[0.05] hover:bg-foreground/[0.1] inline-flex h-13 items-center rounded-xl border px-7 text-base font-semibold transition-colors"
-                >
-                  See the platform
-                </a>
-              </div>
-            </div>
-            <div className="relative -my-6 lg:-my-16">
-              <Image
-                src="/home/3d/emblem.webp"
-                alt=""
-                width={718}
-                height={416}
-                sizes="(min-width: 1024px) 520px, 90vw"
-                className="mx-auto w-full max-w-[520px]"
-              />
+      {/*
+        A full-width sheet, square corners, frosted (blurred) and a touch
+        lighter than the page in dark mode, brushed silver in light mode.
+        No glow anywhere. Styles: .cta-banner in globals.css.
+      */}
+      <div className="cta-banner relative isolate overflow-hidden backdrop-blur-xl">
+        <div aria-hidden className="cta-banner-texture absolute inset-0 -z-10" />
+        <Container className="grid items-center gap-6 py-14 md:py-20 lg:grid-cols-[1.1fr_1fr]">
+          <div>
+            <h2 className="cta-banner-title text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
+              Wait like a jaguar.
+              <br />
+              Trade like one.
+            </h2>
+            <p className="cta-banner-text mt-5 max-w-md text-[17px] leading-relaxed md:text-lg">
+              Open a free paper account in seconds. Real prices, real rules, zero risk.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
+                Start paper trading
+                <ArrowRight className="size-4" />
+              </ButtonLink>
+              <a
+                href="#platform"
+                className="cta-banner-button inline-flex h-13 items-center rounded-xl px-7 text-base font-semibold transition-colors"
+              >
+                See the platform
+              </a>
             </div>
           </div>
-        </div>
-      </Container>
+          <Image
+            src="/home/3d/emblem.webp"
+            alt=""
+            width={718}
+            height={416}
+            sizes="(min-width: 1024px) 520px, 90vw"
+            className="mx-auto w-full max-w-[520px]"
+          />
+        </Container>
+      </div>
     </section>
   );
 }

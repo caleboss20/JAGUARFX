@@ -35,7 +35,7 @@ export function SectionHeading({
 /** Dark rounded card with a soft amber glow along the bottom. */
 export function Card({
   className,
-  glow = true,
+  glow = false,
   children,
 }: {
   className?: string;
@@ -78,7 +78,7 @@ export function Screenshot({
   return (
     <div
       className={cn(
-        "border-foreground/[0.08] bg-surface overflow-hidden rounded-2xl border shadow-[0_40px_120px_-30px_rgb(0_0_0/0.9)] md:rounded-3xl",
+        "border-foreground/[0.08] bg-surface overflow-hidden rounded-2xl border md:rounded-3xl",
         className,
       )}
     >

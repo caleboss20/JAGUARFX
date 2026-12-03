@@ -190,7 +190,8 @@ Traders check positions on their phones, so every screen is designed for a **375
 
 - Homepage font: [Nacelle](https://dotcolon.net/fonts/nacelle/) by **Sora Sagano**, [SIL Open Font License 1.1](src/assets/fonts/nacelle/OFL.txt).
 - Homepage pictures (public/home): screenshots of Jaguar itself, with a sample paper account on real past prices.
-- Homepage photo (public/home/person.webp): [Bonald Patrick on Pexels](https://www.pexels.com/photo/woman-displaying-smartphone-with-incoming-call-39350584/) ([Pexels license](https://www.pexels.com/license/): free for commercial use, edits allowed). Cropped, and the call on the phone screen replaced with a Jaguar screen.
+- Homepage photo (public/home/trader.webp): [Gustavo Rangel on Pexels](https://www.pexels.com/photo/a-man-in-black-crew-neck-t-shirt-holding-a-smartphone-13235444/) ([Pexels license](https://www.pexels.com/license/): free for commercial use, edits allowed). Cropped, the logo on the phone covered, and the studio background faded to black.
+- 3D objects (public/home/3d): rendered for Jaguar in three.js, original work.
 - Market data: [Binance public market data](https://data-api.binance.vision) (crypto, gold via PAXG) and [Kraken](https://docs.kraken.com/api/) (forex).
 
 ---

@@ -16,15 +16,14 @@ import { Suspense } from "react";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
 import { Hero } from "@/features/marketing/components/home/hero";
 import { LiveNewsSection } from "@/features/marketing/components/home/live-news";
-import { PersonSection } from "@/features/marketing/components/home/person-section";
 import { ProductTour } from "@/features/marketing/components/home/product-tour";
+import { WhyJaguar } from "@/features/marketing/components/home/why-jaguar";
 import {
   Faq,
   FinalCta,
   Pricing,
   RealRules,
   Steps,
-  WhyJaguar,
 } from "@/features/marketing/components/home/sections";
 
 export default function HomePage() {
@@ -37,7 +36,6 @@ export default function HomePage() {
       <ProductTour />
       <LiveNewsSection />
       <Steps />
-      <PersonSection />
       <WhyJaguar />
       <RealRules />
       <Pricing />
