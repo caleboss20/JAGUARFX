@@ -1,0 +1,196 @@
+/**
+ * Your trading plans, saved in this browser (localStorage).
+ *
+ * A plan is your playbook for one way of trading: the steps you follow on the
+ * chart, what must be true before you enter, how you manage and exit, and
+ * your risk rules. One plan is ACTIVE at a time: the Trade screen shows its
+ * checklist and the paper engine uses its daily limits.
+ *
+ * Ready-made TEMPLATES (plans/templates.ts) can be copied into your own plans.
+ */
+import { useSyncExternalStore } from "react";
+import { DEFAULT_RISK, type RiskControls } from "./plan-rules";
+
+export type Plan = {
+  id: string;
+  name: string;
+  /** One line: what this plan is about. */
+  summary: string;
+  /** Marker colour (a CSS colour). */
+  color: string;
+  /** 1. On the chart: the steps you follow to find a trade. */
+  steps: string[];
+  /** 2. Enter only if: the boxes you tick before every trade. */
+  criteria: string[];
+  /** 3. While in the trade. */
+  management: string[];
+  /** 4. Getting out. */
+  exits: string[];
+  notes: string;
+  risk: RiskControls;
+  /** Example chart pictures you added (small JPEG data URLs). */
+  examples: string[];
+  createdAt: number;
+  reviewedAt?: number;
+  /** Which template it came from, if any. */
+  from?: string;
+};
+
+type State = {
+  plans: Plan[];
+  activeId?: string;
+  /** Ticked "enter only if" boxes for the trade you're preparing, per plan. */
+  ticks: Record<string, number[]>;
+};
+
+const KEY = "jaguar-plans-v1";
+const EMPTY: State = { plans: [], ticks: {} };
+
+// ---------------------------------------------------------------------------
+// Storage (cached snapshot for useSyncExternalStore, memory fallback)
+// ---------------------------------------------------------------------------
+
+const memory = new Map<string, string>();
+let cache: { raw: string | null; value: State } = { raw: null, value: EMPTY };
+const listeners = new Set<() => void>();
+
+function readRaw(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return memory.get(KEY) ?? null;
+  }
+}
+
+export function getPlanState(): State {
+  const raw = readRaw();
+  if (raw !== cache.raw) {
+    let value = EMPTY;
+    try {
+      value = raw ? { ...EMPTY, ...(JSON.parse(raw) as State) } : EMPTY;
+    } catch {
+      /* corrupted: start fresh */
+    }
+    cache = { raw, value };
+  }
+  return cache.value;
+}
+
+function commit(next: State) {
+  const raw = JSON.stringify(next);
+  try {
+    localStorage.setItem(KEY, raw);
+  } catch {
+    memory.set(KEY, raw);
+  }
+  listeners.forEach((l) => l());
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  const onStorage = (e: StorageEvent) => e.key === KEY && onChange();
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function usePlans(): State {
+  return useSyncExternalStore(subscribe, getPlanState, () => EMPTY);
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+export function getActivePlan(): Plan | undefined {
+  const s = getPlanState();
+  return s.plans.find((p) => p.id === s.activeId);
+}
+
+/** The active plan's risk rules, or the safe defaults when no plan is active. */
+export function activeRisk(): RiskControls {
+  return getActivePlan()?.risk ?? DEFAULT_RISK;
+}
+
+export function useActivePlan(): Plan | undefined {
+  const s = usePlans();
+  return s.plans.find((p) => p.id === s.activeId);
+}
+
+// ---------------------------------------------------------------------------
+// Changing
+// ---------------------------------------------------------------------------
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+export const PLAN_COLORS = ["#ffa31a", "#2962ff", "#16a34a", "#9333ea", "#e11d48", "#0891b2"];
+
+/** A new plan (blank, or copied from a template) that becomes active if it's the first. */
+export function createPlan(from?: Partial<Plan>): string {
+  const s = getPlanState();
+  const plan: Plan = {
+    name: "My plan",
+    summary: "",
+    color: PLAN_COLORS[s.plans.length % PLAN_COLORS.length],
+    steps: [],
+    criteria: [],
+    management: [],
+    exits: [],
+    notes: "",
+    examples: [],
+    ...from,
+    risk: { ...DEFAULT_RISK, ...from?.risk },
+    id: uid(),
+    createdAt: Date.now(),
+    reviewedAt: undefined,
+  };
+  commit({ ...s, plans: [...s.plans, plan], activeId: s.activeId ?? plan.id });
+  return plan.id;
+}
+
+export function updatePlan(id: string, patch: Partial<Plan>) {
+  const s = getPlanState();
+  commit({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+}
+
+export function deletePlan(id: string) {
+  const s = getPlanState();
+  const plans = s.plans.filter((p) => p.id !== id);
+  const ticks = { ...s.ticks };
+  delete ticks[id];
+  commit({ plans, ticks, activeId: s.activeId === id ? plans[0]?.id : s.activeId });
+}
+
+export function setActivePlan(id: string | undefined) {
+  commit({ ...getPlanState(), activeId: id });
+}
+
+/** Tick / untick an "enter only if" box for the trade you're preparing. */
+export function toggleTick(planId: string, index: number) {
+  const s = getPlanState();
+  const cur = s.ticks[planId] ?? [];
+  const next = cur.includes(index) ? cur.filter((i) => i !== index) : [...cur, index];
+  commit({ ...s, ticks: { ...s.ticks, [planId]: next } });
+}
+
+/** Clear the active plan's ticks (after a trade is placed: next trade, fresh check). */
+export function clearTicks() {
+  const s = getPlanState();
+  if (!s.activeId || !s.ticks[s.activeId]?.length) return;
+  commit({ ...s, ticks: { ...s.ticks, [s.activeId]: [] } });
+}
+
+/**
+ * What the journal stores with a trade when it opens: which plan was active
+ * and how many of its boxes were ticked.
+ */
+export function planSnapshot():
+  { id: string; name: string; ticked: number; total: number } | undefined {
+  const s = getPlanState();
+  const plan = s.plans.find((p) => p.id === s.activeId);
+  if (!plan) return undefined;
+  const ticked = (s.ticks[plan.id] ?? []).filter((i) => i < plan.criteria.length).length;
+  return { id: plan.id, name: plan.name, ticked, total: plan.criteria.length };
+}

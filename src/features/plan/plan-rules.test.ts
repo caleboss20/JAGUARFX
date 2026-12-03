@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import {
+  breakEndsAt,
+  checkOrder,
+  DEFAULT_RISK,
+  inSessions,
+  lossStreak,
+  type OrderContext,
+} from "./plan-rules";
+
+const at = (h: number) => Date.UTC(2026, 11, 3, h, 30);
+const ok: OrderContext = {
+  riskPercent: 1,
+  rewardRisk: 2,
+  hasStop: true,
+  now: at(9),
+  tradesToday: 0,
+  lossToday: 0,
+  startingBalance: 10_000,
+  streak: { count: 0 },
+};
+
+describe("checkOrder", () => {
+  it("passes an order that follows the plan", () => {
+    expect(checkOrder(DEFAULT_RISK, ok)).toEqual([]);
+  });
+
+  it("warns when risking too much, with a one-click fix", () => {
+    const [issue] = checkOrder(DEFAULT_RISK, { ...ok, riskPercent: 3 });
+    expect(issue).toMatchObject({ id: "risk", level: "warn", fixRiskPercent: 1 });
+  });
+
+  it("warns on a small reward : risk, a missing stop and outside hours", () => {
+    const ids = checkOrder(
+      { ...DEFAULT_RISK, sessions: ["New York"] },
+      { ...ok, rewardRisk: 1.2, hasStop: false, now: at(3) },
+    ).map((i) => i.id);
+    expect(ids).toEqual(["stop", "rr", "session"]);
+  });
+
+  it("stops trading at the daily limits", () => {
+    const issues = checkOrder(DEFAULT_RISK, { ...ok, tradesToday: 3, lossToday: 300 });
+    expect(issues.map((i) => [i.id, i.level])).toEqual([
+      ["loss", "stop"],
+      ["trades", "stop"],
+    ]);
+  });
+
+  it("asks for a break after losses in a row, until the break is over", () => {
+    const streak = { count: 2, lastLossAt: at(9) - 10 * 60_000 };
+    expect(checkOrder(DEFAULT_RISK, { ...ok, streak })[0]).toMatchObject({ id: "break" });
+    expect(breakEndsAt(DEFAULT_RISK, streak, at(9) + 60 * 60_000)).toBeUndefined();
+  });
+});
+
+describe("helpers", () => {
+  it("counts losses in a row from the latest trade", () => {
+    const trades = [
+      { pnl: 5, closedAt: 1 },
+      { pnl: -2, closedAt: 2 },
+      { pnl: -3, closedAt: 3 },
+    ];
+    expect(lossStreak(trades)).toEqual({ count: 2, lastLossAt: 3 });
+    expect(lossStreak([...trades, { pnl: 1, closedAt: 4 }]).count).toBe(0);
+  });
+  it("knows the sessions (UTC)", () => {
+    expect(inSessions(at(9), ["London"])).toBe(true);
+    expect(inSessions(at(9), ["Asia"])).toBe(false);
+    expect(inSessions(at(9), [])).toBe(true);
+  });
+});
