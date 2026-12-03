@@ -136,19 +136,37 @@ export function rDistribution(trades: StatTrade[]): number[] {
   return counts;
 }
 
-export type WeekStats = { index: number; days: number; trades: number; total: number };
+export type WeekStats = {
+  index: number;
+  days: number;
+  trades: number;
+  wins: number;
+  total: number;
+  /** First and last date of this week that fall in the month (day of month). */
+  from: number;
+  to: number;
+};
 
 /** One row per calendar week of the month: trading days, trades and the total. */
 export function weeksOf(grid: Date[], days: Map<string, DayStats>, month: number): WeekStats[] {
   const weeks: WeekStats[] = [];
   for (let w = 0; w < grid.length / 7; w++) {
-    const week: WeekStats = { index: w + 1, days: 0, trades: 0, total: 0 };
-    for (const date of grid.slice(w * 7, w * 7 + 7)) {
-      if (date.getMonth() !== month) continue;
+    const inside = grid.slice(w * 7, w * 7 + 7).filter((d) => d.getMonth() === month);
+    const week: WeekStats = {
+      index: w + 1,
+      days: 0,
+      trades: 0,
+      wins: 0,
+      total: 0,
+      from: inside[0]?.getDate() ?? 0,
+      to: inside.at(-1)?.getDate() ?? 0,
+    };
+    for (const date of inside) {
       const d = days.get(dayKey(date.getTime()));
       if (!d) continue;
       week.days += 1;
       week.trades += d.trades;
+      week.wins += d.wins;
       week.total += d.total;
     }
     weeks.push(week);

@@ -33,6 +33,7 @@ import {
   valueIn,
   weeksOf,
   type Summary,
+  type WeekStats,
   type Unit,
 } from "../journal-stats";
 import { DayPreview } from "./day-preview";
@@ -168,23 +169,16 @@ export function JournalView() {
       <CoachNote summary={stats.summary} />
       <RExplainer trade={closed[0]} />
 
-      <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
-        {/* Calendar with a week column */}
+      <div className="mt-3 space-y-3">
+        {/* Calendar */}
         <div className="border-border bg-surface rounded-xl border p-2">
-          <div className="text-muted grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(0,1.1fr)] gap-1 px-0.5 pb-1 text-center text-[11px] font-medium">
+          <div className="text-muted grid grid-cols-7 gap-1 px-0.5 pb-1 text-center text-[11px] font-medium">
             {WEEKDAYS.map((w) => (
               <span key={w}>{w}</span>
             ))}
-            <span className="inline-flex items-center justify-center">
-              Week
-              <Term k="heatmap" align="right" />
-            </span>
           </div>
           {stats.weeks.map((week, w) => (
-            <div
-              key={week.index}
-              className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(0,1.1fr)] gap-1 pb-1"
-            >
+            <div key={week.index} className="grid grid-cols-7 gap-1 pb-1">
               {stats.grid.slice(w * 7, w * 7 + 7).map((date) => {
                 const key = dayKey(date.getTime());
                 const d = stats.days.get(key);
@@ -274,22 +268,11 @@ export function JournalView() {
                   </button>
                 );
               })}
-              <div className="bg-foreground/[0.04] flex flex-col justify-center rounded-lg px-2 text-right">
-                <span className="text-muted text-[10px]">
-                  {week.trades ? `${week.trades} trade${week.trades > 1 ? "s" : ""}` : "—"}
-                </span>
-                {week.trades > 0 && (
-                  <span
-                    className={cn("tabular truncate text-[12px] font-semibold", tone(week.total))}
-                  >
-                    {formatIn(week.total, unit)}
-                  </span>
-                )}
-              </div>
             </div>
           ))}
           {/* Legend: GitHub-style scale for losses and wins */}
           <div className="text-muted flex items-center justify-end gap-1 px-1 pt-1 text-[10px]">
+            <Term k="heatmap" align="right" />
             <span className="mr-1">Bigger loss</span>
             {[4, 3, 2, 1].map((l) => (
               <span
@@ -310,12 +293,22 @@ export function JournalView() {
           </div>
         </div>
 
-        <MonthSummary
-          summary={stats.summary}
-          unit={unit}
-          curve={stats.curve}
-          buckets={stats.buckets}
-        />
+        {/* Below the calendar: the month in numbers, and week by week */}
+        <div className="grid gap-3 lg:grid-cols-2">
+          <MonthSummary
+            summary={stats.summary}
+            unit={unit}
+            curve={stats.curve}
+            buckets={stats.buckets}
+          />
+          <WeeklyBreakdown
+            weeks={stats.weeks}
+            unit={unit}
+            month={month}
+            year={year}
+            today={today}
+          />
+        </div>
       </div>
 
       {day && (
@@ -388,124 +381,167 @@ function CoachNote({ summary: s }: { summary: Summary }) {
   );
 }
 
+/** EdgeFlo-style monthly summary: how results spread in R, then the key numbers as a list. */
 function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; buckets: number[] }) {
   const { summary: s, unit, curve, buckets } = props;
   const maxBucket = Math.max(1, ...buckets);
-  const sideMax = Math.max(s.avgWin, Math.abs(s.avgLoss), 1e-9);
+
+  const rows: { label: React.ReactNode; value: string; cls?: string }[] = [
+    {
+      label: (
+        <>
+          Average trade
+          <Term k="averageTrade" />
+        </>
+      ),
+      value: formatIn(s.expectancyR, "R"),
+      cls: tone(s.expectancyR),
+    },
+    {
+      label: (
+        <>
+          Win rate
+          <Term k="winRate" />
+        </>
+      ),
+      value: `${s.winRate.toFixed(0)}%`,
+    },
+    {
+      label: (
+        <>
+          Average win
+          <Term k="winVsLoss" />
+        </>
+      ),
+      value: formatIn(s.avgWin, unit),
+      cls: tone(s.avgWin),
+    },
+    { label: "Average loss", value: formatIn(s.avgLoss, unit), cls: tone(s.avgLoss) },
+    { label: "Best trade", value: formatIn(s.best, unit), cls: tone(s.best) },
+    { label: "Worst trade", value: formatIn(s.worst, unit), cls: tone(s.worst) },
+    { label: "Trades", value: `${s.trades} (${s.wins}W · ${s.losses}L)` },
+  ];
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4">
-      {/* Result + growth line */}
-      <div>
-        <p className="text-muted text-[11px] font-medium">This month</p>
-        <p className={cn("tabular text-2xl font-semibold", tone(s.total))}>
+    <section className="border-border bg-surface rounded-xl border p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[14px] font-semibold">Monthly summary</h3>
+        <span className={cn("tabular text-[18px] font-semibold", tone(s.total))}>
           {formatIn(s.total, unit)}
-        </p>
-        <Sparkline values={curve} />
+        </span>
       </div>
+      <Sparkline values={curve} />
 
-      {/* Win rate + average trade */}
-      <div className="grid grid-cols-2 gap-3">
-        <Stat
-          label={
-            <>
-              Win rate
-              <Term k="winRate" />
-            </>
-          }
-          value={`${s.winRate.toFixed(0)}%`}
-          sub={`${s.wins} won · ${s.losses} lost`}
-        >
-          <div className="bg-loss/25 mt-1.5 h-1.5 overflow-hidden rounded-full">
-            <div className="bg-profit h-full" style={{ width: `${s.winRate}%` }} />
+      <div className="mt-4 grid gap-5 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        {/* Results spread in R */}
+        <div>
+          <p className="text-muted flex items-center text-[11px] font-medium">
+            Where your trades ended, in R
+            <Term k="distribution" />
+          </p>
+          <div className="border-border mt-2 flex h-32 items-end gap-1.5 border-b">
+            {buckets.map((count, i) => (
+              <div key={R_BUCKETS[i].label} className="flex flex-1 flex-col items-center gap-1">
+                <span className="text-muted text-[10px]">{count || ""}</span>
+                <div
+                  className={cn("w-full rounded-t", i < 3 ? "bg-loss/70" : "bg-profit/70")}
+                  style={{ height: `${count ? Math.max(6, (count / maxBucket) * 100) : 0}px` }}
+                />
+              </div>
+            ))}
           </div>
-        </Stat>
-        <Stat
-          label={
-            <>
-              Average trade
-              <Term k="averageTrade" align="right" />
-            </>
-          }
-          value={formatIn(s.expectancyR, "R")}
-          valueClass={tone(s.expectancyR)}
-          sub="what one trade earns you"
-        />
-      </div>
-
-      {/* Average win vs average loss, as two bars */}
-      <div className="space-y-1.5 text-[12px]">
-        <p className="text-muted flex items-center text-[11px] font-medium">
-          Average win vs average loss
-          <Term k="winVsLoss" align="right" />
-        </p>
-        {[
-          { label: "Win", v: s.avgWin, bar: "bg-profit" },
-          { label: "Loss", v: s.avgLoss, bar: "bg-loss" },
-        ].map((row) => (
-          <div key={row.label} className="flex items-center gap-2">
-            <span className="text-muted w-8">{row.label}</span>
-            <div className="bg-foreground/[0.05] h-2 flex-1 overflow-hidden rounded-full">
-              <div
-                className={cn("h-full rounded-full", row.bar)}
-                style={{ width: `${(Math.abs(row.v) / sideMax) * 100}%` }}
-              />
-            </div>
-            <span className={cn("tabular w-20 text-right font-semibold", tone(row.v))}>
-              {formatIn(row.v, unit)}
-            </span>
+          <div className="text-muted mt-1 flex gap-1.5 text-center text-[9px] leading-tight">
+            {R_BUCKETS.map((b) => (
+              <span key={b.label} className="flex-1">
+                {b.label}
+              </span>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
 
-      {/* Results spread in R */}
-      <div>
-        <p className="text-muted flex items-center text-[11px] font-medium">
-          Where your trades ended, in R
-          <Term k="distribution" align="right" />
-        </p>
-        <div className="mt-2 flex h-20 items-end gap-1.5">
-          {buckets.map((count, i) => (
-            <div key={R_BUCKETS[i].label} className="flex flex-1 flex-col items-center gap-1">
-              <span className="text-muted text-[10px]">{count || ""}</span>
-              <div
-                className={cn("w-full rounded-t", i < 3 ? "bg-loss/70" : "bg-profit/70")}
-                style={{ height: `${Math.max(count ? 8 : 2, (count / maxBucket) * 52)}px` }}
-              />
+        {/* The key numbers */}
+        <dl className="divide-border divide-y text-[12.5px]">
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-center justify-between gap-3 py-1.5">
+              <dt className="text-muted flex items-center">{r.label}</dt>
+              <dd className={cn("tabular font-semibold", r.cls)}>{r.value}</dd>
             </div>
           ))}
-        </div>
-        <div className="text-muted mt-1 flex gap-1.5 text-center text-[9px] leading-tight">
-          {R_BUCKETS.map((b) => (
-            <span key={b.label} className="flex-1">
-              {b.label}
-            </span>
-          ))}
-        </div>
+        </dl>
       </div>
-
-      <div className="border-border grid grid-cols-2 gap-3 border-t pt-3">
-        <Stat label="Best trade" value={formatIn(s.best, unit)} valueClass={tone(s.best)} />
-        <Stat label="Worst trade" value={formatIn(s.worst, unit)} valueClass={tone(s.worst)} />
-      </div>
-    </div>
+    </section>
   );
 }
 
-function Stat(props: {
-  label: React.ReactNode;
-  value: string;
-  sub?: string;
-  valueClass?: string;
-  children?: React.ReactNode;
+/** Week by week: days traded, result and wins / losses, this week marked. */
+function WeeklyBreakdown(props: {
+  weeks: WeekStats[];
+  unit: Unit;
+  month: number;
+  year: number;
+  today: string;
 }) {
+  const { weeks, unit, month, year, today } = props;
+  const monthShort = new Date(year, month, 1).toLocaleString(undefined, { month: "short" });
+  const [ty, tm, td] = today.split("-").map(Number);
+  const thisMonth = ty === year && tm - 1 === month;
+  const best = Math.max(0, ...weeks.map((w) => w.total));
+
   return (
-    <div>
-      <p className="text-muted flex items-center text-[11px] font-medium">{props.label}</p>
-      <p className={cn("tabular text-[15px] font-semibold", props.valueClass)}>{props.value}</p>
-      {props.children}
-      {props.sub && <p className="text-muted mt-0.5 text-[10px]">{props.sub}</p>}
-    </div>
+    <section className="border-border bg-surface rounded-xl border p-4">
+      <h3 className="text-[14px] font-semibold">Weekly breakdown</h3>
+      <p className="text-muted text-[11.5px]">How each week of the month went.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {weeks
+          .filter((w) => w.from > 0)
+          .map((w) => {
+            const current = thisMonth && td >= w.from && td <= w.to;
+            const future = thisMonth && td < w.from;
+            return (
+              <div
+                key={w.index}
+                className={cn(
+                  "rounded-lg border p-3",
+                  current ? "border-foreground/40" : "border-border",
+                  future && "opacity-50",
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12.5px] font-semibold">
+                    {current ? "This week" : `Week ${w.index}`}
+                  </p>
+                  <span className="text-muted text-[10.5px]">
+                    {monthShort} {w.from}
+                    {w.to !== w.from && `–${w.to}`}
+                  </span>
+                </div>
+                {w.trades > 0 ? (
+                  <>
+                    <p className={cn("tabular mt-1.5 text-[16px] font-semibold", tone(w.total))}>
+                      {formatIn(w.total, unit)}
+                      {w.total > 0 &&
+                        w.total === best &&
+                        weeks.filter((x) => x.total > 0).length > 1 && (
+                          <span className="text-muted ml-1.5 text-[10px] font-medium">
+                            best week
+                          </span>
+                        )}
+                    </p>
+                    <p className="text-muted mt-0.5 text-[11px]">
+                      {w.days} day{w.days > 1 ? "s" : ""} · {w.trades} trade
+                      {w.trades > 1 ? "s" : ""} · {w.wins}W {w.trades - w.wins}L
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-muted mt-1.5 text-[12px]">
+                    {future ? "Still to come" : "No trades"}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+      </div>
+    </section>
   );
 }
 

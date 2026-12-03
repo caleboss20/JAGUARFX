@@ -129,7 +129,7 @@ describe("weeksOf", () => {
   it("sums each week of the month, ignoring other months' days", () => {
     const grid = monthGrid(2026, 11);
     const weeks = weeksOf(grid, byDay(trades, "$", 10_000), 11);
-    expect(weeks[0]).toEqual({ index: 1, days: 2, trades: 3, total: 0 }); // Nov 30 is excluded
+    expect(weeks[0]).toMatchObject({ index: 1, days: 2, trades: 3, total: 0, from: 1, to: 6 }); // Nov 30 is excluded
     expect(weeks[1].trades).toBe(0);
   });
 });
