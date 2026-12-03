@@ -47,13 +47,13 @@ export function SidebarNav() {
             aria-current={active ? "page" : undefined}
             title={label}
             className={cn(
-              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 items-center gap-2 rounded-md px-2 text-[12px] transition-colors",
+              "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors",
               active
-                ? "bg-surface-raised text-foreground"
-                : "text-muted hover:bg-surface-raised/60 hover:text-foreground",
+                ? "bg-brand/15 text-brand-ink font-semibold"
+                : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-[15px] shrink-0", active && "text-brand-ink")} />
+            <Icon className="size-[15px] shrink-0" />
             {/* Collapsed sidebar: label stays for screen readers, `title` shows it on hover */}
             <span className="sidebar-collapsed:sr-only">{label}</span>
             {href === "/journal" && toReview > 0 && (
@@ -70,7 +70,7 @@ export function SidebarNav() {
       {/* Coming next: its own section for practising strategies on past charts. */}
       <span
         title="Backtesting: practise a strategy on past charts (coming soon)"
-        className="text-muted/60 sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-[12px]"
+        className="text-muted/60 sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 cursor-default items-center gap-2.5 rounded-md px-2.5 text-[12.5px]"
       >
         <FlaskConical className="size-[15px] shrink-0" />
         <span className="sidebar-collapsed:sr-only">Backtesting</span>

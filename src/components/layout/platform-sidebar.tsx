@@ -17,12 +17,19 @@
  * (globals.css), so the server HTML is already correct when it shows.
  */
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import {
+  ChevronsLeft,
+  ChevronsRight,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+} from "lucide-react";
 import { Suspense, useSyncExternalStore } from "react";
 import { JaguarMark } from "@/components/brand/jaguar-mark";
 import { Logo } from "@/components/layout/logo";
 import { SidebarNav } from "@/components/layout/platform-nav";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { toggleTheme, useIsDark } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 
 import { SIDEBAR_STORAGE_KEY as STORAGE_KEY } from "@/components/theme/prefs-script";
@@ -59,15 +66,24 @@ export function PlatformSidebar() {
   return (
     <aside className="border-border bg-surface sidebar-collapsed:w-14 sidebar-hidden:w-4 sticky top-0 z-30 flex h-dvh w-44 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
       {/* ---- Logo: full when expanded, just the mark when collapsed ---- */}
-      <div className="sidebar-collapsed:justify-center sidebar-hidden:hidden flex h-14 shrink-0 items-center px-3.5">
-        <Logo className="sidebar-collapsed:hidden [&_span]:text-[1.2rem] [&_svg]:size-6" />
-        <Link
-          href="/"
-          aria-label={`${siteConfig.name} home`}
-          className="sidebar-collapsed:flex hidden"
+      <div className="sidebar-hidden:hidden shrink-0 px-3.5 pt-4 pb-1">
+        <div className="sidebar-collapsed:justify-center flex items-center">
+          <Logo className="sidebar-collapsed:hidden [&_span]:text-[1.05rem] [&_svg]:size-5" />
+          <Link
+            href="/"
+            aria-label={`${siteConfig.name} home`}
+            className="sidebar-collapsed:flex hidden"
+          >
+            <JaguarMark className="size-5" />
+          </Link>
+        </div>
+        {/* Which money you're trading: always paper for now */}
+        <span
+          title="Paper trading: practice money, real prices"
+          className="bg-profit/10 text-profit sidebar-collapsed:hidden mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
         >
-          <JaguarMark className="size-6" />
-        </Link>
+          <span className="bg-profit size-1.5 rounded-full" /> Paper
+        </span>
       </div>
 
       <div className="no-scrollbar sidebar-hidden:hidden flex-1 overflow-y-auto px-2.5 pt-3">
@@ -78,33 +94,36 @@ export function PlatformSidebar() {
         </Suspense>
       </div>
 
-      <div className="sidebar-collapsed:justify-center sidebar-hidden:hidden flex shrink-0 items-center gap-2 px-2.5 py-3">
-        <ThemeToggle />
-        <span className="text-muted sidebar-collapsed:hidden text-[12px]">Theme</span>
-      </div>
-
-      {/* ---- Size controls, INSIDE the sidebar (nothing sits over the chart) ---- */}
-      <div className="sidebar-collapsed:flex-col sidebar-collapsed:justify-center sidebar-hidden:hidden flex shrink-0 items-center gap-1 px-2.5">
+      {/* ---- Bottom: the same rows as the nav (like EdgeFlo) ---- */}
+      <div className="sidebar-hidden:hidden flex shrink-0 flex-col gap-0.5 px-2.5 pt-2 pb-3">
         <button
           type="button"
           onClick={() => setState(collapsed ? "expanded" : "collapsed")}
-          aria-label={collapsed ? "Widen sidebar" : "Narrow sidebar"}
-          title={collapsed ? "Widen sidebar (show page names)" : "Narrow sidebar (icons only)"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={
+            collapsed ? "Expand: show page names" : "Collapse: icons only, more room for charts"
+          }
           aria-expanded={!collapsed}
-          className={SIZE_BUTTON}
+          className={ROW}
         >
-          {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+          {collapsed ? (
+            <PanelLeftOpen className="size-[15px] shrink-0" />
+          ) : (
+            <PanelLeftClose className="size-[15px] shrink-0" />
+          )}
+          <span className="sidebar-collapsed:sr-only">Collapse</span>
         </button>
         <button
           type="button"
           onClick={() => hideSidebar(state)}
           aria-label="Hide sidebar"
           title="Hide the sidebar completely"
-          className={SIZE_BUTTON}
+          className={ROW}
         >
-          <ChevronsLeft className="size-4" />
+          <ChevronsLeft className="size-[15px] shrink-0" />
+          <span className="sidebar-collapsed:sr-only">Hide sidebar</span>
         </button>
-        <span className="text-muted sidebar-collapsed:hidden ml-1 text-[12px]">Sidebar</span>
+        <ThemeRow />
       </div>
 
       {/* ---- Hidden: a thin rail with the show button ---- */}
@@ -140,5 +159,22 @@ function showAgain() {
 }
 const BEFORE_HIDE_KEY = "jaguar-sidebar-before-hide";
 
-const SIZE_BUTTON =
-  "text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 place-items-center rounded-md transition-colors";
+const ROW =
+  "text-muted hover:text-foreground hover:bg-foreground/[0.04] sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors";
+
+/** "Theme: Light" row: click to switch. */
+function ThemeRow() {
+  const dark = useIsDark();
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      className={ROW}
+    >
+      {dark ? <Sun className="size-[15px] shrink-0" /> : <Moon className="size-[15px] shrink-0" />}
+      <span className="sidebar-collapsed:sr-only">Theme: {dark ? "Dark" : "Light"}</span>
+    </button>
+  );
+}

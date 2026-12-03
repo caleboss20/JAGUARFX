@@ -22,18 +22,25 @@ function subscribe(onChange: () => void) {
 const getIsDark = () => document.documentElement.classList.contains("dark");
 const getServerIsDark = () => false; // server HTML is always light; the script fixes it pre-paint
 
-export function ThemeToggle({ className }: { className?: string }) {
-  const isDark = useSyncExternalStore(subscribe, getIsDark, getServerIsDark);
+/** Is the dark theme on? (re-renders when it changes) */
+export function useIsDark() {
+  return useSyncExternalStore(subscribe, getIsDark, getServerIsDark);
+}
 
-  function toggle() {
-    const next = !isDark;
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
-    } catch {
-      // Private mode / blocked storage: the switch still works for this visit.
-    }
+/** Switch light <-> dark and remember it. */
+export function toggleTheme() {
+  const next = !getIsDark();
+  document.documentElement.classList.toggle("dark", next);
+  try {
+    localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
+  } catch {
+    // Private mode / blocked storage: the switch still works for this visit.
   }
+}
+
+export function ThemeToggle({ className }: { className?: string }) {
+  const isDark = useIsDark();
+  const toggle = toggleTheme;
 
   return (
     <button
