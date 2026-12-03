@@ -41,6 +41,7 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import {
   INK_WIDTH,
   inkStep,
+  shouldJoin,
   inkSvg,
   parseStrokes,
   roundPoint,
@@ -163,8 +164,16 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const penDown = useRef(false);
   const frame = useRef(0);
   const erased = useRef<InkStroke[] | null>(null);
+  // Where and when the last line ended, so lifting and carrying on joins it.
+  const pointerKind = useRef("mouse");
+  // The lines without the one being continued (until the note re-renders).
+  const base = useRef<InkStroke[] | null>(null);
+  const lastEnd = useRef<{ x: number; y: number; at: number; pointerType: string } | null>(null);
 
-  const save = (next: InkStroke[]) => updateAttributes({ strokes: JSON.stringify(next) });
+  const save = (next: InkStroke[]) => {
+    lastEnd.current = null; // undo, erase or clear: nothing to carry on from
+    updateAttributes({ strokes: JSON.stringify(next) });
+  };
 
   /** Screen position -> drawing units. */
   function toInk(e: { clientX: number; clientY: number }) {
@@ -213,7 +222,25 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   function begin(e: React.PointerEvent<SVGSVGElement>) {
     if (tool === "eraser") return;
     const [x, y] = toInk(e);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const pressure = e.pointerType === "pen";
+    pointerKind.current = e.pointerType;
+    // Lifted your finger and carried on from the same spot: same line.
+    const prev = strokes[strokes.length - 1];
+    if (
+      prev &&
+      prev.tool === tool &&
+      prev.color === (tool === "highlighter" ? HIGHLIGHT : color) &&
+      shouldJoin(lastEnd.current, { x, y, at: performance.now(), pointerType: e.pointerType })
+    ) {
+      drawing.current = { id: e.pointerId, stroke: { ...prev, points: [...prev.points] } };
+      lastEnd.current = null;
+      base.current = strokes.slice(0, -1);
+      save(base.current); // it's drawn live until you lift again
+      if (clickMode && e.pointerType === "mouse") setLineOpen(true);
+      paintLive();
+      return;
+    }
     drawing.current = {
       id: e.pointerId,
       stroke: {
@@ -264,6 +291,7 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   function addPoints(d: { stroke: InkStroke }, list: PointerEvent[]) {
     for (const ev of list) {
       const [x, y] = toInk(ev);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       d.stroke.points.push(roundPoint(x, y, d.stroke.pressure ? ev.pressure || 0.5 : 0.5));
     }
     if (!frame.current) frame.current = requestAnimationFrame(paintLive);
@@ -293,7 +321,15 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
     liveRef.current?.setAttribute("d", "");
     // A single tap still leaves a dot.
     if (d.stroke.points.length === 1) d.stroke.points.push([...d.stroke.points[0]]);
-    save([...strokes, d.stroke]);
+    save([...(base.current ?? strokes), d.stroke]);
+    base.current = null;
+    const end = d.stroke.points[d.stroke.points.length - 1];
+    lastEnd.current = {
+      x: end[0],
+      y: end[1],
+      at: performance.now(),
+      pointerType: pointerKind.current,
+    };
   }
 
   // ---- Moving the toolbar: its spot is kept as 0-1 across and down the page ----

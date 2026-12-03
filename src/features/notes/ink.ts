@@ -111,7 +111,12 @@ export function inkSvg(strokes: InkStroke[], height: number): string {
 export function parseStrokes(json: string | null | undefined): InkStroke[] {
   try {
     const v = JSON.parse(json ?? "[]") as InkStroke[];
-    return Array.isArray(v) ? v : [];
+    if (!Array.isArray(v)) return [];
+    // Drop any broken points (a drawing that was off screen), and empty lines.
+    const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+    return v
+      .map((s) => ({ ...s, points: (s.points ?? []).filter((p) => ok(p[0]) && ok(p[1])) }))
+      .filter((s) => s.points.length > 0);
   } catch {
     return [];
   }
@@ -123,6 +128,7 @@ export function toInkPoint(
   clientY: number,
   box: { left: number; top: number; width: number },
 ): [number, number] {
+  if (!(box.width > 0)) return [NaN, NaN]; // not on screen (hidden, zero size): no point
   const k = INK_WIDTH / box.width;
   return [(clientX - box.left) * k, (clientY - box.top) * k];
 }
@@ -159,4 +165,25 @@ export function inkStep(e: {
   // move
   if (!pressing) return e.drawing ? "finish" : "ignore"; // missed the "up"
   return e.drawing ? "add" : "begin"; // browser dropped the line mid-drag: carry on
+}
+
+/**
+ * Lift and carry on: a touchpad runs out of room, so you lift your finger,
+ * put it back lower down and keep going. The pointer doesn't move while your
+ * finger is off the pad, so the new line starts right where the last one
+ * ended. If that happens quickly, it's the same line, so join them.
+ */
+export const JOIN_MS = 1500;
+/** How close (drawing units, about 20px on screen) the restart must be. */
+export const JOIN_DISTANCE = 24;
+
+export function shouldJoin(
+  last: { x: number; y: number; at: number; pointerType: string } | null,
+  next: { x: number; y: number; at: number; pointerType: string },
+): boolean {
+  if (!last) return false;
+  // A stylus or a finger on a touch screen can reach anywhere: no joining.
+  if (last.pointerType !== "mouse" || next.pointerType !== "mouse") return false;
+  if (next.at - last.at > JOIN_MS || next.at < last.at) return false;
+  return Math.hypot(next.x - last.x, next.y - last.y) <= JOIN_DISTANCE;
 }

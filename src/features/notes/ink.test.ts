@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   INK_WIDTH,
   inkStep,
+  JOIN_MS,
+  shouldJoin,
   inkSvg,
   outlineToPath,
   parseStrokes,
@@ -112,5 +114,69 @@ describe("inkStep", () => {
         expect(inkStep({ ...tp, pointerType, type: "up", drawing: true })).toBe("finish");
       }
     });
+  });
+});
+
+describe("shouldJoin (lift your finger and carry on = one line)", () => {
+  const end = { x: 300, y: 40, at: 1000, pointerType: "mouse" };
+  it("joins when you carry on from the same spot quickly", () => {
+    expect(shouldJoin(end, { x: 300, y: 40, at: 1600, pointerType: "mouse" })).toBe(true);
+  });
+  it("allows a little wobble", () => {
+    expect(shouldJoin(end, { x: 310, y: 50, at: 1600, pointerType: "mouse" })).toBe(true);
+  });
+  it("a new line somewhere else stays a new line", () => {
+    expect(shouldJoin(end, { x: 500, y: 300, at: 1100, pointerType: "mouse" })).toBe(false);
+  });
+  it("after a pause it's a new line", () => {
+    expect(shouldJoin(end, { x: 300, y: 40, at: 1000 + JOIN_MS + 1, pointerType: "mouse" })).toBe(
+      false,
+    );
+  });
+  it("nothing to join on the very first line", () => {
+    expect(shouldJoin(null, { x: 300, y: 40, at: 1100, pointerType: "mouse" })).toBe(false);
+  });
+  it("a stylus or touch screen never joins (it can reach anywhere)", () => {
+    expect(shouldJoin(end, { x: 300, y: 40, at: 1100, pointerType: "pen" })).toBe(false);
+    expect(shouldJoin({ ...end, pointerType: "touch" }, { ...end, at: 1100 })).toBe(false);
+  });
+  it("a long climb made of several lifts adds up to one line", () => {
+    // Each lift ends higher up; each restart is from the same spot.
+    let last: typeof end | null = null;
+    let lines = 0;
+    let t = 0;
+    for (const y of [900, 700, 500, 300, 100]) {
+      t += 400;
+      if (!shouldJoin(last, { x: 200, y: y + 200, at: t, pointerType: "mouse" })) lines++;
+      t += 300;
+      last = { x: 200, y, at: t, pointerType: "mouse" };
+    }
+    expect(lines).toBe(1);
+  });
+});
+
+describe("broken points are never drawn", () => {
+  it("a drawing that is off screen gives no point", () => {
+    const [x, y] = toInkPoint(10, 10, { left: 0, top: 0, width: 0 });
+    expect(Number.isFinite(x) || Number.isFinite(y)).toBe(false);
+  });
+  it("parseStrokes drops broken points and empty lines", () => {
+    const json = JSON.stringify([
+      {
+        ...line,
+        points: [
+          [1, 2, 0.5],
+          [null, null, 0.5],
+          [3, 4, 0.5],
+        ],
+      },
+      { ...line, points: [[null, 5, 0.5]] },
+    ]);
+    const out = parseStrokes(json);
+    expect(out).toHaveLength(1);
+    expect(out[0].points).toEqual([
+      [1, 2, 0.5],
+      [3, 4, 0.5],
+    ]);
   });
 });

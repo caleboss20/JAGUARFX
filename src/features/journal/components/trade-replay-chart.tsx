@@ -142,7 +142,9 @@ export function TradeReplayChart({
     markersRef.current = createSeriesMarkers(candles, []);
     setChartGen((g) => g + 1);
     return () => {
-      chart.remove();
+      // Let a paint the chart already queued finish first, or it throws
+      // "Object is disposed" when you leave the page.
+      requestAnimationFrame(() => chart.remove());
       chartRef.current = candlesRef.current = volumeRef.current = null;
     };
   }, []);
