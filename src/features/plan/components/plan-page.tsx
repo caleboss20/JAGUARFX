@@ -3,8 +3,8 @@
  * The plan section (/plan): build your trading playbooks and the rules that
  * protect your account.
  *
- *   ┌ left:  My plans (the active one marked) + ready-made templates
- *   └ right: the selected plan
+ *   ┌ left:  Overview, My plans (the active one marked) + ready-made templates
+ *   └ right: the overview (every plan as a card, side by side), or the selected plan
  *        ├ the plan as a 4-stage journey: Find it → Check it → Manage it → Exit it
  *        ├ notes and example charts
  *        └ side: your rules (risk controls) with today's live meters
@@ -14,6 +14,7 @@
  */
 import {
   Check,
+  LayoutGrid,
   CircleCheck,
   Copy,
   Crosshair,
@@ -46,19 +47,18 @@ import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-
 import { useNow } from "../use-now";
 import { PlanRecord } from "./plan-record";
 
-type Selection = { kind: "plan"; id: string } | { kind: "template"; key: string };
+type Selection =
+  { kind: "overview" } | { kind: "plan"; id: string } | { kind: "template"; key: string };
 
 export function PlanPage() {
   const { plans, activeId } = usePlans();
   const [picked, setPicked] = useState<Selection | null>(null);
 
-  // Default selection: the active plan, else the first plan, else the first template.
+  // Default: the overview of every plan (a deleted plan falls back to it too).
   const selection: Selection =
-    picked && (picked.kind === "template" || plans.some((p) => p.id === picked.id))
+    picked && (picked.kind !== "plan" || plans.some((p) => p.id === picked.id))
       ? picked
-      : plans.length
-        ? { kind: "plan", id: activeId ?? plans[0].id }
-        : { kind: "template", key: TEMPLATES[0].key };
+      : { kind: "overview" };
 
   const plan = selection.kind === "plan" ? plans.find((p) => p.id === selection.id) : undefined;
   const template =
@@ -68,6 +68,18 @@ export function PlanPage() {
     <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
       {/* ---- Plan list ---- */}
       <aside className="border-border bg-surface h-fit rounded-xl border p-2 lg:sticky lg:top-6">
+        <button
+          type="button"
+          onClick={() => setPicked({ kind: "overview" })}
+          className={cn(
+            "mb-2 flex h-9 w-full items-center gap-2 rounded-lg border px-2.5 text-[13px] font-semibold transition-colors",
+            selection.kind === "overview"
+              ? "border-border bg-surface-raised"
+              : "hover:bg-foreground/[0.03] border-transparent",
+          )}
+        >
+          <LayoutGrid className="text-muted size-4" /> All at a glance
+        </button>
         <div className="flex items-center px-2 pt-1 pb-2">
           <p className="text-muted text-[10.5px] font-semibold tracking-[0.1em] uppercase">
             My plans
@@ -110,8 +122,16 @@ export function PlanPage() {
         ))}
       </aside>
 
-      {/* ---- Selected plan ---- */}
-      {plan ? (
+      {/* ---- Overview, or the selected plan ---- */}
+      {selection.kind === "overview" ? (
+        <Overview
+          plans={plans}
+          activeId={activeId}
+          onOpen={(id) => setPicked({ kind: "plan", id })}
+          onTemplate={(key) => setPicked({ kind: "template", key })}
+          onNew={() => setPicked({ kind: "plan", id: createPlan() })}
+        />
+      ) : plan ? (
         <PlanView
           key={plan.id}
           plan={plan}
@@ -131,6 +151,160 @@ export function PlanPage() {
       ) : null}
       <ConfirmHost />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Overview: every plan side by side, so you can compare them at a glance
+// ---------------------------------------------------------------------------
+
+function Overview({
+  plans,
+  activeId,
+  onOpen,
+  onTemplate,
+  onNew,
+}: {
+  plans: Plan[];
+  activeId: string | null | undefined;
+  onOpen: (id: string) => void;
+  onTemplate: (key: string) => void;
+  onNew: () => void;
+}) {
+  return (
+    <section className="border-border bg-surface min-w-0 rounded-xl border p-4">
+      <h2 className="text-[16px] font-semibold tracking-tight">My plans</h2>
+      <p className="text-muted text-[12.5px]">
+        Click a plan to open and edit it. The <b className="text-foreground">active</b> one is the
+        plan you see on the Trade screen.
+      </p>
+
+      {plans.length === 0 ? (
+        <div className="border-border mt-3 rounded-lg border border-dashed px-4 py-6 text-center">
+          <p className="text-[13px] font-medium">You don&apos;t have a plan yet.</p>
+          <p className="text-muted mt-0.5 text-[12px]">
+            Start from one of the ready-made plans below, or write your own.
+          </p>
+          <button
+            type="button"
+            onClick={onNew}
+            className="bg-brand text-brand-foreground mt-3 inline-flex h-8 items-center gap-1 rounded-md px-3 text-[12px] font-semibold"
+          >
+            <Plus className="size-3.5" /> Write my own plan
+          </button>
+        </div>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {plans.map((p) => (
+            <PlanCard
+              key={p.id}
+              name={p.name || "Untitled plan"}
+              summary={p.summary}
+              steps={p.steps}
+              criteria={p.criteria}
+              active={p.id === activeId}
+              onClick={() => onOpen(p.id)}
+            />
+          ))}
+        </div>
+      )}
+
+      <h3 className="mt-6 text-[14px] font-semibold">Ready-made plans</h3>
+      <p className="text-muted text-[12.5px]">
+        Plans that work for many traders. Open one to read it, then use it as your own.
+      </p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {TEMPLATES.map((t) => (
+          <PlanCard
+            key={t.key}
+            name={t.name}
+            summary={t.summary}
+            steps={t.steps}
+            criteria={t.criteria}
+            tag={t.level}
+            onClick={() => onTemplate(t.key)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** One plan as a card: name, what it's about, its steps and its checklist. */
+function PlanCard(props: {
+  name: string;
+  summary: string;
+  steps: string[];
+  criteria: string[];
+  active?: boolean;
+  tag?: string;
+  onClick: () => void;
+}) {
+  const MAX = 4; // keep cards short; the rest is one click away
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className={cn(
+        "border-border hover:border-foreground/25 flex flex-col rounded-lg border p-3 text-left transition-colors",
+        props.active && "border-brand/60 hover:border-brand",
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <span className="truncate text-[13.5px] font-semibold">{props.name}</span>
+        {props.active && (
+          <span className="bg-brand/15 text-brand-ink ml-auto shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold">
+            Active
+          </span>
+        )}
+        {props.tag && (
+          <span className="text-muted ml-auto shrink-0 text-[10.5px]">{props.tag}</span>
+        )}
+      </span>
+      {props.summary && (
+        <span className="text-muted mt-0.5 line-clamp-2 text-[11.5px]">{props.summary}</span>
+      )}
+
+      <span className="text-muted mt-3 text-[10px] font-semibold tracking-[0.1em] uppercase">
+        Steps on the chart
+      </span>
+      {props.steps.length ? (
+        <ol className="mt-1 space-y-1">
+          {props.steps.slice(0, MAX).map((s, i) => (
+            <li key={i} className="flex gap-2 text-[11.5px] leading-snug">
+              <span className="bg-foreground/[0.06] text-muted grid size-4 shrink-0 place-items-center rounded-full text-[9.5px] font-semibold">
+                {i + 1}
+              </span>
+              <span className="line-clamp-2">{s}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <span className="text-muted/70 mt-1 text-[11.5px]">None yet</span>
+      )}
+      {props.steps.length > MAX && (
+        <span className="text-muted mt-1 text-[11px]">+{props.steps.length - MAX} more</span>
+      )}
+
+      <span className="text-muted mt-3 text-[10px] font-semibold tracking-[0.1em] uppercase">
+        Checklist before you enter
+      </span>
+      {props.criteria.length ? (
+        <ul className="mt-1 space-y-1">
+          {props.criteria.slice(0, MAX).map((c, i) => (
+            <li key={i} className="flex gap-2 text-[11.5px] leading-snug">
+              <span className="border-foreground/25 mt-0.5 size-3 shrink-0 rounded-[3px] border" />
+              <span className="line-clamp-2">{c}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="text-muted/70 mt-1 text-[11.5px]">None yet</span>
+      )}
+      {props.criteria.length > MAX && (
+        <span className="text-muted mt-1 text-[11px]">+{props.criteria.length - MAX} more</span>
+      )}
+    </button>
   );
 }
 
