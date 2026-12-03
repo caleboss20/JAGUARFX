@@ -832,7 +832,7 @@ export function TradeWorkspace() {
               onCollapse={() => setOrderPanelOpen(false)}
               tradesToday={todayStats(account).tradesToday}
               dailyLossUsed={todayStats(account).lossUsed}
-              dailyLossLimit={todayStats(account).lossLimit}
+              dailyLossLimit={limits.lossLimit}
               locked={locked}
               onPlace={place}
               balance={account.balance}

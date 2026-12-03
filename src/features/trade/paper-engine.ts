@@ -40,6 +40,7 @@ import {
   usePlans,
   type PlanSnapshot,
 } from "@/features/plan/plan-store";
+import type { RiskControls } from "@/features/plan/plan-rules";
 
 export type Position = {
   id: string;
@@ -346,7 +347,11 @@ const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDat
  * Jaguar's safe defaults when no plan is active.
  */
 export function dailyLimits(startingBalance: number) {
-  const risk = getActivePlan()?.risk;
+  return limitsFor(startingBalance, getActivePlan()?.risk);
+}
+
+/** The limits for these guardrails (undefined = no plan: Jaguar's safe defaults). */
+function limitsFor(startingBalance: number, risk: RiskControls | undefined) {
   if (!risk)
     return {
       maxTrades: DEFAULT_GUARDRAILS.maxTradesPerDay,
@@ -370,8 +375,11 @@ export function dailyLimits(startingBalance: number) {
 
 /** dailyLimits() that re-renders when the active plan or account changes. */
 export function useDailyLimits() {
-  usePlans(); // subscribe: a plan edit changes the limits
-  return dailyLimits(usePaperAccount().startingBalance);
+  // Read the plan from the store snapshot (not storage directly), so the first
+  // render matches the server's and hydration doesn't break.
+  const { plans, activeId } = usePlans();
+  const risk = plans.find((p) => p.id === activeId)?.risk;
+  return limitsFor(usePaperAccount().startingBalance, risk);
 }
 
 /** Today's numbers for the guardrails. Pure: pass the state in. */
