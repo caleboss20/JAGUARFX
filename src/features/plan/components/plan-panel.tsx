@@ -6,16 +6,16 @@
  *   - the other stages (find, manage, exit) folded, one click to read
  *   - live warnings when this order breaks one of your rules
  *
- * No plan active? A one-line invite to make one. Risk per trade and the
- * daily limits are enforced elsewhere (order-math / paper engine), so they're
- * not repeated here.
+ * No plan active? A one-line invite to make one. Risk per trade has its own
+ * check on the Size field. Daily limits set to "lock" are enforced by the
+ * paper engine; set to "just warn me", they show here as warnings.
  */
-import { ChevronDown, ListChecks, Target, TriangleAlert } from "lucide-react";
+import { ChevronDown, ListChecks, ShieldCheck, Target, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PLAN_SECTION } from "@/config/site";
 import { cn } from "@/lib/utils";
-import { usePaperAccount } from "@/features/trade/paper-engine";
+import { todayStats, usePaperAccount } from "@/features/trade/paper-engine";
 import { checkOrder, lossStreak } from "../plan-rules";
 import { toggleTick, usePlans } from "../plan-store";
 import { useNow } from "../use-now";
@@ -65,11 +65,11 @@ export function PlanPanel({
         rewardRisk,
         hasStop,
         now,
-        tradesToday: 0, // daily limits are shown and enforced above
-        lossToday: 0,
+        tradesToday: todayStats(account).tradesToday,
+        lossToday: todayStats(account).lossUsed,
         startingBalance: account.startingBalance,
         streak: lossStreak(account.closed),
-      }).filter((w) => w.id !== "risk") // risk per trade has its own check on the Size field
+      }).filter((w) => w.id !== "risk" && w.level === "warn") // locks show above the Place button
     : [];
 
   return (
@@ -123,6 +123,18 @@ export function PlanPanel({
             >
               <TriangleAlert className="mt-px size-3.5 shrink-0" />
               {w.text}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Your own guardrails, as reminders */}
+      {plan.risk.custom.filter(Boolean).length > 0 && (
+        <ul className="space-y-0.5 px-3 pb-2">
+          {plan.risk.custom.filter(Boolean).map((g, i) => (
+            <li key={i} className="text-muted flex gap-1.5 text-[10.5px] leading-snug">
+              <ShieldCheck className="text-brand mt-px size-3.5 shrink-0" />
+              {g}
             </li>
           ))}
         </ul>

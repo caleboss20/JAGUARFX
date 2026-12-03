@@ -37,6 +37,7 @@ import {
   deletePlan,
   setActivePlan,
   updatePlan,
+  updateRisk,
   usePlans,
   type Plan,
 } from "../plan-store";
@@ -358,7 +359,7 @@ function PlanView({ plan, active }: { plan: Plan; active: boolean }) {
       </section>
 
       <div className="flex flex-col gap-4 xl:sticky xl:top-6 xl:h-fit">
-        <RulesCard risk={plan.risk} onChange={(risk) => set({ risk: { ...plan.risk, ...risk } })} />
+        <RulesCard risk={plan.risk} onChange={(patch) => updateRisk(plan.id, patch)} />
         {active && <TodayCard risk={plan.risk} />}
         <PlanRecord planId={plan.id} />
       </div>
@@ -534,6 +535,12 @@ function shrinkImage(file: File): Promise<string> {
 // Rules card + today's meters
 // ---------------------------------------------------------------------------
 
+/**
+ * Guardrails: the risk rules the trader sets for THEMSELVES. Every trader is
+ * different, so nothing here is forced: any guardrail can be switched off, set
+ * to any value (typed or with − / +), and daily limits can lock trading or
+ * just warn. Jaguar only adds a gentle note when a value is very aggressive.
+ */
 function RulesCard({
   risk,
   onChange,
@@ -542,64 +549,79 @@ function RulesCard({
   onChange: (patch: Partial<RiskControls>) => void;
 }) {
   const { startingBalance } = usePaperAccount();
+  const money = (pct: number) => formatMoney((startingBalance * pct) / 100);
   return (
     <section className="border-border bg-surface rounded-xl border p-4">
       <h2 className="flex items-center gap-2 text-[14px] font-semibold">
-        <ShieldCheck className="text-brand size-4" /> Your rules
+        <ShieldCheck className="text-brand size-4" /> Guardrails
+        <InfoTip title="Guardrails" className="-ml-1">
+          Guardrails are your risk rules: limits you set before trading so emotions can&apos;t
+          decide for you in the moment. Prop firms (the companies that fund traders) use the same
+          idea: daily loss limits, max risk per trade. Here, you set your own.
+        </InfoTip>
       </h2>
       <p className="text-muted text-[12px]">
-        These protect your account. Jaguar checks every order against them.
+        Your own risk rules. Set them your way, switch any off, experiment.
       </p>
       <div className="mt-3 space-y-2.5">
         <NumberRule
-          label="Risk per trade"
-          tip="How much of your balance you can lose on one trade. Pros use 0.5% to 1%."
+          label="Max risk per trade"
+          tip="The most of your balance one trade can lose. Many pros use 0.5% to 1%; it's your call."
           value={risk.riskPerTradePct}
+          whenOn={1}
           suffix="%"
           step={0.25}
-          min={0.25}
-          max={5}
-          note={formatMoney((startingBalance * risk.riskPerTradePct) / 100)}
+          min={0.1}
+          max={100}
+          note={risk.riskPerTradePct ? money(risk.riskPerTradePct) : undefined}
+          caution={
+            risk.riskPerTradePct > 2
+              ? `Heads up: 5 losses in a row at ${risk.riskPerTradePct}% is about −${Math.round((1 - (1 - risk.riskPerTradePct / 100) ** 5) * 100)}% of your account.`
+              : undefined
+          }
           onChange={(v) => onChange({ riskPerTradePct: v })}
         />
         <NumberRule
           label="Max trades a day"
-          tip="More trades isn't more money. Hit the number and trading stops until tomorrow."
+          tip="Stops overtrading. Switch it off if your strategy takes many small trades."
           value={risk.maxTradesPerDay}
+          whenOn={3}
           step={1}
           min={1}
-          max={20}
+          max={100}
           onChange={(v) => onChange({ maxTradesPerDay: v })}
         />
         <NumberRule
           label="Daily loss limit"
-          tip="Lose this much in one day and trading stops until tomorrow. It stops one bad day from becoming a disaster."
+          tip="The most you're willing to lose in one day. It stops one bad day from becoming a disaster."
           value={risk.dailyLossPct}
+          whenOn={3}
           suffix="%"
           step={0.5}
           min={0.5}
-          max={10}
-          note={formatMoney((startingBalance * risk.dailyLossPct) / 100)}
+          max={100}
+          note={risk.dailyLossPct ? money(risk.dailyLossPct) : undefined}
           onChange={(v) => onChange({ dailyLossPct: v })}
         />
         <NumberRule
           label="Smallest reward : risk"
-          tip="The least you aim to make for each $1 you risk. At 1 : 2 you can lose more than half your trades and still grow."
+          tip="The least you aim to make for each $1 risked. Some strategies win often with small targets; set what fits yours."
           value={risk.minRewardRisk}
+          whenOn={2}
           prefix="1 :"
           step={0.5}
-          min={0}
-          max={10}
+          min={0.1}
+          max={20}
           onChange={(v) => onChange({ minRewardRisk: v })}
         />
         <NumberRule
           label="Break after losses in a row"
-          tip="After this many losses in a row, step away. Trading angry is how small losses become big ones. 0 = off."
+          tip="After this many losses in a row, take a pause. Trading angry is how small losses become big ones."
           value={risk.breakAfterLosses}
+          whenOn={2}
           step={1}
-          min={0}
-          max={10}
-          note={risk.breakAfterLosses ? `${risk.breakMinutes} min` : "off"}
+          min={1}
+          max={20}
           onChange={(v) => onChange({ breakAfterLosses: v })}
         />
         {risk.breakAfterLosses > 0 && (
@@ -608,11 +630,46 @@ function RulesCard({
             value={risk.breakMinutes}
             suffix="min"
             step={5}
-            min={5}
-            max={240}
+            min={1}
+            max={1440}
             onChange={(v) => onChange({ breakMinutes: v })}
           />
         )}
+      </div>
+
+      {/* Lock or warn */}
+      <div className="mt-4">
+        <p className="flex items-center text-[12px] font-medium">
+          When I hit a daily limit
+          <InfoTip title="Lock or warn" className="ml-1">
+            &quot;Lock me out&quot; stops new trades until tomorrow: the strongest protection.
+            &quot;Just warn me&quot; shows a warning and lets you decide, for when you&apos;re
+            experimenting.
+          </InfoTip>
+        </p>
+        <div className="bg-foreground/[0.05] mt-1.5 grid grid-cols-2 rounded-lg p-0.5">
+          {(
+            [
+              ["lock", "Lock me out"],
+              ["warn", "Just warn me"],
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={risk.limitMode === mode}
+              onClick={() => onChange({ limitMode: mode })}
+              className={cn(
+                "h-7 rounded-md text-[12px] font-medium",
+                risk.limitMode === mode
+                  ? "bg-surface shadow-sm"
+                  : "text-muted hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="mt-4">
@@ -657,6 +714,24 @@ function RulesCard({
         <Switch on={risk.requireStop} onChange={(on) => onChange({ requireStop: on })} />
         Every trade needs a stop loss
       </label>
+
+      {/* The trader's own guardrails, in their words */}
+      <div className="border-border mt-4 border-t pt-3">
+        <p className="flex items-center text-[12px] font-medium">
+          My own guardrails
+          <InfoTip title="Your own guardrails" className="ml-1">
+            Anything that fits your strategy, in your words: &quot;No trading 30 min before big
+            news&quot;, &quot;Only 1 trade per pair a day&quot;. They show as reminders on the Trade
+            screen.
+          </InfoTip>
+        </p>
+        <EditableList
+          items={risk.custom}
+          onChange={(custom) => onChange({ custom })}
+          addLabel="Add your own guardrail"
+          marker="dot"
+        />
+      </div>
     </section>
   );
 }
@@ -665,49 +740,80 @@ function NumberRule(props: {
   label: string;
   tip?: string;
   value: number;
+  /** Optional guardrail: 0 = off; switching on restores this value. */
+  whenOn?: number;
   prefix?: string;
   suffix?: string;
   step: number;
   min: number;
   max: number;
   note?: string;
+  /** A gentle note when the value is very aggressive (never blocks). */
+  caution?: string;
   onChange: (v: number) => void;
 }) {
   const clamp = (v: number) => Math.min(props.max, Math.max(props.min, Math.round(v * 100) / 100));
+  const optional = props.whenOn !== undefined;
+  const on = !optional || props.value > 0;
   return (
-    <div className="flex items-center gap-2">
-      <span className="flex min-w-0 flex-1 items-center text-[12.5px]">
-        {props.label}
-        {props.tip && (
-          <InfoTip title={props.label} className="ml-1">
-            {props.tip}
-          </InfoTip>
+    <div>
+      <div className="flex items-center gap-2">
+        {optional && (
+          <Switch on={on} onChange={(next) => props.onChange(next ? props.whenOn! : 0)} />
         )}
-      </span>
-      {props.note && <span className="text-muted text-[11px]">{props.note}</span>}
-      <div className="border-border flex h-8 items-center rounded-md border">
-        <button
-          type="button"
-          aria-label={`Less ${props.label}`}
-          onClick={() => props.onChange(clamp(props.value - props.step))}
-          className="text-muted hover:text-foreground h-full w-7"
-        >
-          −
-        </button>
-        <span className="tabular min-w-12 text-center text-[12.5px] font-semibold">
-          {props.prefix && <span className="text-muted mr-0.5 font-normal">{props.prefix}</span>}
-          {props.value}
-          {props.suffix && <span className="text-muted ml-0.5 font-normal">{props.suffix}</span>}
+        <span className={cn("flex min-w-0 flex-1 items-center text-[12.5px]", !on && "text-muted")}>
+          {props.label}
+          {props.tip && (
+            <InfoTip title={props.label} className="ml-1">
+              {props.tip}
+            </InfoTip>
+          )}
         </span>
-        <button
-          type="button"
-          aria-label={`More ${props.label}`}
-          onClick={() => props.onChange(clamp(props.value + props.step))}
-          className="text-muted hover:text-foreground h-full w-7"
-        >
-          +
-        </button>
+        {on ? (
+          <>
+            {props.note && <span className="text-muted text-[11px]">{props.note}</span>}
+            <div className="border-border flex h-8 items-center rounded-md border">
+              <button
+                type="button"
+                aria-label={`Less ${props.label}`}
+                onClick={() => props.onChange(clamp(props.value - props.step))}
+                className="text-muted hover:text-foreground h-full w-6"
+              >
+                −
+              </button>
+              {props.prefix && <span className="text-muted text-[11px]">{props.prefix}</span>}
+              <input
+                type="number"
+                inputMode="decimal"
+                aria-label={props.label}
+                value={props.value}
+                min={props.min}
+                max={props.max}
+                step={props.step}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (e.target.value !== "" && Number.isFinite(v)) props.onChange(clamp(v));
+                }}
+                className="tabular w-11 [appearance:textfield] bg-transparent text-center text-[12.5px] font-semibold outline-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              {props.suffix && <span className="text-muted text-[11px]">{props.suffix}</span>}
+              <button
+                type="button"
+                aria-label={`More ${props.label}`}
+                onClick={() => props.onChange(clamp(props.value + props.step))}
+                className="text-muted hover:text-foreground h-full w-6"
+              >
+                +
+              </button>
+            </div>
+          </>
+        ) : (
+          <span className="text-muted text-[11px]">Off</span>
+        )}
       </div>
+      {on && props.caution && (
+        <p className="text-brand-ink mt-1 text-[11px] leading-snug">{props.caution}</p>
+      )}
     </div>
   );
 }
@@ -716,11 +822,14 @@ function NumberRule(props: {
 function TodayCard({ risk }: { risk: RiskControls }) {
   const account = usePaperAccount();
   const t = todayStats(account);
-  const lossLimit = (account.startingBalance * risk.dailyLossPct) / 100;
+  const lossLimit = (account.startingBalance * risk.dailyLossPct) / 100; // 0 = off
   const streak = lossStreak(account.closed);
   const now = useNow();
   const breakEnd = now ? breakEndsAt(risk, streak, now) : undefined;
-  const lockedOut = t.tradesToday >= risk.maxTradesPerDay || t.lossUsed >= lossLimit;
+  const limitHit =
+    (risk.maxTradesPerDay > 0 && t.tradesToday >= risk.maxTradesPerDay) ||
+    (lossLimit > 0 && t.lossUsed >= lossLimit);
+  const lockedOut = limitHit && risk.limitMode === "lock";
 
   return (
     <section className="border-border bg-surface rounded-xl border p-4">
@@ -730,29 +839,39 @@ function TodayCard({ risk }: { risk: RiskControls }) {
           "mt-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium",
           lockedOut
             ? "bg-loss/10 text-loss"
-            : breakEnd
+            : breakEnd || limitHit
               ? "bg-brand/10 text-brand-ink"
               : "bg-profit/10 text-profit",
         )}
       >
         {lockedOut
           ? "Done for today. Your limits are hit: come back tomorrow."
-          : breakEnd
-            ? `On a break after ${streak.count} losses in a row.`
-            : "You're good to trade, within your rules."}
+          : limitHit
+            ? 'Past your daily limit. You chose "just warn me", so it\'s your call.'
+            : breakEnd
+              ? `On a break after ${streak.count} losses in a row.`
+              : "You're good to trade, within your rules."}
       </p>
-      <Meter
-        label="Trades"
-        used={t.tradesToday}
-        limit={risk.maxTradesPerDay}
-        text={`${t.tradesToday} of ${risk.maxTradesPerDay}`}
-      />
-      <Meter
-        label="Loss used"
-        used={t.lossUsed}
-        limit={lossLimit}
-        text={`${formatMoney(t.lossUsed)} of ${formatMoney(lossLimit)}`}
-      />
+      {risk.maxTradesPerDay > 0 ? (
+        <Meter
+          label="Trades"
+          used={t.tradesToday}
+          limit={risk.maxTradesPerDay}
+          text={`${t.tradesToday} of ${risk.maxTradesPerDay}`}
+        />
+      ) : (
+        <p className="text-muted mt-3 text-[12px]">
+          Trades today: <b className="text-foreground">{t.tradesToday}</b> (no limit)
+        </p>
+      )}
+      {lossLimit > 0 && (
+        <Meter
+          label="Loss used"
+          used={t.lossUsed}
+          limit={lossLimit}
+          text={`${formatMoney(t.lossUsed)} of ${formatMoney(lossLimit)}`}
+        />
+      )}
       <p className="text-muted mt-3 text-[12px]">
         Losses in a row: <b className="text-foreground">{streak.count}</b>
         {risk.breakAfterLosses ? ` (break at ${risk.breakAfterLosses})` : ""}

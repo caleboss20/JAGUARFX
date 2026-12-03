@@ -347,13 +347,24 @@ const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDat
  */
 export function dailyLimits(startingBalance: number) {
   const risk = getActivePlan()?.risk;
-  const lossPercent = risk?.dailyLossPct ?? DEFAULT_GUARDRAILS.dailyLossPercent;
+  if (!risk)
+    return {
+      maxTrades: DEFAULT_GUARDRAILS.maxTradesPerDay,
+      lossPercent: DEFAULT_GUARDRAILS.dailyLossPercent,
+      lossLimit: maxDailyLoss(startingBalance),
+      maxRiskPercent: DEFAULT_GUARDRAILS.maxRiskPerTradePercent,
+      locks: true,
+      fromPlan: false,
+    };
+  // Your guardrails: 0 = switched off (no limit).
   return {
-    maxTrades: risk?.maxTradesPerDay ?? DEFAULT_GUARDRAILS.maxTradesPerDay,
-    lossPercent,
-    lossLimit: risk ? (startingBalance * lossPercent) / 100 : maxDailyLoss(startingBalance),
-    maxRiskPercent: risk?.riskPerTradePct ?? DEFAULT_GUARDRAILS.maxRiskPerTradePercent,
-    fromPlan: risk !== undefined,
+    maxTrades: risk.maxTradesPerDay > 0 ? risk.maxTradesPerDay : Infinity,
+    lossPercent: risk.dailyLossPct,
+    lossLimit: risk.dailyLossPct > 0 ? (startingBalance * risk.dailyLossPct) / 100 : Infinity,
+    maxRiskPercent: risk.riskPerTradePct > 0 ? risk.riskPerTradePct : 100,
+    /** false = "just warn me": the limits show as warnings instead of locking trading. */
+    locks: risk.limitMode === "lock",
+    fromPlan: true,
   };
 }
 
@@ -414,6 +425,7 @@ export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
 
 /** Why trading is locked right now, or null when it's open. */
 export function lockReason(s: PaperState): string | null {
+  if (!dailyLimits(s.startingBalance).locks) return null; // "just warn me" (shown on the Trade screen)
   const t = todayStats(s);
   if (t.lossUsed >= t.lossLimit)
     return `Daily loss limit reached ($${t.lossLimit.toLocaleString("en-US")}). Trading resumes tomorrow.`;

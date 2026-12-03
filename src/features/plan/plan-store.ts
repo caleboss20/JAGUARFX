@@ -67,7 +67,12 @@ export function getPlanState(): State {
   if (raw !== cache.raw) {
     let value = EMPTY;
     try {
-      value = raw ? { ...EMPTY, ...(JSON.parse(raw) as State) } : EMPTY;
+      const parsed = raw ? { ...EMPTY, ...(JSON.parse(raw) as State) } : EMPTY;
+      // Plans saved before a guardrail existed get its default.
+      value = {
+        ...parsed,
+        plans: parsed.plans.map((p) => ({ ...p, risk: { ...DEFAULT_RISK, ...p.risk } })),
+      };
     } catch {
       /* corrupted: start fresh */
     }
@@ -153,6 +158,15 @@ export function createPlan(from?: Partial<Plan>): string {
 export function updatePlan(id: string, patch: Partial<Plan>) {
   const s = getPlanState();
   commit({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+}
+
+/** Change some guardrails, merged with the SAVED ones (so quick changes never undo each other). */
+export function updateRisk(id: string, patch: Partial<RiskControls>) {
+  const s = getPlanState();
+  commit({
+    ...s,
+    plans: s.plans.map((p) => (p.id === id ? { ...p, risk: { ...p.risk, ...patch } } : p)),
+  });
 }
 
 export function deletePlan(id: string) {

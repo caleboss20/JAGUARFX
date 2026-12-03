@@ -1,5 +1,8 @@
 /**
- * Your trading plan's rules, checked in plain English. Pure functions only,
+ * Your guardrails: the risk rules YOU set for your own trading, checked in
+ * plain English. Every trader trades differently, so every guardrail can be
+ * switched off (0 = off), set to any value, and limits can either lock you
+ * out or just warn you. Pure functions only,
  * unit-tested in plan-rules.test.ts.
  *
  * Two kinds of rules:
@@ -20,12 +23,16 @@ export const SESSION_HOURS: Record<SessionName, [number, number]> = {
 export const SESSIONS = Object.keys(SESSION_HOURS) as SessionName[];
 
 export type RiskControls = {
-  /** % of the balance risked on one trade. */
+  /** Most % of the balance risked on one trade. 0 = off. */
   riskPerTradePct: number;
-  /** Most trades in one day. */
+  /** Most trades in one day. 0 = off. */
   maxTradesPerDay: number;
-  /** Most you can lose in one day, % of the starting balance. Hit it and trading stops. */
+  /** Most you can lose in one day, % of the starting balance. 0 = off. */
   dailyLossPct: number;
+  /** When a daily limit is hit: "lock" = no more trades today, "warn" = tell me, let me choose. */
+  limitMode: "lock" | "warn";
+  /** Your own guardrails in your words (reminders on the Trade screen, e.g. "No trading on news days"). */
+  custom: string[];
   /** Smallest reward : risk you accept (2 = make $2 for every $1 risked). 0 = off. */
   minRewardRisk: number;
   /** Take a break after this many losses in a row. 0 = off. */
@@ -47,6 +54,8 @@ export const DEFAULT_RISK: RiskControls = {
   breakMinutes: 30,
   sessions: [],
   requireStop: true,
+  limitMode: "lock",
+  custom: [],
 };
 
 /** Is this moment inside one of the chosen sessions? */
@@ -110,17 +119,18 @@ const minutes = (ms: number) => Math.max(1, Math.ceil(ms / 60_000));
 /** Every plan rule this order would break, most serious first. */
 export function checkOrder(risk: RiskControls, o: OrderContext): RuleIssue[] {
   const issues: RuleIssue[] = [];
+  const limitLevel = risk.limitMode === "lock" ? "stop" : "warn";
   const lossLimit = (o.startingBalance * risk.dailyLossPct) / 100;
-  if (o.lossToday >= lossLimit && lossLimit > 0)
+  if (lossLimit > 0 && o.lossToday >= lossLimit)
     issues.push({
       id: "loss",
-      level: "stop",
+      level: limitLevel,
       text: `You've hit your daily loss limit (${risk.dailyLossPct}%). Done for today: tomorrow is a fresh start.`,
     });
-  if (o.tradesToday >= risk.maxTradesPerDay)
+  if (risk.maxTradesPerDay > 0 && o.tradesToday >= risk.maxTradesPerDay)
     issues.push({
       id: "trades",
-      level: "stop",
+      level: limitLevel,
       text: `You've taken ${o.tradesToday} of your ${risk.maxTradesPerDay} trades today. Your plan says that's enough.`,
     });
   const breakEnd = breakEndsAt(risk, o.streak, o.now);
@@ -136,7 +146,7 @@ export function checkOrder(risk: RiskControls, o: OrderContext): RuleIssue[] {
       level: "warn",
       text: "No stop loss. Your plan says every trade needs one.",
     });
-  if (o.riskPercent > risk.riskPerTradePct + 1e-9)
+  if (risk.riskPerTradePct > 0 && o.riskPercent > risk.riskPerTradePct + 1e-9)
     issues.push({
       id: "risk",
       level: "warn",

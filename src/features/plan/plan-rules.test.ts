@@ -46,6 +46,16 @@ describe("checkOrder", () => {
     ]);
   });
 
+  it("lets you switch any guardrail off, or be warned instead of locked out", () => {
+    const off = { ...DEFAULT_RISK, riskPerTradePct: 0, maxTradesPerDay: 0, dailyLossPct: 0 };
+    expect(checkOrder(off, { ...ok, riskPercent: 5, tradesToday: 9, lossToday: 900 })).toEqual([]);
+    const warnOnly = { ...DEFAULT_RISK, limitMode: "warn" as const };
+    expect(checkOrder(warnOnly, { ...ok, tradesToday: 3 })[0]).toMatchObject({
+      id: "trades",
+      level: "warn",
+    });
+  });
+
   it("asks for a break after losses in a row, until the break is over", () => {
     const streak = { count: 2, lastLossAt: at(9) - 10 * 60_000 };
     expect(checkOrder(DEFAULT_RISK, { ...ok, streak })[0]).toMatchObject({ id: "break" });
