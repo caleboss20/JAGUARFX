@@ -14,7 +14,7 @@ import { ArrowDown, ArrowUp, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { marketInfo } from "@/features/market/symbols";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
 import {
@@ -29,8 +29,7 @@ import { formatIn, valueIn, type Unit } from "../journal-stats";
 import { formatDuration, resultR, sessionAt } from "../trade-story";
 import { TradeReplayChart } from "./trade-replay-chart";
 
-const marketName = (symbol: string) =>
-  TICKER_SYMBOLS.find((m) => m.symbol === symbol)?.displayName ?? symbol;
+const marketName = (symbol: string) => marketInfo(symbol)?.displayName ?? symbol;
 const clock = (ms: number) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 const tone = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" : "text-muted");

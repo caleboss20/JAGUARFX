@@ -16,7 +16,7 @@ import { formatPercent, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { useLiveTick } from "@/features/market/live-store";
-import { marketInfo, TICKER_SYMBOLS } from "@/features/market/symbols";
+import { MARKETS, marketInfo } from "@/features/market/symbols";
 
 export function MarketPicker({
   symbol,
@@ -42,7 +42,7 @@ export function MarketPicker({
   const market = marketInfo(symbol)!;
 
   const q = query.trim().toLowerCase();
-  const results = TICKER_SYMBOLS.filter(
+  const results = MARKETS.filter(
     (m) => !q || m.displayName.toLowerCase().includes(q) || m.name.toLowerCase().includes(q),
   );
 
@@ -154,6 +154,12 @@ export function MarketPicker({
           >
             {results.map((m, i) => (
               <li key={m.symbol} role="option" aria-selected={m.symbol === symbol}>
+                {/* A small heading where the list moves from crypto to forex */}
+                {m.kind !== results[i - 1]?.kind && (
+                  <span className="text-muted block px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-[0.1em] uppercase">
+                    {m.kind === "forex" ? "Forex & gold" : "Crypto"}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => pick(m.symbol)}

@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { useLiveTick } from "@/features/market/live-store";
-import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { MARKETS } from "@/features/market/symbols";
 import { formatPercent, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ const CATEGORIES = ["All", "Crypto", "Forex", "Stocks", "Indices", "Commodities"
 type Category = (typeof CATEGORIES)[number];
 
 /** Categories with real data behind them. */
-const AVAILABLE: Category[] = ["All", "Crypto"];
+const AVAILABLE: Category[] = ["All", "Crypto", "Forex"];
 
 export function SymbolSearch() {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -62,8 +62,10 @@ export function SymbolSearch() {
   const results = useMemo(() => {
     if (!AVAILABLE.includes(category)) return [];
     const q = query.trim().toLowerCase();
-    if (!q) return TICKER_SYMBOLS;
-    return TICKER_SYMBOLS.filter((s) =>
+    const pool =
+      category === "All" ? MARKETS : MARKETS.filter((m) => m.kind === category.toLowerCase());
+    if (!q) return pool;
+    return pool.filter((s) =>
       [s.displayName, s.symbol, s.name].some((field) => field.toLowerCase().includes(q)),
     );
   }, [query, category]);
@@ -166,7 +168,7 @@ export function SymbolSearch() {
               <li className="text-muted px-4 py-16 text-center text-sm">
                 {AVAILABLE.includes(category)
                   ? "No symbols match your search."
-                  : `${category} markets are coming soon. Crypto is live today.`}
+                  : `${category} markets are coming soon. Crypto and forex are live today.`}
               </li>
             )}
           </ul>

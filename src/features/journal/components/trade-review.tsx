@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { marketInfo } from "@/features/market/symbols";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount, type ClosedTrade } from "@/features/trade/paper-engine";
 import {
@@ -75,8 +75,7 @@ const FEELINGS = [
   "🥱 Bored",
 ];
 
-const marketName = (symbol: string) =>
-  TICKER_SYMBOLS.find((m) => m.symbol === symbol)?.displayName ?? symbol;
+const marketName = (symbol: string) => marketInfo(symbol)?.displayName ?? symbol;
 const dateLabel = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, {
     weekday: "short",

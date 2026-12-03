@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { marketInfo } from "@/features/market/symbols";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "../journal-store";
@@ -88,7 +88,7 @@ export function JournalList({ day = null }: { day?: string | null }) {
                   <td className="px-4 py-2.5">
                     <Link href={href} className="flex items-center gap-2 font-medium">
                       <CoinBadge symbol={t.symbol} className="size-5 text-[8px]" />
-                      {TICKER_SYMBOLS.find((m) => m.symbol === t.symbol)?.displayName ?? t.symbol}
+                      {marketInfo(t.symbol)?.displayName ?? t.symbol}
                     </Link>
                   </td>
                   <td
