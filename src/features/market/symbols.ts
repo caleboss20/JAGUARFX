@@ -24,7 +24,7 @@ export const TICKER_SYMBOLS = [
  * Forex markets (and gold).
  *
  * WHERE THE PRICES COME FROM: Yahoo Finance for the currency pairs and
- * Binance's PAXG for gold, fetched by OUR server (src/features/market/yahoo-forex.ts).
+ * Binance's PAXG for gold, fetched by OUR server (src/features/market/forex-feed.ts).
  * The browser talks to our own routes:
  *   /api/forex/candles  -> chart history
  *   /api/forex/prices   -> latest prices, asked every few seconds

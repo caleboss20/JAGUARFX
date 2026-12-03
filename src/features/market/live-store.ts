@@ -2,8 +2,11 @@
  * Live price store: ONE shared connection per data source for every live price on the page.
  *
  *   Crypto: Binance's public WebSocket (no key needed), straight from the browser.
- *   Forex:  OUR server's /api/forex/prices, asked every few seconds (prices from
- *           Yahoo Finance and, for gold, Binance; see src/features/market/yahoo-forex.ts).
+ *   Forex:  Kraken's public WebSocket for EUR/USD, GBP/USD and AUD/USD, and gold
+ *           (Binance's PAXG) on the Binance socket: both live, like crypto.
+ *           OUR server's /api/forex/prices, asked every few seconds, fills in
+ *           today's opening prices, NZD/USD (Yahoo) and any feed that's down
+ *           (see src/features/market/forex-feed.ts).
  *
  * Why a store? Several components show live prices (the ticker strip, the
  * floating price cards...). If each opened its own WebSocket we'd waste
@@ -19,7 +22,17 @@
  * Browser-only: only call these from Client Components.
  */
 import { useSyncExternalStore } from "react";
-import { BINANCE_WS_URL, TICKER_SYMBOLS } from "./symbols";
+import { BINANCE_WS_URL, FOREX_SYMBOLS, TICKER_SYMBOLS } from "./symbols";
+
+/** Kraken's public WebSocket and the pairs it prices live (its name -> ours). */
+const KRAKEN_WS_URL = "wss://ws.kraken.com/v2";
+const KRAKEN_LIVE: Record<string, string> = {
+  "EUR/USD": "EUR_USD",
+  "GBP/USD": "GBP_USD",
+  "AUD/USD": "AUD_USD",
+};
+/** Gold: Binance's PAXG token (backed 1:1 by real gold) stands in for XAU/USD. */
+const GOLD_STREAM = "PAXGUSDT";
 
 /** Our own forex prices route (src/app/api/forex/prices/route.ts), and how often we ask it. */
 const FOREX_PRICES_URL = "/api/forex/prices";
@@ -55,6 +68,9 @@ const ticks = new Map<string, LiveTick>();
 const listeners = new Set<() => void>();
 let socket: WebSocket | null = null;
 let forex: ReturnType<typeof setTimeout> | null = null;
+let krakenSocket: WebSocket | null = null;
+/** When each forex market last got a live (WebSocket) price: polling leaves those alone. */
+const liveAt = new Map<string, number>();
 /** Latest forex bid / ask per instrument. */
 const books = new Map<string, { bid: number; ask: number }>();
 /** Why forex prices are missing (a friendly message), or null. */
@@ -98,15 +114,72 @@ function setTick(symbol: string, price: number, pushHistory: boolean) {
   });
 }
 
+/**
+ * A live forex price: bid / ask are the price ± half the pair's usual spread
+ * (like a Standard broker account), rounded to a tenth of a pip.
+ */
+function setForexPrice(symbol: string, mid: number, at: number) {
+  const info = FOREX_SYMBOLS.find((m) => m.symbol === symbol);
+  if (!info || !Number.isFinite(mid)) return;
+  const digits = Math.round(-Math.log10(info.pip)) + 1;
+  const half = (info.spreadPips * info.pip) / 2;
+  const fix = (v: number) => Number(v.toFixed(digits));
+  books.set(symbol, { bid: fix(mid - half), ask: fix(mid + half) });
+  liveAt.set(symbol, Date.now());
+  forexProblem = null;
+  const push = at - (historyAt.get(symbol) ?? 0) >= 1000;
+  if (push) historyAt.set(symbol, at);
+  setTick(symbol, fix(mid), push);
+  scheduleNotify();
+}
+
+/** Kraken: a ticker message every time the best bid or ask moves. Reconnects if dropped. */
+function connectKraken() {
+  const ws = new WebSocket(KRAKEN_WS_URL);
+  krakenSocket = ws;
+  ws.onopen = () =>
+    ws.send(
+      JSON.stringify({
+        method: "subscribe",
+        params: { channel: "ticker", symbol: Object.keys(KRAKEN_LIVE), event_trigger: "bbo" },
+      }),
+    );
+  ws.onmessage = (event) => {
+    const m = JSON.parse(event.data) as {
+      channel?: string;
+      data?: { symbol: string; bid: number; ask: number }[];
+    };
+    if (m.channel !== "ticker" || !m.data) return;
+    for (const t of m.data) {
+      const symbol = KRAKEN_LIVE[t.symbol];
+      if (symbol) setForexPrice(symbol, (t.bid + t.ask) / 2, Date.now());
+    }
+  };
+  ws.onclose = () => {
+    if (krakenSocket !== ws) return; // closed on purpose
+    krakenSocket = null;
+    setTimeout(() => {
+      if (listeners.size > 0 && !krakenSocket) connectKraken();
+    }, 3000);
+  };
+}
+
 function connect() {
-  const streams = TICKER_SYMBOLS.flatMap((s) => {
-    const lower = s.symbol.toLowerCase();
-    return [`${lower}@miniTicker`, `${lower}@trade`];
-  }).join("/");
+  const streams = [
+    ...TICKER_SYMBOLS.flatMap((s) => {
+      const lower = s.symbol.toLowerCase();
+      return [`${lower}@miniTicker`, `${lower}@trade`];
+    }),
+    `${GOLD_STREAM.toLowerCase()}@trade`,
+  ].join("/");
   socket = new WebSocket(`${BINANCE_WS_URL}?streams=${streams}`);
 
   socket.onmessage = (event) => {
     const { data } = JSON.parse(event.data) as StreamMessage;
+    if (data.s === GOLD_STREAM) {
+      if (data.e === "trade") setForexPrice("XAU_USD", Number(data.p), data.T);
+      return;
+    }
     if (data.e === "trade") {
       if (data.T < (tradeTimes.get(data.s) ?? 0)) return;
       tradeTimes.set(data.s, data.T);
@@ -147,6 +220,8 @@ async function pollForex(run: number) {
       forexProblem = null;
       for (const [s, o] of Object.entries(data.opens ?? {})) opens.set(s, o);
       for (const { s, b, a, t } of data.prices) {
+        // A live feed is already pricing this market: keep its fresher prices.
+        if (Date.now() - (liveAt.get(s) ?? 0) < 15_000) continue;
         const before = books.get(s);
         if (before?.bid === b && before.ask === a) continue; // nothing new for this pair
         books.set(s, { bid: b, ask: a });
@@ -176,6 +251,7 @@ function subscribe(listener: () => void) {
   if (forex === null && typeof window !== "undefined") {
     forex = setTimeout(() => pollForex(forexRun), 0);
   }
+  if (!krakenSocket && typeof WebSocket !== "undefined") connectKraken();
 
   return () => {
     listeners.delete(listener);
@@ -185,6 +261,9 @@ function subscribe(listener: () => void) {
       socket = null;
       if (forex !== null) clearTimeout(forex);
       forex = null;
+      const k = krakenSocket;
+      krakenSocket = null;
+      k?.close();
       forexRun++;
     }
   };

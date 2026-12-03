@@ -2,14 +2,14 @@
  * GET /api/forex/candles?symbol=EUR_USD&interval=5m&limit=500[&startTime=ms][&endTime=ms]
  *
  * Chart history for a forex market, fetched on our server from Yahoo Finance
- * (gold from Binance's PAXG; see src/features/market/yahoo-forex.ts). The
+ * (gold from Binance's PAXG; see src/features/market/forex-feed.ts). The
  * answer uses Binance's candle format, [openTime, open, high, low, close,
  * volume], so the chart code is the same for crypto and forex.
  *
  * 400 for an unknown market or timeframe, 502 (with a friendly message) when
  * the prices can't be reached.
  */
-import { FOREX_UNAVAILABLE, getForexCandles } from "@/features/market/yahoo-forex";
+import { FOREX_UNAVAILABLE, getForexCandles } from "@/features/market/forex-feed";
 import { isForex, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
 
 export async function GET(request: Request) {

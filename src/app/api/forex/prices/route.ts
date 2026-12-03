@@ -12,7 +12,7 @@
  * { "error": "Forex prices are taking a short break..." } when nothing loads.
  */
 import { connection } from "next/server";
-import { FOREX_UNAVAILABLE, getForexPrices } from "@/features/market/yahoo-forex";
+import { FOREX_UNAVAILABLE, getForexPrices } from "@/features/market/forex-feed";
 
 export async function GET() {
   await connection(); // always live: never built ahead of time

@@ -1,22 +1,24 @@
 /**
- * Yahoo Finance: where Jaguar's FOREX prices come from (server only).
+ * Where Jaguar's FOREX prices come from (server side). No accounts or keys.
  *
- * No account or key needed. We use Yahoo's public chart endpoint, the same one
- * the News page uses for stocks and commodities:
+ *   EUR/USD, GBP/USD, AUD/USD  Kraken (a regulated exchange that trades these
+ *                              pairs): chart history from its public OHLC API;
+ *                              the browser gets live prices straight from
+ *                              Kraken's WebSocket (live-store.ts), like crypto.
+ *   XAU/USD (gold)             Binance's PAXG, a token backed 1:1 by real gold:
+ *                              live, within a few dollars of spot gold.
+ *   NZD/USD                    Yahoo Finance (Kraken doesn't list it): its
+ *                              price only changes about once a minute.
+ *   Weekly / monthly charts    Yahoo Finance for every pair (years of history).
  *
- *   GET https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?interval=5m&period1=..&period2=..
+ * History and live prices for a pair always come from the same place, so the
+ * live candle never jumps away from the candles before it.
  *
- * It answers with candles (timestamps + open/high/low/close) and, in `meta`,
- * the latest price. Yahoo has no live stream, so the browser asks our
- * /api/forex/prices route every few seconds; that answer is cached for a
- * couple of seconds so every visitor shares the same few Yahoo requests.
+ * /api/forex/prices also serves every pair's latest price and today's opening
+ * price (for the % change) as a backup when a live connection is down.
  *
- * Yahoo only quotes one price per pair (no bid / ask), so we add each pair's
- * typical spread around it (spreadPips in symbols.ts), like a broker would.
- *
- * Gold (XAU/USD) comes from Binance instead: Yahoo's gold is a futures price
- * about 10 minutes late, while Binance's PAXG (a token backed 1:1 by real
- * gold) trades live, within a few dollars of spot gold, with full history.
+ * Bid / ask: we add each pair's typical spread (spreadPips in symbols.ts)
+ * around the price, like a Standard broker account.
  *
  * Note: Yahoo's feed is unofficial and free. Fine for a free learning app;
  * a paid, licensed feed would be needed if Jaguar ever charged money.
@@ -33,6 +35,108 @@ export type KlineRow = [number, string, string, string, string, string];
 
 const HOSTS = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"];
 const DAY = 86_400_000;
+
+/** Pairs priced by Kraken: our name -> Kraken's REST pair name. */
+export const KRAKEN_PAIRS: Record<string, string> = {
+  EUR_USD: "EURUSD",
+  GBP_USD: "GBPUSD",
+  AUD_USD: "AUDUSD",
+};
+const KRAKEN = "https://api.kraken.com/0/public";
+
+async function kraken<T>(path: string): Promise<T> {
+  const res = await fetch(`${KRAKEN}${path}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`Kraken responded ${res.status}`);
+  const data = (await res.json()) as { error: string[]; result: T };
+  if (data.error?.length) throw new Error(`Kraken: ${data.error.join(", ")}`);
+  return data.result;
+}
+
+/** Our timeframe -> Kraken candle minutes (+ how many to merge). Kraken keeps the latest 720. */
+const KRAKEN_SIZES: Record<string, { m: number; merge?: boolean }> = {
+  "1m": { m: 1 },
+  "3m": { m: 1, merge: true },
+  "5m": { m: 5 },
+  "15m": { m: 15 },
+  "30m": { m: 30 },
+  "1h": { m: 60 },
+  "2h": { m: 60, merge: true },
+  "4h": { m: 240 },
+  "6h": { m: 60, merge: true },
+  "12h": { m: 240, merge: true },
+  "1d": { m: 1440 },
+  "3d": { m: 1440, merge: true },
+};
+
+async function krakenCandles(
+  instrument: string,
+  interval: TradeInterval,
+  opts: { limit: number; from?: number; to?: number },
+): Promise<KlineRow[] | null> {
+  const size = KRAKEN_SIZES[interval];
+  if (!size) return null; // weekly / monthly: Yahoo has years more history
+  const pair = KRAKEN_PAIRS[instrument];
+  const result = await kraken<Record<string, (string | number)[][] | number>>(
+    `/OHLC?pair=${pair}&interval=${size.m}`,
+  );
+  const raw = Object.entries(result).find(([k]) => k !== "last")?.[1];
+  if (!Array.isArray(raw)) throw new Error("No Kraken candles");
+  // [time s, open, high, low, close, vwap, volume, count]
+  let rows: KlineRow[] = raw.map(([t, o, h, l, c, , v]) => [
+    Number(t) * 1000,
+    String(o),
+    String(h),
+    String(l),
+    String(c),
+    String(v),
+  ]);
+  rows = trimSpikes(rows);
+  if (size.merge) rows = mergeRows(rows, interval);
+  const to = opts.to ?? Infinity;
+  const inside = rows.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
+  return inside.slice(-opts.limit);
+}
+
+/**
+ * Kraken's forex order books are thin, so a big order now and then trades far
+ * from the real price for a moment (an AUD/USD candle at 0.703 while the pair
+ * sat at 0.663). Those spikes never happened on the wider market and would
+ * squash the whole chart, so we clean them out:
+ *   1. an open or close far from the closes around it (more than 8x a typical
+ *      candle's size away from their middle value) is replaced by that middle value;
+ *   2. a wick sticking out more than 6x a typical candle's size beyond its body
+ *      is cut back to that length.
+ * Normal moves, even fast ones, are far smaller than that and stay untouched.
+ */
+export function trimSpikes(rows: KlineRow[]): KlineRow[] {
+  const sizes = rows
+    .map(([, o, , , c]) => Math.abs(Number(c) - Number(o)))
+    .filter((r) => r > 0)
+    .sort((a, b) => a - b);
+  if (sizes.length < 10) return rows;
+  const typical = sizes[Math.floor(sizes.length / 2)];
+  const closes = rows.map((r) => Number(r[4]));
+  /** Middle value of the closes around candle i (5 either side). */
+  const around = (i: number) => {
+    const w = closes.slice(Math.max(0, i - 5), i + 6).sort((a, b) => a - b);
+    return w[Math.floor(w.length / 2)];
+  };
+  const fix = (v: number) => String(Number(v.toFixed(6)));
+  return rows.map(([t, o, h, l, c, v], i) => {
+    const mid = around(i);
+    const far = (x: number) => Math.abs(x - mid) > typical * 8;
+    const open = far(Number(o)) ? mid : Number(o);
+    const close = far(Number(c)) ? mid : Number(c);
+    const top = Math.max(open, close);
+    const bottom = Math.min(open, close);
+    const high = Math.max(top, Math.min(Number(h), top + typical * 6));
+    const low = Math.min(bottom, Math.max(Number(l), bottom - typical * 6));
+    return [t, fix(open), fix(high), fix(low), fix(close), v];
+  });
+}
 
 /** "EUR_USD" -> "EURUSD=X". */
 export function yahooSymbol(instrument: string): string {
@@ -150,6 +254,10 @@ export async function getForexCandles(
   opts: { limit: number; from?: number; to?: number },
 ): Promise<KlineRow[]> {
   if (instrument === "XAU_USD") return goldCandles(interval, opts);
+  if (KRAKEN_PAIRS[instrument]) {
+    const rows = await krakenCandles(instrument, interval, opts);
+    if (rows) return rows;
+  }
   const size = SIZES[interval];
   if (!size) throw new Error(`No forex candles for ${interval}`);
   const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms || DAY * 30;
@@ -273,13 +381,48 @@ async function latest(instrument: string) {
 }
 
 /** Latest prices for every forex market Jaguar offers (pairs that fail are left out). */
+/** Kraken's latest price and today's opening price (00:00 UTC) for its pairs, in one request. */
+async function krakenLatest() {
+  const names = Object.values(KRAKEN_PAIRS);
+  const result = await kraken<Record<string, { c: string[]; o: string }>>(
+    `/Ticker?pair=${names.join(",")}`,
+  );
+  // Kraken answers with its own long names ("ZEURZUSD"): match them by letters.
+  const plain = (k: string) => k.replace(/^X|^Z|Z(?=USD$)/g, "");
+  return Object.entries(KRAKEN_PAIRS).map(([instrument, pair]) => {
+    const entry = Object.entries(result).find(([k]) => k === pair || plain(k) === pair)?.[1];
+    if (!entry) throw new Error(`No Kraken price for ${instrument}`);
+    const mid = Number(entry.c[0]);
+    return {
+      s: instrument,
+      ...withSpread(instrument, mid),
+      t: Date.now(),
+      open: round(instrument, Number(entry.o)),
+    };
+  });
+}
+
 export async function getForexPrices(): Promise<ForexPrices> {
-  const results = await Promise.allSettled(FOREX_SYMBOLS.map((m) => latest(m.symbol)));
+  const others = FOREX_SYMBOLS.filter((m) => !KRAKEN_PAIRS[m.symbol]);
+  const [fromKraken, ...rest] = await Promise.allSettled([
+    krakenLatest(),
+    ...others.map((m) => latest(m.symbol)),
+  ]);
+  if (fromKraken.status === "rejected") console.error("[forex] Kraken prices:", fromKraken.reason);
+  const results = [
+    ...(fromKraken.status === "fulfilled"
+      ? fromKraken.value.map((value) => ({ status: "fulfilled" as const, value }))
+      : []),
+    ...rest,
+  ];
   const prices: ForexPrice[] = [];
   const opens: Record<string, number> = {};
   for (const [i, r] of results.entries()) {
     if (r.status !== "fulfilled") {
-      console.error(`[forex] price ${FOREX_SYMBOLS[i].symbol}:`, r.reason);
+      console.error(
+        `[forex] price ${others[i - (results.length - rest.length)]?.symbol}:`,
+        r.reason,
+      );
       continue;
     }
     const { open, ...price } = r.value;
