@@ -1,0 +1,118 @@
+/**
+ * Handwriting ink for Notes: the maths, no React.
+ *
+ * How it stays smooth and true to your hand (what the good drawing apps do):
+ *   1. Every point counts: we read the browser's "coalesced" pointer events,
+ *      the in-between positions it usually throws away, so fast curves stay
+ *      round instead of turning into corners. (MDN: PointerEvent.getCoalescedEvents)
+ *   2. Real pressure: a stylus (Apple Pencil, Surface pen, Wacom) sends how
+ *      hard you press, so lines thicken and thin like a real pen. Mouse and
+ *      finger get gentle pressure from your speed instead.
+ *   3. The stroke is drawn as a filled OUTLINE with perfect-freehand (MIT, by
+ *      Steve Ruiz, the library behind tldraw's ink), not a wobbly polyline.
+ *      `streamline` is kept low so the ink stays under your pen, not behind it.
+ *   4. Strokes are vector (SVG), so they stay sharp at any zoom and in PDFs.
+ */
+import { getStroke, type StrokeOptions } from "perfect-freehand";
+
+/** Width of the drawing in its own units; the height grows as you add space. */
+export const INK_WIDTH = 1000;
+
+export type InkTool = "pen" | "highlighter";
+
+export type InkStroke = {
+  tool: InkTool;
+  color: string;
+  /** Pen size in drawing units. */
+  size: number;
+  /** true = real stylus pressure in the points; false = simulated from speed. */
+  pressure: boolean;
+  /** [x, y, pressure] */
+  points: [number, number, number][];
+};
+
+export function strokeOptions(s: Pick<InkStroke, "tool" | "size" | "pressure">): StrokeOptions {
+  if (s.tool === "highlighter")
+    return {
+      size: s.size,
+      thinning: 0,
+      smoothing: 0.5,
+      streamline: 0.35,
+      simulatePressure: false,
+      start: { cap: true },
+      end: { cap: true },
+    };
+  return {
+    size: s.size,
+    thinning: s.pressure ? 0.6 : 0.4,
+    smoothing: 0.55,
+    streamline: 0.3, // low = the line stays right under your pen
+    simulatePressure: !s.pressure,
+    easing: (t) => Math.sin((t * Math.PI) / 2), // ease out: quick to reach full width
+    start: { taper: 0, cap: true },
+    end: { taper: s.pressure ? 0 : 8, cap: true },
+  };
+}
+
+/** Outline points -> a smooth SVG path (quadratic curves through midpoints). */
+export function outlineToPath(outline: number[][]): string {
+  const n = outline.length;
+  if (n < 2) return "";
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const mid = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let d = `M${r(outline[0][0])},${r(outline[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const a = outline[i];
+    const b = outline[(i + 1) % n];
+    const m = mid(a, b);
+    d += `Q${r(a[0])},${r(a[1])} ${r(m[0])},${r(m[1])}`;
+  }
+  return `${d}Z`;
+}
+
+export function strokePath(s: InkStroke, finished = true): string {
+  return outlineToPath(getStroke(s.points, { ...strokeOptions(s), last: finished }));
+}
+
+/** Keep saved notes light: one decimal for positions, two for pressure. */
+export function roundPoint(x: number, y: number, p: number): [number, number, number] {
+  return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(p * 100) / 100];
+}
+
+/** Does the eraser (circle at x, y) touch this stroke? */
+export function touches(s: InkStroke, x: number, y: number, radius: number): boolean {
+  const reach = radius + s.size / 2;
+  for (let i = 0; i < s.points.length; i++) {
+    const [ax, ay] = s.points[i];
+    const [bx, by] = s.points[i + 1] ?? s.points[i];
+    // distance from (x, y) to the segment a-b
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+    const px = ax + t * dx - x;
+    const py = ay + t * dy - y;
+    if (px * px + py * py <= reach * reach) return true;
+  }
+  return false;
+}
+
+/** The whole drawing as an SVG file (for downloads: PDF and Word). */
+export function inkSvg(strokes: InkStroke[], height: number): string {
+  const paths = strokes
+    .map(
+      (s) =>
+        `<path d="${strokePath(s)}" fill="${s.color}"${s.tool === "highlighter" ? ' fill-opacity="0.35"' : ""}/>`,
+    )
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${INK_WIDTH} ${height}" width="${INK_WIDTH}" height="${height}">${paths}</svg>`;
+}
+
+export function parseStrokes(json: string | null | undefined): InkStroke[] {
+  try {
+    const v = JSON.parse(json ?? "[]") as InkStroke[];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}

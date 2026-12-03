@@ -4,6 +4,7 @@
  *
  *   ↶ ↷ | Normal text ▾ | 14 ▾ | B I U S | A (colour) 🖍 (highlight) | 🔗 🖼 |
  *   • 1. ☑ | ⟸ ≡ ⟹ | ❝ — | clear formatting
+ *   ✎ Draw: a pen drawing block (ink-block.tsx), like an exercise book
  *
  * Built on TipTap (tiptap.dev, open source). Text is saved as HTML a moment
  * after you stop typing; the Save button saves straight away and shows
@@ -18,6 +19,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { TextStyleKit } from "@tiptap/extension-text-style";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
+import { InkNode } from "./ink-block";
 import {
   AlignCenter,
   AlignLeft,
@@ -31,6 +33,7 @@ import {
   ListChecks,
   ListOrdered,
   Minus,
+  PenLine,
   Quote,
   Redo2,
   RemoveFormatting,
@@ -92,6 +95,7 @@ export function RichEditor({
       TaskList,
       TaskItem.configure({ nested: true }),
       Image.configure({ allowBase64: true }),
+      InkNode,
       Placeholder.configure({
         placeholder: "Start writing… What did you see in the market? What did you learn?",
       }),
@@ -267,6 +271,14 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Btn label="Link" on={s.link} onClick={setLink}>
         <Link2 />
       </Btn>
+      <button
+        type="button"
+        onClick={() => c().insertDrawing().run()}
+        title="Draw with a pen, like in an exercise book"
+        className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium"
+      >
+        <PenLine className="size-4" /> Draw
+      </button>
       <Btn label="Add a picture (or paste one)" onClick={() => fileRef.current?.click()}>
         <ImagePlus />
       </Btn>

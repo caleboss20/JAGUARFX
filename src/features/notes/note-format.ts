@@ -53,6 +53,7 @@ export function htmlToText(html: string): string {
     .replace(/<li[^>]*data-checked="true"[^>]*>/g, "[x] ")
     .replace(/<li[^>]*data-checked="false"[^>]*>/g, "[ ] ")
     .replace(/<li[^>]*>/g, "- ")
+    .replace(/<figure[^>]*data-type="ink"[^>]*>[\s\S]*?<\/figure>/g, "[drawing]\n")
     .replace(/<img[^>]*>/g, "[picture]")
     .replace(/<br\s*\/?>/g, "\n")
     .replace(/<\/(p|h[1-6]|li|blockquote|ul|ol)>/g, "\n")
