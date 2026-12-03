@@ -554,14 +554,16 @@ function RulesCard({
     <section className="border-border bg-surface rounded-xl border p-4">
       <h2 className="flex items-center gap-2 text-[14px] font-semibold">
         <ShieldCheck className="text-brand size-4" /> Guardrails
-        <InfoTip title="Guardrails" className="-ml-1">
+        <span className="text-muted -ml-1 text-[12px] font-normal">(risk management)</span>
+        <InfoTip title="Guardrails (risk management)" className="-ml-1">
           Guardrails are your risk rules: limits you set before trading so emotions can&apos;t
           decide for you in the moment. Prop firms (the companies that fund traders) use the same
           idea: daily loss limits, max risk per trade. Here, you set your own.
         </InfoTip>
       </h2>
       <p className="text-muted text-[12px]">
-        Your own risk rules. Set them your way, switch any off, experiment.
+        Rules that protect your money, like the guardrails on a road. Set them your way, switch any
+        off, experiment.
       </p>
       <div className="mt-3 space-y-2.5">
         <NumberRule
