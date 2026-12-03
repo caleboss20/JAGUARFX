@@ -8,7 +8,7 @@
  * Client Components because they read the current URL to highlight the active item.
  * Both read from the same `platformNav` config, so they can never get out of sync.
  */
-import { FlaskConical } from "lucide-react";
+import { FlaskConical, Newspaper, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { platformNav } from "@/config/site";
@@ -67,20 +67,30 @@ export function SidebarNav() {
           </Link>
         );
       })}
-      {/* Coming next: its own section for practising strategies on past charts. */}
-      <span
-        title="Backtesting: practise a strategy on past charts (coming soon)"
-        className="text-muted/60 sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 cursor-default items-center gap-2.5 rounded-md px-2.5 text-[12.5px]"
-      >
-        <FlaskConical className="size-[15px] shrink-0" />
-        <span className="sidebar-collapsed:sr-only">Backtesting</span>
-        <span className="bg-foreground/5 sidebar-collapsed:hidden ml-auto rounded px-1.5 text-[9.5px] font-semibold tracking-wide uppercase">
-          Soon
+      {/* Coming next: each gets its own page. */}
+      {SOON.map(({ label, hint, icon: Icon }) => (
+        <span
+          key={label}
+          title={`${label}: ${hint} (coming soon)`}
+          className="text-muted/60 sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 cursor-default items-center gap-2.5 rounded-md px-2.5 text-[12.5px]"
+        >
+          <Icon className="size-[15px] shrink-0" />
+          <span className="sidebar-collapsed:sr-only">{label}</span>
+          <span className="bg-foreground/5 sidebar-collapsed:hidden ml-auto rounded px-1.5 text-[9.5px] font-semibold tracking-wide uppercase">
+            Soon
+          </span>
         </span>
-      </span>
+      ))}
     </nav>
   );
 }
+
+/** Pages on the way, shown greyed out with a "Soon" tag. */
+const SOON = [
+  { label: "Notes", hint: "jot down ideas and lessons", icon: StickyNote },
+  { label: "News", hint: "market news and the economic calendar", icon: Newspaper },
+  { label: "Backtesting", hint: "practise a strategy on past charts", icon: FlaskConical },
+];
 
 export function MobileTabBar() {
   const isActive = useIsActive();
