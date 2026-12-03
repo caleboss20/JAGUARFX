@@ -3,7 +3,8 @@
  * (<HeroGem />, drawn live on a canvas), the pitch, two buttons, then a REAL
  * screenshot of the Trade screen and a strip of plain facts.
  *
- * Server Component; only the diamond and the counting numbers ship JavaScript.
+ * Server Component; the diamond, the scroll tilt of the screenshot and the
+ * counting numbers are the only parts that ship JavaScript.
  */
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { Container } from "@/components/layout/container";
 import { CountUp } from "./count-up";
 import { HeroGem } from "./hero-gem";
 import { Screenshot } from "./parts";
+import { ScrollTilt } from "./scroll-tilt";
 
 // Each number counts to its value as the strip scrolls into view.
 // "$0" counts DOWN from $10,000: the real money you are not risking.
@@ -58,11 +60,13 @@ export function Hero() {
 
       <Container className="mt-24 md:mt-36">
         <div className="relative mx-auto max-w-6xl">
-          <Screenshot
-            src="/home/trade.webp"
-            alt="The Jaguar Trade screen: a live BTC/USD chart with EMA and RSI, the plan checklist and the order ticket"
-            priority
-          />
+          <ScrollTilt>
+            <Screenshot
+              src="/home/trade.webp"
+              alt="The Jaguar Trade screen: a live BTC/USD chart with EMA and RSI, the plan checklist and the order ticket"
+              priority
+            />
+          </ScrollTilt>
           <p className="text-muted mt-4 text-center text-xs">
             The real Trade screen. Sample paper account, real BTC prices.
           </p>

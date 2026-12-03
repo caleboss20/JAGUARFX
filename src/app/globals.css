@@ -686,40 +686,18 @@ body {
 }
 
 /*
- * Homepage cards with 3D objects (Rise cards, the person card):
- * - .art-float drifts the object up and down slowly, each one out of step.
- * - Hovering the card (.hover-card) lifts the whole card a few pixels and
- *   lights it up a touch (.hover-card-light); the object (.art-pop) rises
- *   a little further and grows slightly, trailing the card by a moment.
- *   Long, soft ease-out both ways (in and out): no bounce, no tilt, no snap.
+ * Homepage cards with 3D objects: the hover (tilt, parallax, light) is done
+ * with Motion springs in hover-card.tsx. Here: the slow idle float, and the
+ * colour of the light under the cursor.
  */
 .site-public {
-  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --hover-spot: rgb(255 255 255 / 0.07);
+}
+.light .site-public {
+  --hover-spot: rgb(0 0 0 / 0.045);
 }
 .site-public .art-float {
   animation: art-float 6s ease-in-out infinite;
-}
-.site-public .hover-card {
-  transition: translate 1.1s var(--ease-out-soft);
-}
-.site-public .hover-card:hover {
-  translate: 0 -6px;
-}
-.site-public .hover-card-light {
-  opacity: 0;
-  transition: opacity 1.1s var(--ease-out-soft);
-}
-.site-public .hover-card:hover .hover-card-light {
-  opacity: 1;
-}
-.site-public .art-pop {
-  transition:
-    translate 1.4s var(--ease-out-soft) 0.06s,
-    scale 1.4s var(--ease-out-soft) 0.06s;
-}
-.site-public .hover-card:hover .art-pop {
-  translate: 0 -8px;
-  scale: 1.04;
 }
 @keyframes art-float {
   0%,

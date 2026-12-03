@@ -5,6 +5,7 @@
  */
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { HoverArt, HoverCard, HoverLight } from "./hover-card";
 
 /** Section heading. Wrap the words to grey out in <span className="dim">. */
 export function SectionHeading({
@@ -59,6 +60,8 @@ export function SoftCard({
 /**
  * A soft card with a 3D object rising out of its top. The object sits in the
  * space above the card (`pt-*`), so it is never cropped by the card.
+ * Hover (Motion springs): the card leans toward the mouse, the object floats
+ * in front of it, a soft light follows the cursor.
  */
 export function Rise({
   art,
@@ -76,39 +79,37 @@ export function Rise({
 }) {
   const [w, h] = ART_SIZE[art] ?? [640, 640];
   return (
-    <div className={cn("hover-card rise-in relative pt-20", className)}>
-      <div
-        aria-hidden
-        className={cn(
-          "art-float pointer-events-none absolute top-0 right-6 z-10 h-[180px] md:h-[200px]",
-          artClass,
-        )}
-        style={{ animationDelay: `${-(art.length % 6) * 0.9}s` }}
-      >
-        <Image
-          src={`/home/3d/${art}.webp`}
-          alt=""
-          width={w}
-          height={h}
-          sizes="260px"
-          className="art-pop h-full w-auto"
-        />
-      </div>
-      <SoftCard className={cn("flex h-[320px] flex-col justify-end p-8", cardClass)}>
-        <HoverLight />
-        {children}
-      </SoftCard>
+    // rise-in (CSS, glide in on scroll) sits on its own layer so it never
+    // fights the hover's transform.
+    <div className={cn("rise-in relative", className)}>
+      <HoverCard className="relative pt-20">
+        <HoverArt
+          className={cn(
+            "pointer-events-none absolute top-0 right-6 z-10 h-[180px] md:h-[200px]",
+            artClass,
+          )}
+          depth={16}
+        >
+          <div
+            className="art-float h-full"
+            style={{ animationDelay: `${-(art.length % 6) * 0.9}s` }}
+          >
+            <Image
+              src={`/home/3d/${art}.webp`}
+              alt=""
+              width={w}
+              height={h}
+              sizes="260px"
+              className="h-full w-auto"
+            />
+          </div>
+        </HoverArt>
+        <SoftCard className={cn("flex h-[320px] flex-col justify-end p-8", cardClass)}>
+          <HoverLight />
+          {children}
+        </SoftCard>
+      </HoverCard>
     </div>
-  );
-}
-
-/** Soft light that fades in over a card while it is hovered. */
-export function HoverLight() {
-  return (
-    <div
-      aria-hidden
-      className="hover-card-light from-foreground/0 to-foreground/[0.04] pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-gradient-to-b"
-    />
   );
 }
 
