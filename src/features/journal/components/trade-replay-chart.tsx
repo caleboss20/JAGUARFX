@@ -11,7 +11,8 @@
  * Three views, picked from how long the trade lasted:
  *   Big picture (higher timeframe) · Setup · Entry (lowest timeframe)
  *
- * Data: Binance's public klines for the trade's time window (no key needed).
+ * Data: the candles for the trade's time window: Binance for crypto (no key
+ * needed), our /api/forex/candles route (OANDA) for forex.
  */
 import {
   CandlestickSeries,
@@ -30,7 +31,7 @@ import {
 import { Camera, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { BINANCE_REST_URL } from "@/features/market/symbols";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import type { Drawing } from "@/features/trade/drawings-store";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
 import { DrawingLayer } from "@/features/trade/components/drawing-layer";
@@ -152,14 +153,9 @@ export function TradeReplayChart({
     const controller = new AbortController();
     const start = trade.openedAt - BARS_BEFORE * tf.ms;
     const end = Math.min(trade.closedAt + BARS_AFTER * tf.ms, Date.now());
-    const url =
-      `${BINANCE_REST_URL}/klines?symbol=${trade.symbol}&interval=${tf.api}` +
-      `&startTime=${Math.floor(start)}&endTime=${Math.floor(end)}&limit=1000`;
-    fetch(url, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`Binance responded ${res.status}`);
-        return res.json() as Promise<Row[]>;
-      })
+    // Binance for crypto, our /api/forex/candles (OANDA) for forex.
+    const url = klinesUrl(trade.symbol, tf.api, { limit: 1000, startTime: start, endTime: end });
+    fetchKlines<Row>(url, controller.signal)
       .then((rows) => {
         const bars = rows.map(([t, o, h, l, c]) => ({
           time: (t / 1000) as UTCTimestamp,

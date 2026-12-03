@@ -73,10 +73,13 @@ import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
 import { DrawingToolbar, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useLiveTick } from "@/features/market/live-store";
+import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { useNow } from "@/features/plan/use-now";
 import {
-  BINANCE_REST_URL,
   BINANCE_WS_URL,
+  forexOpen,
+  isForex,
   TRADE_INTERVALS,
   type TradeInterval,
 } from "@/features/market/symbols";
@@ -244,6 +247,11 @@ export function TradeChart({
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  /** Why the chart couldn't load, when we know (e.g. forex not connected yet). */
+  const [problem, setProblem] = useState<string | null>(null);
+  // Forex trades Sunday 22:00 UTC to Friday 22:00 UTC; say so at the weekend.
+  const now = useNow();
+  const forexClosed = isForex(symbol) && now > 0 && !forexOpen(now);
   /** Bumped by "Try again" to reload the candles. */
   const [reloadKey, setReloadKey] = useState(0);
   /**
@@ -456,8 +464,10 @@ export function TradeChart({
     let cancelled = false;
     let lastTime = 0; // newest candle on the chart (ms); older WS messages are ignored
     let socket: WebSocket | null = null;
+    let stopForex: (() => void) | null = null;
     const controller = new AbortController();
     setStatus("loading");
+    setProblem(null);
     // No answer in 15 s: stop waiting and offer "Try again" instead of a blank chart.
     const timeout = window.setTimeout(() => {
       if (!cancelled) {
@@ -487,13 +497,8 @@ export function TradeChart({
     const apiInterval = months > 1 ? "1M" : interval;
     let monthly: KlineRow[] = [];
 
-    fetch(`${BINANCE_REST_URL}/klines?symbol=${symbol}&interval=${apiInterval}&limit=${HISTORY}`, {
-      signal: controller.signal,
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error(`Binance responded ${res.status}`);
-        return res.json() as Promise<KlineRow[]>;
-      })
+    // History: Binance for crypto, our /api/forex/candles (OANDA) for forex.
+    fetchKlines<KlineRow>(klinesUrl(symbol, apiInterval, { limit: HISTORY }), controller.signal)
       .then((raw) => {
         window.clearTimeout(timeout);
         if (cancelled) return;
@@ -536,6 +541,39 @@ export function TradeChart({
           if (cancelled || replayingRef.current) return;
           candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
         };
+        /** One new price: move the last candle, or open a new one when its time is up. */
+        const onPrice = (price: number, at: number) => {
+          tradeAt = Math.max(tradeAt, at);
+          if (barMs && at >= bar.time + barMs) {
+            // A new candle has started: open it now, the candle stream catches up.
+            const start = Math.floor(at / barMs) * barMs;
+            bar = { time: start, open: price, high: price, low: price, close: price };
+            lastTime = start;
+          } else if (at >= bar.time) {
+            bar = {
+              ...bar,
+              high: Math.max(bar.high, price),
+              low: Math.min(bar.low, price),
+              close: price,
+            };
+          } else return;
+          if (!frame && !replayingRef.current) frame = requestAnimationFrame(paint);
+        };
+
+        if (isForex(symbol)) {
+          // Forex live: OANDA prices (up to 4 a second) arrive through the shared
+          // live store (our /api/forex/stream). OANDA has no candle stream, so the
+          // live candle is built from those prices here.
+          let last = 0;
+          stopForex = onLiveTicks(() => {
+            const tick = getLiveTick(symbol);
+            if (!tick || tick.price === last || cancelled) return;
+            last = tick.price;
+            onPrice(tick.price, Date.now());
+          });
+          return;
+        }
+
         const lower = symbol.toLowerCase();
         socket = new WebSocket(
           `${BINANCE_WS_URL}?streams=${lower}@kline_${apiInterval}${months > 1 ? "" : `/${lower}@trade`}`,
@@ -549,23 +587,7 @@ export function TradeChart({
             if (!("p" in msg.data)) return;
           }
           if ("p" in msg.data) {
-            const price = Number(msg.data.p);
-            const at = msg.data.T;
-            tradeAt = Math.max(tradeAt, at);
-            if (barMs && at >= bar.time + barMs) {
-              // A new candle has started: open it now, the candle stream catches up.
-              const start = Math.floor(at / barMs) * barMs;
-              bar = { time: start, open: price, high: price, low: price, close: price };
-              lastTime = start;
-            } else if (at >= bar.time) {
-              bar = {
-                ...bar,
-                high: Math.max(bar.high, price),
-                low: Math.min(bar.low, price),
-                close: price,
-              };
-            } else return;
-            if (!frame && !replayingRef.current) frame = requestAnimationFrame(paint);
+            onPrice(Number(msg.data.p), msg.data.T);
             return;
           }
           const { k } = msg.data;
@@ -599,7 +621,11 @@ export function TradeChart({
       })
       .catch((error: unknown) => {
         window.clearTimeout(timeout);
-        if (!cancelled && (error as Error).name !== "AbortError") setStatus("error");
+        if (!cancelled && (error as Error).name !== "AbortError") {
+          const message = (error as Error).message;
+          setProblem(message.startsWith("Forex") ? message : null);
+          setStatus("error");
+        }
       });
 
     return () => {
@@ -607,6 +633,7 @@ export function TradeChart({
       cancelled = true;
       controller.abort();
       socket?.close();
+      stopForex?.();
     };
   }, [symbol, interval, reloadKey, chartGen]);
 
@@ -1231,6 +1258,13 @@ export function TradeChart({
             </div>
           )}
 
+          {forexClosed && (
+            <div className="border-border bg-surface/95 text-muted absolute top-9 left-2 z-[5] max-w-xs rounded-lg border px-3 py-2 text-[11.5px] leading-snug shadow-sm">
+              <b className="text-foreground">The forex market is closed for the weekend.</b> Prices
+              stand still until it opens again on Sunday at 22:00 UTC.
+            </div>
+          )}
+
           {/* Covers the chart until the candles are in (no half-drawn or stale chart). */}
           {status !== "ready" && (
             <div
@@ -1248,7 +1282,9 @@ export function TradeChart({
                 </>
               ) : (
                 <>
-                  <span>Couldn&apos;t load the chart. Check your connection.</span>
+                  <span className="max-w-sm">
+                    {problem ?? "Couldn't load the chart. Check your connection."}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setReloadKey((k) => k + 1)}
