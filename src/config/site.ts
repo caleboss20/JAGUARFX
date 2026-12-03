@@ -4,7 +4,7 @@
  * Keeping brand copy and navigation in ONE place means the navbar, sidebar,
  * metadata and footer can never drift out of sync.
  */
-import { ChartCandlestick, ChartLine, LayoutDashboard, NotebookPen } from "lucide-react";
+import { ChartCandlestick, ChartLine, LayoutDashboard, NotebookPen, Target } from "lucide-react";
 
 export const siteConfig = {
   name: "Jaguar",
@@ -23,11 +23,18 @@ export const marketingNav = [
 
 /**
  * Links shown in the logged-in platform: the sidebar on desktop and the
- * bottom tab bar on mobile. Keep this list to 5 items max so it fits a phone.
+ * bottom tab bar on mobile. Phones get a notice instead of the platform, so the 5-item phone limit no longer applies.
  */
+/**
+ * The plan section's name, in ONE place: change it here and the sidebar, page
+ * title and Trade screen panel all follow. (Final name still to be chosen.)
+ */
+export const PLAN_SECTION = "Game Plan";
+
 export const platformNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Trade", href: "/trade", icon: ChartCandlestick },
+  { label: PLAN_SECTION, href: "/plan", icon: Target },
   { label: "Journal", href: "/journal", icon: NotebookPen },
   { label: "Performance", href: "/performance", icon: ChartLine },
 ] as const;

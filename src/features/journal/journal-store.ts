@@ -12,6 +12,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
+import { planSnapshot, type PlanSnapshot } from "@/features/plan/plan-store";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -24,6 +25,8 @@ export type Capture = {
   drawings: Drawing[];
   /** Drawings you added while the trade was open (saved when it closed). */
   duringTrade?: Drawing[];
+  /** The plan that was active when you entered, and how many of its boxes you ticked. */
+  plan?: PlanSnapshot;
 };
 
 /** Everything you drew for a trade: what was there at entry, plus what you added while in it. */
@@ -128,9 +131,9 @@ const NO_REVIEWS: Reviews = {};
 // ---------------------------------------------------------------------------
 
 /** Called by the paper engine when a position opens: keep a copy of the chart's drawings. */
-export function captureEntry(tradeId: string, symbol: string) {
+export function captureEntry(tradeId: string, symbol: string, plan = planSnapshot()) {
   const all = { ...read<Captures>(CAPTURES_KEY, NO_CAPTURES) };
-  all[tradeId] = { at: Date.now(), drawings: getDrawings(symbol) };
+  all[tradeId] = { at: Date.now(), drawings: getDrawings(symbol), plan };
   const ids = Object.keys(all);
   if (ids.length > MAX_CAPTURES) {
     ids
@@ -152,6 +155,15 @@ export function captureExit(tradeId: string, symbol: string) {
   const atEntry = new Set(capture.drawings.map((d) => d.id));
   const added = getDrawings(symbol).filter((d) => !atEntry.has(d.id));
   write(CAPTURES_KEY, { ...all, [tradeId]: { ...capture, duringTrade: added } });
+}
+
+/** Every capture, by trade id (for plan stats). */
+export function useCaptures(): Readonly<Record<string, Capture>> {
+  return useSyncExternalStore(
+    subscribe,
+    () => read<Captures>(CAPTURES_KEY, NO_CAPTURES),
+    () => NO_CAPTURES,
+  );
 }
 
 export function useCapture(tradeId: string): Capture | undefined {

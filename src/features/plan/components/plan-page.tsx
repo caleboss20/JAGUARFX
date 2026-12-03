@@ -1,0 +1,901 @@
+"use client";
+/**
+ * The plan section (/plan): build your trading playbooks and the rules that
+ * protect your account.
+ *
+ *   ┌ left:  My plans (the active one marked) + ready-made templates
+ *   └ right: the selected plan
+ *        ├ the plan as a 4-stage journey: Find it → Check it → Manage it → Exit it
+ *        ├ notes and example charts
+ *        └ side: your rules (risk controls) with today's live meters
+ *
+ * Everything saves as you type. The active plan follows you to the Trade
+ * screen (checklist + rule warnings) and sets the paper account's daily limits.
+ */
+import {
+  Check,
+  CircleCheck,
+  Copy,
+  Crosshair,
+  ImagePlus,
+  ListChecks,
+  LogOut,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useRef, useState } from "react";
+import { InfoTip } from "@/components/ui/info-tip";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { todayStats, usePaperAccount } from "@/features/trade/paper-engine";
+import { breakEndsAt, lossStreak, SESSIONS, type RiskControls } from "../plan-rules";
+import {
+  createPlan,
+  deletePlan,
+  setActivePlan,
+  updatePlan,
+  usePlans,
+  type Plan,
+} from "../plan-store";
+import { TEMPLATES, type Template } from "../templates";
+import { useNow } from "../use-now";
+import { PlanRecord } from "./plan-record";
+
+type Selection = { kind: "plan"; id: string } | { kind: "template"; key: string };
+
+export function PlanPage() {
+  const { plans, activeId } = usePlans();
+  const [picked, setPicked] = useState<Selection | null>(null);
+
+  // Default selection: the active plan, else the first plan, else the first template.
+  const selection: Selection =
+    picked && (picked.kind === "template" || plans.some((p) => p.id === picked.id))
+      ? picked
+      : plans.length
+        ? { kind: "plan", id: activeId ?? plans[0].id }
+        : { kind: "template", key: TEMPLATES[0].key };
+
+  const plan = selection.kind === "plan" ? plans.find((p) => p.id === selection.id) : undefined;
+  const template =
+    selection.kind === "template" ? TEMPLATES.find((t) => t.key === selection.key) : undefined;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
+      {/* ---- Plan list ---- */}
+      <aside className="border-border bg-surface h-fit rounded-xl border p-2 lg:sticky lg:top-6">
+        <div className="flex items-center px-2 pt-1 pb-2">
+          <p className="text-muted text-[10.5px] font-semibold tracking-[0.1em] uppercase">
+            My plans
+          </p>
+          <button
+            type="button"
+            onClick={() => setPicked({ kind: "plan", id: createPlan() })}
+            className="text-brand-ink hover:bg-brand/10 ml-auto flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold"
+          >
+            <Plus className="size-3.5" /> New
+          </button>
+        </div>
+        {plans.length === 0 && (
+          <p className="text-muted px-2 pb-2 text-[12px]">
+            No plans yet. Start from a template below, or make your own.
+          </p>
+        )}
+        {plans.map((p) => (
+          <ListItem
+            key={p.id}
+            color={p.color}
+            title={p.name || "Untitled plan"}
+            sub={p.summary}
+            selected={plan?.id === p.id}
+            badge={p.id === activeId ? "Active" : undefined}
+            onClick={() => setPicked({ kind: "plan", id: p.id })}
+          />
+        ))}
+        <p className="text-muted mt-3 px-2 pb-1 text-[10.5px] font-semibold tracking-[0.1em] uppercase">
+          Templates
+        </p>
+        {TEMPLATES.map((t) => (
+          <ListItem
+            key={t.key}
+            color={t.color}
+            title={t.name}
+            sub={t.summary}
+            selected={template?.key === t.key}
+            tag={t.level}
+            onClick={() => setPicked({ kind: "template", key: t.key })}
+          />
+        ))}
+      </aside>
+
+      {/* ---- Selected plan ---- */}
+      {plan ? (
+        <PlanView key={plan.id} plan={plan} active={plan.id === activeId} />
+      ) : template ? (
+        <TemplateView
+          key={template.key}
+          template={template}
+          onUse={() => {
+            const { key, level, ...rest } = template;
+            void level;
+            setPicked({ kind: "plan", id: createPlan({ ...rest, from: key }) });
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ListItem(props: {
+  color: string;
+  title: string;
+  sub: string;
+  selected: boolean;
+  badge?: string;
+  tag?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className={cn(
+        "flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors",
+        props.selected ? "bg-brand/10" : "hover:bg-foreground/[0.04]",
+      )}
+    >
+      <span
+        className="mt-1 h-7 w-1 shrink-0 rounded-full"
+        style={{ background: props.color }}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold">{props.title}</span>
+          {props.badge && (
+            <span className="bg-brand text-brand-foreground rounded-full px-1.5 py-px text-[10px] font-bold">
+              {props.badge}
+            </span>
+          )}
+          {props.tag && (
+            <span className="text-muted bg-foreground/[0.06] rounded-full px-1.5 py-px text-[10px] font-medium">
+              {props.tag}
+            </span>
+          )}
+        </span>
+        {props.sub && <span className="text-muted block truncate text-[11.5px]">{props.sub}</span>}
+      </span>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Your plan (editable)
+// ---------------------------------------------------------------------------
+
+/** The four stages every plan walks through, in trading order. */
+const STAGES = [
+  {
+    field: "steps",
+    title: "Find it",
+    hint: "On the chart: the steps you follow to spot a trade",
+    icon: Search,
+    add: "Add a step",
+    numbered: true,
+  },
+  {
+    field: "criteria",
+    title: "Check it",
+    hint: "Enter only if ALL of these are true. You'll tick them on the Trade screen.",
+    icon: ListChecks,
+    add: "Add a box to tick",
+    numbered: false,
+  },
+  {
+    field: "management",
+    title: "Manage it",
+    hint: "While the trade is open: partials, moving your stop…",
+    icon: Crosshair,
+    add: "Add a rule",
+    numbered: false,
+  },
+  {
+    field: "exits",
+    title: "Exit it",
+    hint: "When you get out, decided before you get in",
+    icon: LogOut,
+    add: "Add an exit rule",
+    numbered: false,
+  },
+] as const;
+
+function PlanView({ plan, active }: { plan: Plan; active: boolean }) {
+  const set = (patch: Partial<Plan>) => updatePlan(plan.id, patch);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const now = useNow();
+  const reviewedDays =
+    plan.reviewedAt !== undefined && now
+      ? Math.max(0, Math.floor((now - plan.reviewedAt) / 86_400_000))
+      : undefined;
+
+  return (
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="border-border bg-surface min-w-0 rounded-xl border p-5">
+        {/* Title */}
+        <div className="flex items-start gap-3">
+          <span className="mt-2 size-3 shrink-0 rounded-full" style={{ background: plan.color }} />
+          <div className="min-w-0 flex-1">
+            <input
+              value={plan.name}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder="Name your plan"
+              aria-label="Plan name"
+              className="placeholder:text-muted w-full bg-transparent text-[20px] font-semibold tracking-tight outline-none"
+            />
+            <input
+              value={plan.summary}
+              onChange={(e) => set({ summary: e.target.value })}
+              placeholder="One line: what is this plan about?"
+              aria-label="Plan summary"
+              className="text-muted placeholder:text-muted/60 w-full bg-transparent text-[13px] outline-none"
+            />
+          </div>
+          <IconAction
+            label="Duplicate plan"
+            onClick={() => {
+              const { id, createdAt, ...rest } = plan;
+              void id;
+              void createdAt;
+              createPlan({ ...rest, name: `${plan.name} (copy)` });
+            }}
+          >
+            <Copy className="size-4" />
+          </IconAction>
+          {confirmDelete ? (
+            <span className="flex items-center gap-1 text-[12px]">
+              Delete?
+              <button
+                type="button"
+                onClick={() => deletePlan(plan.id)}
+                className="bg-loss rounded-md px-2 py-1 font-semibold text-white"
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="hover:bg-foreground/[0.06] rounded-md px-2 py-1"
+              >
+                No
+              </button>
+            </span>
+          ) : (
+            <IconAction label="Delete plan" onClick={() => setConfirmDelete(true)}>
+              <Trash2 className="size-4" />
+            </IconAction>
+          )}
+        </div>
+
+        {/* Active switch */}
+        <label
+          className={cn(
+            "mt-4 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5",
+            active ? "bg-brand/10" : "bg-foreground/[0.04]",
+          )}
+        >
+          <Switch on={active} onChange={(on) => setActivePlan(on ? plan.id : undefined)} />
+          <span className="text-[13px]">
+            <b className="font-semibold">{active ? "This is your active plan" : "Not active"}</b>
+            <span className="text-muted block text-[12px]">
+              {active
+                ? "The Trade screen shows its checklist, warns you when an order breaks a rule, and uses its daily limits."
+                : "Turn it on to use it on the Trade screen. One plan is active at a time."}
+            </span>
+          </span>
+        </label>
+
+        {/* The four stages */}
+        <ol className="relative mt-6">
+          {STAGES.map((stage, i) => (
+            <li key={stage.field} className="relative flex gap-4 pb-6 last:pb-0">
+              {/* the line that joins the stages */}
+              {i < STAGES.length - 1 && (
+                <span className="bg-border absolute top-9 bottom-0 left-[17px] w-px" aria-hidden />
+              )}
+              <span className="bg-brand/15 text-brand-ink relative grid size-9 shrink-0 place-items-center rounded-full">
+                <stage.icon className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="text-[14px] font-semibold">
+                  <span className="text-muted mr-1.5 font-medium">{i + 1}.</span>
+                  {stage.title}
+                </p>
+                <p className="text-muted text-[12px]">{stage.hint}</p>
+                <EditableList
+                  items={plan[stage.field]}
+                  onChange={(items) => set({ [stage.field]: items })}
+                  addLabel={stage.add}
+                  marker={stage.field === "criteria" ? "box" : stage.numbered ? "number" : "dot"}
+                />
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {/* Notes */}
+        <div className="border-border mt-6 border-t pt-5">
+          <p className="text-[14px] font-semibold">Notes to self</p>
+          <p className="text-muted text-[12px]">Reminders you want to read before every session.</p>
+          <textarea
+            value={plan.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+            rows={3}
+            placeholder="e.g. If I can't explain the trade in one sentence, I don't take it."
+            className="border-border focus:border-foreground/40 mt-2 w-full rounded-md border bg-transparent px-3 py-2 text-[13px] leading-relaxed outline-none"
+          />
+        </div>
+
+        <Examples plan={plan} onChange={(examples) => set({ examples })} />
+
+        <div className="border-border mt-6 flex flex-wrap items-center gap-3 border-t pt-4">
+          <button
+            type="button"
+            onClick={() => set({ reviewedAt: Date.now() })}
+            className="bg-brand text-brand-foreground flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold hover:opacity-90"
+          >
+            <CircleCheck className="size-4" /> I&apos;ve read my plan
+          </button>
+          <span className="text-muted text-[12px]">
+            {reviewedDays === undefined
+              ? "Read it before you trade. It takes a minute and saves bad trades."
+              : reviewedDays === 0
+                ? "Read today. Good habit."
+                : `Last read ${reviewedDays} day${reviewedDays > 1 ? "s" : ""} ago.`}
+          </span>
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-4 xl:sticky xl:top-6 xl:h-fit">
+        <RulesCard risk={plan.risk} onChange={(risk) => set({ risk: { ...plan.risk, ...risk } })} />
+        {active && <TodayCard risk={plan.risk} />}
+        <PlanRecord planId={plan.id} />
+      </div>
+    </div>
+  );
+}
+
+/** A list where every line is editable in place: Enter adds a line, × removes one. */
+function EditableList({
+  items,
+  onChange,
+  addLabel,
+  marker,
+}: {
+  items: string[];
+  onChange: (items: string[]) => void;
+  addLabel: string;
+  marker: "number" | "box" | "dot";
+}) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const add = (at = items.length) => {
+    onChange([...items.slice(0, at), "", ...items.slice(at)]);
+    requestAnimationFrame(() => refs.current[at]?.focus());
+  };
+  return (
+    <ul className="mt-2 space-y-1">
+      {items.map((item, i) => (
+        <li key={i} className="group flex items-center gap-2.5">
+          {marker === "number" ? (
+            <span className="bg-foreground/[0.06] text-muted grid size-5 shrink-0 place-items-center rounded-full text-[10.5px] font-semibold">
+              {i + 1}
+            </span>
+          ) : marker === "box" ? (
+            <span className="border-foreground/25 size-4 shrink-0 rounded border-[1.5px]" />
+          ) : (
+            <span className="bg-foreground/30 ml-1.5 size-1.5 shrink-0 rounded-full" />
+          )}
+          <input
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            value={item}
+            onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add(i + 1);
+              } else if (e.key === "Backspace" && item === "" && items.length > 0) {
+                e.preventDefault();
+                onChange(items.filter((_, j) => j !== i));
+                requestAnimationFrame(() => refs.current[Math.max(0, i - 1)]?.focus());
+              }
+            }}
+            placeholder="Type here…"
+            className="hover:bg-foreground/[0.03] focus:bg-foreground/[0.04] min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-[13px] outline-none"
+          />
+          <button
+            type="button"
+            aria-label="Remove"
+            onClick={() => onChange(items.filter((_, j) => j !== i))}
+            className="text-muted hover:text-loss opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+          >
+            <X className="size-3.5" />
+          </button>
+        </li>
+      ))}
+      <li>
+        <button
+          type="button"
+          onClick={() => add()}
+          className="text-muted hover:text-foreground flex items-center gap-1.5 rounded-md px-1 py-1 text-[12px] font-medium"
+        >
+          <Plus className="size-3.5" /> {addLabel}
+        </button>
+      </li>
+    </ul>
+  );
+}
+
+/** Example chart pictures: shrunk to a small JPEG so they fit in browser storage. */
+function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const MAX = 4;
+
+  async function addFiles(files: FileList | null) {
+    if (!files) return;
+    setError(null);
+    const room = MAX - plan.examples.length;
+    const picked = [...files].filter((f) => f.type.startsWith("image/")).slice(0, room);
+    try {
+      const shrunk = await Promise.all(picked.map(shrinkImage));
+      onChange([...plan.examples, ...shrunk]);
+    } catch {
+      setError("Couldn't add that picture. Try a smaller PNG or JPG.");
+    }
+  }
+
+  return (
+    <div className="border-border mt-6 border-t pt-5">
+      <p className="text-[14px] font-semibold">What a good setup looks like</p>
+      <p className="text-muted text-[12px]">
+        Add up to {MAX} chart pictures of this setup done right, so you recognise it fast.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {plan.examples.map((src, i) => (
+          <div
+            key={i}
+            className="border-border group relative aspect-[4/3] overflow-hidden rounded-lg border"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
+            <img src={src} alt={`Example ${i + 1}`} className="size-full object-cover" />
+            <button
+              type="button"
+              aria-label="Remove picture"
+              onClick={() => onChange(plan.examples.filter((_, j) => j !== i))}
+              className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ))}
+        {plan.examples.length < MAX && (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            className="border-border text-muted hover:text-foreground hover:border-foreground/30 flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-[12px]"
+          >
+            <ImagePlus className="size-5" />
+            Add picture
+          </button>
+        )}
+      </div>
+      {error && <p className="text-loss mt-2 text-[12px]">{error}</p>}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          void addFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+/** Resize a picture to at most 900px wide and re-encode as JPEG (~100 KB). */
+function shrinkImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 900 / img.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("bad image"));
+    };
+    img.src = url;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Rules card + today's meters
+// ---------------------------------------------------------------------------
+
+function RulesCard({
+  risk,
+  onChange,
+}: {
+  risk: RiskControls;
+  onChange: (patch: Partial<RiskControls>) => void;
+}) {
+  const { startingBalance } = usePaperAccount();
+  return (
+    <section className="border-border bg-surface rounded-xl border p-4">
+      <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+        <ShieldCheck className="text-brand size-4" /> Your rules
+      </h2>
+      <p className="text-muted text-[12px]">
+        These protect your account. Jaguar checks every order against them.
+      </p>
+      <div className="mt-3 space-y-2.5">
+        <NumberRule
+          label="Risk per trade"
+          tip="How much of your balance you can lose on one trade. Pros use 0.5% to 1%."
+          value={risk.riskPerTradePct}
+          suffix="%"
+          step={0.25}
+          min={0.25}
+          max={5}
+          note={formatMoney((startingBalance * risk.riskPerTradePct) / 100)}
+          onChange={(v) => onChange({ riskPerTradePct: v })}
+        />
+        <NumberRule
+          label="Max trades a day"
+          tip="More trades isn't more money. Hit the number and trading stops until tomorrow."
+          value={risk.maxTradesPerDay}
+          step={1}
+          min={1}
+          max={20}
+          onChange={(v) => onChange({ maxTradesPerDay: v })}
+        />
+        <NumberRule
+          label="Daily loss limit"
+          tip="Lose this much in one day and trading stops until tomorrow. It stops one bad day from becoming a disaster."
+          value={risk.dailyLossPct}
+          suffix="%"
+          step={0.5}
+          min={0.5}
+          max={10}
+          note={formatMoney((startingBalance * risk.dailyLossPct) / 100)}
+          onChange={(v) => onChange({ dailyLossPct: v })}
+        />
+        <NumberRule
+          label="Smallest reward : risk"
+          tip="The least you aim to make for each $1 you risk. At 1 : 2 you can lose more than half your trades and still grow."
+          value={risk.minRewardRisk}
+          prefix="1 :"
+          step={0.5}
+          min={0}
+          max={10}
+          onChange={(v) => onChange({ minRewardRisk: v })}
+        />
+        <NumberRule
+          label="Break after losses in a row"
+          tip="After this many losses in a row, step away. Trading angry is how small losses become big ones. 0 = off."
+          value={risk.breakAfterLosses}
+          step={1}
+          min={0}
+          max={10}
+          note={risk.breakAfterLosses ? `${risk.breakMinutes} min` : "off"}
+          onChange={(v) => onChange({ breakAfterLosses: v })}
+        />
+        {risk.breakAfterLosses > 0 && (
+          <NumberRule
+            label="Break length"
+            value={risk.breakMinutes}
+            suffix="min"
+            step={5}
+            min={5}
+            max={240}
+            onChange={(v) => onChange({ breakMinutes: v })}
+          />
+        )}
+      </div>
+
+      <div className="mt-4">
+        <p className="flex items-center text-[12px] font-medium">
+          When I trade
+          <InfoTip title="Trading sessions" className="ml-1">
+            Asia 00:00-07:00, London 07:00-16:00, New York 12:00-21:00 (UTC). Pick the ones you
+            trade; Jaguar warns you outside them. None picked = any time.
+          </InfoTip>
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {SESSIONS.map((s) => {
+            const on = risk.sessions.includes(s);
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={on}
+                onClick={() =>
+                  onChange({
+                    sessions: on ? risk.sessions.filter((x) => x !== s) : [...risk.sessions, s],
+                  })
+                }
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[12px] font-medium",
+                  on
+                    ? "border-brand bg-brand/15 text-brand-ink"
+                    : "border-border text-muted hover:text-foreground",
+                )}
+              >
+                {s}
+              </button>
+            );
+          })}
+          {risk.sessions.length === 0 && (
+            <span className="text-muted self-center text-[11px]">Any time</span>
+          )}
+        </div>
+      </div>
+
+      <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-[12.5px]">
+        <Switch on={risk.requireStop} onChange={(on) => onChange({ requireStop: on })} />
+        Every trade needs a stop loss
+      </label>
+    </section>
+  );
+}
+
+function NumberRule(props: {
+  label: string;
+  tip?: string;
+  value: number;
+  prefix?: string;
+  suffix?: string;
+  step: number;
+  min: number;
+  max: number;
+  note?: string;
+  onChange: (v: number) => void;
+}) {
+  const clamp = (v: number) => Math.min(props.max, Math.max(props.min, Math.round(v * 100) / 100));
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex min-w-0 flex-1 items-center text-[12.5px]">
+        {props.label}
+        {props.tip && (
+          <InfoTip title={props.label} className="ml-1">
+            {props.tip}
+          </InfoTip>
+        )}
+      </span>
+      {props.note && <span className="text-muted text-[11px]">{props.note}</span>}
+      <div className="border-border flex h-8 items-center rounded-md border">
+        <button
+          type="button"
+          aria-label={`Less ${props.label}`}
+          onClick={() => props.onChange(clamp(props.value - props.step))}
+          className="text-muted hover:text-foreground h-full w-7"
+        >
+          −
+        </button>
+        <span className="tabular min-w-12 text-center text-[12.5px] font-semibold">
+          {props.prefix && <span className="text-muted mr-0.5 font-normal">{props.prefix}</span>}
+          {props.value}
+          {props.suffix && <span className="text-muted ml-0.5 font-normal">{props.suffix}</span>}
+        </span>
+        <button
+          type="button"
+          aria-label={`More ${props.label}`}
+          onClick={() => props.onChange(clamp(props.value + props.step))}
+          className="text-muted hover:text-foreground h-full w-7"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Live meters: how much of today's limits you've used. */
+function TodayCard({ risk }: { risk: RiskControls }) {
+  const account = usePaperAccount();
+  const t = todayStats(account);
+  const lossLimit = (account.startingBalance * risk.dailyLossPct) / 100;
+  const streak = lossStreak(account.closed);
+  const now = useNow();
+  const breakEnd = now ? breakEndsAt(risk, streak, now) : undefined;
+  const lockedOut = t.tradesToday >= risk.maxTradesPerDay || t.lossUsed >= lossLimit;
+
+  return (
+    <section className="border-border bg-surface rounded-xl border p-4">
+      <h2 className="text-[14px] font-semibold">Today</h2>
+      <p
+        className={cn(
+          "mt-1 rounded-md px-2.5 py-1.5 text-[12px] font-medium",
+          lockedOut
+            ? "bg-loss/10 text-loss"
+            : breakEnd
+              ? "bg-brand/10 text-brand-ink"
+              : "bg-profit/10 text-profit",
+        )}
+      >
+        {lockedOut
+          ? "Done for today. Your limits are hit: come back tomorrow."
+          : breakEnd
+            ? `On a break after ${streak.count} losses in a row.`
+            : "You're good to trade, within your rules."}
+      </p>
+      <Meter
+        label="Trades"
+        used={t.tradesToday}
+        limit={risk.maxTradesPerDay}
+        text={`${t.tradesToday} of ${risk.maxTradesPerDay}`}
+      />
+      <Meter
+        label="Loss used"
+        used={t.lossUsed}
+        limit={lossLimit}
+        text={`${formatMoney(t.lossUsed)} of ${formatMoney(lossLimit)}`}
+      />
+      <p className="text-muted mt-3 text-[12px]">
+        Losses in a row: <b className="text-foreground">{streak.count}</b>
+        {risk.breakAfterLosses ? ` (break at ${risk.breakAfterLosses})` : ""}
+      </p>
+    </section>
+  );
+}
+
+function Meter({
+  label,
+  used,
+  limit,
+  text,
+}: {
+  label: string;
+  used: number;
+  limit: number;
+  text: string;
+}) {
+  const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  return (
+    <div className="mt-3">
+      <div className="flex text-[12px]">
+        <span className="text-muted">{label}</span>
+        <span className="tabular ml-auto font-medium">{text}</span>
+      </div>
+      <div className="bg-foreground/[0.06] mt-1 h-1.5 overflow-hidden rounded-full">
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width]",
+            pct >= 100 ? "bg-loss" : pct >= 66 ? "bg-brand" : "bg-profit",
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Template preview (read-only)
+// ---------------------------------------------------------------------------
+
+function TemplateView({ template: t, onUse }: { template: Template; onUse: () => void }) {
+  return (
+    <section className="border-border bg-surface min-w-0 rounded-xl border p-5">
+      <div className="flex flex-wrap items-start gap-3">
+        <span className="mt-2 size-3 rounded-full" style={{ background: t.color }} />
+        <div className="min-w-0 flex-1">
+          <p className="text-muted text-[11px] font-medium">Template · {t.level}</p>
+          <h2 className="text-[20px] font-semibold tracking-tight">{t.name}</h2>
+          <p className="text-muted text-[13px]">{t.summary}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onUse}
+          className="bg-brand text-brand-foreground flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold hover:opacity-90"
+        >
+          <Check className="size-4" /> Use this template
+        </button>
+      </div>
+      <p className="bg-foreground/[0.04] text-muted mt-4 rounded-lg px-3 py-2 text-[12px]">
+        A starting point, not a promise. Copy it, then change anything so it fits how you trade.
+      </p>
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        {STAGES.map((stage, i) => (
+          <div key={stage.field}>
+            <p className="flex items-center gap-2 text-[13px] font-semibold">
+              <stage.icon className="text-brand size-4" /> {i + 1}. {stage.title}
+            </p>
+            <ul className="text-muted mt-1.5 space-y-1 text-[12.5px] leading-relaxed">
+              {t[stage.field].map((x) => (
+                <li key={x} className="flex gap-2">
+                  <span className="bg-foreground/30 mt-2 size-1 shrink-0 rounded-full" />
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="border-border mt-5 grid grid-cols-2 gap-3 border-t pt-4 text-[12.5px] sm:grid-cols-4">
+        <Fact label="Risk per trade" value={`${t.risk.riskPerTradePct}%`} />
+        <Fact label="Max trades a day" value={`${t.risk.maxTradesPerDay}`} />
+        <Fact label="Daily loss limit" value={`${t.risk.dailyLossPct}%`} />
+        <Fact
+          label="When"
+          value={t.risk.sessions.length ? t.risk.sessions.join(", ") : "Any time"}
+        />
+      </div>
+      {t.notes && <p className="mt-4 text-[13px] italic">&ldquo;{t.notes}&rdquo;</p>}
+    </section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-muted text-[11px]">{label}</p>
+      <p className="font-semibold">{value}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Small pieces
+// ---------------------------------------------------------------------------
+
+export function Switch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={(e) => {
+        e.preventDefault();
+        onChange(!on);
+      }}
+      className={cn(
+        "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+        on ? "bg-brand" : "bg-foreground/20",
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]",
+          on ? "left-[18px]" : "left-0.5",
+        )}
+      />
+    </button>
+  );
+}
+
+function IconAction(props: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      title={props.label}
+      onClick={props.onClick}
+      className="text-muted hover:text-foreground hover:bg-foreground/[0.06] grid size-8 place-items-center rounded-md"
+    >
+      {props.children}
+    </button>
+  );
+}

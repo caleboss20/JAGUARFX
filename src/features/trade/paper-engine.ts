@@ -33,6 +33,12 @@ import {
   swapPerNight,
 } from "./paper-account";
 import { captureEntry, captureExit } from "@/features/journal/journal-store";
+import {
+  clearTicks,
+  getActivePlan,
+  planSnapshot,
+  type PlanSnapshot,
+} from "@/features/plan/plan-store";
 
 export type Position = {
   id: string;
@@ -64,6 +70,8 @@ export type PendingOrder = {
   takeProfit?: number;
   leverage?: number;
   createdAt: number;
+  /** The plan checklist when the order was placed (recorded in the journal on fill). */
+  plan?: PlanSnapshot;
 };
 
 export type CloseReason = "take-profit" | "stop-loss" | "manual";
@@ -332,6 +340,22 @@ export function unrealizedPnl(p: Pick<Position, "side" | "entry" | "size">, pric
 
 const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDateString();
 
+/**
+ * Today's hard limits: your active plan's rules (set on the plan page), or
+ * Jaguar's safe defaults when no plan is active.
+ */
+export function dailyLimits(startingBalance: number) {
+  const risk = getActivePlan()?.risk;
+  const lossPercent = risk?.dailyLossPct ?? DEFAULT_GUARDRAILS.dailyLossPercent;
+  return {
+    maxTrades: risk?.maxTradesPerDay ?? DEFAULT_GUARDRAILS.maxTradesPerDay,
+    lossPercent,
+    lossLimit: risk ? (startingBalance * lossPercent) / 100 : maxDailyLoss(startingBalance),
+    maxRiskPercent: risk?.riskPerTradePct ?? DEFAULT_GUARDRAILS.maxRiskPerTradePercent,
+    fromPlan: risk !== undefined,
+  };
+}
+
 /** Today's numbers for the guardrails. Pure: pass the state in. */
 export function todayStats(s: PaperState) {
   const closedToday = s.closed.filter((t) => isToday(t.closedAt));
@@ -345,8 +369,8 @@ export function todayStats(s: PaperState) {
     realizedPnl,
     tradesToday,
     lossUsed,
-    lossLimit: maxDailyLoss(s.startingBalance),
-    lossLeft: Math.max(0, maxDailyLoss(s.startingBalance) - lossUsed),
+    lossLimit: dailyLimits(s.startingBalance).lossLimit,
+    lossLeft: Math.max(0, dailyLimits(s.startingBalance).lossLimit - lossUsed),
   };
 }
 
@@ -386,8 +410,9 @@ export function lockReason(s: PaperState): string | null {
   const t = todayStats(s);
   if (t.lossUsed >= t.lossLimit)
     return `Daily loss limit reached ($${t.lossLimit.toLocaleString("en-US")}). Trading resumes tomorrow.`;
-  if (t.tradesToday >= DEFAULT_GUARDRAILS.maxTradesPerDay)
-    return `You've taken ${DEFAULT_GUARDRAILS.maxTradesPerDay} trades today, your daily max. Trading resumes tomorrow.`;
+  const { maxTrades } = dailyLimits(s.startingBalance);
+  if (t.tradesToday >= maxTrades)
+    return `You've taken ${maxTrades} trades today, your daily max. Trading resumes tomorrow.`;
   return null;
 }
 
@@ -420,7 +445,8 @@ export function placeOrder(req: OrderRequest): string | null {
   if (req.type === "market") {
     const fee = req.size * req.price * FEE_RATE_PER_SIDE;
     const id = uid();
-    captureEntry(id, req.symbol); // journal: remember the chart (your drawings) at entry
+    captureEntry(id, req.symbol); // journal: remember the chart (your drawings) + plan at entry
+    clearTicks(); // the next trade starts with a fresh checklist
     commit({
       ...s,
       balance: s.balance - fee,
@@ -462,6 +488,7 @@ export function placeOrder(req: OrderRequest): string | null {
           takeProfit: req.takeProfit,
           leverage: req.leverage,
           createdAt: Date.now(),
+          plan: planSnapshot(),
         },
       ],
     });
@@ -471,6 +498,7 @@ export function placeOrder(req: OrderRequest): string | null {
       title: `${req.type === "limit" ? "Limit" : "Stop"} ${req.side} placed`,
       detail: `${label} ${req.displayName} at ${req.price.toLocaleString("en-US")}`,
     });
+    clearTicks();
   }
   return null;
 }
@@ -650,7 +678,7 @@ export function onPrice(symbol: string, mid: number) {
     if (!reached) continue;
     if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
     const fee = o.size * o.price * FEE_RATE_PER_SIDE;
-    captureEntry(o.id, o.symbol); // journal: remember the chart (your drawings) at entry
+    captureEntry(o.id, o.symbol, o.plan); // journal: chart + the plan checklist from when you placed it
     s = {
       ...s,
       balance: s.balance - fee,

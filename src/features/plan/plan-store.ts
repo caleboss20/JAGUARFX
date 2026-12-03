@@ -186,8 +186,9 @@ export function clearTicks() {
  * What the journal stores with a trade when it opens: which plan was active
  * and how many of its boxes were ticked.
  */
-export function planSnapshot():
-  { id: string; name: string; ticked: number; total: number } | undefined {
+export type PlanSnapshot = { id: string; name: string; ticked: number; total: number };
+
+export function planSnapshot(): PlanSnapshot | undefined {
   const s = getPlanState();
   const plan = s.plans.find((p) => p.id === s.activeId);
   if (!plan) return undefined;
