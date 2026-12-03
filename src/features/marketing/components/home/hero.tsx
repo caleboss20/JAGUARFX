@@ -3,19 +3,22 @@
  * (<HeroGem />, drawn live on a canvas), the pitch, two buttons, then a REAL
  * screenshot of the Trade screen and a strip of plain facts.
  *
- * Server Component; only the diamond ships JavaScript.
+ * Server Component; only the diamond and the counting numbers ship JavaScript.
  */
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
+import { CountUp } from "./count-up";
 import { HeroGem } from "./hero-gem";
 import { Screenshot } from "./parts";
 
+// Each number counts to its value as the strip scrolls into view.
+// "$0" counts DOWN from $10,000: the real money you are not risking.
 const FACTS = [
-  { value: "$0", text: "Of your real money at risk while you practise" },
-  { value: "15", text: "Markets with live prices: crypto, forex and gold" },
-  { value: "24/7", text: "Crypto prices that never stop, like the real market" },
-  { value: "100%", text: "Of your trades journaled for you, charts included" },
+  { from: 10000, to: 0, prefix: "$", text: "Of your real money at risk while you practise" },
+  { to: 15, text: "Markets with live prices: crypto, forex and gold" },
+  { to: 24, suffix: "/7", text: "Crypto prices that never stop, like the real market" },
+  { to: 100, suffix: "%", text: "Of your trades journaled for you, charts included" },
 ] as const;
 
 export function Hero() {
@@ -69,8 +72,15 @@ export function Hero() {
       <Container className="mt-16 md:mt-24">
         <dl className="border-foreground/[0.06] bg-foreground/[0.06] mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-3xl border lg:grid-cols-4">
           {FACTS.map((f) => (
-            <div key={f.value} className="bg-surface px-6 py-7 md:px-8 md:py-9">
-              <dt className="text-4xl font-semibold tracking-tight md:text-5xl">{f.value}</dt>
+            <div key={f.text} className="bg-surface px-6 py-7 md:px-8 md:py-9">
+              <dt className="text-4xl font-semibold tracking-tight md:text-5xl">
+                <CountUp
+                  from={"from" in f ? f.from : 0}
+                  to={f.to}
+                  prefix={"prefix" in f ? f.prefix : ""}
+                  suffix={"suffix" in f ? f.suffix : ""}
+                />
+              </dt>
               <dd className="text-muted mt-3 text-sm leading-relaxed md:text-[15px]">{f.text}</dd>
             </div>
           ))}
