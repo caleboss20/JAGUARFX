@@ -1,0 +1,97 @@
+/**
+ * Your notes, saved in this browser (localStorage), like the rest of Jaguar.
+ *
+ * A note is a title and plain text. Lines starting with "## " are headings,
+ * "- " bullets and "[ ] " / "[x] " tick boxes (the editor's toolbar adds them).
+ * Pinned notes stay at the top of the list.
+ */
+import { useSyncExternalStore } from "react";
+
+export type Note = {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  /** Which template it started from ("blank", "weekly"...), for its icon. */
+  kind: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+const KEY = "jaguar-notes-v1";
+const EMPTY: Note[] = [];
+
+const memory = new Map<string, string>();
+let cache: { raw: string | null; value: Note[] } = { raw: null, value: EMPTY };
+const listeners = new Set<() => void>();
+
+function readRaw(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return memory.get(KEY) ?? null;
+  }
+}
+
+export function getNotes(): Note[] {
+  const raw = readRaw();
+  if (raw !== cache.raw) {
+    let value = EMPTY;
+    try {
+      value = raw ? (JSON.parse(raw) as Note[]) : EMPTY;
+    } catch {
+      /* corrupted: start fresh */
+    }
+    cache = { raw, value };
+  }
+  return cache.value;
+}
+
+function commit(next: Note[]) {
+  const raw = JSON.stringify(next);
+  try {
+    localStorage.setItem(KEY, raw);
+  } catch {
+    memory.set(KEY, raw);
+  }
+  listeners.forEach((l) => l());
+}
+
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  const onStorage = (e: StorageEvent) => e.key === KEY && onChange();
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function useNotes(): Note[] {
+  return useSyncExternalStore(subscribe, getNotes, () => EMPTY);
+}
+
+export function createNote(from: Pick<Note, "title" | "body" | "kind">): string {
+  const now = Date.now();
+  const note: Note = {
+    ...from,
+    id: crypto.randomUUID(),
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  commit([note, ...getNotes()]);
+  return note.id;
+}
+
+export function updateNote(id: string, patch: Partial<Pick<Note, "title" | "body">>) {
+  commit(getNotes().map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)));
+}
+
+export function togglePin(id: string) {
+  commit(getNotes().map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)));
+}
+
+export function deleteNote(id: string) {
+  commit(getNotes().filter((n) => n.id !== id));
+}
