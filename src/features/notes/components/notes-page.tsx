@@ -7,21 +7,14 @@
  *            templates to start from when nothing is open.
  *
  * Templates (note-templates.ts) include weekly and monthly reviews that come
- * FILLED IN with your numbers from the journal. Text helpers: "## " heading,
- * "- " bullet, "[ ] " tick box. Download any note as PDF, Word or text.
+ * FILLED IN with your numbers from the journal. The editor (rich-editor.tsx)
+ * works like Google Docs: styles, bold, colour, lists, checklists, pictures.
+ * Download any note as PDF, Word or text.
  */
-import {
-  CheckSquare,
-  Download,
-  Heading2,
-  List,
-  Pin,
-  PinOff,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Check, Download, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { bodyHtml, htmlToText, plainToHtml } from "../note-format";
+import { RichEditor } from "./rich-editor";
 import { cn } from "@/lib/utils";
 import { marketInfo } from "@/features/market/symbols";
 import { useReviews } from "@/features/journal/journal-store";
@@ -30,7 +23,15 @@ import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-
 import { useNow } from "@/features/plan/use-now";
 import { downloadPdf, downloadText, downloadWord } from "../note-export";
 import { fromTemplate, NOTE_TEMPLATES } from "../note-templates";
-import { createNote, deleteNote, togglePin, updateNote, useNotes, type Note } from "../notes-store";
+import {
+  createNote,
+  deleteNote,
+  getNotes,
+  togglePin,
+  updateNote,
+  useNotes,
+  type Note,
+} from "../notes-store";
 
 /** Read the clock only when a button is pressed (keeps rendering pure). */
 const currentTime = () => Date.now();
@@ -46,7 +47,7 @@ export function NotesPage() {
 
   const q = query.trim().toLowerCase();
   const shown = notes
-    .filter((n) => !q || `${n.title}\n${n.body}`.toLowerCase().includes(q))
+    .filter((n) => !q || `${n.title}\n${htmlToText(n.body)}`.toLowerCase().includes(q))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const pinned = shown.filter((n) => n.pinned);
   const rest = shown.filter((n) => !n.pinned);
@@ -59,7 +60,7 @@ export function NotesPage() {
       reviews,
       (s) => marketInfo(s)?.displayName ?? s,
     );
-    setOpenId(createNote(n));
+    setOpenId(createNote({ ...n, body: plainToHtml(n.body) }));
     setChoosing(false);
   }
 
@@ -162,7 +163,7 @@ function NoteItem({
   onClick: () => void;
 }) {
   const now = useNow();
-  const preview = note.body
+  const preview = htmlToText(note.body)
     .split("\n")
     .map((l) => l.replace(/^(## |- |\[[ x]\] )/i, "").trim())
     .find(Boolean);
@@ -199,28 +200,47 @@ function ago(ms: number, now: number) {
 }
 
 function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
+  // Typing is saved a moment after you pause (pictures make notes big, so we
+  // don't write on every key). "Save note" writes straight away.
+  const pending = useRef<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [status, setStatus] = useState<"saved" | "saving" | "just-saved">("saved");
+  const id = note.id;
 
-  // Grow the text box with its text (no inner scrollbar).
+  // Save on leaving the note or closing the page.
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [note.body]);
+    const flushNow = () => {
+      window.clearTimeout(timer.current);
+      if (pending.current !== null) updateNote(id, { body: pending.current });
+      pending.current = null;
+    };
+    window.addEventListener("beforeunload", flushNow);
+    return () => {
+      window.removeEventListener("beforeunload", flushNow);
+      flushNow();
+    };
+  }, [id]);
 
-  /** Put "## ", "- " or "[ ] " at the start of the line the cursor is on. */
-  function prefix(p: string) {
-    const el = ref.current;
-    if (!el) return;
-    const at = el.selectionStart;
-    const lineStart = note.body.lastIndexOf("\n", at - 1) + 1;
-    const body = note.body.slice(0, lineStart) + p + note.body.slice(lineStart);
-    updateNote(note.id, { body });
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(at + p.length, at + p.length);
-    });
+  function flush() {
+    window.clearTimeout(timer.current);
+    if (pending.current !== null) updateNote(id, { body: pending.current });
+    pending.current = null;
+  }
+
+  function onChange(html: string) {
+    pending.current = html;
+    setStatus("saving");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      flush();
+      setStatus("saved");
+    }, 800);
+  }
+
+  function save() {
+    flush();
+    setStatus("just-saved");
+    window.setTimeout(() => setStatus("saved"), 2000);
   }
 
   async function remove() {
@@ -231,49 +251,47 @@ function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
       tone: "loss",
     });
     if (ok) {
-      deleteNote(note.id);
+      pending.current = null;
+      deleteNote(id);
       onDeleted();
     }
   }
 
   return (
     <section className="border-border bg-surface min-w-0 rounded-xl border">
-      <div className="border-border flex flex-wrap items-center gap-1 border-b px-3 py-2">
-        <Tool label="Heading" onClick={() => prefix("## ")}>
-          <Heading2 className="size-4" />
-        </Tool>
-        <Tool label="Bullet point" onClick={() => prefix("- ")}>
-          <List className="size-4" />
-        </Tool>
-        <Tool label="Tick box" onClick={() => prefix("[ ] ")}>
-          <CheckSquare className="size-4" />
-        </Tool>
-        <span className="text-muted ml-1 hidden text-[11px] md:inline">Saves as you type</span>
-        <div className="ml-auto flex items-center gap-1">
-          <Tool label={note.pinned ? "Unpin" : "Pin to the top"} onClick={() => togglePin(note.id)}>
-            {note.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
-          </Tool>
-          <DownloadMenu note={note} />
-          <Tool label="Delete note" onClick={() => void remove()}>
-            <Trash2 className="size-4" />
-          </Tool>
-        </div>
-      </div>
-      <div className="px-6 py-5">
+      <div className="flex flex-wrap items-center gap-2 px-6 pt-5 pb-3">
         <input
           value={note.title}
-          onChange={(e) => updateNote(note.id, { title: e.target.value })}
+          onChange={(e) => updateNote(id, { title: e.target.value })}
           placeholder="Title"
-          className="placeholder:text-muted w-full bg-transparent text-[20px] font-semibold tracking-tight outline-none"
+          aria-label="Note title"
+          className="placeholder:text-muted min-w-0 flex-1 bg-transparent text-[22px] font-semibold tracking-tight outline-none"
         />
-        <textarea
-          ref={ref}
-          value={note.body}
-          onChange={(e) => updateNote(note.id, { body: e.target.value })}
-          placeholder="Start writing… What did you see in the market? What did you learn?"
-          className="placeholder:text-muted mt-3 min-h-[50vh] w-full resize-none bg-transparent text-[13.5px] leading-relaxed outline-none"
-        />
+        <span className="text-muted text-[11.5px]" aria-live="polite">
+          {status === "saving" ? "Saving…" : "All changes saved"}
+        </span>
+        <button
+          type="button"
+          onClick={save}
+          className="bg-brand text-brand-foreground flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-semibold hover:opacity-90"
+        >
+          {status === "just-saved" ? (
+            <>
+              <Check className="size-3.5" /> Saved
+            </>
+          ) : (
+            "Save note"
+          )}
+        </button>
+        <Tool label={note.pinned ? "Unpin" : "Pin to the top"} onClick={() => togglePin(id)}>
+          {note.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+        </Tool>
+        <DownloadMenu note={note} beforeDownload={flush} />
+        <Tool label="Delete note" onClick={() => void remove()}>
+          <Trash2 className="size-4" />
+        </Tool>
       </div>
+      <RichEditor content={bodyHtml(note.body)} onChange={onChange} />
     </section>
   );
 }
@@ -300,7 +318,7 @@ function Tool({
   );
 }
 
-function DownloadMenu({ note }: { note: Note }) {
+function DownloadMenu({ note, beforeDownload }: { note: Note; beforeDownload: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -334,7 +352,9 @@ function DownloadMenu({ note }: { note: Note }) {
               type="button"
               role="menuitem"
               onClick={() => {
-                o.run(note);
+                beforeDownload();
+                // Use the freshest copy (just saved above).
+                o.run(getNotes().find((n) => n.id === note.id) ?? note);
                 setOpen(false);
               }}
               className="hover:bg-foreground/[0.05] block w-full rounded-md px-2.5 py-1.5 text-left"

@@ -4,45 +4,25 @@
  *   PDF   opens the browser's print window with a clean page; choose
  *         "Save as PDF" as the printer. Works in every browser, no add-ons.
  *   Word  a .doc file Word, Google Docs and LibreOffice all open.
- *   Text  a plain .txt file (the note exactly as written).
+ *   Text  a plain .txt file (just the words; pictures become "[picture]").
  */
+import { bodyHtml, htmlToText } from "./note-format";
 import type { Note } from "./notes-store";
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** The note as simple HTML: "## " headings, "- " bullets, "[ ]" / "[x]" boxes. */
+/** Title + the note's formatted text, as one HTML document body. */
 export function noteHtml(note: Note): string {
-  const out: string[] = [];
-  let list = false;
-  const close = () => {
-    if (list) out.push("</ul>");
-    list = false;
-  };
-  for (const line of note.body.split("\n")) {
-    const box = /^\[( |x)\] (.*)$/i.exec(line);
-    if (line.startsWith("## ")) {
-      close();
-      out.push(`<h2>${escape(line.slice(3))}</h2>`);
-    } else if (line.startsWith("- ") || box) {
-      if (!list) out.push("<ul>");
-      list = true;
-      out.push(
-        box
-          ? `<li class="box">${box[1].toLowerCase() === "x" ? "☑" : "☐"} ${escape(box[2])}</li>`
-          : `<li>${escape(line.slice(2))}</li>`,
-      );
-    } else {
-      close();
-      out.push(line.trim() ? `<p>${escape(line)}</p>` : "");
-    }
-  }
-  close();
-  return `<h1>${escape(note.title || "Untitled note")}</h1>\n${out.join("\n")}`;
+  return `<h1>${escape(note.title || "Untitled note")}</h1>
+${bodyHtml(note.body)}`;
 }
 
 const STYLE = `body{font-family:Inter,Arial,sans-serif;color:#111;max-width:720px;margin:32px auto;line-height:1.55;font-size:13px}
 h1{font-size:22px;margin:0 0 16px}h2{font-size:15px;margin:20px 0 6px}ul{margin:4px 0;padding-left:20px}
-li.box{list-style:none;margin-left:-18px}p{margin:4px 0}`;
+p{margin:4px 0}h3{font-size:14px}blockquote{border-left:3px solid #ccc;margin:8px 0;padding-left:12px;color:#555}
+img{max-width:100%;border-radius:6px}mark{background:#fde68a}ul[data-type=taskList]{list-style:none;padding-left:4px}
+ul[data-type=taskList] li[data-checked=true]::before{content:"☑ "}ul[data-type=taskList] li[data-checked=false]::before{content:"☐ "}
+ul[data-type=taskList] li p,ul[data-type=taskList] li label{display:inline}ul[data-type=taskList] input{display:none}`;
 
 const fileName = (note: Note, ext: string) =>
   `${(note.title || "note").replace(/[\\/:*?"<>|]+/g, "").trim() || "note"}.${ext}`;
@@ -57,7 +37,11 @@ function download(name: string, type: string, content: string) {
 }
 
 export function downloadText(note: Note) {
-  download(fileName(note, "txt"), "text/plain;charset=utf-8", `${note.title}\n\n${note.body}`);
+  download(
+    fileName(note, "txt"),
+    "text/plain;charset=utf-8",
+    `${note.title}\n\n${htmlToText(note.body)}`,
+  );
 }
 
 export function downloadWord(note: Note) {
