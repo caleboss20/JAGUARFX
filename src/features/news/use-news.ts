@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import type { CalendarEvent } from "./calendar";
 import type { Headline } from "./headlines";
+import type { Quote } from "./quotes";
 
 type Feed<T> = { data: T[]; loaded: boolean; failed: boolean };
 
@@ -50,13 +51,19 @@ function feedStore<T>(url: string, refreshMs: number) {
 
 const calendar = feedStore<CalendarEvent>("/api/news/calendar", 15 * 60_000);
 const headlines = feedStore<Headline>("/api/news/headlines", 5 * 60_000);
+const quotes = feedStore<Quote>("/api/news/quotes", 60_000);
 
 /** This week's economic calendar, oldest first. */
 export function useCalendar() {
   return useSyncExternalStore(calendar.subscribe, calendar.get, calendar.server);
 }
 
-/** The latest crypto and forex headlines, newest first. */
+/** Watchlist prices (stocks, indices, commodities, forex), refreshed every minute. */
+export function useQuotes() {
+  return useSyncExternalStore(quotes.subscribe, quotes.get, quotes.server);
+}
+
+/** The latest crypto, forex and stock-market headlines, newest first. */
 export function useHeadlines() {
   return useSyncExternalStore(headlines.subscribe, headlines.get, headlines.server);
 }

@@ -36,6 +36,8 @@ export type LiveTick = {
   direction: "up" | "down" | "flat";
   /** Recent prices, oldest first. */
   history: number[];
+  /** Money traded in the last 24 hours, in USD (crypto only). */
+  volume24h?: number;
 };
 
 /**
@@ -45,7 +47,7 @@ export type LiveTick = {
  */
 type StreamMessage = {
   data:
-    | { e: "24hrMiniTicker"; E: number; s: string; c: string; o: string }
+    | { e: "24hrMiniTicker"; E: number; s: string; c: string; o: string; q: string }
     | { e: "trade"; s: string; p: string; T: number };
 };
 
@@ -60,6 +62,8 @@ let forexProblem: string | null = null;
 const historyAt = new Map<string, number>();
 /** 24h open per symbol (from miniTicker), so every trade can update the % change. */
 const opens = new Map<string, number>();
+/** 24h traded value per symbol, in USD (miniTicker's quote volume). */
+const volumes = new Map<string, number>();
 /** Time of the newest trade seen per symbol: an older ticker price never overwrites it. */
 const tradeTimes = new Map<string, number>();
 let pending: ReturnType<typeof setTimeout> | null = null;
@@ -87,6 +91,7 @@ function setTick(symbol: string, price: number, pushHistory: boolean) {
     changePercent24h: open ? ((price - open) / open) * 100 : (previous?.changePercent24h ?? 0),
     direction:
       !previous || price === previous.price ? "flat" : price > previous.price ? "up" : "down",
+    volume24h: volumes.get(symbol),
     history: pushHistory
       ? [...(previous?.history ?? []), price].slice(-HISTORY_LENGTH)
       : (previous?.history ?? [price]),
@@ -108,6 +113,7 @@ function connect() {
       setTick(data.s, Number(data.p), false);
     } else {
       opens.set(data.s, Number(data.o));
+      volumes.set(data.s, Number(data.q));
       // Keep the newer trade price if trades are ahead of this once-a-second summary.
       const newer = (tradeTimes.get(data.s) ?? 0) > data.E;
       setTick(data.s, newer ? ticks.get(data.s)!.price : Number(data.c), true);

@@ -326,16 +326,3 @@ export const CURRENCY_NAMES: Record<string, string> = {
   CNY: "China",
   All: "Worldwide",
 };
-
-export const CURRENCY_FLAGS: Record<string, string> = {
-  USD: "🇺🇸",
-  EUR: "🇪🇺",
-  GBP: "🇬🇧",
-  JPY: "🇯🇵",
-  AUD: "🇦🇺",
-  NZD: "🇳🇿",
-  CAD: "🇨🇦",
-  CHF: "🇨🇭",
-  CNY: "🇨🇳",
-  All: "🌐",
-};

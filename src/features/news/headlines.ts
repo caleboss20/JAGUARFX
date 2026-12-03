@@ -7,7 +7,9 @@
  * link, time, short summary and picture.
  */
 
-export type HeadlineTopic = "crypto" | "forex";
+import { WATCHLIST } from "./quotes";
+
+export type HeadlineTopic = "crypto" | "forex" | "stocks";
 
 export type Headline = {
   id: string;
@@ -114,7 +116,6 @@ const MARKET_WORDS: Record<string, RegExp> = {
   AVAX: /\b(avalanche|avax)\b/i,
   LINK: /\b(chainlink)\b/i,
   LTC: /\b(litecoin|ltc)\b/i,
-  XAU: /\b(gold|xau)\b/i,
   USD: /\b(usd|dollar|fed|fomc|powell|us (cpi|inflation|jobs|gdp)|nonfarm|nfp|treasury)\b/i,
   EUR: /\b(eur|euro|ecb|lagarde|eurozone)\b/i,
   GBP: /\b(gbp|pound|sterling|boe|bank of england|cable)\b/i,
@@ -142,17 +143,81 @@ export function mentions(h: Pick<Headline, "title" | "summary">, words: string[]
   });
 }
 
-/** Every market a headline mentions (BTC, ETH, USD, EUR...), coins first, at most 4. */
+const CURRENCIES = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF"]);
+
+/**
+ * Every market a headline mentions, at most 4: coins first (BTC, ETH), then
+ * stocks, indices and commodities (AAPL, SPX, GOLD), then currencies (USD, EUR).
+ */
 export function headlineTags(h: Pick<Headline, "title" | "summary">): string[] {
   const text = `${h.title} ${h.summary}`;
-  return Object.keys(MARKET_WORDS)
-    .filter((k) => MARKET_WORDS[k].test(text))
-    .slice(0, 4);
+  const keys = Object.keys(MARKET_WORDS);
+  const coins = keys.filter((k) => !CURRENCIES.has(k) && MARKET_WORDS[k].test(text));
+  const watch = WATCHLIST.filter((w) => w.group !== "forex" && w.words.test(text)).map((w) => w.id);
+  const money = keys.filter((k) => CURRENCIES.has(k) && MARKET_WORDS[k].test(text));
+  return [...coins, ...watch, ...money].slice(0, 4);
 }
 
-/** Words that mean a headline is about THIS market ("why is it moving?"): BTCUSDT -> BTC; EUR_USD -> EUR, USD. */
+/**
+ * Is this headline about THIS market ("why is it moving?")? A coin by its
+ * name; a forex pair by its own name (EUR/USD, "euro") or its first
+ * currency's news (EUR: ECB, Lagarde), not every dollar story; a stock,
+ * index or commodity by its watchlist words.
+ */
+export function isAbout(h: Pick<Headline, "title" | "summary">, symbol: string): boolean {
+  const text = `${h.title} ${h.summary}`;
+  const item = WATCHLIST.find((w) => w.id === symbol || w.trade === symbol);
+  if (item?.words.test(text)) return true;
+  if (item && item.group !== "forex") return false;
+  return mentions(h, focusWords(symbol));
+}
+
+/** Words that mean a headline is about THIS market: BTCUSDT -> BTC; EUR_USD -> EUR; USD_JPY -> JPY. */
 export function focusWords(symbol: string): string[] {
   const s = symbol.toUpperCase();
-  if (s.includes("_")) return s.split("_");
+  if (s.includes("_")) {
+    const [base, quote] = s.split("_");
+    return [base === "USD" ? quote : base];
+  }
   return [s.replace(/(USDT|USDC|BUSD|USD)$/, "")];
+}
+
+/** "10 minutes ago", "2 days ago", "Nov 12": like TradingView's time column. */
+export function timeAgo(ms: number, now: number): string {
+  if (!now) return "";
+  const min = Math.max(0, Math.round((now - ms) / 60_000));
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} minute${min === 1 ? "" : "s"} ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const d = Math.floor(h / 24);
+  if (d < 8) return `${d} day${d === 1 ? "" : "s"} ago`;
+  return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+/**
+ * The story's picture from its web page (the og:image tag), for feeds whose
+ * RSS has none (CNBC). Asks CNBC's image server for a small copy.
+ */
+export function pagePicture(html: string): string | undefined {
+  const tag =
+    html.match(/<meta[^>]+property=["']og:image["'][^>]*>/i)?.[0] ??
+    html.match(/<meta[^>]+name=["']twitter:image["'][^>]*>/i)?.[0];
+  const raw = tag?.match(/content=["']([^"']+)["']/i)?.[1];
+  if (!raw) return undefined;
+  const url = decodeEntities(raw);
+  if (!/^https:\/\//.test(url)) return undefined;
+  return url.includes("image.cnbcfm.com")
+    ? url.replace(/([?&])w=\d+/, "$1w=480").replace(/([?&])h=\d+/, "$1h=270")
+    : url;
+}
+
+/**
+ * Where the browser should load a story's picture from. Cointelegraph blocks
+ * its pictures on other sites, so those go through our /api/news/image.
+ */
+export function pictureSrc(url: string): string {
+  return /^https:\/\/([a-z0-9-]+\.)*(ctmedia\.io|cointelegraph\.com)\//i.test(url)
+    ? `/api/news/image?u=${encodeURIComponent(url)}`
+    : url;
 }

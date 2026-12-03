@@ -37,6 +37,18 @@
     {
       "name": "research-tradingview",
       "url": "https://www.tradingview.com/news/"
+    },
+    {
+      "name": "research-reuters",
+      "url": "https://www.reuters.com/markets/"
+    },
+    {
+      "name": "research-marketwatch",
+      "url": "https://www.marketwatch.com/latest-news"
+    },
+    {
+      "name": "research-cnn",
+      "url": "https://edition.cnn.com/business/markets"
     }
   ]
 }

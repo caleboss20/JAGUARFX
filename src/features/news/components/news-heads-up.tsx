@@ -9,7 +9,8 @@ import { ArrowRight, Megaphone } from "lucide-react";
 import Link from "next/link";
 import { useNow } from "@/features/plan/use-now";
 import { useLocalPref } from "@/features/trade/use-local-pref";
-import { bigEventsSoon, countdown, currenciesFor, CURRENCY_FLAGS } from "../calendar";
+import { CurrencyFlag } from "@/features/market/components/flag";
+import { bigEventsSoon, countdown, currenciesFor } from "../calendar";
 import { useCalendar } from "../use-news";
 
 export const NEWS_HEADS_UP_PREF = "jaguar-news-heads-up";
@@ -30,7 +31,8 @@ export function NewsHeadsUp({ symbol }: { symbol: string }) {
         Big news {out ? "just came out" : countdown(e.at, now)}
       </p>
       <p className="mt-1">
-        <span aria-hidden>{CURRENCY_FLAGS[e.currency] ?? "🌐"}</span> <b>{e.title}</b>
+        <CurrencyFlag currency={e.currency} className="inline-block size-4 align-[-3px]" />{" "}
+        <b>{e.title}</b>
         {soon.length > 1 && ` and ${soon.length - 1} more`}. Prices can jump suddenly, and stop
         losses can fill at a worse price. Many traders wait until it&apos;s out and things calm
         down.

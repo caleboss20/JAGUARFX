@@ -10,6 +10,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { marketInfo } from "../symbols";
+import { hasFlag, PairFlags } from "./flag";
 
 /** Tickers that have a logo in /public/crypto. */
 const LOGOS = new Set(["btc", "eth", "sol", "bnb", "xrp", "doge", "ada", "avax", "link", "ltc"]);
@@ -17,6 +18,12 @@ const LOGOS = new Set(["btc", "eth", "sol", "bnb", "xrp", "doge", "ada", "avax",
 export function CoinBadge({ symbol, className }: { symbol: string; className?: string }) {
   const m = marketInfo(symbol);
   const ticker = (m?.displayName.split("/")[0] ?? symbol.replace(/USDT$/, "")).toLowerCase();
+
+  // Forex pairs: two overlapping country flags (EUR/USD).
+  const [base, quote] = m?.kind === "forex" ? m.displayName.split("/") : [];
+  if (base && quote && hasFlag(base) && hasFlag(quote)) {
+    return <PairFlags base={base} quote={quote} className={cn("size-5", className)} />;
+  }
 
   if (LOGOS.has(ticker)) {
     return (
@@ -27,6 +34,7 @@ export function CoinBadge({ symbol, className }: { symbol: string; className?: s
         width={32}
         height={32}
         unoptimized // already tiny SVGs; nothing to optimise
+        loading="eager" // tiny; lazy loading left icons blank further down long lists
         className={cn("size-5 shrink-0 rounded-full", className)}
       />
     );

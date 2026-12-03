@@ -15,12 +15,16 @@ import {
   decodeEntities,
   focusWords,
   headlineTags,
+  isAbout,
   marketWords,
   mentions,
   mergeHeadlines,
+  pagePicture,
   parseRss,
   plainText,
+  timeAgo,
 } from "./headlines";
+import { compactNumber, dayChange, parseYahooChart, WATCHLIST } from "./quotes";
 
 const H = 3_600_000;
 const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
@@ -207,12 +211,83 @@ describe("tagging headlines with markets", () => {
     expect(
       headlineTags({ title: "Bitcoin and Ethereum sink as the dollar jumps", summary: "" }),
     ).toEqual(["BTC", "ETH", "USD"]);
-    expect(headlineTags({ title: "Gold hits a record", summary: "" })).toEqual(["XAU"]);
+    expect(headlineTags({ title: "Gold hits a record", summary: "" })).toEqual(["GOLD"]);
+    expect(
+      headlineTags({ title: "Nvidia drags the Nasdaq lower as the Fed waits", summary: "" }),
+    ).toEqual(["NDX", "NVDA", "USD"]);
     expect(headlineTags({ title: "Nothing to see", summary: "" })).toEqual([]);
   });
   it("'why is it moving' looks for the market itself, not every dollar story", () => {
     expect(focusWords("BTCUSDT")).toEqual(["BTC"]);
-    expect(focusWords("EUR_USD")).toEqual(["EUR", "USD"]);
+    expect(focusWords("EUR_USD")).toEqual(["EUR"]);
+    expect(focusWords("USD_JPY")).toEqual(["JPY"]);
     expect(mentions({ title: "Fed holds rates", summary: "" }, focusWords("BTCUSDT"))).toBe(false);
+  });
+  it("knows what a story is about, for every kind of market", () => {
+    const fed = { title: "Fed holds rates", summary: "" };
+    expect(isAbout(fed, "EUR_USD")).toBe(false);
+    expect(isAbout({ title: "EUR/USD slips below 1.05", summary: "" }, "EUR_USD")).toBe(true);
+    expect(isAbout({ title: "ECB's Lagarde speaks", summary: "" }, "EUR_USD")).toBe(true);
+    expect(isAbout({ title: "Yen weakens again", summary: "" }, "USD_JPY")).toBe(true);
+    expect(isAbout({ title: "Apple unveils a new iPhone", summary: "" }, "AAPL")).toBe(true);
+    expect(isAbout({ title: "Apple unveils a new iPhone", summary: "" }, "TSLA")).toBe(false);
+    expect(isAbout({ title: "Gold hits a record", summary: "" }, "XAU_USD")).toBe(true);
+    expect(isAbout({ title: "Bitcoin jumps", summary: "" }, "BTCUSDT")).toBe(true);
+  });
+});
+
+describe("watchlist prices", () => {
+  it("reads Yahoo's chart answer", () => {
+    const raw = {
+      chart: {
+        result: [
+          {
+            meta: { regularMarketPrice: 210.5, chartPreviousClose: 200, regularMarketVolume: 5e7 },
+          },
+        ],
+      },
+    };
+    expect(parseYahooChart("AAPL", raw)).toEqual({
+      id: "AAPL",
+      price: 210.5,
+      previousClose: 200,
+      volume: 5e7,
+    });
+    expect(parseYahooChart("AAPL", { chart: { result: null } })).toBeNull();
+    expect(
+      parseYahooChart("AAPL", { chart: { result: [{ meta: { regularMarketPrice: 0 } }] } }),
+    ).toBeNull();
+  });
+  it("works out the day's change", () => {
+    expect(dayChange({ price: 105, previousClose: 100 })).toEqual({ chg: 5, pct: 5 });
+  });
+  it("shortens big numbers", () => {
+    expect(compactNumber(10_610_000)).toBe("10.61M");
+    expect(compactNumber(3_480_000_000)).toBe("3.48B");
+    expect(compactNumber(158_370)).toBe("158.37K");
+    expect(compactNumber(0)).toBe("—");
+  });
+  it("has a unique id and Yahoo symbol for every market", () => {
+    expect(new Set(WATCHLIST.map((w) => w.id)).size).toBe(WATCHLIST.length);
+    expect(new Set(WATCHLIST.map((w) => w.yahoo)).size).toBe(WATCHLIST.length);
+  });
+  it("says how long ago a story came out", () => {
+    const now = Date.UTC(2026, 11, 3, 12);
+    expect(timeAgo(now - 20_000, now)).toBe("just now");
+    expect(timeAgo(now - 10 * 60_000, now)).toBe("10 minutes ago");
+    expect(timeAgo(now - 3 * 3_600_000, now)).toBe("3 hours ago");
+    expect(timeAgo(now - 2 * 86_400_000, now)).toBe("2 days ago");
+  });
+});
+
+describe("story pictures from the web page", () => {
+  it("finds og:image and asks CNBC for a small copy", () => {
+    const html =
+      '<head><meta property="og:image" itemProp="image" content="https://image.cnbcfm.com/api/v1/image/1.jpeg?v=1&amp;w=1920&amp;h=1080"/></head>';
+    expect(pagePicture(html)).toBe("https://image.cnbcfm.com/api/v1/image/1.jpeg?v=1&w=480&h=270");
+    expect(pagePicture('<meta name="twitter:image" content="https://x.com/a.png">')).toBe(
+      "https://x.com/a.png",
+    );
+    expect(pagePicture("<head></head>")).toBeUndefined();
   });
 });

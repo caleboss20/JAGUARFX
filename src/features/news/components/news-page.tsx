@@ -4,19 +4,17 @@
  * clean tables, grouped rows) with Jaguar's own extras for beginners:
  *
  *   Overview   coming up (big reports) · latest headlines · your markets · news mix
- *   Headlines  Time | Markets | Headline | Provider   (All / Crypto / Forex / My markets)
+ *   Headlines  Time | Markets | Headline | Provider   (All / Crypto / Forex / Stocks /
+ *              My markets, plus search)
  *   Calendar   grouped by day; tap a report for what it is and why it moves prices
- *   Markets    live prices grouped Crypto / Forex; tap one for "Why is it moving?"
- *              (the headlines about it, right there)
+ *   Markets    indices, stocks, commodities, forex and crypto; tap one and a panel
+ *              slides in: "Why is it moving?" with the stories about it
  */
-import { ChevronDown, CircleAlert, Lightbulb, RefreshCw, X, Zap } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
+import { ChevronDown, CircleAlert, Lightbulb, RefreshCw, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { formatQuote } from "@/lib/format";
-import { CoinBadge } from "@/features/market/components/coin-badge";
-import { useLiveTick } from "@/features/market/live-store";
-import { MARKETS, marketInfo, type MarketInfo } from "@/features/market/symbols";
+import { CurrencyFlag } from "@/features/market/components/flag";
+import { marketInfo } from "@/features/market/symbols";
 import { useNow } from "@/features/plan/use-now";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { useLocalPref } from "@/features/trade/use-local-pref";
@@ -24,7 +22,6 @@ import {
   affects,
   countdown,
   currenciesFor,
-  CURRENCY_FLAGS,
   CURRENCY_NAMES,
   dayMood,
   eventGuide,
@@ -33,8 +30,18 @@ import {
   type CalendarEvent,
   type Impact,
 } from "../calendar";
-import { focusWords, headlineTags, marketWords, mentions, type Headline } from "../headlines";
-import { reloadHeadlines, useCalendar, useHeadlines } from "../use-news";
+import {
+  headlineTags,
+  marketWords,
+  mentions,
+  pictureSrc,
+  timeAgo,
+  type Headline,
+} from "../headlines";
+import { dayChange, GROUP_LABELS, type Quote } from "../quotes";
+import { reloadHeadlines, useCalendar, useHeadlines, useQuotes } from "../use-news";
+import { MarketIcon } from "./market-icon";
+import { ALL_ROWS, MarketDrawer, MarketsBoard, rowFor, type BoardRow } from "./markets-board";
 
 /** The markets you trade: open, waiting and recent trades (BTC if none yet). */
 function useMyMarkets(): string[] {
@@ -51,19 +58,6 @@ function useMyMarkets(): string[] {
 const dayKeyOf = (ms: number) => new Date(ms).toDateString();
 const timeOf = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-/** "10 minutes ago", "2 days ago", "Nov 12": like TradingView's time column. */
-function ago(ms: number, now: number) {
-  if (!now) return "";
-  const min = Math.max(0, Math.round((now - ms) / 60_000));
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} minute${min === 1 ? "" : "s"} ago`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
-  const d = Math.floor(h / 24);
-  if (d < 8) return `${d} day${d === 1 ? "" : "s"} ago`;
-  return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "headlines", label: "Headlines" },
@@ -76,9 +70,15 @@ export function NewsPage() {
   const calendar = useCalendar();
   const feed = useHeadlines();
   const myMarkets = useMyMarkets();
+  const quoteFeed = useQuotes();
+  const quotes = useMemo(() => new Map(quoteFeed.data.map((q) => [q.id, q])), [quoteFeed.data]);
   const [tab, setTab] = useLocalPref<string>("jaguar-news-tab2", "overview");
-  // "Why is it moving?": a market picked in the Markets table.
+  const [group, setGroup] = useLocalPref<string>("jaguar-news-group", "all");
+  // "Why is it moving?": the market whose side panel is open.
   const [focus, setFocus] = useState<string | null>(null);
+  const focusRow = focus ? rowFor(focus) : undefined;
+  const pick = (id: string) => rowFor(id) && setFocus(id);
+  const myRows = myMarkets.map(rowFor).filter((r): r is BoardRow => !!r);
 
   return (
     <div className="border-border bg-surface rounded-2xl border px-6 pt-6 pb-8 md:px-10">
@@ -106,10 +106,10 @@ export function NewsPage() {
         <>
           <NextUpStrip events={calendar.data} now={now} loaded={calendar.loaded} />
           <Section
-            title="Latest headlines"
+            title="Top stories"
             action={{ label: "All headlines", onClick: () => setTab("headlines") }}
           >
-            <HeadlinesTable items={feed.data.slice(0, 6)} now={now} state={feed} />
+            <TopStories feed={feed} now={now} onPick={pick} />
           </Section>
           <Section
             title="Coming up"
@@ -121,14 +121,20 @@ export function NewsPage() {
             title="Your markets"
             action={{ label: "All markets", onClick: () => setTab("markets") }}
           >
-            <MarketsTable
-              markets={myMarkets.map((s) => marketInfo(s)!).filter(Boolean)}
+            <MarketsBoard
+              rows={myRows}
+              quotes={quotes}
               headlines={feed.data}
-              onPick={(s) => {
-                setFocus(s);
-                setTab("markets");
-              }}
+              grouped={false}
+              selected={focus}
+              onPick={pick}
             />
+          </Section>
+          <Section
+            title="Biggest moves today"
+            action={{ label: "All markets", onClick: () => setTab("markets") }}
+          >
+            <Movers quotes={quotes} loaded={quoteFeed.loaded} onPick={pick} />
           </Section>
           <Section title="What the news is about">
             <NewsMix headlines={feed.data} events={calendar.data} now={now} />
@@ -138,7 +144,7 @@ export function NewsPage() {
 
       {tab === "headlines" && (
         <Section title="Latest headlines">
-          <HeadlinesTab feed={feed} now={now} myMarkets={myMarkets} />
+          <HeadlinesTab feed={feed} now={now} myMarkets={myMarkets} onPick={pick} />
         </Section>
       )}
 
@@ -156,25 +162,43 @@ export function NewsPage() {
 
       {tab === "markets" && (
         <Section title="Markets">
-          {focus && (
-            <WhyMoving
-              symbol={focus}
-              headlines={feed.data}
-              now={now}
-              onClose={() => setFocus(null)}
+          <div className="mb-2">
+            <Pills
+              options={[
+                { id: "all", label: "All" },
+                ...(Object.keys(GROUP_LABELS) as (keyof typeof GROUP_LABELS)[]).map((g) => ({
+                  id: g,
+                  label: GROUP_LABELS[g],
+                })),
+              ]}
+              value={group}
+              onChange={setGroup}
             />
-          )}
-          {(["crypto", "forex"] as const).map((kind) => (
-            <MarketsTable
-              key={kind}
-              group={kind === "crypto" ? "Crypto" : "Forex"}
-              markets={MARKETS.filter((m) => m.kind === kind)}
-              headlines={feed.data}
-              selected={focus}
-              onPick={setFocus}
-            />
-          ))}
+          </div>
+          <MarketsBoard
+            rows={group === "all" ? ALL_ROWS : ALL_ROWS.filter((r) => r.group === group)}
+            quotes={quotes}
+            headlines={feed.data}
+            selected={focus}
+            onPick={pick}
+          />
+          <p className="text-muted mt-3 text-[12px]">
+            Click any market to see why it&apos;s moving. Crypto is live; stocks, indices,
+            commodities and forex are about a minute behind. Change is since yesterday&apos;s close
+            (24 hours for crypto).
+            {quoteFeed.failed && " Some prices couldn't load right now; they'll retry in a minute."}
+          </p>
         </Section>
+      )}
+
+      {focusRow && (
+        <MarketDrawer
+          row={focusRow}
+          quotes={quotes}
+          headlines={feed.data}
+          now={now}
+          onClose={() => setFocus(null)}
+        />
       )}
     </div>
   );
@@ -253,33 +277,29 @@ function Empty({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Round icons for the markets a headline is about: coin logos and country flags. */
-function TagIcons({ tags }: { tags: string[] }) {
+/** Round icons for the markets a headline is about; click one for "why is it moving?". */
+function TagIcons({ tags, onPick }: { tags: string[]; onPick?: (id: string) => void }) {
   return (
     <span className="flex -space-x-1.5">
-      {tags.map((t) =>
-        CURRENCY_FLAGS[t] ? (
-          <span
+      {tags.map((t) => {
+        const row = rowFor(t);
+        const icon = <MarketIcon id={row?.id ?? t} className="ring-surface size-6 ring-2" />;
+        return row && onPick ? (
+          <button
             key={t}
-            title={CURRENCY_NAMES[t] ?? t}
-            className="bg-surface ring-surface grid size-6 place-items-center rounded-full text-[14px] leading-none ring-2"
+            type="button"
+            title={`${row.name}: why is it moving?`}
+            onClick={() => onPick(row.id)}
+            className="rounded-full transition-transform hover:z-10 hover:scale-110"
           >
-            {CURRENCY_FLAGS[t]}
-          </span>
-        ) : t === "XAU" ? (
-          <span
-            key={t}
-            title="Gold"
-            className="ring-surface grid size-6 place-items-center rounded-full bg-[#a16207] text-[8px] font-bold text-white ring-2"
-          >
-            AU
-          </span>
+            {icon}
+          </button>
         ) : (
-          <span key={t} title={t} className="ring-surface rounded-full ring-2">
-            <CoinBadge symbol={`${t}USDT`} className="size-6" />
+          <span key={t} title={CURRENCY_NAMES[t] ?? row?.name ?? t} className="rounded-full">
+            {icon}
           </span>
-        ),
-      )}
+        );
+      })}
     </span>
   );
 }
@@ -287,6 +307,119 @@ function TagIcons({ tags }: { tags: string[] }) {
 // ---------------------------------------------------------------------------
 // Overview pieces
 // ---------------------------------------------------------------------------
+
+/**
+ * Like a news site's front page: one lead story with a big picture, a short
+ * list beside it, then a grid of picture cards.
+ */
+function TopStories({
+  feed,
+  now,
+  onPick,
+}: {
+  feed: { data: Headline[]; loaded: boolean; failed: boolean };
+  now: number;
+  onPick: (id: string) => void;
+}) {
+  if (!feed.loaded || feed.failed || !feed.data.length)
+    return <HeadlinesTable items={[]} now={now} state={feed} />;
+  const recent = feed.data.slice(0, 40);
+  const withPics = recent.filter((h) => h.image);
+  const lead = withPics[0] ?? recent[0];
+  const side = recent.filter((h) => h !== lead).slice(0, 3);
+  const cards = withPics.filter((h) => h !== lead && !side.includes(h)).slice(0, 6);
+  const meta = (h: Headline) => (
+    <span className="text-muted mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+      <span>{timeAgo(h.at, now)}</span>
+      <span className="text-foreground/75 font-medium">{h.source}</span>
+      <TagIcons tags={headlineTags(h)} onPick={onPick} />
+    </span>
+  );
+  return (
+    <>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+        <div className="flex flex-col">
+          <a href={lead.url} target="_blank" rel="noopener noreferrer" className="group">
+            <h3 className="text-[28px] leading-[1.18] font-bold tracking-tight group-hover:underline">
+              {lead.title}
+            </h3>
+            {lead.summary && (
+              <p className="text-foreground/75 mt-3 line-clamp-4 font-serif text-[17px] leading-relaxed">
+                {lead.summary}
+              </p>
+            )}
+          </a>
+          {meta(lead)}
+          <ul className="border-border/70 mt-6 border-t">
+            {side.map((h) => (
+              <li key={h.id} className="border-border/60 border-b py-3.5">
+                <a
+                  href={h.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="line-clamp-2 text-[16px] leading-snug font-semibold hover:underline"
+                >
+                  {h.title}
+                </a>
+                <span className="text-muted mt-1 block text-[12.5px]">
+                  {timeAgo(h.at, now)} · {h.source}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <a
+          href={lead.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-hidden
+          tabIndex={-1}
+          className="bg-foreground/[0.05] order-first block aspect-[16/9] overflow-hidden rounded-xl lg:order-none"
+        >
+          {lead.image && (
+            // eslint-disable-next-line @next/next/no-img-element -- pictures from the news sites
+            <img
+              src={pictureSrc(lead.image)}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="size-full object-cover"
+            />
+          )}
+        </a>
+      </div>
+
+      {cards.length > 0 && (
+        <>
+          <h3 className="border-foreground mt-10 mb-5 border-l-4 pl-3 text-[15px] font-bold tracking-wide uppercase">
+            More top stories
+          </h3>
+          <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {cards.map((h) => (
+              <article key={h.id} className="group">
+                <a href={h.url} target="_blank" rel="noopener noreferrer" className="block">
+                  <span className="bg-foreground/[0.05] block aspect-[16/9] overflow-hidden rounded-xl">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- pictures from the news sites */}
+                    <img
+                      src={pictureSrc(h.image ?? "")}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </span>
+                  <span className="mt-3 line-clamp-3 text-[17px] leading-snug font-semibold group-hover:underline">
+                    {h.title}
+                  </span>
+                </a>
+                {meta(h)}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
 
 /** One line at the top: the next big report and how busy today is. */
 function NextUpStrip({
@@ -310,9 +443,8 @@ function NextUpStrip({
       </span>
       {next && (
         <span className="flex items-center gap-2 md:ml-auto">
-          <Zap className="text-brand-ink size-4" />
           Next big report:
-          <span aria-hidden>{CURRENCY_FLAGS[next.currency] ?? "🌐"}</span>
+          <CurrencyFlag currency={next.currency} className="size-[18px]" />
           <b>{next.title}</b>
           <span className="text-brand-ink font-semibold">{countdown(next.at, now)}</span>
         </span>
@@ -371,10 +503,7 @@ function NewsMix({
       <Donut
         title="Reports still to come this week"
         caption={`${upcoming.length} reports`}
-        slices={top(curCounts, 6).map((s) => ({
-          ...s,
-          label: `${CURRENCY_FLAGS[s.label] ?? ""} ${s.label}`,
-        }))}
+        slices={top(curCounts, 6)}
       />
     </div>
   );
@@ -473,6 +602,7 @@ const TOPICS = [
   { id: "all", label: "All" },
   { id: "crypto", label: "Crypto" },
   { id: "forex", label: "Forex" },
+  { id: "stocks", label: "Stocks" },
   { id: "mine", label: "My markets" },
 ];
 
@@ -480,21 +610,42 @@ function HeadlinesTab({
   feed,
   now,
   myMarkets,
+  onPick,
 }: {
   feed: { data: Headline[]; loaded: boolean; failed: boolean };
   now: number;
   myMarkets: string[];
+  onPick: (id: string) => void;
 }) {
   const [topic, setTopic] = useLocalPref<string>("jaguar-news-topic", "all");
+  const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const words = [...new Set(myMarkets.flatMap(marketWords))];
-  const shown = feed.data.filter((h) =>
-    topic === "mine" ? mentions(h, words) : topic === "all" || h.topic === topic,
+  const q = query.trim().toLowerCase();
+  const shown = feed.data.filter(
+    (h) =>
+      (topic === "mine" ? mentions(h, words) : topic === "all" || h.topic === topic) &&
+      (!q || `${h.title} ${h.summary} ${h.source}`.toLowerCase().includes(q)),
   );
   return (
     <>
-      <div className="mb-3 flex items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <Pills options={TOPICS} value={topic} onChange={setTopic} />
+        <label className="border-border focus-within:border-foreground/40 flex h-9 w-full items-center gap-2 rounded-lg border px-3 sm:ml-auto sm:w-[240px]">
+          <Search className="text-muted size-4 shrink-0" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search headlines"
+            aria-label="Search headlines"
+            className="placeholder:text-muted w-full bg-transparent text-[14px] outline-none"
+          />
+          {query && (
+            <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>
+              <X className="text-muted hover:text-foreground size-3.5" />
+            </button>
+          )}
+        </label>
         <button
           type="button"
           onClick={async () => {
@@ -502,16 +653,18 @@ function HeadlinesTab({
             await reloadHeadlines();
             setRefreshing(false);
           }}
-          className="text-muted hover:text-foreground ml-auto flex items-center gap-1.5 text-[13px]"
+          className="text-muted hover:text-foreground flex items-center gap-1.5 text-[13px]"
         >
           <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} /> Refresh
         </button>
       </div>
-      <HeadlinesTable items={shown} now={now} state={feed} />
-      <p className="text-muted mt-3 text-[12px]">
-        From Cointelegraph (crypto) and FXStreet (forex), refreshed every 5 minutes. Stories open on
-        their website. ⚡ = out in the last 30 minutes.
-      </p>
+      <HeadlinesTable
+        items={shown.slice(0, 60)}
+        now={now}
+        state={feed}
+        onPick={onPick}
+        empty={q ? `No headlines mention “${query.trim()}” right now.` : undefined}
+      />
     </>
   );
 }
@@ -521,10 +674,14 @@ function HeadlinesTable({
   items,
   now,
   state,
+  onPick,
+  empty = "No headlines here right now.",
 }: {
   items: Headline[];
   now: number;
   state: { loaded: boolean; failed: boolean };
+  onPick?: (id: string) => void;
+  empty?: string;
 }) {
   if (!state.loaded) return <Empty>Loading headlines…</Empty>;
   if (state.failed)
@@ -534,55 +691,59 @@ function HeadlinesTable({
         Couldn&apos;t load headlines right now. Try again in a minute.
       </Empty>
     );
-  if (!items.length) return <Empty>No headlines here right now.</Empty>;
+  if (!items.length) return <Empty>{empty}</Empty>;
   return (
-    <table className="w-full table-fixed">
-      <thead className="border-border/70 border-b">
-        <tr>
-          <th className={cn(th, "w-[150px] pl-1")}>Time</th>
-          <th className={cn(th, "w-[110px]")}>Markets</th>
-          <th className={th}>Headline</th>
-          <th className={cn(th, "hidden w-[130px] pr-1 text-right md:table-cell")}>Provider</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((h) => {
-          const fresh = now > 0 && now - h.at < 30 * 60_000;
-          return (
-            <tr key={h.id} className="border-border/60 hover:bg-foreground/[0.025] group border-b">
-              <td className="text-muted py-4 pl-1 align-top text-[14px] whitespace-nowrap">
-                {ago(h.at, now)}
-              </td>
-              <td className="py-4 align-top">
-                <TagIcons tags={headlineTags(h)} />
-              </td>
-              <td className="py-4 align-top">
-                <a
-                  href={h.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={h.summary}
-                  className="flex items-start gap-2 text-[15px] leading-snug group-hover:underline"
-                >
-                  {fresh && (
-                    <span
-                      className="bg-brand/15 grid size-6 shrink-0 place-items-center rounded-md"
-                      title="Out in the last 30 minutes"
-                    >
-                      <Zap className="text-brand-ink size-3.5" />
-                    </span>
-                  )}
-                  <span className="line-clamp-2">{h.title}</span>
-                </a>
-              </td>
-              <td className="text-muted hidden py-4 pr-1 text-right align-top text-[14px] md:table-cell">
-                {h.source}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <ul className="border-border/70 border-t">
+      {items.map((h) => (
+        <li key={h.id} className="border-border/60 border-b">
+          <article className="group flex gap-4 py-4 sm:gap-5">
+            <a
+              href={h.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              tabIndex={-1}
+              aria-hidden
+              className="bg-foreground/[0.05] relative block aspect-[16/10] w-[112px] shrink-0 overflow-hidden rounded-lg sm:w-[168px]"
+            >
+              {h.image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- pictures from the news sites
+                <img
+                  src={pictureSrc(h.image)}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              ) : (
+                <span className="text-muted grid size-full place-items-center text-[12px] font-semibold">
+                  {h.source}
+                </span>
+              )}
+            </a>
+            <div className="min-w-0 flex-1">
+              <a
+                href={h.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="line-clamp-2 text-[16.5px] leading-snug font-semibold tracking-[-0.005em] group-hover:underline"
+              >
+                {h.title}
+              </a>
+              {h.summary && (
+                <p className="text-foreground/70 mt-1 line-clamp-2 hidden text-[14px] leading-relaxed sm:block">
+                  {h.summary}
+                </p>
+              )}
+              <div className="text-muted mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
+                <span>{timeAgo(h.at, now)}</span>
+                <span className="text-foreground/75 font-medium">{h.source}</span>
+                <TagIcons tags={headlineTags(h)} onPick={onPick} />
+              </div>
+            </div>
+          </article>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -793,10 +954,10 @@ function EventTable({
                 <span className="tabular font-medium">{timeOf(e.at)}</span>
               </td>
               <td className="py-3.5 text-[14px] font-semibold">
-                <span className="mr-1.5" aria-hidden>
-                  {CURRENCY_FLAGS[e.currency] ?? "🌐"}
+                <span className="flex items-center gap-2">
+                  <CurrencyFlag currency={e.currency} />
+                  {e.currency}
                 </span>
-                {e.currency}
               </td>
               <td className="py-3.5">
                 <ImpactBars impact={e.impact} />
@@ -862,182 +1023,52 @@ function EventTable({
 }
 
 // ---------------------------------------------------------------------------
-// Markets
+// Movers
 // ---------------------------------------------------------------------------
 
-function MarketsTable({
-  group,
-  markets,
-  headlines,
-  selected,
+/** The five markets that moved most since yesterday (stocks, indices, commodities, forex). */
+function Movers({
+  quotes,
+  loaded,
   onPick,
 }: {
-  group?: string;
-  markets: MarketInfo[];
-  headlines: Headline[];
-  selected?: string | null;
-  onPick: (symbol: string) => void;
+  quotes: Map<string, Quote>;
+  loaded: boolean;
+  onPick: (id: string) => void;
 }) {
+  if (!loaded) return <Empty>Loading prices…</Empty>;
+  const movers = [...quotes.values()]
+    .map((q) => ({ q, row: rowFor(q.id), pct: dayChange(q).pct }))
+    .filter((x): x is { q: Quote; row: BoardRow; pct: number } => !!x.row && x.row.id !== "VIX")
+    .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
+    .slice(0, 5);
+  if (!movers.length) return <Empty>Prices couldn&apos;t load right now.</Empty>;
   return (
-    <table className="mb-6 w-full table-fixed">
-      <thead className="border-border/70 border-b">
-        <tr>
-          <th className={cn(th, "pl-3")}>Market</th>
-          <th className={cn(th, "w-[140px] text-right")}>Last</th>
-          <th className={cn(th, "w-[110px] text-right")}>Chg% (24h)</th>
-          <th className={cn(th, "hidden w-[130px] text-right md:table-cell")}>Chg</th>
-          <th className={cn(th, "hidden w-[150px] pr-3 text-right lg:table-cell")}>In the news</th>
-        </tr>
-      </thead>
-      <tbody>
-        {group && (
-          <tr className="bg-foreground/[0.035] border-border/60 border-b">
-            <td
-              colSpan={5}
-              className="px-3 py-3 text-[13.5px] font-semibold tracking-wide uppercase"
-            >
-              {group}
-            </td>
-          </tr>
-        )}
-        {markets.map((m) => (
-          <MarketRow
-            key={m.symbol}
-            m={m}
-            stories={headlines.filter((h) => mentions(h, focusWords(m.symbol))).length}
-            selected={selected === m.symbol}
-            onPick={() => onPick(m.symbol)}
-          />
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function MarketRow({
-  m,
-  stories,
-  selected,
-  onPick,
-}: {
-  m: MarketInfo;
-  stories: number;
-  selected: boolean;
-  onPick: () => void;
-}) {
-  const tick = useLiveTick(m.symbol);
-  const pct = tick?.changePercent24h;
-  const chg = tick && pct !== undefined ? tick.price - tick.price / (1 + pct / 100) : undefined;
-  const tone = pct === undefined ? "" : pct >= 0 ? "text-profit" : "text-loss";
-  const [base] = m.displayName.split("/");
-  return (
-    <tr
-      onClick={onPick}
-      className={cn(
-        "border-border/60 hover:bg-foreground/[0.025] cursor-pointer border-b",
-        selected && "bg-brand/[0.07]",
-      )}
-      title="See why it's moving"
-    >
-      <td className="py-3.5 pl-3">
-        <span className="flex items-center gap-3">
-          <CoinBadge symbol={m.symbol} className="size-8" />
-          <span className="bg-foreground/[0.06] rounded-md px-2 py-1 text-[13px] font-bold">
-            {m.displayName.replace("/", "")}
-          </span>
-          <span className="truncate text-[15px]">{m.name}</span>
-        </span>
-      </td>
-      <td className="tabular py-3.5 text-right text-[15px]">
-        {tick ? formatQuote(tick.price) : "—"}
-        <span className="text-muted ml-1 text-[11px]">
-          {m.kind === "crypto" ? "USD" : base === "XAU" ? "USD" : m.displayName.split("/")[1]}
-        </span>
-      </td>
-      <td className={cn("tabular py-3.5 text-right text-[15px]", tone)}>
-        {pct === undefined ? "—" : `${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(2)}%`}
-      </td>
-      <td className={cn("tabular hidden py-3.5 text-right text-[15px] md:table-cell", tone)}>
-        {chg === undefined ? "—" : `${chg >= 0 ? "+" : "−"}${formatQuote(Math.abs(chg))}`}
-      </td>
-      <td className="hidden py-3.5 pr-3 text-right text-[14px] lg:table-cell">
-        {stories ? (
-          <span className="text-brand-ink font-semibold">
-            {stories} stor{stories === 1 ? "y" : "ies"} ›
-          </span>
-        ) : (
-          <span className="text-muted">—</span>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-/** "Why is it moving?": the headlines about one market, plus its live change and a Trade link. */
-function WhyMoving({
-  symbol,
-  headlines,
-  now,
-  onClose,
-}: {
-  symbol: string;
-  headlines: Headline[];
-  now: number;
-  onClose: () => void;
-}) {
-  const m = marketInfo(symbol);
-  const tick = useLiveTick(symbol);
-  const about = headlines.filter((h) => mentions(h, focusWords(symbol)));
-  const pct = tick?.changePercent24h;
-  return (
-    <div className="border-border mb-8 rounded-2xl border p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <CoinBadge symbol={symbol} className="size-9" />
-        <div className="min-w-0">
-          <p className="text-[18px] font-bold">Why is {m?.name ?? symbol} moving?</p>
-          <p className="text-muted text-[13.5px]">
-            {pct === undefined ? (
-              "Waiting for the live price…"
-            ) : (
-              <>
-                {pct >= 0 ? "Up" : "Down"}{" "}
-                <b className={pct >= 0 ? "text-profit" : "text-loss"}>
-                  {Math.abs(pct).toFixed(2)}%
-                </b>{" "}
-                in the last 24 hours.{" "}
-                {about.length ? "Here's what the news says:" : "No headlines about it right now."}
-              </>
-            )}
-          </p>
-        </div>
-        <Link
-          href={`/trade?symbol=${symbol}`}
-          className="bg-brand text-brand-foreground ml-auto rounded-lg px-3.5 py-2 text-[13px] font-semibold hover:opacity-90"
-        >
-          Open chart
-        </Link>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {movers.map(({ row, pct }) => (
         <button
+          key={row.id}
           type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 place-items-center rounded-md"
+          onClick={() => onPick(row.id)}
+          className="border-border hover:border-foreground/25 hover:bg-foreground/[0.02] rounded-xl border p-4 text-left transition-colors"
         >
-          <X className="size-4" />
+          <span className="flex items-center gap-2">
+            <MarketIcon id={row.id} className="size-7" />
+            <span className="text-[14px] font-bold">{row.code}</span>
+          </span>
+          <span className="text-muted mt-2 block truncate text-[12.5px]">{row.name}</span>
+          <span
+            className={cn(
+              "tabular mt-1 block text-[20px] font-bold",
+              pct >= 0 ? "text-profit" : "text-loss",
+            )}
+          >
+            {pct >= 0 ? "+" : "−"}
+            {Math.abs(pct).toFixed(2)}%
+          </span>
+          <span className="text-muted text-[12px]">Why? ›</span>
         </button>
-      </div>
-      {about.length > 0 && (
-        <div className="mt-4">
-          <HeadlinesTable
-            items={about.slice(0, 6)}
-            now={now}
-            state={{ loaded: true, failed: false }}
-          />
-        </div>
-      )}
-      <p className="text-muted mt-3 text-[12px]">
-        Prices also move with no news at all: big traders buying or selling, or a level many people
-        watch. News is one clue, not the whole story.
-      </p>
+      ))}
     </div>
   );
 }
