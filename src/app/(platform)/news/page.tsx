@@ -12,7 +12,7 @@ export default function NewsRoute() {
   return (
     <PageBody>
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h1 className="text-[20px] font-semibold tracking-tight">News</h1>
+        <h1 className="text-[34px] leading-tight font-bold tracking-tight">News</h1>
         <p className="text-muted text-[13px]">
           What&apos;s moving the markets, and the big reports coming up that could move your trades.
         </p>

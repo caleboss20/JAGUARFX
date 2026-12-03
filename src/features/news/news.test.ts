@@ -13,6 +13,8 @@ import {
 } from "./calendar";
 import {
   decodeEntities,
+  focusWords,
+  headlineTags,
   marketWords,
   mentions,
   mergeHeadlines,
@@ -197,5 +199,20 @@ describe("headlines", () => {
     expect(mentions(boe, ["BTC"])).toBe(false);
     expect(mentions(boe, ["GBP"])).toBe(true); // "Bank of England"
     expect(mentions({ title: "Fed holds rates", summary: "" }, ["USD"])).toBe(true);
+  });
+});
+
+describe("tagging headlines with markets", () => {
+  it("finds every market a story is about, coins first", () => {
+    expect(
+      headlineTags({ title: "Bitcoin and Ethereum sink as the dollar jumps", summary: "" }),
+    ).toEqual(["BTC", "ETH", "USD"]);
+    expect(headlineTags({ title: "Gold hits a record", summary: "" })).toEqual(["XAU"]);
+    expect(headlineTags({ title: "Nothing to see", summary: "" })).toEqual([]);
+  });
+  it("'why is it moving' looks for the market itself, not every dollar story", () => {
+    expect(focusWords("BTCUSDT")).toEqual(["BTC"]);
+    expect(focusWords("EUR_USD")).toEqual(["EUR", "USD"]);
+    expect(mentions({ title: "Fed holds rates", summary: "" }, focusWords("BTCUSDT"))).toBe(false);
   });
 });

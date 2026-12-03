@@ -111,6 +111,10 @@ const MARKET_WORDS: Record<string, RegExp> = {
   BNB: /\b(bnb|binance coin)\b/i,
   DOGE: /\b(dogecoin|doge)\b/i,
   ADA: /\b(cardano|ada)\b/i,
+  AVAX: /\b(avalanche|avax)\b/i,
+  LINK: /\b(chainlink)\b/i,
+  LTC: /\b(litecoin|ltc)\b/i,
+  XAU: /\b(gold|xau)\b/i,
   USD: /\b(usd|dollar|fed|fomc|powell|us (cpi|inflation|jobs|gdp)|nonfarm|nfp|treasury)\b/i,
   EUR: /\b(eur|euro|ecb|lagarde|eurozone)\b/i,
   GBP: /\b(gbp|pound|sterling|boe|bank of england|cable)\b/i,
@@ -136,4 +140,19 @@ export function mentions(h: Pick<Headline, "title" | "summary">, words: string[]
     const re = MARKET_WORDS[w] ?? new RegExp(`\\b${w.replace(/[^A-Z0-9]/gi, "")}\\b`, "i");
     return re.test(text);
   });
+}
+
+/** Every market a headline mentions (BTC, ETH, USD, EUR...), coins first, at most 4. */
+export function headlineTags(h: Pick<Headline, "title" | "summary">): string[] {
+  const text = `${h.title} ${h.summary}`;
+  return Object.keys(MARKET_WORDS)
+    .filter((k) => MARKET_WORDS[k].test(text))
+    .slice(0, 4);
+}
+
+/** Words that mean a headline is about THIS market ("why is it moving?"): BTCUSDT -> BTC; EUR_USD -> EUR, USD. */
+export function focusWords(symbol: string): string[] {
+  const s = symbol.toUpperCase();
+  if (s.includes("_")) return s.split("_");
+  return [s.replace(/(USDT|USDC|BUSD|USD)$/, "")];
 }

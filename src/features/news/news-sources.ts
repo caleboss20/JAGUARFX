@@ -24,23 +24,26 @@ const FEEDS: { url: string; source: string; topic: HeadlineTopic }[] = [
 const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; JaguarNews/1.0)" };
 
 async function fetchText(url: string): Promise<string> {
-  const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.text();
 }
 
-export async function getCalendar(): Promise<CalendarEvent[]> {
+/**
+ * Cached calendar. A failed download THROWS instead of returning an empty
+ * list, so the failure isn't cached: the route answers 503, the page keeps
+ * what it has, and the next request tries the feed again.
+ */
+async function cachedCalendar(): Promise<CalendarEvent[]> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 900, expire: 86_400 });
-  try {
-    return parseCalendar(JSON.parse(await fetchText(CALENDAR_URL)));
-  } catch (error) {
-    console.error("[news] calendar:", error);
-    return [];
-  }
+  const events = parseCalendar(JSON.parse(await fetchText(CALENDAR_URL)));
+  if (!events.length) throw new Error("empty calendar");
+  return events;
 }
 
-export async function getHeadlines(): Promise<Headline[]> {
+/** Cached headlines. One feed down still caches the other; all down throws (not cached). */
+async function cachedHeadlines(): Promise<Headline[]> {
   "use cache";
   cacheLife({ stale: 120, revalidate: 300, expire: 86_400 });
   const lists = await Promise.all(
@@ -48,10 +51,32 @@ export async function getHeadlines(): Promise<Headline[]> {
       try {
         return parseRss(await fetchText(f.url), f.source, f.topic);
       } catch (error) {
-        console.error(`[news] ${f.source}:`, error);
+        console.error(`[news] ${f.source}: ${String(error)}`);
         return [];
       }
     }),
   );
-  return mergeHeadlines(...lists).slice(0, 80);
+  const all = mergeHeadlines(...lists);
+  if (!all.length) throw new Error("no headlines");
+  return all.slice(0, 80);
+}
+
+/** null when the feed can't be reached right now. */
+export async function getCalendar(): Promise<CalendarEvent[] | null> {
+  try {
+    return await cachedCalendar();
+  } catch (error) {
+    console.error(`[news] calendar: ${String(error)}`);
+    return null;
+  }
+}
+
+/** null when no feed can be reached right now. */
+export async function getHeadlines(): Promise<Headline[] | null> {
+  try {
+    return await cachedHeadlines();
+  } catch (error) {
+    console.error(`[news] headlines: ${String(error)}`);
+    return null;
+  }
 }
