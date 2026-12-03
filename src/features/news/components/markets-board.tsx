@@ -9,7 +9,7 @@
  * from our Yahoo Finance quotes (about a minute old), so forex works even
  * where the OANDA feed isn't set up.
  */
-import { ArrowRight, ExternalLink, Eye, X } from "lucide-react";
+import { ArrowRight, ChevronRight, ExternalLink, Eye, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ import { MARKETS, marketInfo } from "@/features/market/symbols";
 import { isAbout, pictureSrc, timeAgo, type Headline } from "../headlines";
 import { compactNumber, dayChange, GROUP_LABELS, WATCHLIST, type Quote } from "../quotes";
 import { MarketIcon } from "./market-icon";
+import { storyLink } from "./story-reader";
 
 type Group = keyof typeof GROUP_LABELS;
 
@@ -212,8 +213,8 @@ function RowView({ row, stories, selected, onPick, price }: RowProps & { price?:
       </td>
       <td className="hidden py-3 pr-3 text-right text-[14px] lg:table-cell">
         {stories ? (
-          <span className="text-brand-ink font-semibold">
-            {stories} stor{stories === 1 ? "y" : "ies"} ›
+          <span className="text-brand-ink inline-flex items-center gap-0.5 font-semibold">
+            {stories} stor{stories === 1 ? "y" : "ies"} <ChevronRight className="size-4" />
           </span>
         ) : (
           <span className="text-muted">—</span>
@@ -303,9 +304,7 @@ export function MarketDrawer({
             {about.slice(0, 12).map((h) => (
               <li key={h.id}>
                 <a
-                  href={h.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...storyLink(h)}
                   className="hover:bg-foreground/[0.035] group -mx-2 flex gap-3 rounded-xl p-2"
                 >
                   {h.image ? (

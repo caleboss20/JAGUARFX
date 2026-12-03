@@ -205,7 +205,7 @@ function JournalVisual() {
         <span className="font-semibold">BTC/USDT · Long</span>
         <span className="text-profit tabular font-semibold">+$84.20</span>
       </div>
-      <p className="text-muted tabular mt-1 text-xs">Entry 67,412.5 → Exit 67,980.0 · 42 min</p>
+      <p className="text-muted tabular mt-1 text-xs">Entry 67,412.5 to exit 67,980.0 · 42 min</p>
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
         <span className="bg-surface-raised rounded-full px-2.5 py-1">Followed plan</span>
         <span className="bg-surface-raised rounded-full px-2.5 py-1">Calm</span>

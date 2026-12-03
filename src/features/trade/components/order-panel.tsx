@@ -337,7 +337,7 @@ export function OrderPanel({
                     <b>risk $ ÷ distance to your stop</b>.
                   </p>
                   <p>
-                    Example: risk $50, stop $500 away from entry → 0.1 BTC. A wider stop gives a
+                    Example: risk $50, stop $500 away from entry = 0.1 BTC. A wider stop gives a
                     smaller size, so the risk stays $50 either way.
                   </p>
                   <p>

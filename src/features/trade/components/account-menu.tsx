@@ -4,7 +4,7 @@
  * create a new one with its own balance, reset or delete one. Every
  * destructive step asks first.
  */
-import { Check, ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -194,9 +194,9 @@ export function AccountMenu() {
               <button
                 type="button"
                 onClick={() => setMode("list")}
-                className="text-muted hover:text-foreground mt-3 text-[11px]"
+                className="text-muted hover:text-foreground mt-3 flex items-center gap-1 text-[11px]"
               >
-                ← Back
+                <ArrowLeft className="size-3" /> Back
               </button>
             </div>
           )}
@@ -222,9 +222,9 @@ export function AccountMenu() {
               <button
                 type="button"
                 onClick={() => setMode("list")}
-                className="text-muted hover:text-foreground mt-3 text-[11px]"
+                className="text-muted hover:text-foreground mt-3 flex items-center gap-1 text-[11px]"
               >
-                ← Back
+                <ArrowLeft className="size-3" /> Back
               </button>
             </div>
           )}

@@ -11,7 +11,15 @@
  * go (nothing is lost if you leave), and a Save button confirms it and takes
  * you to the next trade still waiting for a review.
  */
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -95,8 +103,11 @@ export function TradeReview({ id }: { id: string }) {
     return (
       <div className="text-muted mx-auto max-w-md py-24 text-center text-sm">
         <p>This trade isn&apos;t in the current paper account.</p>
-        <Link href="/journal" className="text-brand-ink mt-3 inline-block font-semibold">
-          ← Back to the journal
+        <Link
+          href="/journal"
+          className="text-brand-ink mt-3 inline-flex items-center gap-1.5 font-semibold"
+        >
+          <ArrowLeft className="size-4" /> Back to the journal
         </Link>
       </div>
     );
@@ -212,8 +223,11 @@ function TradeReviewBody({
             </Row>
           </Group>
           <Group title="Prices">
-            <Row label="Entry → exit">
-              {formatQuote(trade.entry)} → {formatQuote(trade.exit)}
+            <Row label="Entry to exit">
+              <span className="inline-flex items-center gap-1.5">
+                {formatQuote(trade.entry)} <ArrowRight className="text-muted size-3.5" />{" "}
+                {formatQuote(trade.exit)}
+              </span>
             </Row>
             <Row label="Stop loss">{formatQuote(trade.initialStopLoss ?? trade.stopLoss)}</Row>
             <Row label="Take profit">

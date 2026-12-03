@@ -10,7 +10,16 @@
  *   Markets    indices, stocks, commodities, forex and crypto; tap one and a panel
  *              slides in: "Why is it moving?" with the stories about it
  */
-import { ChevronDown, CircleAlert, Lightbulb, RefreshCw, Search, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  Lightbulb,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CurrencyFlag } from "@/features/market/components/flag";
@@ -41,6 +50,7 @@ import {
 import { dayChange, GROUP_LABELS, type Quote } from "../quotes";
 import { reloadHeadlines, useCalendar, useHeadlines, useQuotes } from "../use-news";
 import { MarketIcon } from "./market-icon";
+import { openStory, StoryReader, storyLink, useOpenStory } from "./story-reader";
 import { ALL_ROWS, MarketDrawer, MarketsBoard, rowFor, type BoardRow } from "./markets-board";
 
 /** The markets you trade: open, waiting and recent trades (BTC if none yet). */
@@ -78,6 +88,8 @@ export function NewsPage() {
   const [focus, setFocus] = useState<string | null>(null);
   const focusRow = focus ? rowFor(focus) : undefined;
   const pick = (id: string) => rowFor(id) && setFocus(id);
+  // The story open in Jaguar's reader (any headline click opens it).
+  const reading = useOpenStory();
   const myRows = myMarkets.map(rowFor).filter((r): r is BoardRow => !!r);
 
   return (
@@ -200,6 +212,18 @@ export function NewsPage() {
           onClose={() => setFocus(null)}
         />
       )}
+
+      {reading && (
+        <StoryReader
+          story={reading}
+          now={now}
+          onClose={() => openStory(null)}
+          onPick={(id) => {
+            openStory(null);
+            pick(id);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -225,9 +249,9 @@ function Section({
           <button
             type="button"
             onClick={action.onClick}
-            className="text-muted hover:text-foreground text-[13px] font-medium"
+            className="text-muted hover:text-foreground flex items-center gap-0.5 text-[13px] font-medium"
           >
-            {action.label} ›
+            {action.label} <ChevronRight className="size-4" />
           </button>
         )}
       </div>
@@ -339,7 +363,7 @@ function TopStories({
     <>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
         <div className="flex flex-col">
-          <a href={lead.url} target="_blank" rel="noopener noreferrer" className="group">
+          <a {...storyLink(lead)} className="group">
             <h3 className="text-[28px] leading-[1.18] font-bold tracking-tight group-hover:underline">
               {lead.title}
             </h3>
@@ -354,9 +378,7 @@ function TopStories({
             {side.map((h) => (
               <li key={h.id} className="border-border/60 border-b py-3.5">
                 <a
-                  href={h.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...storyLink(h)}
                   className="line-clamp-2 text-[16px] leading-snug font-semibold hover:underline"
                 >
                   {h.title}
@@ -369,9 +391,7 @@ function TopStories({
           </ul>
         </div>
         <a
-          href={lead.url}
-          target="_blank"
-          rel="noopener noreferrer"
+          {...storyLink(lead)}
           aria-hidden
           tabIndex={-1}
           className="bg-foreground/[0.05] order-first block aspect-[16/9] overflow-hidden rounded-xl lg:order-none"
@@ -396,7 +416,7 @@ function TopStories({
           <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map((h) => (
               <article key={h.id} className="group">
-                <a href={h.url} target="_blank" rel="noopener noreferrer" className="block">
+                <a {...storyLink(h)} className="block">
                   <span className="bg-foreground/[0.05] block aspect-[16/9] overflow-hidden rounded-xl">
                     {/* eslint-disable-next-line @next/next/no-img-element -- pictures from the news sites */}
                     <img
@@ -698,9 +718,7 @@ function HeadlinesTable({
         <li key={h.id} className="border-border/60 border-b">
           <article className="group flex gap-4 py-4 sm:gap-5">
             <a
-              href={h.url}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...storyLink(h)}
               tabIndex={-1}
               aria-hidden
               className="bg-foreground/[0.05] relative block aspect-[16/10] w-[112px] shrink-0 overflow-hidden rounded-lg sm:w-[168px]"
@@ -722,9 +740,7 @@ function HeadlinesTable({
             </a>
             <div className="min-w-0 flex-1">
               <a
-                href={h.url}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...storyLink(h)}
                 className="line-clamp-2 text-[16.5px] leading-snug font-semibold tracking-[-0.005em] group-hover:underline"
               >
                 {h.title}
@@ -738,6 +754,23 @@ function HeadlinesTable({
                 <span>{timeAgo(h.at, now)}</span>
                 <span className="text-foreground/75 font-medium">{h.source}</span>
                 <TagIcons tags={headlineTags(h)} onPick={onPick} />
+                <span className="ml-auto flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openStory(h)}
+                    className="text-foreground/80 hover:bg-foreground/[0.05] rounded-md px-2 py-1 font-medium"
+                  >
+                    Read here
+                  </button>
+                  <a
+                    href={h.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:bg-foreground/[0.05] flex items-center gap-1 rounded-md px-2 py-1"
+                  >
+                    Original <ArrowUpRight className="size-3.5" />
+                  </a>
+                </span>
               </div>
             </div>
           </article>
@@ -1066,7 +1099,9 @@ function Movers({
             {pct >= 0 ? "+" : "−"}
             {Math.abs(pct).toFixed(2)}%
           </span>
-          <span className="text-muted text-[12px]">Why? ›</span>
+          <span className="text-muted flex items-center gap-0.5 text-[12px]">
+            Why is it moving? <ChevronRight className="size-3.5" />
+          </span>
         </button>
       ))}
     </div>
