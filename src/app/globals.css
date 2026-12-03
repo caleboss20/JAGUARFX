@@ -704,3 +704,42 @@ body {
     transform: none;
   }
 }
+
+/*
+ * Checkboxes everywhere: amber box with a WHITE tick when checked (the
+ * browser's own tick turns black on amber). In the base layer, so a size-*
+ * class on the input still sets its size (1rem without one).
+ */
+@layer base {
+  input[type="checkbox"] {
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    display: inline-grid;
+    place-content: center;
+    border: 1.5px solid color-mix(in srgb, var(--color-foreground) 35%, transparent);
+    border-radius: 4px;
+    background-color: transparent;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  input[type="checkbox"]:checked {
+    border-color: var(--color-brand);
+    background-color: var(--color-brand);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+    background-size: 85%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
