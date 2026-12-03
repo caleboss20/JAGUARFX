@@ -17,7 +17,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { marketInfo } from "@/features/market/symbols";
+import { isForex, marketInfo } from "@/features/market/symbols";
+import { usePlans } from "@/features/plan/plan-store";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount, type ClosedTrade } from "@/features/trade/paper-engine";
 import {
@@ -227,7 +228,12 @@ function TradeReviewBody({
             <Row label="Take profit">
               {trade.takeProfit !== undefined ? formatQuote(trade.takeProfit) : "Not set"}
             </Row>
-            <Row label="Size">{trade.size}</Row>
+            <Row label="Size">
+              {/* Forex counts in lots (1 lot = 100,000 units), crypto in coins */}
+              {isForex(trade.symbol)
+                ? `${(trade.size / (marketInfo(trade.symbol)?.lotUnits ?? 1)).toFixed(2)} lots`
+                : trade.size}
+            </Row>
           </Group>
           <Group title="Timing">
             <Row label="Opened">{timeLabel(trade.openedAt)}</Row>
@@ -415,6 +421,9 @@ function ReviewForm({
       </div>
 
       <div className="mt-4 grid gap-5 md:grid-cols-2">
+        <Field label="Which plan were you following?" hint="From your plans in Strategy">
+          <PlanPicker value={review.planId} onChange={(planId) => save({ planId })} />
+        </Field>
         <Field label="Did you follow your plan?">
           <Chips
             options={["Yes", "No"]}
@@ -627,5 +636,33 @@ function Chips({
         );
       })}
     </div>
+  );
+}
+
+/** Pick the plan this trade was meant to follow (or "No plan"). */
+function PlanPicker({
+  value,
+  onChange,
+}: {
+  value: string | undefined;
+  onChange: (planId: string) => void;
+}) {
+  const { plans } = usePlans();
+  return (
+    <select
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value)}
+      className="border-border bg-surface h-9 w-full rounded-md border px-2.5 text-[13px]"
+    >
+      <option value="" disabled>
+        Choose a plan…
+      </option>
+      {plans.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name || "Untitled plan"}
+        </option>
+      ))}
+      <option value="none">No plan</option>
+    </select>
   );
 }
