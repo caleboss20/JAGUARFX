@@ -29,7 +29,7 @@ export const marketingNav = [
  * The plan section's name, in ONE place: change it here and the sidebar, page
  * title and Trade screen panel all follow. (Final name still to be chosen.)
  */
-export const PLAN_SECTION = "Game Plan";
+export const PLAN_SECTION = "Strategy";
 
 export const platformNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
