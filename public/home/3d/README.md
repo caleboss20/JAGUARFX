@@ -4,5 +4,6 @@ Gold objects made for Jaguar in three.js (MeshPhysicalMaterial gold and black
 glass, studio lighting from three's RoomEnvironment), rendered to transparent
 WebP. Original work, owned by the project: no stock licence applies.
 
-shield, target, book, candles, globe, stack, bell: "Why traders choose Jaguar" cards
+shield, book, accounts, candles, globe, bell, tileChart, tileClaw: "Why traders choose Jaguar" cards
+paper, plan, license: "Trade for real in 3 easy steps" cards
 emblem: closing banner. coins: sign up / log in page.

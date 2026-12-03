@@ -25,7 +25,7 @@ export const siteConfig = {
 export const marketingNav = [
   { label: "Platform", href: "/#platform" },
   { label: "How it works", href: "/#how" },
-  { label: "Real rules", href: "/#rules" },
+  { label: "Plans", href: "/#plans" },
   { label: "Pricing", href: "/#pricing" },
   { label: "FAQ", href: "/#faq" },
 ] as const;

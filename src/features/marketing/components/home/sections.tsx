@@ -1,6 +1,6 @@
 /**
  * The homepage's text-led sections, top to bottom after the tour:
- *   Steps -> Why Jaguar -> Real broker rules -> Pricing -> FAQ -> Final call to action
+ *   Steps -> Why Jaguar -> Ready-made plans -> Pricing -> FAQ -> Final call to action
  *
  * Server Components (no JavaScript): the FAQ uses <details>, which opens and
  * closes on its own. Every claim here is something the app does today;
@@ -10,18 +10,16 @@ import {
   ArrowRight,
   BadgeCheck,
   Check,
-  CircleDollarSign,
-  Clock4,
-  Layers,
-  Lock,
+  Droplets,
   Plus,
-  Scale,
-  Wallet,
+  ShieldCheck,
+  Sunrise,
+  TrendingUp,
 } from "lucide-react";
 import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
-import { Card, SectionHeading, Screenshot } from "./parts";
+import { Card, Rise, SectionHeading, Screenshot } from "./parts";
 
 // ---------------------------------------------------------------------------
 // 1. Three steps
@@ -30,16 +28,19 @@ import { Card, SectionHeading, Screenshot } from "./parts";
 const STEPS = [
   {
     n: "01",
+    art: "paper",
     title: "Practise on paper",
     text: "Pick the balance you'd really put in, $100 or $10,000, and trade it like it's your own money. Live crypto, forex and gold prices, no card, no deposit.",
   },
   {
     n: "02",
+    art: "plan",
     title: "Follow your plan",
     text: "Set your guardrails and your plan's checklist. Jaguar holds you to them on every trade.",
   },
   {
     n: "03",
+    art: "license",
     title: "Earn your Trading License",
     text: "Prove 30 days of discipline, then take it to a real broker with your guardrails still on.",
     soon: true,
@@ -53,11 +54,16 @@ export function Steps() {
         <SectionHeading>
           Trade for real in <span className="dim">3 easy</span> steps
         </SectionHeading>
-        <div className="mx-auto mt-14 grid max-w-6xl gap-4 md:grid-cols-3">
+        <div className="mx-auto mt-10 grid max-w-6xl gap-x-4 gap-y-6 md:grid-cols-3">
           {STEPS.map((s) => (
-            <Card key={s.n} className="flex min-h-[300px] flex-col p-7 md:min-h-[360px] md:p-8">
+            <Rise
+              key={s.n}
+              art={s.art}
+              artClass="left-8 right-auto"
+              cardClass="h-auto min-h-[300px] justify-start pt-32 md:min-h-[330px]"
+            >
               <span className="text-brand text-sm font-semibold tracking-wider">{s.n}</span>
-              <h3 className="mt-4 text-[26px] leading-tight font-semibold tracking-tight">
+              <h3 className="mt-3 text-[26px] leading-tight font-semibold tracking-tight">
                 {s.title}
               </h3>
               <p className="text-muted mt-3 text-[15px] leading-relaxed">{s.text}</p>
@@ -66,7 +72,7 @@ export function Steps() {
                   Coming soon
                 </span>
               )}
-            </Card>
+            </Rise>
           ))}
         </div>
         <div className="mt-12 flex justify-center">
@@ -80,48 +86,56 @@ export function Steps() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Real broker rules
+// 3. Ready-made plans (the plan templates on the Strategy page)
 // ---------------------------------------------------------------------------
 
-const RULES = [
-  { icon: Scale, title: "Bid and ask spread", text: "Buy at the ask, close at the bid." },
+const PLANS = [
   {
-    icon: Clock4,
-    title: "Swap at 5pm New York",
-    text: "Triple on Wednesday for forex and gold.",
+    icon: ShieldCheck,
+    title: "Safe start",
+    level: "Beginner",
+    text: "The rules every new trader should follow first.",
   },
-  { icon: Layers, title: "Lots in 0.01 steps", text: "1,000 units of a pair, 1 ounce of gold." },
   {
-    icon: Wallet,
-    title: "Leverage and margin",
-    text: "Up to 100:1 on forex, 20:1 on crypto.",
+    icon: TrendingUp,
+    title: "Trend pullback",
+    level: "Beginner",
+    text: "Join a strong trend after a small pause.",
   },
-  { icon: Lock, title: "Stop out at 50%", text: "Like regulated brokers, before you go negative." },
   {
-    icon: CircleDollarSign,
-    title: "Real market hours",
-    text: "Forex opens Sunday 5pm, closes Friday 5pm New York.",
+    icon: Droplets,
+    title: "Liquidity sweep",
+    level: "Intermediate",
+    text: "Trade the reversal after stops get taken.",
+  },
+  {
+    icon: Sunrise,
+    title: "Session breakout",
+    level: "Intermediate",
+    text: "Trade the London breakout of the Asia range.",
   },
 ] as const;
 
-export function RealRules() {
+export function ReadyPlans() {
   return (
-    <section id="rules" className="scroll-mt-24 py-24 md:py-32">
+    <section id="plans" className="scroll-mt-24 py-24 md:py-32">
       <Container>
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
           <div>
             <SectionHeading
               align="left"
-              intro="Paper trading only teaches you something if it costs what real trading costs. Jaguar uses the same rules as real brokers, so going live holds no surprises."
+              intro="Not sure how to trade yet? Pick a plan that works for many traders: the steps to find a trade, the boxes to tick before you enter, and the limits that keep you safe. Then change anything you like."
             >
-              Real broker rules. <span className="dim">No surprises later.</span>
+              Start with a plan. <span className="dim">Make it yours.</span>
             </SectionHeading>
             <ul className="mt-10 grid gap-x-6 gap-y-6 sm:grid-cols-2">
-              {RULES.map((r) => (
+              {PLANS.map((r) => (
                 <li key={r.title} className="flex gap-3.5">
                   <r.icon className="text-brand mt-0.5 size-5 shrink-0" aria-hidden />
                   <div>
-                    <p className="font-semibold">{r.title}</p>
+                    <p className="font-semibold">
+                      {r.title} <span className="text-muted text-xs font-normal">{r.level}</span>
+                    </p>
                     <p className="text-muted mt-1 text-sm leading-relaxed">{r.text}</p>
                   </div>
                 </li>
@@ -130,11 +144,11 @@ export function RealRules() {
           </div>
           <div className="rise-in">
             <Screenshot
-              src="/home/review.webp"
-              alt="A trade review: the result in dollars and in R, entry and exit, costs and swap"
+              src="/home/rules.webp"
+              alt="The Strategy page: a plan's steps and checklist, with its guardrails (risk per trade, trades a day, daily loss limit)"
             />
             <p className="text-muted mt-4 text-center text-xs">
-              Every trade shows its real costs: spread, swap and the result in R.
+              A plan open on the Strategy page: its steps, checklist and guardrails.
             </p>
           </div>
         </div>
@@ -283,45 +297,45 @@ export function FinalCta() {
   return (
     <section className="pt-12 pb-28 md:pb-36">
       {/*
-        A full-width sheet, square corners, frosted (blurred) and a touch
-        lighter than the page in dark mode, brushed silver in light mode.
-        No glow anywhere. Styles: .cta-banner in globals.css.
+        No background of its own: the words and the emblem sit straight on
+        the page. Colours for each theme: .cta-banner in globals.css.
       */}
-      <div className="cta-banner relative isolate overflow-hidden backdrop-blur-xl">
-        <div aria-hidden className="cta-banner-texture absolute inset-0 -z-10" />
-        <Container className="grid items-center gap-6 py-14 md:py-20 lg:grid-cols-[1.1fr_1fr]">
-          <div>
-            <h2 className="cta-banner-title text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
-              Wait like a jaguar.
-              <br />
-              Trade like one.
-            </h2>
-            <p className="cta-banner-text mt-5 max-w-md text-[17px] leading-relaxed md:text-lg">
-              Open a free paper account in seconds. Real prices, real rules, zero risk.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
-                Start paper trading
-                <ArrowRight className="size-4" />
-              </ButtonLink>
-              <a
-                href="#platform"
-                className="cta-banner-button inline-flex h-13 items-center rounded-xl px-7 text-base font-semibold transition-colors"
-              >
-                See the platform
-              </a>
+      <Container>
+        <div className="cta-banner">
+          <div className="grid items-center gap-6 px-6 py-14 md:px-12 md:py-20 lg:grid-cols-[1.1fr_1fr]">
+            <div>
+              <h2 className="cta-banner-title text-[clamp(2.1rem,4.6vw,3.6rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
+                Wait like a jaguar.
+                <br />
+                Trade like one.
+              </h2>
+              <p className="cta-banner-text mt-5 max-w-md text-[17px] leading-relaxed md:text-lg">
+                Open a free paper account in seconds. Real prices, real rules, zero risk.
+              </p>
+              <div className="mt-9 flex flex-wrap gap-3">
+                <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
+                  Start paper trading
+                  <ArrowRight className="size-4" />
+                </ButtonLink>
+                <a
+                  href="#platform"
+                  className="cta-banner-button inline-flex h-13 items-center rounded-xl px-7 text-base font-semibold transition-colors"
+                >
+                  See the platform
+                </a>
+              </div>
             </div>
+            <Image
+              src="/home/3d/emblem.webp"
+              alt=""
+              width={718}
+              height={416}
+              sizes="(min-width: 1024px) 520px, 90vw"
+              className="emblem-spin mx-auto w-full max-w-[520px]"
+            />
           </div>
-          <Image
-            src="/home/3d/emblem.webp"
-            alt=""
-            width={718}
-            height={416}
-            sizes="(min-width: 1024px) 520px, 90vw"
-            className="mx-auto w-full max-w-[520px]"
-          />
-        </Container>
-      </div>
+        </div>
+      </Container>
     </section>
   );
 }

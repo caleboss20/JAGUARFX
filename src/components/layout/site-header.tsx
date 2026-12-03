@@ -1,7 +1,7 @@
 /**
  * Public navbar (homepage), laid out like the big prop-firm sites:
  *
- *   [Logo]        [ Platform  How it works  Real rules  Pricing  FAQ ]        [Log in] [Start free]
+ *   [Logo]        [ Platform  How it works  Plans  Pricing  FAQ ]        [Log in] [Start free]
  *
  * - The links sit together in one dark rounded "pill" in the middle.
  * - Fixed to the top: transparent over the hero, a blurred black bar after

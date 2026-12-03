@@ -32,6 +32,100 @@ export function SectionHeading({
   );
 }
 
+/**
+ * Card with no top edge: the background starts clear and fills in toward
+ * the bottom, so it melts into the page instead of sitting in a box.
+ * Pair with <Rise> to let a 3D object stand up out of it.
+ */
+export function SoftCard({
+  className,
+  children,
+}: {
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "from-surface/0 via-surface to-surface relative isolate rounded-3xl bg-gradient-to-b via-45%",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A soft card with a 3D object rising out of its top. The object sits in the
+ * space above the card (`pt-*`), so it is never cropped by the card.
+ */
+export function Rise({
+  art,
+  artClass,
+  className,
+  cardClass,
+  children,
+}: {
+  /** File in public/home/3d, without ".webp". */
+  art: string;
+  artClass?: string;
+  className?: string;
+  cardClass?: string;
+  children: React.ReactNode;
+}) {
+  const [w, h] = ART_SIZE[art] ?? [640, 640];
+  return (
+    <div className={cn("hover-card rise-in relative pt-20", className)}>
+      <div
+        aria-hidden
+        className={cn(
+          "art-float pointer-events-none absolute top-0 right-6 z-10 h-[180px] md:h-[200px]",
+          artClass,
+        )}
+        style={{ animationDelay: `${-(art.length % 6) * 0.9}s` }}
+      >
+        <Image
+          src={`/home/3d/${art}.webp`}
+          alt=""
+          width={w}
+          height={h}
+          sizes="260px"
+          className="art-pop h-full w-auto"
+        />
+      </div>
+      <SoftCard className={cn("flex h-[320px] flex-col justify-end p-8", cardClass)}>
+        <HoverLight />
+        {children}
+      </SoftCard>
+    </div>
+  );
+}
+
+/** Soft light that fades in over a card while it is hovered. */
+export function HoverLight() {
+  return (
+    <div
+      aria-hidden
+      className="hover-card-light from-foreground/0 to-foreground/[0.04] pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-gradient-to-b"
+    />
+  );
+}
+
+/** Pixel sizes of the 3D renders (so next/image keeps the right shape). */
+const ART_SIZE: Record<string, [number, number]> = {
+  accounts: [640, 531],
+  bell: [508, 604],
+  book: [449, 640],
+  candles: [627, 640],
+  globe: [563, 420],
+  shield: [519, 640],
+  target: [640, 565],
+  paper: [520, 640],
+  plan: [434, 640],
+  license: [367, 640],
+};
+
 /** Dark rounded card with a soft amber glow along the bottom. */
 export function Card({
   className,
@@ -69,11 +163,17 @@ export function Screenshot({
   alt,
   priority,
   className,
+  width = 2000,
+  height = 1250,
+  sizes = "(min-width: 1440px) 1300px, 92vw",
 }: {
   src: string;
   alt: string;
   priority?: boolean;
   className?: string;
+  width?: number;
+  height?: number;
+  sizes?: string;
 }) {
   return (
     <div
@@ -91,18 +191,18 @@ export function Screenshot({
       <Image
         src={src}
         alt={alt}
-        width={2000}
-        height={1250}
-        sizes="(min-width: 1440px) 1300px, 92vw"
+        width={width}
+        height={height}
+        sizes={sizes}
         preload={priority}
         className="block h-auto w-full [.light_&]:hidden"
       />
       <Image
         src={src.replace(/\.webp$/, "-light.webp")}
         alt={alt}
-        width={2000}
-        height={1250}
-        sizes="(min-width: 1440px) 1300px, 92vw"
+        width={width}
+        height={height}
+        sizes={sizes}
         className="hidden h-auto w-full [.light_&]:block"
       />
     </div>

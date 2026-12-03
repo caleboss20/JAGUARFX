@@ -22,7 +22,7 @@ import {
   Faq,
   FinalCta,
   Pricing,
-  RealRules,
+  ReadyPlans,
   Steps,
 } from "@/features/marketing/components/home/sections";
 
@@ -37,7 +37,7 @@ export default function HomePage() {
       <LiveNewsSection />
       <Steps />
       <WhyJaguar />
-      <RealRules />
+      <ReadyPlans />
       <Pricing />
       <Faq />
       <FinalCta />

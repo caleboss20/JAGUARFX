@@ -1,8 +1,7 @@
 /**
  * Footer for the public (marketing) pages.
  *
- *   ┌ live price ticker (scrolling) ─────────────────────────────┐
- *   │ brand + pitch + CTA      Product   Platform   Learn         │
+ *   ┌ brand + pitch + CTA      Product   Platform   Learn         ┐
  *   │ disclaimer · ©                                              │
  *   └ giant "jaguar" wordmark, cropped by the bottom edge ───────┘
  *
@@ -16,7 +15,6 @@ import { Container } from "@/components/layout/container";
 import { Logo } from "@/components/layout/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { marketingNav, platformNav, siteConfig } from "@/config/site";
-import { FooterTicker } from "@/features/market/components/footer-ticker";
 import { NewsletterForm } from "./newsletter-form";
 
 const COLUMNS = [
@@ -26,7 +24,7 @@ const COLUMNS = [
     title: "Learn",
     links: [
       { label: "How it works", href: "/#how" },
-      { label: "Real broker rules", href: "/#rules" },
+      { label: "Ready-made plans", href: "/#plans" },
       { label: "Paper trading", href: "/#pricing" },
       { label: "FAQ", href: "/#faq" },
     ],
@@ -64,11 +62,6 @@ const LEGAL = [
 export function SiteFooter() {
   return (
     <footer className="border-foreground/[0.06] bg-surface relative overflow-hidden border-t">
-      {/* ---- Live prices ---- */}
-      <div className="border-border border-b">
-        <FooterTicker />
-      </div>
-
       <Container className="pt-14">
         <div className="grid gap-12 lg:grid-cols-[1.4fr_2fr]">
           {/* ---- Brand + pitch ---- */}
