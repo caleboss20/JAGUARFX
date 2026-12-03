@@ -180,10 +180,28 @@ export async function getForexCandles(
     rows.push([t[i] * 1000, r(o), r(h), r(l), r(c), String(quote.volume?.[i] ?? 0)]);
   }
   // Always lined up on candle starts: Yahoo stamps the newest candle with "now".
-  const merged = mergeRows(rows, interval);
+  const merged = mergeRows(chainOpens(rows), interval);
   // Only the candles inside the window asked for, newest `limit` of them.
   const inside = merged.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
   return inside.slice(-opts.limit);
+}
+
+/**
+ * Yahoo's forex candles are price snapshots: a 1-minute candle's open, high,
+ * low and close are often all the same number, so the chart would show flat
+ * dashes. Forex trades round the clock, so each candle really starts where
+ * the last one ended: open = previous close, and high / low stretch to cover
+ * both. This gives every candle its real body, the way brokers draw them.
+ */
+export function chainOpens(rows: KlineRow[]): KlineRow[] {
+  return rows.map((row, i) => {
+    if (i === 0) return row;
+    const [t, , h, l, c, v] = row;
+    const o = rows[i - 1][4];
+    const high = String(Math.max(Number(h), Number(o), Number(c)));
+    const low = String(Math.min(Number(l), Number(o), Number(c)));
+    return [t, o, high, low, c, v];
+  });
 }
 
 /** Merge small candles into bigger ones (e.g. four 1-hour candles -> one 4-hour). */
