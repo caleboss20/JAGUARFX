@@ -613,3 +613,78 @@ body {
   height: 0;
   pointer-events: none;
 }
+
+/*
+ * PUBLIC SITE (homepage): always dark, in the Nacelle font, like the big
+ * prop-firm sites. Applied by the (marketing) layout's wrapper, so the
+ * platform keeps its own fonts and light/dark theme.
+ */
+.site-public {
+  --color-background: #000000;
+  --color-page: #000000;
+  --color-surface: #0e0e10;
+  --color-surface-raised: #17171a;
+  --color-border: #1f1f23;
+  --color-foreground: #f5f5f6;
+  --color-muted: #9b9ba3;
+  --color-brand-ink: #ffa31a;
+  --color-profit: #22c55e;
+  --color-loss: #ef4444;
+  --glass-shadow: rgb(0 0 0 / 0.6);
+  --font-sans: var(--font-nacelle), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-nacelle), var(--font-geist-sans), sans-serif;
+  color-scheme: dark;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "kern", "liga";
+}
+
+/* Words in a headline shown in grey, EquityEdge-style ("Explore <span>our</span> platform") */
+.site-public .dim {
+  color: rgb(255 255 255 / 0.42);
+}
+
+/* A product screenshot fades in and rises as it scrolls into view (CSS only). */
+@supports (animation-timeline: view()) {
+  .site-public .rise-in {
+    animation: rise-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 30%;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-public .rise-in {
+      animation: none;
+    }
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Homepage platform tour: the bar under the active tab, and each screen fading in. */
+@keyframes tour-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

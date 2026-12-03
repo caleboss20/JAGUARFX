@@ -1,25 +1,19 @@
 /**
- * Public navbar for the marketing pages, modelled on TradingView's:
+ * Public navbar (homepage), laid out like the big prop-firm sites:
  *
- *   [Logo] [Search (Ctrl+K)] [Markets] [Features] [Pricing]   ...   [user] [Start paper trading]
+ *   [Logo]        [ Platform  How it works  Real rules  Pricing  FAQ ]        [Log in] [Start free]
  *
- * - 64px tall, fixed to the top, transparent over the hero, solid after scrolling
- *   (handled by <HeaderShell />).
- * - Rounded "pill" controls with a soft hover background.
- * - Phones: logo + search icon + user icon + hamburger menu.
+ * - The links sit together in one dark rounded "pill" in the middle.
+ * - Fixed to the top: transparent over the hero, a blurred black bar after
+ *   scrolling (<HeaderShell />).
+ * - Phones and tablets: logo + "Start free" + the hamburger menu.
  *
- * Server Component: only <HeaderShell />, <SymbolSearch /> and <MobileMenu />
- * ship JavaScript, because they're the only interactive parts.
- *
- * Because the header is `fixed`, pages using this layout start underneath it:
- * the first section must add `pt-16` (the hero already does).
+ * Server Component: only <HeaderShell /> and <MobileMenu /> ship JavaScript.
+ * Pages using this layout start underneath it: the first section adds top padding.
  */
 import Link from "next/link";
-import { UserRound } from "lucide-react";
 import { marketingNav } from "@/config/site";
 import { ButtonLink } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { SymbolSearch } from "@/features/search/components/symbol-search";
 import { Container } from "./container";
 import { HeaderShell } from "./header-shell";
 import { Logo } from "./logo";
@@ -28,37 +22,36 @@ import { MobileMenu } from "./mobile-menu";
 export function SiteHeader() {
   return (
     <HeaderShell>
-      <Container className="relative flex h-16 items-center gap-3">
-        <Logo className="mr-2 lg:mr-6" />
+      <Container className="relative flex h-16 items-center gap-3 lg:h-20">
+        <Logo className="mr-auto lg:mr-0 lg:flex-1" />
 
-        {/* Search grows to fill the free space (up to a max width) on tablet and desktop */}
-        <div className="md:max-w-md md:flex-1 xl:max-w-xl">
-          <SymbolSearch />
-        </div>
-
-        <nav className="ml-2 hidden items-center lg:flex">
+        <nav
+          aria-label="Main"
+          className="hidden items-center gap-1 rounded-2xl border border-white/[0.06] bg-white/[0.04] p-1.5 backdrop-blur lg:flex"
+        >
           {marketingNav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-foreground hover:bg-foreground/10 rounded-full px-4 py-2 text-base font-medium transition-colors"
+              className="text-muted hover:text-foreground rounded-xl px-4 py-2 text-[15px] transition-colors hover:bg-white/[0.06]"
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 md:gap-2">
-          <ThemeToggle />
+        <div className="flex items-center justify-end gap-2 lg:flex-1">
           <Link
-            href="/dashboard"
-            aria-label="Log in"
-            className="text-foreground hover:bg-foreground/10 grid size-10 place-items-center rounded-full transition-colors"
+            href="/login"
+            className="text-foreground hidden h-11 items-center rounded-xl border border-white/[0.06] bg-white/[0.06] px-5 text-[15px] font-semibold transition-colors hover:bg-white/[0.1] md:inline-flex"
           >
-            <UserRound className="size-5" />
+            Log in
           </Link>
-          <ButtonLink href="/trade" className="hidden h-10 rounded-full px-5 md:inline-flex">
-            Start paper trading
+          <ButtonLink
+            href="/signup"
+            className="h-10 rounded-xl px-4 text-[15px] font-semibold md:h-11 md:px-5"
+          >
+            Start free
           </ButtonLink>
           <MobileMenu />
         </div>

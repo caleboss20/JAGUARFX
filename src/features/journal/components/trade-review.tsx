@@ -244,7 +244,7 @@ function TradeReviewBody({
           </Group>
           <Group title="Timing">
             <Row label="Opened">{timeLabel(trade.openedAt)}</Row>
-            <Row label="Held for">{formatDuration(trade.closedAt - trade.openedAt)}</Row>
+            <Row label="Trade took">{formatDuration(trade.closedAt - trade.openedAt)}</Row>
             <Row
               label={
                 <>

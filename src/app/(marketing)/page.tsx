@@ -2,23 +2,30 @@
  * Homepage ("/").
  *
  * Pages stay thin: they only arrange sections. Each section lives in
- * src/features/... so it can be built and tested on its own.
+ * src/features/marketing/components/home so it can be built on its own.
  *
- * Rendering (Next.js 16 Cache Components / Partial Prerendering):
- *   - Static copy and the hero photo are prerendered to HTML at build time.
- *   - <LiveQuotesSeed /> uses a cached fetch to give the browser real prices
- *     right away; it's in <Suspense fallback={null}> so it never blocks the page.
- *   - The terminal preview in <ConditionsSection /> uses cached real candles,
- *     with a skeleton (Suspense) if they must be fetched at request time.
+ * Look: dark and big-type, like the leading prop-firm sites (EquityEdge,
+ * FTMO), in the Nacelle font (see .site-public in globals.css). The pictures
+ * are real screenshots of the app (public/home), not mock-ups.
+ *
+ * Rendering (Next.js 16 Cache Components): everything is static and
+ * prerendered, except two parts streamed in behind <Suspense>: <LiveQuotesSeed />
+ * (real prices for the footer ticker) and the live headlines in <LiveNewsSection />.
  */
 import { Suspense } from "react";
-import { LicenseSection } from "@/features/license/components/license-section";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
-import { ConditionsSection } from "@/features/marketing/components/conditions-section";
-import { FeaturesSection } from "@/features/marketing/components/features-section";
-import { FinalCta } from "@/features/marketing/components/final-cta";
-import { Hero } from "@/features/marketing/components/hero";
-import { PricingSection } from "@/features/marketing/components/pricing-section";
+import { Hero } from "@/features/marketing/components/home/hero";
+import { LiveNewsSection } from "@/features/marketing/components/home/live-news";
+import { PersonSection } from "@/features/marketing/components/home/person-section";
+import { ProductTour } from "@/features/marketing/components/home/product-tour";
+import {
+  Faq,
+  FinalCta,
+  Pricing,
+  RealRules,
+  Steps,
+  WhyJaguar,
+} from "@/features/marketing/components/home/sections";
 
 export default function HomePage() {
   return (
@@ -27,10 +34,14 @@ export default function HomePage() {
         <LiveQuotesSeed />
       </Suspense>
       <Hero />
-      <ConditionsSection />
-      <LicenseSection />
-      <FeaturesSection />
-      <PricingSection />
+      <ProductTour />
+      <LiveNewsSection />
+      <Steps />
+      <PersonSection />
+      <WhyJaguar />
+      <RealRules />
+      <Pricing />
+      <Faq />
       <FinalCta />
     </>
   );

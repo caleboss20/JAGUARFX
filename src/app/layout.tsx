@@ -7,6 +7,7 @@
  */
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { InlineScript } from "@/components/theme/inline-script";
 import { PREFS_SCRIPT } from "@/components/theme/prefs-script";
 import { siteConfig } from "@/config/site";
@@ -19,6 +20,17 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 // Display font for big headlines only: geometric and confident, in the same
 // family of style as TradingView's headline font. UI text stays in Geist.
 const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
+// The public site's font (homepage): Nacelle by Sora Sagano, free under the
+// SIL Open Font License 1.1 (src/assets/fonts/nacelle/OFL.txt), from dotcolon.net.
+const nacelle = localFont({
+  variable: "--font-nacelle",
+  display: "swap",
+  src: [
+    { path: "../assets/fonts/nacelle/Nacelle-Regular.otf", weight: "400", style: "normal" },
+    { path: "../assets/fonts/nacelle/Nacelle-SemiBold.otf", weight: "600", style: "normal" },
+    { path: "../assets/fonts/nacelle/Nacelle-Bold.otf", weight: "700", style: "normal" },
+  ],
+});
 
 export const metadata: Metadata = {
   // "%s | Jaguar" lets each page set just its own title, e.g. "Journal | Jaguar".
@@ -45,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${nacelle.variable} h-full antialiased`}
       // THEME_SCRIPT may add `dark` to <html> before React hydrates; that difference is expected.
       suppressHydrationWarning
     >

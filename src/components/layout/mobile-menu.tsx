@@ -30,10 +30,10 @@ export function MobileMenu() {
       </button>
 
       {open && (
-        // Full-width panel directly under the 64px (h-16) navbar.
+        // Full-width panel directly under the navbar (64px; 80px from lg, where this menu is hidden anyway).
         <div
           id="mobile-menu"
-          className="bg-background border-border absolute inset-x-0 top-16 border-b px-4 pt-2 pb-6"
+          className="bg-background border-border absolute inset-x-0 top-16 border-b px-4 pt-2 pb-6 md:px-6"
         >
           <nav className="flex flex-col">
             {marketingNav.map((item) => (
@@ -49,7 +49,7 @@ export function MobileMenu() {
           </nav>
           <div className="mt-6 flex flex-col gap-3">
             <ButtonLink
-              href="/dashboard"
+              href="/login"
               variant="secondary"
               onClick={close}
               className="h-11 rounded-full"

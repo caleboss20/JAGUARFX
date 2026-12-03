@@ -10,6 +10,8 @@
  *
  * Data comes from the paper engine; prices and P&L update live per row.
  */
+import { formatDuration } from "@/features/journal/trade-story";
+import { useNow } from "@/features/plan/use-now";
 import { ChevronUp, Inbox, Maximize2, Minimize2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ModifyDialog } from "./modify-dialog";
@@ -231,6 +233,7 @@ export function PositionsPanel({
                   "Price",
                   "Stop loss",
                   "Take profit",
+                  "Open for",
                   "Swap",
                   "P&L",
                   "",
@@ -295,6 +298,7 @@ export function PositionsPanel({
                   "Entry",
                   "Exit",
                   "Result",
+                  "Took",
                   "Swap",
                   "Net P&L",
                   "Closed",
@@ -408,6 +412,7 @@ function PositionRow({
 }) {
   const [modifying, setModifying] = useState(false);
   const tick = useLiveTick(p.symbol);
+  const now = useNow();
   const pnl = tick ? markPnl(p, tick.price) : 0;
   const pct = (pnl / valueUsd(p.symbol, p.size, p.entry)) * 100;
   return (
@@ -431,6 +436,10 @@ function PositionRow({
       </td>
       <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
       <td className={cn(cell, "text-profit")}>{p.takeProfit ? formatQuote(p.takeProfit) : "—"}</td>
+      {/* Counts up on its own, minute by minute. */}
+      <td className={cn(cell, "text-muted")} title="How long this trade has been open">
+        {now ? formatDuration(Math.max(0, now - p.openedAt)) : "—"}
+      </td>
       <td
         className={cn(cell, (p.swap ?? 0) < 0 ? "text-loss" : "text-muted")}
         title="Overnight swap charged so far (in P&L)"
@@ -628,6 +637,9 @@ function ClosedRow({
       <td className={cell}>{formatQuote(t.entry)}</td>
       <td className={cell}>{formatQuote(t.exit)}</td>
       <td className={cn(cell, "text-muted")}>{REASON[t.reason]}</td>
+      <td className={cn(cell, "text-muted")} title="How long the trade took, from entry to exit">
+        {formatDuration(t.closedAt - t.openedAt)}
+      </td>
       <td className={cn(cell, (t.swap ?? 0) < 0 ? "text-loss" : "text-muted")}>
         {t.swap ? `−$${Math.abs(t.swap).toFixed(2)}` : "—"}
       </td>

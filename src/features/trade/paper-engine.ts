@@ -34,6 +34,7 @@ import {
   swapPerNight,
 } from "./paper-account";
 import { captureEntry, captureExit } from "@/features/journal/journal-store";
+import { formatDuration } from "@/features/journal/trade-story";
 import {
   clearTicks,
   getActivePlan,
@@ -570,7 +571,7 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
     tone: trade.pnl >= 0 ? "profit" : "loss",
     kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
     title: word,
-    detail: `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · saved to your journal`,
+    detail: `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · took ${formatDuration(trade.closedAt - p.openedAt)} · saved to your journal`,
     // Every closed trade is journaled automatically (charts included); this invites the review.
     link: { href: `/journal/${trade.id}`, label: "Review it" },
     tradeId: trade.id,

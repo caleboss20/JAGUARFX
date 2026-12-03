@@ -188,8 +188,10 @@ Traders check positions on their phones, so every screen is designed for a **375
 
 ## Credits
 
-- Hero photo: [Black jaguar close-up](https://www.pexels.com/photo/close-up-of-a-black-panther-in-natural-habitat-34016237/) by **Marc Nesen** on Pexels ([Pexels license](https://www.pexels.com/license/): free for commercial use).
-- Market data: [Binance public market data](https://data-api.binance.vision).
+- Homepage font: [Nacelle](https://dotcolon.net/fonts/nacelle/) by **Sora Sagano**, [SIL Open Font License 1.1](src/assets/fonts/nacelle/OFL.txt).
+- Homepage pictures (public/home): screenshots of Jaguar itself, with a sample paper account on real past prices.
+- Homepage photo (public/home/person.webp): [Bonald Patrick on Pexels](https://www.pexels.com/photo/woman-displaying-smartphone-with-incoming-call-39350584/) ([Pexels license](https://www.pexels.com/license/): free for commercial use, edits allowed). Cropped, and the call on the phone screen replaced with a Jaguar screen.
+- Market data: [Binance public market data](https://data-api.binance.vision) (crypto, gold via PAXG) and [Kraken](https://docs.kraken.com/api/) (forex).
 
 ---
 

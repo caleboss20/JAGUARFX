@@ -23,9 +23,11 @@ export const siteConfig = {
 
 /** Links shown in the public (marketing) navbar. */
 export const marketingNav = [
-  { label: "Markets", href: "/#markets" },
-  { label: "Features", href: "/#features" },
+  { label: "Platform", href: "/#platform" },
+  { label: "How it works", href: "/#how" },
+  { label: "Real rules", href: "/#rules" },
   { label: "Pricing", href: "/#pricing" },
+  { label: "FAQ", href: "/#faq" },
 ] as const;
 
 /**
