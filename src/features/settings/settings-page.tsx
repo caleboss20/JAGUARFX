@@ -1,0 +1,195 @@
+"use client";
+/**
+ * Settings (/settings): the preferences Jaguar remembers, in one place, in
+ * plain words. Everything saves instantly in this browser.
+ *
+ *   Appearance      light / dark
+ *   Trading         ask before every order, default leverage, volume bars
+ *   Risk            a pointer to your guardrails in Strategy
+ *   Help & tips     bring back the beginner explainers you closed
+ *   Your data       where it lives
+ */
+import { ArrowRight, Check, Moon, ShieldCheck, Sun } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { toggleTheme, useIsDark } from "@/components/theme/theme-toggle";
+import { PLAN_SECTION } from "@/config/site";
+import { cn } from "@/lib/utils";
+import { Switch } from "@/features/plan/components/plan-page";
+import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-account";
+import { useLocalPref } from "@/features/trade/use-local-pref";
+
+/** Explainers a beginner may have closed; clearing these shows them again. */
+const TIP_KEYS = ["jaguar-journal-r-explained"];
+const SESSION_TIP_KEYS = ["jaguar-routine-dismissed"];
+
+export function SettingsPage() {
+  const dark = useIsDark();
+  const [skipConfirm, setSkipConfirm] = useLocalPref<boolean>(
+    "jaguar-trade-skip-order-confirm",
+    false,
+  );
+  const [leverage, setLeverage] = useLocalPref<number>(
+    "jaguar-leverage-crypto",
+    DEFAULT_LEVERAGE.crypto,
+  );
+  const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
+  const [tipsBack, setTipsBack] = useState(false);
+
+  function bringTipsBack() {
+    try {
+      TIP_KEYS.forEach((k) => localStorage.removeItem(k));
+      SESSION_TIP_KEYS.forEach((k) => sessionStorage.removeItem(k));
+    } catch {
+      /* storage blocked: nothing was hidden anyway */
+    }
+    setTipsBack(true);
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div>
+        <h1 className="text-[20px] font-semibold tracking-tight">Settings</h1>
+        <p className="text-muted text-[13px]">Changes save straight away, in this browser.</p>
+      </div>
+
+      <Card title="Appearance">
+        <Row label="Theme" hint="Light is easier in daylight, dark is easier at night.">
+          <div className="bg-foreground/[0.05] flex rounded-full p-0.5">
+            {[
+              { on: !dark, label: "Light", icon: Sun },
+              { on: dark, label: "Dark", icon: Moon },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                aria-pressed={o.on}
+                onClick={() => !o.on && toggleTheme()}
+                className={cn(
+                  "flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium",
+                  o.on
+                    ? "bg-surface text-foreground shadow-sm"
+                    : "text-muted hover:text-foreground",
+                )}
+              >
+                <o.icon className="size-3.5" /> {o.label}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </Card>
+
+      <Card title="Trading">
+        <Row
+          label="Ask before placing an order"
+          hint="A last check with your risk and target before the order goes in. Recommended while you learn."
+        >
+          <Switch on={!skipConfirm} onChange={(on) => setSkipConfirm(!on)} />
+        </Row>
+        <Row
+          label="Leverage for crypto"
+          hint="Changes how much margin a trade holds, not how much it can lose: your stop and risk % decide that."
+        >
+          <div className="bg-foreground/[0.05] flex rounded-full p-0.5">
+            {LEVERAGE_OPTIONS.map((x) => (
+              <button
+                key={x}
+                type="button"
+                aria-pressed={leverage === x}
+                onClick={() => setLeverage(x)}
+                className={cn(
+                  "tabular h-7 min-w-9 rounded-full px-2 text-[12px] font-medium",
+                  leverage === x
+                    ? "bg-surface text-foreground shadow-sm"
+                    : "text-muted hover:text-foreground",
+                )}
+              >
+                {x}:1
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Row label="Volume bars on the chart" hint="How much was traded in each candle.">
+          <Switch on={showVolume} onChange={setShowVolume} />
+        </Row>
+      </Card>
+
+      <Card title="Risk management">
+        <Link
+          href="/plan"
+          className="hover:bg-foreground/[0.03] -mx-2 flex items-center gap-3 rounded-lg px-2 py-2"
+        >
+          <ShieldCheck className="text-muted size-5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-medium">Your guardrails</span>
+            <span className="text-muted block text-[12px]">
+              Risk per trade, trades a day, daily loss limit and more live in {PLAN_SECTION}.
+            </span>
+          </span>
+          <ArrowRight className="text-muted size-4" />
+        </Link>
+      </Card>
+
+      <Card title="Help & tips">
+        <Row
+          label="Show the beginner tips again"
+          hint="Brings back the explainers you closed, like what R means and the start-of-session reminder."
+        >
+          <button
+            type="button"
+            onClick={bringTipsBack}
+            disabled={tipsBack}
+            className="border-border hover:bg-foreground/[0.04] flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] font-medium disabled:opacity-70"
+          >
+            {tipsBack ? (
+              <>
+                <Check className="size-3.5" /> Done
+              </>
+            ) : (
+              "Show again"
+            )}
+          </button>
+        </Row>
+      </Card>
+
+      <Card title="Your data">
+        <p className="text-muted text-[12.5px] leading-relaxed">
+          Your paper accounts, trades, journal and plans are saved in{" "}
+          <b className="text-foreground">this browser</b> only. Another browser or device starts
+          fresh. Accounts with sync arrive with your profile.
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="border-border bg-surface rounded-xl border px-4 py-3">
+      <h2 className="text-muted pb-1 text-[10.5px] font-semibold tracking-[0.1em] uppercase">
+        {title}
+      </h2>
+      <div className="divide-border divide-y">{children}</div>
+    </section>
+  );
+}
+
+function Row({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium">{label}</p>
+        {hint && <p className="text-muted text-[12px] leading-snug">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
