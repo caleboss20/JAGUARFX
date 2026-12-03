@@ -280,3 +280,57 @@ export function computeTicket(input: TicketInput): Ticket {
     ok: !issues.some((i) => i.level === "error"),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Fills: when a waiting order or a stop / target is hit, and at what price.
+// The paper engine uses these on every live price, so they follow real
+// broker rules:
+//
+//   Buy limit   waits for the ASK to drop to your price;   fills at your price or better (lower).
+//   Sell limit  waits for the BID to rise to your price;   fills at your price or better (higher).
+//   Buy stop    waits for the ASK to rise to your price;   becomes a market order: fills at the ask.
+//   Sell stop   waits for the BID to drop to your price;   becomes a market order: fills at the bid.
+//
+//   Stop loss   long: bid falls to it; short: ask rises to it. Fills at the
+//               market, so if price jumped past it you get the worse price
+//               (slippage), never a better one than reality.
+//   Take profit long: bid rises to it; short: ask falls to it. Fills at the
+//               target price (a limit; we never give extra on a jump).
+// ---------------------------------------------------------------------------
+
+/** The fill price of a waiting limit / stop order at this quote, or null if not reached yet. */
+export function pendingFill(
+  o: { side: Side; type: "limit" | "stop"; price: number },
+  quote: { bid: number; ask: number },
+): number | null {
+  const buy = o.side === "buy";
+  const market = buy ? quote.ask : quote.bid; // buys fill at the ask, sells at the bid
+  if (o.type === "limit") {
+    if (buy ? market > o.price : market < o.price) return null;
+    return buy ? Math.min(o.price, market) : Math.max(o.price, market); // your price or better
+  }
+  if (buy ? market < o.price : market > o.price) return null;
+  return market; // a triggered stop is a market order
+}
+
+/** Does this quote hit an open position's stop loss or take profit? Stop is checked first. */
+export function exitFill(
+  p: { side: Side; stopLoss: number; takeProfit?: number },
+  quote: { bid: number; ask: number },
+): { price: number; reason: "stop-loss" | "take-profit" } | null {
+  const buy = p.side === "buy";
+  const market = buy ? quote.bid : quote.ask; // longs exit at the bid, shorts at the ask
+  if (buy ? market <= p.stopLoss : market >= p.stopLoss)
+    return {
+      price: buy ? Math.min(p.stopLoss, market) : Math.max(p.stopLoss, market),
+      reason: "stop-loss",
+    };
+  if (p.takeProfit !== undefined && (buy ? market >= p.takeProfit : market <= p.takeProfit))
+    return { price: p.takeProfit, reason: "take-profit" };
+  return null;
+}
+
+/** Profit or loss of a position closed at `price` (before fees and swap). */
+export function positionPnl(p: { side: Side; entry: number; size: number }, price: number) {
+  return (price - p.entry) * p.size * (p.side === "buy" ? 1 : -1);
+}

@@ -17,6 +17,7 @@ import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { getLiveTick, useLiveTick } from "@/features/market/live-store";
+import { exitPrice } from "../paper-account";
 import { marketInfo } from "@/features/market/symbols";
 import { FEE_RATE_PER_SIDE } from "../order-math";
 import { confirmAction } from "./confirm-dialog";
@@ -417,7 +418,14 @@ function PositionRow({
       <SideCell side={p.side} />
       <td className={cell}>{sizeText(p.size)}</td>
       <td className={cell}>{formatQuote(p.entry)}</td>
-      <td className={cell}>{tick ? formatQuote(tick.price) : "—"}</td>
+      {/* The price it would close at now (longs sell at the bid, shorts buy at the ask),
+          so (price − entry) × size gives the P&L you see. */}
+      <td
+        className={cell}
+        title="The price this would close at now (the Sell price for a buy, the Buy price for a sell)"
+      >
+        {tick ? formatQuote(exitPrice(p.side, tick.price, p.symbol)) : "—"}
+      </td>
       <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
       <td className={cn(cell, "text-profit")}>{p.takeProfit ? formatQuote(p.takeProfit) : "—"}</td>
       <td
@@ -493,7 +501,8 @@ function PositionRow({
               title: `Close your ${marketInfo(p.symbol)?.displayName ?? p.symbol} ${p.side === "buy" ? "long" : "short"}?`,
               body: (
                 <>
-                  It closes now at about <b>{formatQuote(tick.price)}</b>, locking in{" "}
+                  It closes now at about{" "}
+                  <b>{formatQuote(exitPrice(p.side, tick.price, p.symbol))}</b>, locking in{" "}
                   <b className={net >= 0 ? "text-profit" : "text-loss"}>
                     {net >= 0 ? "+" : "−"}
                     {formatMoney(Math.abs(net))}

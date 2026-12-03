@@ -23,7 +23,7 @@
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo } from "@/features/market/symbols";
-import { FEE_RATE_PER_SIDE, type Side } from "./order-math";
+import { exitFill, FEE_RATE_PER_SIDE, pendingFill, positionPnl, type Side } from "./order-math";
 import {
   brokerQuote,
   DEFAULT_GUARDRAILS,
@@ -305,8 +305,6 @@ export function onEngineEvent(listener: (e: EngineEvent) => void) {
 // Maths shared by the UI
 // ---------------------------------------------------------------------------
 
-const dir = (side: Side) => (side === "buy" ? 1 : -1);
-
 /** Live P&L as brokers show it: valued at the price you'd close at (incl. spread). */
 export function markPnl(
   p: Pick<Position, "side" | "entry" | "size" | "swap" | "symbol">,
@@ -343,7 +341,7 @@ export function settleSwaps(now = Date.now()) {
 
 /** Profit or loss of a position at `price`, before exit fees. */
 export function unrealizedPnl(p: Pick<Position, "side" | "entry" | "size">, price: number) {
-  return (price - p.entry) * p.size * dir(p.side);
+  return positionPnl(p, price);
 }
 
 const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDateString();
@@ -698,20 +696,11 @@ export function onPrice(symbol: string, mid: number) {
   // ---- Pending orders ----
   for (const o of s.pending) {
     if (o.symbol !== symbol) continue;
-    const price = o.side === "buy" ? ask : bid; // buys fill at the ask, sells at the bid
-    const buy = o.side === "buy";
-    // Limit buy: at or below. Stop buy: at or above. Sells mirrored.
-    const reached =
-      o.type === "limit"
-        ? buy
-          ? price <= o.price
-          : price >= o.price
-        : buy
-          ? price >= o.price
-          : price <= o.price;
-    if (!reached) continue;
+    // Limit: your price or better. Stop: the market price once triggered (see order-math.ts).
+    const fill = pendingFill(o, { bid, ask });
+    if (fill === null) continue;
     if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
-    const fee = o.size * o.price * FEE_RATE_PER_SIDE;
+    const fee = o.size * fill * FEE_RATE_PER_SIDE;
     captureEntry(o.id, o.symbol, o.plan); // journal: chart + the plan checklist from when you placed it
     s = {
       ...s,
@@ -724,7 +713,7 @@ export function onPrice(symbol: string, mid: number) {
           symbol: o.symbol,
           side: o.side,
           size: o.size,
-          entry: o.price,
+          entry: fill,
           stopLoss: o.stopLoss,
           initialStopLoss: o.stopLoss,
           takeProfit: o.takeProfit,
@@ -738,23 +727,17 @@ export function onPrice(symbol: string, mid: number) {
       tone: "neutral",
       kind: "entry",
       title: `${o.type === "limit" ? "Limit" : "Stop"} order filled: entry hit`,
-      detail: `${o.side === "buy" ? "Bought" : "Sold"} ${o.size} at ${o.price.toLocaleString("en-US")}`,
+      detail: `${o.side === "buy" ? "Bought" : "Sold"} ${o.size} at ${fill.toLocaleString("en-US")}`,
     });
   }
 
   // ---- Stops and targets ----
   for (const p of s.positions) {
     if (p.symbol !== symbol) continue;
-    const price = p.side === "buy" ? bid : ask; // longs exit at the bid, shorts at the ask
-    const buy = p.side === "buy";
-    if (buy ? price <= p.stopLoss : price >= p.stopLoss) {
-      s = closeIn(s, p.id, p.stopLoss, "stop-loss");
-      changed = true;
-    } else if (
-      p.takeProfit !== undefined &&
-      (buy ? price >= p.takeProfit : price <= p.takeProfit)
-    ) {
-      s = closeIn(s, p.id, p.takeProfit, "take-profit");
+    // Stop: the market price (slips if price jumped past it). Target: the target price.
+    const hit = exitFill(p, { bid, ask });
+    if (hit) {
+      s = closeIn(s, p.id, hit.price, hit.reason);
       changed = true;
     }
   }
