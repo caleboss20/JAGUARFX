@@ -41,6 +41,8 @@ type State = {
   activeId?: string;
   /** Ticked "enter only if" boxes for the trade you're preparing, per plan. */
   ticks: Record<string, number[]>;
+  /** When you chose your guardrails (required once before your first trade). */
+  riskSetAt?: number;
 };
 
 const KEY = "jaguar-plans-v1";
@@ -166,7 +168,30 @@ export function updateRisk(id: string, patch: Partial<RiskControls>) {
   commit({
     ...s,
     plans: s.plans.map((p) => (p.id === id ? { ...p, risk: { ...p.risk, ...patch } } : p)),
+    riskSetAt: s.riskSetAt ?? Date.now(), // changing them counts as choosing them
   });
+}
+
+/** Have you chosen your guardrails yet? (undefined while the page hydrates) */
+export function useRiskSet(): boolean | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => getPlanState().riskSetAt !== undefined,
+    () => undefined,
+  );
+}
+
+/**
+ * Save the guardrails you picked in the first-trade setup: into your active
+ * plan, or a new plan if you have none yet (guardrails live in a plan).
+ */
+export function chooseGuardrails(patch: Partial<RiskControls>) {
+  const active = getActivePlan();
+  const id = active
+    ? active.id
+    : createPlan({ name: "My plan", risk: { ...DEFAULT_RISK, ...patch } });
+  if (active) updateRisk(id, patch);
+  commit({ ...getPlanState(), riskSetAt: Date.now() });
 }
 
 export function deletePlan(id: string) {

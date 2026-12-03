@@ -738,7 +738,7 @@ function RulesCard({
   );
 }
 
-function NumberRule(props: {
+export function NumberRule(props: {
   label: string;
   tip?: string;
   value: number;

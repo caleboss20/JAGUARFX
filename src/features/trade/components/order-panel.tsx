@@ -18,6 +18,8 @@
  * order, warnings only inform. Placing the order arrives with the
  * paper-trading engine (paper-engine.ts) via `onPlace`.
  */
+import { GuardrailSetup } from "@/features/plan/components/guardrail-setup";
+import { useRiskSet } from "@/features/plan/plan-store";
 import { AlertTriangle, Check, Minus, OctagonX, PanelRightClose, Plus } from "lucide-react";
 import { useId } from "react";
 import { formatMoney, formatQuote, priceDecimals } from "@/lib/format";
@@ -97,6 +99,7 @@ export function OrderPanel({
   onLeverageChange: (leverage: number) => void;
 }) {
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
+  const riskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
   const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
   const asset = market.displayName.split("/")[0];
   const step = entry ? priceStep(entry) : 1;
@@ -130,6 +133,9 @@ export function OrderPanel({
       </div>
 
       <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
+        {/* ---- First trade: choose your guardrails (once, required) ---- */}
+        {riskSet === false && <GuardrailSetup balance={balance} />}
+
         {/* ---- Guardrail status (live) ---- */}
         <div className="flex items-center justify-between gap-3 text-[10.5px]">
           {locked ? (
@@ -463,10 +469,15 @@ export function OrderPanel({
             {locked}
           </p>
         )}
-        {!locked && <PlanPlaceHint />}
+        {!locked && riskSet === false && (
+          <p className="text-brand-ink mb-2 text-center text-[10.5px]">
+            Set your risk management above to start trading.
+          </p>
+        )}
+        {!locked && riskSet !== false && <PlanPlaceHint />}
         <button
           type="button"
-          disabled={!ticket.ok || Boolean(locked)}
+          disabled={!ticket.ok || Boolean(locked) || riskSet === false}
           onClick={onPlace}
           className={cn(
             "flex min-h-11 w-full flex-col items-center justify-center rounded-lg px-3 py-1.5 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40",
