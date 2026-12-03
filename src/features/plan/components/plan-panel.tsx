@@ -108,9 +108,19 @@ export function PlanPanel({
           </ul>
         </div>
       ) : (
-        <p className="text-muted px-3 pt-1 pb-2 text-[11px]">
-          Add &quot;Check it&quot; boxes to your plan to tick them here.
-        </p>
+        // Empty checklist: say what it is and how to add one, in plain words.
+        <div className="text-muted px-3 pt-1 pb-2.5 text-[11px] leading-snug">
+          <p>
+            No checklist yet. A checklist is a few things you check before every trade, like
+            &quot;Is the price moving up?&quot;. You tick them here, so you only enter good trades.
+          </p>
+          <Link
+            href="/plan"
+            className="text-brand-ink mt-1 inline-block font-semibold hover:underline"
+          >
+            Write my checklist →
+          </Link>
+        </div>
       )}
 
       {/* Rule warnings for THIS order */}
