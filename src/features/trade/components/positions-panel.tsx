@@ -603,6 +603,7 @@ const REASON = {
   "take-profit": "Take profit",
   "stop-loss": "Stop loss",
   manual: "Closed",
+  "stop-out": "Stop out",
 } as const;
 
 function ClosedRow({

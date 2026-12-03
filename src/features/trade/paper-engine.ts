@@ -77,7 +77,7 @@ export type PendingOrder = {
   plan?: PlanSnapshot;
 };
 
-export type CloseReason = "take-profit" | "stop-loss" | "manual";
+export type CloseReason = "take-profit" | "stop-loss" | "manual" | "stop-out";
 
 export type ClosedTrade = Omit<Position, "id"> & {
   id: string;
@@ -315,7 +315,7 @@ export function markPnl(
 }
 
 /**
- * Charge swap for every rollover (00:00 UTC) a position has stayed open
+ * Charge swap for every rollover (crypto 00:00 UTC, forex 5pm New York) a position has stayed open
  * through and not been charged for yet. Safe to call often: each night is
  * charged once. Also catches up nights missed while the app was closed.
  */
@@ -323,7 +323,7 @@ export function settleSwaps(now = Date.now()) {
   const s = load();
   let changed = false;
   const positions = s.positions.map((p) => {
-    const nights = rolloversBetween(p.openedAt, now);
+    const nights = rolloversBetween(p.openedAt, now, p.symbol);
     const due = nights - (p.swapNights ?? 0);
     if (due <= 0) return p;
     changed = true;
@@ -563,7 +563,9 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
       ? "Take profit hit"
       : reason === "stop-loss"
         ? "Stop loss hit"
-        : "Position closed";
+        : reason === "stop-out"
+          ? "Stop out: margin level fell below 50%"
+          : "Position closed";
   emit({
     tone: trade.pnl >= 0 ? "profit" : "loss",
     kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
@@ -749,7 +751,38 @@ export function onPrice(symbol: string, mid: number) {
     }
   }
 
+  const out = stopOut(s);
+  if (out !== s) {
+    s = out;
+    changed = true;
+  }
+
   if (changed) commit(s);
+}
+
+/**
+ * Stop out, like every regulated broker (ESMA's rule for retail accounts):
+ * when MARGIN LEVEL (equity ÷ margin held by open positions) falls below 50%,
+ * the biggest losing position is closed at market, then the next, until the
+ * level is back above 50%. It stops a paper account going below zero.
+ */
+export const STOP_OUT_LEVEL = 0.5;
+
+function stopOut(s: PaperState): PaperState {
+  for (let i = 0; i < 100; i++) {
+    const margin = positionMargin(s);
+    if (margin <= 0 || (s.balance + openPnlNow(s)) / margin >= STOP_OUT_LEVEL) return s;
+    let worst: { id: string; price: number; pnl: number } | undefined;
+    for (const p of s.positions) {
+      const t = getLiveTick(p.symbol);
+      if (!t) continue;
+      const pnl = markPnl(p, t.price);
+      if (!worst || pnl < worst.pnl) worst = { id: p.id, price: exitPrice(p.side, t.price, p.symbol), pnl };
+    }
+    if (!worst) return s;
+    s = closeIn(s, worst.id, worst.price, "stop-out");
+  }
+  return s;
 }
 
 /** Symbols the engine needs prices for (open positions + pending orders). */

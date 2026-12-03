@@ -5,7 +5,7 @@
  * "Daily loss $0 / $250", "Trades 0 / 5") and the Trade page read the same
  * numbers. Per-user settings replace these once accounts exist.
  */
-import { isForex, marketInfo } from "@/features/market/symbols";
+import { isForex, marketInfo, newYorkOffsetHours, newYorkTime } from "@/features/market/symbols";
 
 export const PAPER_ACCOUNT = {
   /** Default starting balance; traders can pick another (STARTING_BALANCE_OPTIONS). */
@@ -86,17 +86,23 @@ export function exitPrice(side: "buy" | "sell", mid: number, symbol?: string) {
 
 /**
  * Swap (overnight / rollover fee), like a real broker: charged once per night
- * at the daily rollover (00:00 UTC) on every position still open. Crypto swap
- * is a cost on both longs and shorts: 0.04% of the position value per night
- * (about 14.6% a year; $2/night on a $5,000 BTC position). Crypto trades every
- * day, so there's no "triple swap" weekday (forex will have one).
+ * on every position still open at the daily rollover.
+ *
+ * Crypto: rollover at 00:00 UTC every day. A cost on both longs and shorts:
+ * 0.04% of the position value per night (about 14.6% a year; $2/night on a
+ * $5,000 BTC position). Crypto trades every day, so there's no triple swap.
  */
 export const CRYPTO_SWAP_PCT_PER_NIGHT = 0.0004;
 /**
- * Forex swap is much smaller: about 0.006% of the position value per night
- * (roughly $7 a night on one lot of EUR/USD). Real swaps depend on the two
- * countries' interest rates and can even be paid TO you; we keep one simple
- * cost for now. (Wednesday's "triple swap" is not modelled yet.)
+ * Forex and gold, the industry way: rollover at 5pm New York time, Monday to
+ * Friday, and Wednesday's counts three times. Spot forex settles two business
+ * days later, so Wednesday's rollover pays for the weekend (FXCM, FOREX.com,
+ * Pepperstone all work like this).
+ *
+ * The amount is smaller than crypto: about 0.006% of the position value per
+ * night (roughly $7 a night on one lot of EUR/USD). Real swaps come from the
+ * two currencies' interest rates, differ for buys and sells and can even be
+ * paid TO you; Jaguar keeps one simple cost for now.
  */
 export const FOREX_SWAP_PCT_PER_NIGHT = 0.00006;
 export const DAY_MS = 86_400_000;
@@ -111,7 +117,27 @@ export function swapPerNight(positionValue: number, symbol?: string) {
   return -positionValue * swapRate(symbol);
 }
 
-/** How many rollovers (00:00 UTC) happened between two moments. */
-export function rolloversBetween(from: number, to: number) {
-  return Math.max(0, Math.floor(to / DAY_MS) - Math.floor(from / DAY_MS));
+/**
+ * How many nights of swap are due between two moments.
+ * Crypto: one per 00:00 UTC passed. Forex and gold: one per 5pm New York
+ * rollover passed (Monday to Friday), with Wednesday's counting as three.
+ */
+export function rolloversBetween(from: number, to: number, symbol?: string) {
+  if (!(symbol && isForex(symbol))) {
+    return Math.max(0, Math.floor(to / DAY_MS) - Math.floor(from / DAY_MS));
+  }
+  if (!(to > from)) return 0;
+  let nights = 0;
+  // Walk the New York calendar days from `from` to `to` (a position is rarely
+  // open for long, and we stop after a year to stay cheap).
+  const startDay = Math.floor(newYorkTime(from).getTime() / DAY_MS);
+  const endDay = Math.min(Math.floor(newYorkTime(to).getTime() / DAY_MS), startDay + 366);
+  for (let day = startDay; day <= endDay; day++) {
+    const weekday = new Date(day * DAY_MS).getUTCDay();
+    if (weekday === 0 || weekday === 6) continue; // no rollover at weekends
+    const fivePm = day * DAY_MS + 17 * 3_600_000; // 5pm on New York's clock...
+    const at = fivePm + newYorkOffsetHours(fivePm + 5 * 3_600_000) * 3_600_000; // ...in real time
+    if (at > from && at <= to) nights += weekday === 3 ? 3 : 1;
+  }
+  return nights;
 }

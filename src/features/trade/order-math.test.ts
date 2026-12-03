@@ -113,8 +113,9 @@ describe("USD/CAD: prices in Canadian dollars, money in US dollars", () => {
   it("sizes so the stop loses the risk in US dollars", () => {
     const t = computeTicket(usdcad);
     // 0.005 CAD per unit at the stop = 0.005 / 1.395 USD per unit.
-    expect(t.size).toBeCloseTo((100 * 1.395) / 0.005, -1);
-    expect(t.lossAtStop).toBeCloseTo(100, 0);
+    // 27,900 units fit; forex trades in micro lots (1,000 units), so 27,000.
+    expect(t.size).toBe(27_000);
+    expect(t.lossAtStop).toBeCloseTo((27_000 * 0.005) / 1.395, 6);
     expect(t.lossAtStop).toBeLessThanOrEqual(100);
   });
   it("values the position in US dollars (1 unit = $1)", () => {

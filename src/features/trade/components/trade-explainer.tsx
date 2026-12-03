@@ -29,7 +29,7 @@ const GLOSSARY = [
   },
   {
     term: "Swap (overnight fee)",
-    text: "A small fee charged on positions still open at the daily rollover (00:00 UTC), like on real brokers. On crypto it's 0.04% of the position value per night, for buys and sells. Close before rollover to avoid it.",
+    text: "A small fee charged on positions still open at the daily rollover, like on real brokers. Crypto: 00:00 UTC, 0.04% of the position value per night. Forex and gold: 5pm New York time, about 0.006%, and Wednesday's counts three times to cover the weekend. Close before rollover to avoid it.",
   },
   {
     term: "Equity & free margin",

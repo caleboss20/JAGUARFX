@@ -13,7 +13,7 @@
  *     R:R     = reward $ ÷ risk $
  */
 import { priceDecimals } from "@/lib/format";
-import { quoteToUsd } from "@/features/market/symbols";
+import { quoteToUsd, sizeStep } from "@/features/market/symbols";
 import { CRYPTO_SPREAD_PCT, DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "./paper-account";
 
 export type Side = "buy" | "sell";
@@ -193,8 +193,11 @@ export function computeTicket(input: TicketInput): Ticket {
   // (1 for XXX/USD and crypto; for USD/CAD, Canadian dollars at that price).
   const usd = (price: number) => quoteToUsd(input.symbol, price);
   const stopDistance = Math.abs(entry - stopLoss);
-  const decimals = sizeDecimals(entry);
-  const size = floorTo(riskAmount / (stopDistance * usd(stopLoss)), decimals);
+  // Forex and gold: whole micro lots (0.01 lot), like a real broker. Crypto: decimals.
+  const step = sizeStep(input.symbol);
+  const rawSize = riskAmount / (stopDistance * usd(stopLoss));
+  const decimals = step ? 0 : sizeDecimals(entry);
+  const size = step ? Math.floor(rawSize / step + 1e-9) * step : floorTo(rawSize, decimals);
   const notional = size * entry * usd(entry);
   const margin = notional / leverage;
   const lossAtStop = size * stopDistance * usd(stopLoss);

@@ -425,17 +425,18 @@ export function OrderPanel({
                 </p>
                 <p>
                   <b>Swap (overnight fee):</b> like real brokers, Jaguar charges a small fee on
-                  every position still open at the daily rollover, <b>00:00 UTC</b>. On crypto
-                  it&apos;s a cost for both buys and sells: 0.04% of the position value per night.
+                  every position still open at the daily rollover: <b>00:00 UTC</b> on crypto (0.04%
+                  of the position value per night) and <b>5pm New York time</b> on forex and gold
+                  (about 0.006%), where Wednesday&apos;s counts three times to cover the weekend.
                   It builds up on the trade (shown in its P&amp;L and the Swap column) and is
-                  settled when you close. Close before 00:00 UTC to avoid it.
+                  settled when you close. Close before the rollover to avoid it.
                 </p>
               </InfoTip>
             </span>
             <span className="tabular">−{formatMoney(ticket.estimatedFees)}</span>
           </div>
           <div className="text-muted flex justify-between text-[10.5px]">
-            <span>Overnight swap (if held past 00:00 UTC)</span>
+            <span>Overnight swap (if held past {fx ? "5pm New York" : "00:00 UTC"})</span>
             <span className="tabular">
               −{formatMoney(ticket.notional * swapRate(symbol))} / night
             </span>

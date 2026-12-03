@@ -122,18 +122,49 @@ export function isForex(symbol: string): boolean {
 }
 
 /**
- * The forex market's weekly hours: it opens Sunday ~22:00 UTC and closes
- * Friday ~22:00 UTC (21:00 in northern summer; we use 22:00 to keep it simple).
+ * Hours behind UTC in New York on this day: 4 in summer (EDT), 5 in winter
+ * (EST). US daylight saving runs from the second Sunday of March to the first
+ * Sunday of November (switching at 2am local, which we round to the day).
+ */
+export function newYorkOffsetHours(now: number): number {
+  const d = new Date(now);
+  const y = d.getUTCFullYear();
+  const nthSunday = (month: number, n: number) => {
+    const first = new Date(Date.UTC(y, month, 1)).getUTCDay();
+    return Date.UTC(y, month, 1 + ((7 - first) % 7) + 7 * (n - 1), 7); // 2am New York
+  };
+  const summer = now >= nthSunday(2, 2) && now < nthSunday(10, 1) - 3_600_000;
+  return summer ? 4 : 5;
+}
+
+/** New York wall-clock time as a UTC Date (read it with getUTC*). */
+export function newYorkTime(now: number): Date {
+  return new Date(now - newYorkOffsetHours(now) * 3_600_000);
+}
+
+/**
+ * The forex market's weekly hours, like every broker: Sunday 5pm to Friday
+ * 5pm New York time (22:00 UTC in winter, 21:00 UTC in summer).
  * No prices move while it's closed, so the Trade screen says so.
  */
 export function forexOpen(now: number): boolean {
-  const d = new Date(now);
-  const day = d.getUTCDay(); // 0 = Sunday
-  const hour = d.getUTCHours();
+  const ny = newYorkTime(now);
+  const day = ny.getUTCDay(); // 0 = Sunday
+  const hour = ny.getUTCHours();
   if (day === 6) return false; // Saturday
-  if (day === 5 && hour >= 22) return false; // Friday evening
-  if (day === 0 && hour < 22) return false; // Sunday before the open
+  if (day === 5 && hour >= 17) return false; // Friday evening
+  if (day === 0 && hour < 17) return false; // Sunday before the open
   return true;
+}
+
+/**
+ * The smallest size you can trade, in units. Forex and gold trade in steps of
+ * 0.01 lot (a "micro lot": 1,000 currency units, or 1 ounce of gold), like on
+ * MT4/MT5. Crypto has no lot step (null): it uses decimals instead.
+ */
+export function sizeStep(symbol: string | undefined): number | null {
+  const m = symbol ? FOREX_SYMBOLS.find((s) => s.symbol === symbol) : undefined;
+  return m ? m.lotUnits / 100 : null;
 }
 
 /**

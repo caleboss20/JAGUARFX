@@ -26,7 +26,7 @@ export type StoryTrade = {
   pnl: number;
   openedAt: number;
   closedAt: number;
-  reason: "take-profit" | "stop-loss" | "manual";
+  reason: "take-profit" | "stop-loss" | "manual" | "stop-out";
 };
 
 /** A candle reduced to what the story needs (time = candle open, ms). */
@@ -133,7 +133,12 @@ export function tradeStory(t: StoryTrade, ex: Excursions): Insight[] {
   const res = resultR(t);
   const minutes = (t.closedAt - t.openedAt) / MINUTE;
 
-  if (t.reason === "take-profit") {
+  if (t.reason === "stop-out") {
+    out.push({
+      tone: "warn",
+      text: "This trade was closed by a stop out: your losses had used up most of the margin holding your trades, so it was closed for you, like a real broker would. A smaller size or a closer stop keeps your margin level safe.",
+    });
+  } else if (t.reason === "take-profit") {
     out.push({
       tone: "good",
       text: `Your target was hit for ${r(res)}. The plan worked as written.`,

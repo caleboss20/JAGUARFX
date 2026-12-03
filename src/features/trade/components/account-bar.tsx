@@ -278,8 +278,9 @@ function MarginHealth({
             </p>
             <p>
               <b>Margin level</b> = equity ÷ margin used × 100%. Higher is safer. On real brokers,
-              below about 100% you can&apos;t open new trades, and around 50% they start closing
-              your trades for you (a &quot;stop out&quot;). Your stop losses protect you here first.
+              below about 100% you can&apos;t open new trades, and at 50% they start closing your
+              trades for you, biggest loss first (a &quot;stop out&quot;). Jaguar does the same at
+              50%. Your stop losses protect you here first.
             </p>
           </div>
         </div>
