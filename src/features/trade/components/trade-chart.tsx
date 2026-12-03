@@ -42,6 +42,7 @@ import {
   ChevronDown,
   ChevronUp,
   Expand,
+  ListTree,
   Maximize2,
   Minimize,
   Pause,
@@ -62,6 +63,7 @@ import { createPortal } from "react-dom";
 import { CandleStyleMenu, volumeBase } from "./candle-style";
 import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
 import { useChartStudies } from "./use-chart-studies";
+import { ObjectTree } from "./object-tree";
 import { readIndicators, type ChartType } from "../chart-studies";
 import {
   getDrawings,
@@ -319,6 +321,7 @@ export function TradeChart({
   const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
   const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
   const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+  const [treeOpen, setTreeOpen] = useState(false);
 
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
@@ -1067,6 +1070,13 @@ export function TradeChart({
               >
                 <Redo2 className="size-4" />
               </ToolButton>
+              <ToolButton
+                label="Object tree: everything you've drawn, to show, hide, lock or delete"
+                onClick={() => setTreeOpen((o) => !o)}
+                active={treeOpen}
+              >
+                <ListTree className="size-4" />
+              </ToolButton>
               <span className="bg-border mx-1 h-4 w-px" aria-hidden />
             </>
           )}
@@ -1278,6 +1288,16 @@ export function TradeChart({
               )}
               <StudyChips value={indicators} onChange={setIndicators} />
             </div>
+          )}
+
+          {treeOpen && !compact && (
+            <ObjectTree
+              symbol={symbol}
+              marketName={displayName}
+              selectedId={selectedDrawing}
+              onSelect={setSelectedDrawing}
+              onClose={() => setTreeOpen(false)}
+            />
           )}
 
           {/* Indicator chips on their own when the market legend is off */}

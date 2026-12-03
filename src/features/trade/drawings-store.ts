@@ -27,6 +27,8 @@ export type DrawingStyle = {
   hiddenLevels?: number[];
   /** Background fill switched off (fib bands, channels, shapes). */
   noFill?: boolean;
+  /** Hidden from the chart (eye in the object tree); still listed there. */
+  hidden?: boolean;
 };
 
 export type Drawing =
@@ -104,6 +106,14 @@ export type Drawing =
         a: DrawingPoint;
         points: DrawingPoint[];
       }
+    /**
+     * Chart patterns, drawn click by click through a fixed number of swing
+     * points (see PATTERN_POINTS): harmonic XABCD and ABCD, head and
+     * shoulders, triangle, three drives, and Elliott waves.
+     */
+    | { id: string; type: PatternType; a: DrawingPoint; points: DrawingPoint[] }
+    /** Gann tools from two points: box, square (grid + arcs) and fan (angles from a). */
+    | { id: string; type: "gannbox" | "gannsquare" | "gannfan"; a: DrawingPoint; b: DrawingPoint }
     /** One-click anchors: VWAP and volume profile from `a` to the latest candle. */
     | { id: string; type: "vwap" | "avprofile"; a: DrawingPoint }
     /**
@@ -145,6 +155,22 @@ export type Drawing =
     DrawingStyle;
 
 export type DrawingType = Drawing["type"];
+
+export type PatternType =
+  "xabcd" | "abcd" | "hs" | "tripattern" | "threedrives" | "elliott5" | "elliottabc" | "elliottwxy";
+
+/** How many clicks each pattern takes, and the label at each point ("" = none). */
+export const PATTERN_POINTS: Record<PatternType, string[]> = {
+  xabcd: ["X", "A", "B", "C", "D"],
+  abcd: ["A", "B", "C", "D"],
+  hs: ["", "Left shoulder", "", "Head", "", "Right shoulder", ""],
+  tripattern: ["A", "B", "C", "D"],
+  threedrives: ["", "Drive 1", "", "Drive 2", "", "Drive 3", ""],
+  elliott5: ["0", "(1)", "(2)", "(3)", "(4)", "(5)"],
+  elliottabc: ["0", "(A)", "(B)", "(C)"],
+  elliottwxy: ["0", "(W)", "(X)", "(Y)"],
+};
+export const isPattern = (type: string): type is PatternType => type in PATTERN_POINTS;
 
 const KEY = (symbol: string) => `jaguar-drawings-${symbol}`;
 const EMPTY: Drawing[] = [];

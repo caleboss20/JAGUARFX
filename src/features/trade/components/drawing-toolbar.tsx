@@ -425,6 +425,89 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    id: "patterns",
+    title: "Patterns & Gann",
+    tools: [
+      {
+        section: "Chart patterns",
+        tool: "xabcd",
+        label: "XABCD pattern",
+        hint: "Click 5 swing points (X, A, B, C, D): shows each leg's ratio, used for harmonic patterns like the Gartley",
+        icon: XabcdIcon,
+      },
+      {
+        section: "Chart patterns",
+        tool: "abcd",
+        label: "ABCD pattern",
+        hint: "Click 4 swing points: two matching moves with a pullback between them",
+        icon: AbcdIcon,
+      },
+      {
+        section: "Chart patterns",
+        tool: "hs",
+        label: "Head and shoulders",
+        hint: "Click 7 points: start, left shoulder, low, head, low, right shoulder, end. The neckline joins the two lows",
+        icon: HeadShouldersIcon,
+      },
+      {
+        section: "Chart patterns",
+        tool: "tripattern",
+        label: "Triangle pattern",
+        hint: "Click 4 swing points (high, low, high, low): the two lines show where price is being squeezed",
+        icon: TrianglePatternIcon,
+      },
+      {
+        section: "Chart patterns",
+        tool: "threedrives",
+        label: "Three drives pattern",
+        hint: "Click 7 points: three pushes in the same direction, often near the end of a trend",
+        icon: ThreeDrivesIcon,
+      },
+      {
+        section: "Elliott waves",
+        tool: "elliott5",
+        label: "Elliott impulse wave (12345)",
+        hint: "Click 6 points: the start, then waves 1 to 5 of a trend",
+        icon: ElliottImpulseIcon,
+      },
+      {
+        section: "Elliott waves",
+        tool: "elliottabc",
+        label: "Elliott correction wave (ABC)",
+        hint: "Click 4 points: the start, then waves A, B and C of a pullback",
+        icon: ElliottAbcIcon,
+      },
+      {
+        section: "Elliott waves",
+        tool: "elliottwxy",
+        label: "Elliott double combo wave (WXY)",
+        hint: "Click 4 points: the start, then waves W, X and Y",
+        icon: ElliottAbcIcon,
+      },
+      {
+        section: "Gann",
+        tool: "gannbox",
+        label: "Gann box",
+        hint: "Drag across a move: splits price and time into 0.25, 0.382, 0.5, 0.618 and 0.75",
+        icon: GannBoxIcon,
+      },
+      {
+        section: "Gann",
+        tool: "gannsquare",
+        label: "Gann square",
+        hint: "Drag across a move: quarters of price and time, with diagonals and arcs",
+        icon: GannSquareIcon,
+      },
+      {
+        section: "Gann",
+        tool: "gannfan",
+        label: "Gann fan",
+        hint: "Click the start of a move, then a point on it: lines at Gann's angles (1x1, 2x1, 1x2...)",
+        icon: GannFanIcon,
+      },
+    ],
+  },
+  {
     id: "forecasting",
     title: "Forecasting & measurers",
     tools: [
@@ -1651,6 +1734,99 @@ function FlagIcon({ className, strokeWidth }: IconProps) {
   return (
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M6 21V4h11l-3 4 3 4H6" />
+    </svg>
+  );
+}
+
+function XabcdIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M2 18 7 5l4 9 5-7 6 12" />
+      <path d="M2 18 11 14M11 14 22 19" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
+function AbcdIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 19 9 6l5 8 7-11" />
+      <path d="M3 19 14 14M9 6l12-3" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
+function HeadShouldersIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M1 19 5 10l3 5 4-11 4 11 3-5 4 9" />
+      <path d="M2 15h20" strokeDasharray="2 2" />
+    </svg>
+  );
+}
+
+function TrianglePatternIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M2 4 22 11M2 20l20-7" />
+      <path d="M3 5 7 18l5-11 4 8" />
+    </svg>
+  );
+}
+
+function ThreeDrivesIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M2 20 6 14l3 3 4-8 3 3 6-9" />
+    </svg>
+  );
+}
+
+function ElliottImpulseIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M2 20 6 13l3 4 5-11 3 5 5-8" />
+      <circle cx="6" cy="13" r="1.2" />
+      <circle cx="14" cy="6" r="1.2" />
+      <circle cx="22" cy="3" r="1.2" />
+    </svg>
+  );
+}
+
+function ElliottAbcIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 4 9 16l5-6 7 11" />
+      <circle cx="9" cy="16" r="1.2" />
+      <circle cx="14" cy="10" r="1.2" />
+    </svg>
+  );
+}
+
+function GannBoxIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <rect x="3" y="3" width="18" height="18" rx="1" />
+      <path d="M9 3v18M15 3v18M3 9h18M3 15h18" strokeOpacity={0.6} />
+      <path d="M3 21 21 3" />
+    </svg>
+  );
+}
+
+function GannSquareIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <rect x="3" y="3" width="18" height="18" rx="1" />
+      <path d="M3 21 21 3M3 3l18 18" strokeOpacity={0.6} />
+      <path d="M12 21a9 9 0 0 0-9-9" />
+    </svg>
+  );
+}
+
+function GannFanIcon({ className, strokeWidth }: IconProps) {
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M3 21 9 3M3 21 21 3M3 21l18-6M3 21h18" />
     </svg>
   );
 }

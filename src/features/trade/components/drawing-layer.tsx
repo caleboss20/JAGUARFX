@@ -22,7 +22,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatQuote } from "@/lib/format";
 import {
   getDrawings,
+  isPattern,
   newDrawingId,
+  PATTERN_POINTS,
   useDrawings,
   type Drawing,
   type DrawingPoint,
@@ -54,6 +56,31 @@ export type DrawTool = "cursor" | "eraser" | "measure" | DrawingType;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
+
+/** Gann fan angles as price x time: 1x1 is the 45° line through the second click. */
+const GANN_FAN: [number, number][] = [
+  [8, 1],
+  [4, 1],
+  [3, 1],
+  [2, 1],
+  [1, 1],
+  [1, 2],
+  [1, 3],
+  [1, 4],
+  [1, 8],
+];
+const GANN_BOX_LEVELS = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1];
+const GANN_COLORS = [
+  "#f23645",
+  "#ff9800",
+  "#4caf50",
+  "#089981",
+  "#2962ff",
+  "#673ab7",
+  "#9c27b0",
+  "#e91e63",
+  "#787b86",
+];
 
 // ---- Per-drawing style (colour / thickness / line style) ----
 const LINE_TYPES = new Set(["trend", "ray", "extended", "infoline", "angle"]);
@@ -98,6 +125,10 @@ const STYLEABLE = new Set([
   "hline",
   "rect",
   "text",
+  ...Object.keys(PATTERN_POINTS),
+  "gannbox",
+  "gannsquare",
+  "gannfan",
 ]);
 const STYLE_KEY = "jaguar-draw-style";
 /** Supply and demand zones: their own default colours, a colour choice, no line style. */
@@ -171,7 +202,8 @@ type Apis = {
 type Bar = { time: number; open: number; high: number; low: number; close: number };
 type Drag = {
   id: string;
-  mode: "move" | "a" | "b" | "c" | "tp" | "sl";
+  /** `p3` = the fourth point of a chart pattern. */
+  mode: "move" | "a" | "b" | "c" | "tp" | "sl" | `p${number}`;
   start: DrawingPoint;
   orig: Drawing;
 };
@@ -549,6 +581,22 @@ export function DrawingLayer({
       setDraft({ id: newDrawingId(), type: tool, a: pt, points: [pt] });
       return;
     }
+    if (isPattern(tool)) {
+      // Chart patterns: one click per swing point; done after the last one.
+      const need = PATTERN_POINTS[tool].length;
+      const cur = draftRef.current;
+      if (cur && cur.type === tool) {
+        const fixed = [...cur.points.slice(0, -1), pt];
+        if (fixed.length >= need) {
+          setDraft(null);
+          return add({ ...cur, points: fixed });
+        }
+        setDraft({ ...cur, points: [...fixed, pt] });
+      } else {
+        setDraft({ id: newDrawingId(), type: tool, a: pt, points: [pt, pt] });
+      }
+      return;
+    }
     if (tool === "path" || tool === "polyline") {
       // Each click adds a corner; double-click or Enter finishes.
       const cur = draftRef.current;
@@ -624,8 +672,11 @@ export function DrawingLayer({
       if (e.buttons & 1) setDraft({ ...current, points: [...current.points, pt] });
       return;
     }
-    if (current.type === "path" || current.type === "polyline") {
-      setDraft({ ...current, points: [...current.points.slice(0, -1), pt] });
+    if (
+      "points" in current &&
+      (current.type === "path" || current.type === "polyline" || isPattern(current.type))
+    ) {
+      setDraft({ ...current, points: [...current.points.slice(0, -1), pt] } as Drawing);
       return;
     }
     if (THREE_POINT.has(current.type) && stageRef.current === 2)
@@ -719,6 +770,11 @@ export function DrawingLayer({
         } else if (mode === "sl" && (long ? pt.price < o.a.price : pt.price > o.a.price)) {
           latest = { ...o, sl: pt.price };
         }
+      } else if (mode.startsWith("p") && "points" in o) {
+        // Reshape a chart pattern: move one of its swing points.
+        const i = Number(mode.slice(1));
+        const points = o.points.map((q, j) => (j === i ? pt : q));
+        latest = { ...o, a: points[0], points };
       } else if (mode === "move" && "points" in o) {
         latest = { ...o, a: shift(o.a), points: o.points.map(shift) };
       } else if (mode === "move") {
@@ -821,8 +877,325 @@ export function DrawingLayer({
     );
   }
 
+  /** Harmonic, head and shoulders, triangle, three drives and Elliott wave patterns. */
+  function renderPattern(d: Extract<Drawing, { points: DrawingPoint[] }>, selected: boolean) {
+    const st = styleOf(d);
+    const labels = PATTERN_POINTS[d.type as keyof typeof PATTERN_POINTS];
+    const raw = d.points.map((p) => xy(p));
+    if (raw.some((p) => p.x === null || p.y === null)) return null;
+    const pts = raw as { x: number; y: number }[];
+    const prices = d.points.map((p) => p.price);
+    const line = pts.map((p) => `${p.x},${p.y}`).join(" ");
+    const fill = d.noFill ? 0 : 0.12;
+    const poly = (idx: number[], key: string) =>
+      idx.every((i) => pts[i]) && (
+        <polygon
+          key={key}
+          points={idx.map((i) => `${pts[i].x},${pts[i].y}`).join(" ")}
+          fill={st.color}
+          fillOpacity={fill}
+          style={{ pointerEvents: "none" }}
+        />
+      );
+    /** Dashed line between two points, with a ratio label in the middle. */
+    const ratio = (i: number, j: number, value: number, key: string) =>
+      pts[i] &&
+      pts[j] &&
+      Number.isFinite(value) && (
+        <g key={key} style={{ pointerEvents: "none" }}>
+          <line
+            x1={pts[i].x}
+            y1={pts[i].y}
+            x2={pts[j].x}
+            y2={pts[j].y}
+            stroke={st.color}
+            strokeWidth={1}
+            strokeDasharray="4 3"
+          />
+          <text
+            x={(pts[i].x + pts[j].x) / 2}
+            y={(pts[i].y + pts[j].y) / 2 - 4}
+            fontSize={10.5}
+            textAnchor="middle"
+            fill={st.color}
+            className="tabular"
+          >
+            {value.toFixed(3)}
+          </text>
+        </g>
+      );
+    const leg = (i: number, j: number) => Math.abs(prices[j] - prices[i]);
+    const extras: React.ReactNode[] = [];
+    if (d.type === "xabcd") {
+      extras.push(poly([0, 1, 2], "xab"), poly([2, 3, 4], "bcd"));
+      extras.push(
+        ratio(0, 2, leg(1, 2) / leg(0, 1), "xb"),
+        ratio(1, 3, leg(2, 3) / leg(1, 2), "ac"),
+      );
+      extras.push(
+        ratio(2, 4, leg(3, 4) / leg(2, 3), "bd"),
+        ratio(0, 4, leg(1, 4) / leg(0, 1), "xd"),
+      );
+    } else if (d.type === "abcd") {
+      extras.push(
+        ratio(0, 2, leg(1, 2) / leg(0, 1), "ac"),
+        ratio(1, 3, leg(2, 3) / leg(1, 2), "bd"),
+      );
+    } else if (d.type === "hs" && pts[4]) {
+      // Neckline: through the two lows between the shoulders and the head, across the pattern.
+      const [n1, n2] = [pts[2], pts[4]];
+      const slope = (n2.y - n1.y) / (n2.x - n1.x || 1);
+      const x1 = pts[0].x;
+      const x2 = pts[pts.length - 1].x;
+      extras.push(
+        poly(
+          pts.map((_, i) => i),
+          "area",
+        ),
+      );
+      extras.push(
+        <g key="neck" style={{ pointerEvents: "none" }}>
+          <line
+            x1={x1}
+            y1={n1.y + slope * (x1 - n1.x)}
+            x2={x2}
+            y2={n1.y + slope * (x2 - n1.x)}
+            stroke={st.color}
+            strokeWidth={1.5}
+            strokeDasharray="6 4"
+          />
+          <text x={x2 + 4} y={n1.y + slope * (x2 - n1.x) + 4} fontSize={10.5} fill={st.color}>
+            Neckline
+          </text>
+        </g>,
+      );
+    } else if (d.type === "tripattern" && pts[3]) {
+      // The two trend lines (A-C and B-D), carried on to where they meet.
+      const lineThrough = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+        const m = (q.y - p.y) / (q.x - p.x || 1);
+        return (x: number) => p.y + m * (x - p.x);
+      };
+      const top = lineThrough(pts[0], pts[2]);
+      const bot = lineThrough(pts[1], pts[3]);
+      const mDiff = top(1) - top(0) - (bot(1) - bot(0));
+      const meet = mDiff !== 0 ? (bot(0) - top(0)) / mDiff : Infinity;
+      const end = Math.min(width, Number.isFinite(meet) && meet > pts[3].x ? meet : width);
+      const start = Math.min(pts[0].x, pts[1].x);
+      extras.push(
+        <polygon
+          key="tri"
+          points={`${start},${top(start)} ${end},${top(end)} ${end},${bot(end)} ${start},${bot(start)}`}
+          fill={st.color}
+          fillOpacity={fill}
+          style={{ pointerEvents: "none" }}
+        />,
+        ...[top, bot].map((f, i) => (
+          <line
+            key={`tl${i}`}
+            x1={start}
+            y1={f(start)}
+            x2={end}
+            y2={f(end)}
+            stroke={st.color}
+            strokeWidth={1}
+            style={{ pointerEvents: "none" }}
+          />
+        )),
+      );
+    }
+    const isPeak = (i: number) => {
+      const prev = pts[i - 1]?.y ?? Infinity;
+      const next = pts[i + 1]?.y ?? Infinity;
+      const nb = [pts[i - 1]?.y, pts[i + 1]?.y].filter((v) => v !== undefined) as number[];
+      if (!nb.length) return false;
+      return pts[i].y <= Math.min(prev, next);
+    };
+    return (
+      <g key={d.id}>
+        {extras}
+        <polyline
+          points={line}
+          fill="none"
+          stroke={st.color}
+          strokeWidth={st.width + (selected ? 0.5 : 0)}
+          strokeDasharray={dashArray(st.dash, st.width)}
+          strokeLinejoin="round"
+          style={{ pointerEvents: "none" }}
+        />
+        <polyline
+          points={line}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={10}
+          style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+          onPointerDown={(e) => startDrag(e, d, "move")}
+        />
+        {pts.map((p, i) =>
+          labels[i] ? (
+            <text
+              key={`l${i}`}
+              x={p.x}
+              y={isPeak(i) ? p.y - 8 : p.y + 16}
+              fontSize={11.5}
+              fontWeight={600}
+              textAnchor="middle"
+              fill={st.color}
+              style={{ pointerEvents: "none" }}
+            >
+              {labels[i]}
+            </text>
+          ) : null,
+        )}
+        {selected &&
+          interactive &&
+          d.id !== draft?.id &&
+          pts.map((p, i) => (
+            <Handle key={`h${i}`} x={p.x} y={p.y} onDown={(e) => startDrag(e, d, `p${i}`)} />
+          ))}
+      </g>
+    );
+  }
+
+  /** Gann box, Gann square and Gann fan, from two corner points. */
+  function renderGann(
+    d: Extract<Drawing, { type: "gannbox" | "gannsquare" | "gannfan" }>,
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+    selected: boolean,
+  ) {
+    const st = styleOf(d);
+    const drag = (e: React.PointerEvent) => startDrag(e, d, "move");
+    const handles = selected && interactive && (
+      <>
+        <Handle x={a.x} y={a.y} onDown={(e) => startDrag(e, d, "a")} />
+        <Handle x={b.x} y={b.y} onDown={(e) => startDrag(e, d, "b")} />
+      </>
+    );
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (d.type === "gannfan") {
+      // Gann angles: 1x1 runs through b (one price step per time step); 2x1 is
+      // twice as steep, 1x2 half as steep, and so on.
+      const k = Math.max(1, ((dx >= 0 ? width : 0) - a.x) / (dx || 1));
+      return (
+        <g key={d.id}>
+          {GANN_FAN.map(([pr, t], i) => {
+            const r = pr / t;
+            const ex = a.x + dx * k;
+            const ey = a.y + dy * r * k;
+            const color = GANN_COLORS[i % GANN_COLORS.length];
+            return (
+              <g key={`${pr}x${t}`}>
+                <line
+                  x1={a.x}
+                  y1={a.y}
+                  x2={ex}
+                  y2={ey}
+                  stroke={color}
+                  strokeWidth={pr === t ? 1.5 : 1}
+                  style={{ pointerEvents: "none" }}
+                />
+                <line
+                  x1={a.x}
+                  y1={a.y}
+                  x2={ex}
+                  y2={ey}
+                  stroke="transparent"
+                  strokeWidth={10}
+                  style={{ pointerEvents: hit, cursor: interactive ? "move" : undefined }}
+                  onPointerDown={drag}
+                />
+                <text
+                  x={b.x + 4}
+                  y={a.y + dy * r - 3}
+                  fontSize={10.5}
+                  fill={color}
+                  style={{ pointerEvents: "none" }}
+                >
+                  {pr}x{t}
+                </text>
+              </g>
+            );
+          })}
+          {handles}
+        </g>
+      );
+    }
+    const x1 = Math.min(a.x, b.x);
+    const y1 = Math.min(a.y, b.y);
+    const w = Math.abs(dx);
+    const h = Math.abs(dy);
+    const levels = d.type === "gannbox" ? GANN_BOX_LEVELS : [0, 0.25, 0.5, 0.75, 1];
+    const at = (from: number, size: number, sign: number, l: number) => from + sign * size * l;
+    const sx = Math.sign(dx) || 1;
+    const sy = Math.sign(dy) || 1;
+    return (
+      <g key={d.id}>
+        <rect
+          x={x1}
+          y={y1}
+          width={w}
+          height={h}
+          fill={st.color}
+          fillOpacity={d.noFill ? 0 : 0.06}
+          stroke={st.color}
+          strokeWidth={1}
+          style={{
+            pointerEvents: interactive ? "all" : "none",
+            cursor: interactive ? "move" : undefined,
+          }}
+          onPointerDown={drag}
+        />
+        {levels.slice(1, -1).map((l, i) => {
+          const color = GANN_COLORS[i % GANN_COLORS.length];
+          const vx = at(a.x, w, sx, l);
+          const hy = at(a.y, h, sy, l);
+          return (
+            <g key={l} style={{ pointerEvents: "none" }}>
+              <line x1={vx} y1={y1} x2={vx} y2={y1 + h} stroke={color} strokeWidth={1} />
+              <line x1={x1} y1={hy} x2={x1 + w} y2={hy} stroke={color} strokeWidth={1} />
+              <text
+                x={vx}
+                y={y1 - 4}
+                fontSize={10}
+                textAnchor="middle"
+                fill={color}
+                className="tabular"
+              >
+                {l}
+              </text>
+              <text
+                x={x1 - 4}
+                y={hy + 3.5}
+                fontSize={10}
+                textAnchor="end"
+                fill={color}
+                className="tabular"
+              >
+                {l}
+              </text>
+            </g>
+          );
+        })}
+        <g style={{ pointerEvents: "none" }} stroke={st.color} strokeWidth={1} strokeOpacity={0.7}>
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+          <line x1={a.x} y1={b.y} x2={b.x} y2={a.y} />
+          {d.type === "gannsquare" &&
+            [0.25, 0.5, 0.75, 1].map((r) => (
+              <path
+                key={r}
+                d={`M ${a.x + dx * r} ${a.y} A ${w * r} ${h * r} 0 0 ${dx * dy > 0 ? 1 : 0} ${a.x} ${a.y + dy * r}`}
+                fill="none"
+              />
+            ))}
+        </g>
+        {handles}
+      </g>
+    );
+  }
+
   const shapes = [
-    ...drawings.map((d) => (editing?.id === d.id ? editing : d)),
+    ...drawings.filter((d) => !d.hidden).map((d) => (editing?.id === d.id ? editing : d)),
     ...(draft ? [draft] : []),
   ];
   // Drawings react to the pointer with the cursor (select / move) and the eraser (delete).
@@ -1089,6 +1462,7 @@ export function DrawingLayer({
                 </g>
               );
             }
+            if (isPattern(d.type) && "points" in d) return renderPattern(d, selected);
             if (
               d.type === "brush" ||
               d.type === "highlighter" ||
@@ -1290,6 +1664,8 @@ export function DrawingLayer({
             if (!("b" in d)) return null;
             const b = xy(d.b);
             if (a.x === null || b.x === null || b.y === null) return null;
+            if (d.type === "gannbox" || d.type === "gannsquare" || d.type === "gannfan")
+              return renderGann(d, { x: a.x, y: a.y }, { x: b.x, y: b.y }, selected);
 
             if (d.type === "long" || d.type === "short") {
               // TradingView position tool: soft teal target zone, soft pink stop
