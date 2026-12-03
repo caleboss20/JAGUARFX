@@ -6,14 +6,16 @@
  *   Word  a .doc file Word, Google Docs and LibreOffice all open.
  *   Text  a plain .txt file (just the words; pictures become "[picture]").
  */
-import { bodyHtml, htmlToText } from "./note-format";
+import { bodyHtml, htmlToText, noteName } from "./note-format";
 import type { Note } from "./notes-store";
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Title + the note's formatted text, as one HTML document body. */
 export function noteHtml(note: Note): string {
-  return `<h1>${escape(note.title || "Untitled note")}</h1>
+  // No title? No heading: the note starts with its own words.
+  const title = note.title.trim() && note.title !== "Untitled note" ? note.title.trim() : "";
+  return `${title ? `<h1>${escape(title)}</h1>` : ""}
 ${bodyHtml(note.body)}`;
 }
 
@@ -25,7 +27,11 @@ ul[data-type=taskList] li[data-checked=true]::before{content:"☑ "}ul[data-type
 ul[data-type=taskList] li p,ul[data-type=taskList] li label{display:inline}ul[data-type=taskList] input{display:none}`;
 
 const fileName = (note: Note, ext: string) =>
-  `${(note.title || "note").replace(/[\\/:*?"<>|]+/g, "").trim() || "note"}.${ext}`;
+  `${
+    noteName(note)
+      .replace(/[\\/:*?"<>|]+/g, "")
+      .trim() || "note"
+  }.${ext}`;
 
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -45,7 +51,7 @@ export function downloadText(note: Note) {
 }
 
 export function downloadWord(note: Note) {
-  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escape(note.title)}</title><style>${STYLE}</style></head><body>${noteHtml(note)}</body></html>`;
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escape(noteName(note))}</title><style>${STYLE}</style></head><body>${noteHtml(note)}</body></html>`;
   download(fileName(note, "doc"), "application/msword", "﻿" + html);
 }
 
@@ -57,7 +63,7 @@ export function downloadPdf(note: Note) {
   const doc = frame.contentDocument!;
   doc.open();
   doc.write(
-    `<!doctype html><html><head><meta charset="utf-8"><title>${escape(note.title)}</title><style>${STYLE}</style></head><body>${noteHtml(note)}</body></html>`,
+    `<!doctype html><html><head><meta charset="utf-8"><title>${escape(noteName(note))}</title><style>${STYLE}</style></head><body>${noteHtml(note)}</body></html>`,
   );
   doc.close();
   frame.contentWindow!.focus();

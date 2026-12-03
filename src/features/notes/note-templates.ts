@@ -183,6 +183,6 @@ export function fromTemplate(
       };
     }
     default:
-      return { kind: "blank", title: "Untitled note", body: "" };
+      return { kind: "blank", title: "", body: "" };
   }
 }

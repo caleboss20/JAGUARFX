@@ -67,3 +67,23 @@ export function htmlToText(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/**
+ * What to call a note. A title is never required: without one we use its
+ * first words, or "Note · 3 Dec 2026" when it's empty (never "Untitled").
+ */
+export function noteName(note: { title: string; body: string; createdAt: number }): string {
+  const title = note.title.trim();
+  if (title && title !== "Untitled note") return title;
+  const first = htmlToText(note.body)
+    .split("\n")
+    .map((l) => l.replace(/^(- |\[[ x]\] )/i, "").trim())
+    .find((l) => l && l !== "[drawing]" && l !== "[picture]");
+  if (first) return first.length > 50 ? `${first.slice(0, 50).trimEnd()}…` : first;
+  const date = new Date(note.createdAt).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `Note · ${date}`;
+}

@@ -12,6 +12,8 @@ export type Note = {
   title: string;
   body: string;
   pinned: boolean;
+  /** Added to the journal on this day ("2026-12-03"); shows on that calendar day. */
+  journalDay?: string;
   /** Which template it started from ("blank", "weekly"...), for its icon. */
   kind: string;
   createdAt: number;
@@ -86,6 +88,11 @@ export function createNote(from: Pick<Note, "title" | "body" | "kind">): string 
 
 export function updateNote(id: string, patch: Partial<Pick<Note, "title" | "body">>) {
   commit(getNotes().map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)));
+}
+
+/** Show a note on a journal day (or take it off with undefined). */
+export function setJournalDay(id: string, day: string | undefined) {
+  commit(getNotes().map((n) => (n.id === id ? { ...n, journalDay: day } : n)));
 }
 
 export function togglePin(id: string) {

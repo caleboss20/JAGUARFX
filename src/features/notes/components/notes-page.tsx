@@ -11,9 +11,12 @@
  * works like Google Docs: styles, bold, colour, lists, checklists, pictures.
  * Download any note as PDF, Word or text.
  */
-import { Check, Download, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
+import { BookOpen, Check, Download, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { bodyHtml, htmlToText, plainToHtml } from "../note-format";
+import { bodyHtml, htmlToText, noteName, plainToHtml } from "../note-format";
+import { dayKey } from "@/features/journal/journal-stats";
 import { RichEditor } from "./rich-editor";
 import { cn } from "@/lib/utils";
 import { marketInfo } from "@/features/market/symbols";
@@ -27,6 +30,7 @@ import {
   createNote,
   deleteNote,
   getNotes,
+  setJournalDay,
   togglePin,
   updateNote,
   useNotes,
@@ -40,7 +44,9 @@ export function NotesPage() {
   const notes = useNotes();
   const account = usePaperAccount();
   const reviews = useReviews();
-  const [openId, setOpenId] = useState<string | null>(null);
+  // A link like /notes?note=<id> (from the journal) opens that note.
+  const linked = useSearchParams().get("note");
+  const [openId, setOpenId] = useState<string | null>(linked);
   const [query, setQuery] = useState("");
   const [choosing, setChoosing] = useState(false);
   const open = notes.find((n) => n.id === openId);
@@ -179,7 +185,10 @@ function NoteItem({
       )}
     >
       <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
-        <span className="truncate">{note.title || "Untitled note"}</span>
+        <span className="truncate">{noteName(note)}</span>
+        {note.journalDay && (
+          <BookOpen className="text-muted size-3 shrink-0" aria-label="In your journal" />
+        )}
         {note.pinned && <Pin className="text-muted ml-auto size-3 shrink-0" />}
       </span>
       {preview && <span className="text-muted truncate text-[11.5px]">{preview}</span>}
@@ -245,7 +254,7 @@ function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
 
   async function remove() {
     const ok = await confirmAction({
-      title: `Delete "${note.title || "Untitled note"}"?`,
+      title: `Delete "${noteName(note)}"?`,
       body: "The note is removed from this browser for good.",
       confirmLabel: "Delete note",
       tone: "loss",
@@ -263,7 +272,7 @@ function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
         <input
           value={note.title}
           onChange={(e) => updateNote(id, { title: e.target.value })}
-          placeholder="Title"
+          placeholder="Title (optional)"
           aria-label="Note title"
           className="placeholder:text-muted min-w-0 flex-1 bg-transparent text-[22px] font-semibold tracking-tight outline-none"
         />
@@ -283,6 +292,7 @@ function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
             "Save note"
           )}
         </button>
+        <JournalButton note={note} />
         <Tool label={note.pinned ? "Unpin" : "Pin to the top"} onClick={() => togglePin(id)}>
           {note.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
         </Tool>
@@ -363,6 +373,109 @@ function DownloadMenu({ note, beforeDownload }: { note: Note; beforeDownload: ()
               <span className="text-muted block text-[11px]">{o.hint}</span>
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Add to journal": pick a day and the note shows on that day in the journal
+ * calendar (and in the day's replay), next to that day's trades.
+ */
+function JournalButton({ note }: { note: Note }) {
+  const [open, setOpen] = useState(false);
+  const [day, setDay] = useState(note.journalDay ?? "");
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  const label = (d: string) =>
+    new Date(`${d}T12:00`).toLocaleDateString(undefined, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+
+  return (
+    <div ref={rootRef} className="relative">
+      {note.journalDay ? (
+        <button
+          type="button"
+          onClick={() => {
+            setDay(note.journalDay!);
+            setOpen((o) => !o);
+          }}
+          title="This note is in your journal. Click to change the day or remove it."
+          className="bg-brand/10 text-brand-ink flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium"
+        >
+          <BookOpen className="size-3.5" /> Journal · {label(note.journalDay)}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setDay(dayKey(currentTime()));
+            setOpen((o) => !o);
+          }}
+          title="Show this note on a day in your journal"
+          className="border-border hover:bg-foreground/[0.04] flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium"
+        >
+          <BookOpen className="size-3.5" /> Add to journal
+        </button>
+      )}
+      {open && (
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1 w-64 rounded-xl border p-3 shadow-lg">
+          <p className="text-[12.5px] font-semibold">Add to which day?</p>
+          <p className="text-muted mt-0.5 text-[11.5px]">
+            It shows on that day in your journal, next to the day&apos;s trades.
+          </p>
+          <input
+            type="date"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            className="border-border bg-surface mt-2 h-9 w-full rounded-md border px-2 text-[13px]"
+          />
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!day}
+              onClick={() => {
+                setJournalDay(note.id, day);
+                setOpen(false);
+              }}
+              className="bg-brand text-brand-foreground h-8 flex-1 rounded-md text-[12px] font-semibold disabled:opacity-50"
+            >
+              {note.journalDay ? "Move to this day" : "Add to journal"}
+            </button>
+            {note.journalDay && (
+              <button
+                type="button"
+                onClick={() => {
+                  setJournalDay(note.id, undefined);
+                  setOpen(false);
+                }}
+                title="Take it off the journal (the note stays in Notes)"
+                className="border-border hover:bg-foreground/[0.04] flex h-8 items-center gap-1 rounded-md border px-2 text-[12px]"
+              >
+                <X className="size-3.5" /> Remove
+              </button>
+            )}
+          </div>
+          {note.journalDay && (
+            <Link
+              href={`/journal?day=${note.journalDay}`}
+              className="text-brand-ink mt-2 block text-[12px] font-semibold hover:underline"
+            >
+              Open that day in the journal →
+            </Link>
+          )}
         </div>
       )}
     </div>

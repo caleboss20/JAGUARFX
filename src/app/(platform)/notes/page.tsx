@@ -3,6 +3,7 @@
  * idea, lesson, weekly and monthly reviews filled in from your journal).
  */
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PageBody } from "@/components/layout/page-header";
 import { NotesPage } from "@/features/notes/components/notes-page";
 
@@ -17,7 +18,10 @@ export default function NotesRoute() {
           Think before you trade, and write down what you learn so you don&apos;t repeat it.
         </p>
       </div>
-      <NotesPage />
+      {/* Reads ?note=<id> from the link, only known at request time */}
+      <Suspense fallback={null}>
+        <NotesPage />
+      </Suspense>
     </PageBody>
   );
 }
