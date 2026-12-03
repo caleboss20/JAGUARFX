@@ -10,7 +10,14 @@
  * check on the Size field. Daily limits set to "lock" are enforced by the
  * paper engine; set to "just warn me", they show here as warnings.
  */
-import { ChevronDown, ListChecks, ShieldCheck, Target, TriangleAlert } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ListChecks,
+  ShieldCheck,
+  Target,
+  TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { PLAN_SECTION } from "@/config/site";
@@ -116,9 +123,10 @@ export function PlanPanel({
           </p>
           <Link
             href="/plan"
-            className="text-brand-ink mt-1 inline-block font-semibold hover:underline"
+            className="text-brand-ink group mt-1 inline-flex items-center gap-1 font-semibold hover:underline"
           >
-            Write my checklist →
+            Write my checklist{" "}
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
       )}

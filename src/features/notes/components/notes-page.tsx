@@ -2,7 +2,8 @@
 /**
  * Notes (/notes): your trading notebook.
  *
- *   ┌ left:  search, + New note, Pinned, All notes (newest first)
+ *   ┌ left:  search, + New note, Pinned, All notes (newest first).
+ *   │        Can be folded away for a wide page (remembered).
  *   └ right: the open note (title + text, saves as you type), or the
  *            templates to start from when nothing is open.
  *
@@ -11,7 +12,20 @@
  * works like Google Docs: styles, bold, colour, lists, checklists, pictures.
  * Download any note as PDF, Word or text.
  */
-import { BookOpen, Check, Download, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  Download,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pin,
+  PinOff,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +38,7 @@ import { useReviews } from "@/features/journal/journal-store";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-dialog";
 import { useNow } from "@/features/plan/use-now";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import { downloadPdf, downloadText, downloadWord } from "../note-export";
 import { fromTemplate, NOTE_TEMPLATES } from "../note-templates";
 import {
@@ -49,6 +64,16 @@ export function NotesPage() {
   const [openId, setOpenId] = useState<string | null>(linked);
   const [query, setQuery] = useState("");
   const [choosing, setChoosing] = useState(false);
+  // Fold the list away for a wide page to write and draw on.
+  const [listHidden, setListHidden] = useLocalPref<boolean>("jaguar-notes-list-hidden", false);
+  const listToggle = (
+    <Tool
+      label={listHidden ? "Show your notes list" : "Hide the notes list (wider page)"}
+      onClick={() => setListHidden(!listHidden)}
+    >
+      {listHidden ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+    </Tool>
+  );
   const open = notes.find((n) => n.id === openId);
 
   const q = query.trim().toLowerCase();
@@ -71,9 +96,14 @@ export function NotesPage() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className={cn("grid gap-4", !listHidden && "lg:grid-cols-[260px_minmax(0,1fr)]")}>
       {/* ---- List ---- */}
-      <aside className="border-border bg-surface h-fit rounded-xl border p-2 lg:sticky lg:top-6">
+      <aside
+        className={cn(
+          "border-border bg-surface h-fit rounded-xl border p-2 lg:sticky lg:top-6",
+          listHidden && "hidden",
+        )}
+      >
         <label className="bg-foreground/[0.04] flex h-8 items-center gap-2 rounded-md px-2.5">
           <Search className="text-muted size-3.5" />
           <input
@@ -124,10 +154,18 @@ export function NotesPage() {
 
       {/* ---- Open note, or templates ---- */}
       {open && !choosing ? (
-        <Editor key={open.id} note={open} onDeleted={() => setOpenId(null)} />
+        <Editor
+          key={open.id}
+          note={open}
+          onDeleted={() => setOpenId(null)}
+          listToggle={listToggle}
+        />
       ) : (
         <section className="border-border bg-surface rounded-xl border p-5">
-          <h2 className="text-[16px] font-semibold tracking-tight">Start a note</h2>
+          <div className="flex items-center gap-2">
+            {listToggle}
+            <h2 className="text-[16px] font-semibold tracking-tight">Start a note</h2>
+          </div>
           <p className="text-muted text-[12.5px]">
             Pick a starting point. The reviews come filled in with your numbers from the journal.
           </p>
@@ -208,7 +246,15 @@ function ago(ms: number, now: number) {
   return d === 1 ? "yesterday" : `${d} days ago`;
 }
 
-function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
+function Editor({
+  note,
+  onDeleted,
+  listToggle,
+}: {
+  note: Note;
+  onDeleted: () => void;
+  listToggle: React.ReactNode;
+}) {
   // Typing is saved a moment after you pause (pictures make notes big, so we
   // don't write on every key). "Save note" writes straight away.
   const pending = useRef<string | null>(null);
@@ -269,6 +315,7 @@ function Editor({ note, onDeleted }: { note: Note; onDeleted: () => void }) {
   return (
     <section className="border-border bg-surface min-w-0 rounded-xl border">
       <div className="flex flex-wrap items-center gap-2 px-6 pt-5 pb-3">
+        <span className="-ml-2">{listToggle}</span>
         <input
           value={note.title}
           onChange={(e) => updateNote(id, { title: e.target.value })}
@@ -471,9 +518,10 @@ function JournalButton({ note }: { note: Note }) {
           {note.journalDay && (
             <Link
               href={`/journal?day=${note.journalDay}`}
-              className="text-brand-ink mt-2 block text-[12px] font-semibold hover:underline"
+              className="text-brand-ink group mt-2 flex items-center gap-1 text-[12px] font-semibold hover:underline"
             >
-              Open that day in the journal →
+              Open that day in the journal{" "}
+              <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           )}
         </div>

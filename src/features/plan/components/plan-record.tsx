@@ -4,6 +4,7 @@
  * done, and how often you ticked every box first (your plan score). The link
  * comes from the journal, which notes the active plan on every trade.
  */
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
@@ -66,9 +67,10 @@ export function PlanRecord({ planId }: { planId: string }) {
           )}
           <Link
             href="/journal"
-            className="text-brand-ink mt-3 inline-block text-[12px] font-semibold"
+            className="text-brand-ink group mt-3 inline-flex items-center gap-1 text-[12px] font-semibold hover:underline"
           >
-            See them in the journal →
+            See them in the journal{" "}
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </>
       )}

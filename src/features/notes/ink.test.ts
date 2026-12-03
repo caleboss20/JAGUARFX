@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   INK_WIDTH,
+  GROW_EDGE,
+  GROW_STEP,
+  grownHeight,
   inkStep,
+  MAX_INK_HEIGHT,
   JOIN_MS,
   shouldJoin,
   inkSvg,
@@ -178,5 +182,30 @@ describe("broken points are never drawn", () => {
       [1, 2, 0.5],
       [3, 4, 0.5],
     ]);
+  });
+});
+
+describe("grownHeight (the paper grows as you write near the bottom)", () => {
+  it("stays the same while you write higher up", () => {
+    expect(grownHeight(450, 100)).toBe(450);
+    expect(grownHeight(450, 450 - GROW_EDGE - 1)).toBe(450);
+  });
+  it("adds paper when you get near the bottom", () => {
+    expect(grownHeight(450, 450 - GROW_EDGE)).toBe(450 + GROW_STEP);
+  });
+  it("adds enough paper if you go past the bottom", () => {
+    const h = grownHeight(450, 1200);
+    expect(h - GROW_EDGE).toBeGreaterThan(1200);
+  });
+  it("keeps going page after page", () => {
+    let h = 450;
+    for (let y = 0; y < 3000; y += 50) h = grownHeight(h, y);
+    expect(h).toBeGreaterThan(3000);
+  });
+  it("has a safe limit", () => {
+    expect(grownHeight(MAX_INK_HEIGHT, MAX_INK_HEIGHT)).toBe(MAX_INK_HEIGHT);
+  });
+  it("ignores broken points", () => {
+    expect(grownHeight(450, NaN)).toBe(450);
   });
 });

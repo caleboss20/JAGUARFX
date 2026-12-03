@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import {
   INK_WIDTH,
+  grownHeight,
   inkStep,
   shouldJoin,
   inkSvg,
@@ -166,6 +167,8 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const erased = useRef<InkStroke[] | null>(null);
   // Where and when the last line ended, so lifting and carrying on joins it.
   const pointerKind = useRef("mouse");
+  // The last height we asked for, so a burst of moves asks only once.
+  const askedHeight = useRef(0);
   // The lines without the one being continued (until the note re-renders).
   const base = useRef<InkStroke[] | null>(null);
   const lastEnd = useRef<{ x: number; y: number; at: number; pointerType: string } | null>(null);
@@ -293,6 +296,12 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
       const [x, y] = toInk(ev);
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       d.stroke.points.push(roundPoint(x, y, d.stroke.pressure ? ev.pressure || 0.5 : 0.5));
+      // Near the bottom? Add paper underneath while you keep writing.
+      const grown = grownHeight(height, y);
+      if (grown > height && grown > askedHeight.current) {
+        askedHeight.current = grown;
+        updateAttributes({ height: grown });
+      }
     }
     if (!frame.current) frame.current = requestAnimationFrame(paintLive);
   }
@@ -629,10 +638,13 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
           <button
             type="button"
             contentEditable={false}
-            onClick={() => updateAttributes({ height: height + 250 })}
+            onClick={() => updateAttributes({ height: height + 300 })}
             className="text-muted hover:text-foreground hover:bg-foreground/[0.03] flex h-8 w-full items-center justify-center gap-1 text-[12px] transition-colors"
           >
-            <Plus className="size-3.5" /> More space
+            <Plus className="size-3.5" /> More paper
+            <span className="text-muted/70">
+              · it also grows by itself as you write near the bottom
+            </span>
           </button>
         )}
       </div>

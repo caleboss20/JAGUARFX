@@ -4,7 +4,7 @@
  * Bottom-right of the CHART (like TradingView), clear of the order panel and
  * the top bar; auto-dismiss after 4s; announced to screen readers.
  */
-import { CheckCircle2, CircleAlert, Info } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleAlert, Info } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -56,9 +56,10 @@ export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
               {t.link && (
                 <Link
                   href={t.link.href}
-                  className="text-brand-ink mt-1 inline-block text-xs font-semibold hover:underline"
+                  className="text-brand-ink group mt-1 inline-flex items-center gap-1 text-xs font-semibold hover:underline"
                 >
-                  {t.link.label} →
+                  {t.link.label}{" "}
+                  <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               )}
             </div>

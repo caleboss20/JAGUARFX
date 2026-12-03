@@ -187,3 +187,19 @@ export function shouldJoin(
   if (next.at - last.at > JOIN_MS || next.at < last.at) return false;
   return Math.hypot(next.x - last.x, next.y - last.y) <= JOIN_DISTANCE;
 }
+
+/**
+ * Endless paper: when you write near the bottom of the drawing, more paper is
+ * added underneath straight away, so you never stop to press "More space".
+ */
+export const GROW_EDGE = 140;
+export const GROW_STEP = 300;
+export const MAX_INK_HEIGHT = 20_000;
+
+export function grownHeight(height: number, y: number): number {
+  if (!Number.isFinite(y) || y < height - GROW_EDGE) return height;
+  return Math.min(
+    MAX_INK_HEIGHT,
+    height + GROW_STEP * Math.ceil((y - (height - GROW_EDGE) + 1) / GROW_STEP),
+  );
+}
