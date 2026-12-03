@@ -2,9 +2,8 @@
  * Live price store: ONE shared connection per data source for every live price on the page.
  *
  *   Crypto: Binance's public WebSocket (no key needed), straight from the browser.
- *   Forex:  OUR server's /api/forex/stream (Server-Sent Events), which relays
- *           OANDA's price stream (OANDA needs a secret token, so the browser
- *           never talks to OANDA directly; see src/features/market/oanda.ts).
+ *   Forex:  OUR server's /api/forex/prices, asked every few seconds (prices from
+ *           Yahoo Finance and, for gold, Binance; see src/features/market/yahoo-forex.ts).
  *
  * Why a store? Several components show live prices (the ticker strip, the
  * floating price cards...). If each opened its own WebSocket we'd waste
@@ -22,8 +21,9 @@
 import { useSyncExternalStore } from "react";
 import { BINANCE_WS_URL, TICKER_SYMBOLS } from "./symbols";
 
-/** Our own forex price relay (src/app/api/forex/stream/route.ts). */
-const FOREX_STREAM_URL = "/api/forex/stream";
+/** Our own forex prices route (src/app/api/forex/prices/route.ts), and how often we ask it. */
+const FOREX_PRICES_URL = "/api/forex/prices";
+const FOREX_POLL_MS = 3000;
 import type { Quote } from "./types";
 
 /** How many recent prices to keep per symbol (for sparklines). */
@@ -54,10 +54,10 @@ type StreamMessage = {
 const ticks = new Map<string, LiveTick>();
 const listeners = new Set<() => void>();
 let socket: WebSocket | null = null;
-let forex: EventSource | null = null;
-/** Latest forex bid / ask per instrument (OANDA's real prices). */
+let forex: ReturnType<typeof setTimeout> | null = null;
+/** Latest forex bid / ask per instrument. */
 const books = new Map<string, { bid: number; ask: number }>();
-/** Why forex prices are missing (e.g. OANDA not set up), or null. */
+/** Why forex prices are missing (a friendly message), or null. */
 let forexProblem: string | null = null;
 const historyAt = new Map<string, number>();
 /** 24h open per symbol (from miniTicker), so every trade can update the % change. */
@@ -123,40 +123,59 @@ function connect() {
 }
 
 /**
- * Forex: listen to our server's relay of OANDA prices.
- *   "open" event   today's opening price per pair (for the % change)
- *   message        {"s":"EUR_USD","b":bid,"a":ask,"t":ms}, up to 4 a second per pair
- *   "problem"      forex isn't connected on the server: remember why and stop
+ * Forex: ask our server for the latest prices every few seconds (Yahoo has no
+ * live stream). The answer: {"prices":[{"s":"EUR_USD","b":bid,"a":ask,"t":ms}],
+ * "opens":{...today's opening prices}}, or {"error": friendly message}.
+ * Polling pauses while the tab is hidden.
  */
-function connectForex() {
-  forex = new EventSource(FOREX_STREAM_URL);
-  forex.addEventListener("open", (e) => {
-    const data = (e as MessageEvent).data;
-    if (!data) return; // the connection's own "open" event has no data
-    for (const [s, o] of Object.entries(JSON.parse(data) as Record<string, number>))
-      opens.set(s, o);
-  });
-  forex.addEventListener("problem", (e) => {
-    forexProblem = JSON.parse((e as MessageEvent).data) as string;
-    forex?.close();
-    notify();
-  });
-  forex.onmessage = (e) => {
-    const { s, b, a, t } = JSON.parse(e.data) as { s: string; b: number; a: number; t: number };
-    forexProblem = null;
-    books.set(s, { bid: b, ask: a });
-    // The sparkline gets at most one point a second, like crypto's miniTicker.
-    const push = t - (historyAt.get(s) ?? 0) >= 1000;
-    if (push) historyAt.set(s, t);
-    setTick(s, (b + a) / 2, push);
-    scheduleNotify();
-  };
+let forexFailures = 0;
+/** Bumped when polling stops, so an answer still on its way is ignored. */
+let forexRun = 0;
+async function pollForex(run: number) {
+  if (run !== forexRun) return;
+  if (typeof document === "undefined" || !document.hidden) {
+    try {
+      const res = await fetch(FOREX_PRICES_URL, { cache: "no-store" });
+      const data = (await res.json()) as {
+        prices?: { s: string; b: number; a: number; t: number }[];
+        opens?: Record<string, number>;
+        error?: string;
+      };
+      if (run !== forexRun) return;
+      if (!res.ok || !data.prices) throw new Error(data.error ?? "No forex prices");
+      forexFailures = 0;
+      forexProblem = null;
+      for (const [s, o] of Object.entries(data.opens ?? {})) opens.set(s, o);
+      for (const { s, b, a, t } of data.prices) {
+        const before = books.get(s);
+        if (before?.bid === b && before.ask === a) continue; // nothing new for this pair
+        books.set(s, { bid: b, ask: a });
+        const push = t - (historyAt.get(s) ?? 0) >= 1000;
+        if (push) historyAt.set(s, t);
+        setTick(s, (b + a) / 2, push);
+      }
+      scheduleNotify();
+    } catch (error) {
+      if (run !== forexRun) return;
+      // One slow answer isn't worth a warning; a few in a row are.
+      if (++forexFailures >= 3) {
+        forexProblem =
+          error instanceof Error && error.message.startsWith("Forex")
+            ? error.message
+            : "Forex prices are taking a short break right now. Crypto markets are open as usual, so check back on forex a little later.";
+        notify();
+      }
+    }
+  }
+  forex = setTimeout(() => pollForex(run), FOREX_POLL_MS);
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!socket) connect();
-  if (!forex && typeof EventSource !== "undefined") connectForex();
+  if (forex === null && typeof window !== "undefined") {
+    forex = setTimeout(() => pollForex(forexRun), 0);
+  }
 
   return () => {
     listeners.delete(listener);
@@ -164,8 +183,9 @@ function subscribe(listener: () => void) {
     if (listeners.size === 0) {
       socket?.close();
       socket = null;
-      forex?.close();
+      if (forex !== null) clearTimeout(forex);
       forex = null;
+      forexRun++;
     }
   };
 }

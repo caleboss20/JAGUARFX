@@ -12,7 +12,7 @@
  *   Big picture (higher timeframe) · Setup · Entry (lowest timeframe)
  *
  * Data: the candles for the trade's time window: Binance for crypto (no key
- * needed), our /api/forex/candles route (OANDA) for forex.
+ * needed), our /api/forex/candles route (Yahoo Finance) for forex.
  */
 import {
   CandlestickSeries,
@@ -155,7 +155,7 @@ export function TradeReplayChart({
     const controller = new AbortController();
     const start = trade.openedAt - BARS_BEFORE * tf.ms;
     const end = Math.min(trade.closedAt + BARS_AFTER * tf.ms, Date.now());
-    // Binance for crypto, our /api/forex/candles (OANDA) for forex.
+    // Binance for crypto, our /api/forex/candles (Yahoo Finance) for forex.
     const url = klinesUrl(trade.symbol, tf.api, { limit: 1000, startTime: start, endTime: end });
     fetchKlines<Row>(url, controller.signal)
       .then((rows) => {

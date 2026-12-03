@@ -3,8 +3,8 @@
  *
  *   Crypto -> Binance's public REST API, straight from the browser (no key):
  *             https://data-api.binance.vision/api/v3/klines
- *   Forex  -> OUR server route /api/forex/candles, which asks OANDA with the
- *             secret token (src/features/market/oanda.ts).
+ *   Forex  -> OUR server route /api/forex/candles, which asks Yahoo Finance
+ *             (gold: Binance's PAXG; see src/features/market/yahoo-forex.ts).
  *
  * Both answer with the same rows, [openTime ms, open, high, low, close, volume],
  * so charts don't care which market they show.

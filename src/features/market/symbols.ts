@@ -21,15 +21,15 @@ export const TICKER_SYMBOLS = [
 ] as const;
 
 /**
- * Forex markets (and gold), priced by OANDA.
+ * Forex markets (and gold).
  *
- * WHERE THE PRICES COME FROM: OANDA's v20 REST API, called only by OUR server
- * (src/features/market/oanda.ts) because it needs a secret token. The browser
- * talks to our own routes instead:
- *   /api/forex/candles  -> chart history  (OANDA .../instruments/{instrument}/candles)
- *   /api/forex/stream   -> live prices    (OANDA .../pricing/stream, up to 4 a second)
+ * WHERE THE PRICES COME FROM: Yahoo Finance for the currency pairs and
+ * Binance's PAXG for gold, fetched by OUR server (src/features/market/yahoo-forex.ts).
+ * The browser talks to our own routes:
+ *   /api/forex/candles  -> chart history
+ *   /api/forex/prices   -> latest prices, asked every few seconds
  *
- * `symbol` is OANDA's instrument name ("EUR_USD"). Every pair here is quoted
+ * `symbol` is the pair written "EUR_USD". Every pair here is quoted
  * in US dollars (XXX/USD), so a price move times the size is already a USD
  * profit or loss, exactly like the crypto markets. (USD/JPY-style pairs need a
  * currency conversion and come later.)
@@ -101,7 +101,7 @@ export type MarketInfo = {
   spreadPips?: number;
 };
 
-/** Every market Jaguar trades: crypto (Binance prices) then forex (OANDA prices). */
+/** Every market Jaguar trades: crypto (Binance prices) then forex (Yahoo Finance prices). */
 export const MARKETS: readonly MarketInfo[] = [
   ...TICKER_SYMBOLS.map((m) => ({ ...m, kind: "crypto" as const })),
   ...FOREX_SYMBOLS.map((m) => ({ ...m, kind: "forex" as const })),
@@ -112,7 +112,7 @@ export function marketInfo(symbol: string): MarketInfo | undefined {
   return MARKETS.find((s) => s.symbol === symbol);
 }
 
-/** True for OANDA markets (forex and gold). */
+/** True for forex markets (currency pairs and gold). */
 export function isForex(symbol: string): boolean {
   return FOREX_SYMBOLS.some((s) => s.symbol === symbol);
 }

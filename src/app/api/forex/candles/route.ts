@@ -1,20 +1,15 @@
 /**
  * GET /api/forex/candles?symbol=EUR_USD&interval=5m&limit=500[&startTime=ms][&endTime=ms]
  *
- * Chart history for a forex market. The browser can't call OANDA itself (the
- * token is secret), so it asks us and we fetch from OANDA on the server
- * (src/features/market/oanda.ts). The answer uses Binance's candle format,
- * [openTime, open, high, low, close, volume], so the chart code is the same
- * for crypto and forex.
+ * Chart history for a forex market, fetched on our server from Yahoo Finance
+ * (gold from Binance's PAXG; see src/features/market/yahoo-forex.ts). The
+ * answer uses Binance's candle format, [openTime, open, high, low, close,
+ * volume], so the chart code is the same for crypto and forex.
  *
- * 503 when OANDA isn't set up yet, 400 for an unknown market or timeframe.
+ * 400 for an unknown market or timeframe, 502 (with a friendly message) when
+ * the prices can't be reached.
  */
-import {
-  FOREX_UNAVAILABLE,
-  getForexCandles,
-  NOT_CONNECTED,
-  oandaConfig,
-} from "@/features/market/oanda";
+import { FOREX_UNAVAILABLE, getForexCandles } from "@/features/market/yahoo-forex";
 import { isForex, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
 
 export async function GET(request: Request) {
@@ -26,10 +21,6 @@ export async function GET(request: Request) {
 
   if (!isForex(symbol) || !TRADE_INTERVALS.some((i) => i.value === interval))
     return Response.json({ error: "Unknown market or timeframe" }, { status: 400 });
-  if (!oandaConfig()) {
-    console.error(`[forex] ${NOT_CONNECTED}`);
-    return Response.json({ error: FOREX_UNAVAILABLE }, { status: 503 });
-  }
 
   try {
     const rows = await getForexCandles(symbol, interval, {

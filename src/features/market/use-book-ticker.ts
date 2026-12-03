@@ -15,7 +15,7 @@ export type BookTicker = { bid: number; ask: number };
 export function useBookTicker(symbol: string): BookTicker | undefined {
   // Keyed by symbol so a symbol switch never shows the previous market's prices.
   const [state, setState] = useState<{ symbol: string; quote: BookTicker } | undefined>();
-  // Forex: OANDA's bid / ask, relayed by our server (see live-store.ts).
+  // Forex: bid / ask from our server's prices route (see live-store.ts).
   const forex = isForex(symbol);
   const forexBook = useForexBook(symbol);
 

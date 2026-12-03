@@ -39,14 +39,14 @@ export function formatPercent(value: number): string {
 
 /**
  * How many decimals a price needs to be useful, by its size:
- * BTC 64,123.45 -> 2 · ADA 0.4521 -> 4 · DOGE 0.12345 -> 5.
+ * BTC 64,123.45 -> 2 · EUR/USD 1.08208 -> 5 · DOGE 0.12345 -> 5.
  * Used by the chart's price scale and the order panel, so they always agree.
  */
 export function priceDecimals(price: number): number {
   if (price >= 10) return 2;
-  if (price >= 1) return 3;
-  if (price >= 0.1) return 4;
-  return 5;
+  // Forex is quoted to a tenth of a pip: EUR/USD 1.08208, AUD/USD 0.66276.
+  if (price >= 0.01) return 5;
+  return 6;
 }
 
 /** A bare price (no "$") with the right number of decimals: 64123.4 -> "64,123.40". */

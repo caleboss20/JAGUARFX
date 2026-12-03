@@ -6,8 +6,7 @@
  * slides in from the right: "Why is it moving?" with the stories about it.
  *
  * Prices: crypto live from Binance (like the Trade screen); everything else
- * from our Yahoo Finance quotes (about a minute old), so forex works even
- * where the OANDA feed isn't set up.
+ * from our Yahoo Finance quotes (about a minute old).
  */
 import { ArrowRight, ChevronRight, ExternalLink, Eye, X } from "lucide-react";
 import Link from "next/link";

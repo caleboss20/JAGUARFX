@@ -519,7 +519,7 @@ export function TradeChart({
     const apiInterval = months > 1 ? "1M" : interval;
     let monthly: KlineRow[] = [];
 
-    // History: Binance for crypto, our /api/forex/candles (OANDA) for forex.
+    // History: Binance for crypto, our /api/forex/candles (Yahoo Finance) for forex.
     fetchKlines<KlineRow>(klinesUrl(symbol, apiInterval, { limit: HISTORY }), controller.signal)
       .then((raw) => {
         window.clearTimeout(timeout);
@@ -583,9 +583,9 @@ export function TradeChart({
         };
 
         if (isForex(symbol)) {
-          // Forex live: OANDA prices (up to 4 a second) arrive through the shared
-          // live store (our /api/forex/stream). OANDA has no candle stream, so the
-          // live candle is built from those prices here.
+          // Forex live: prices (every few seconds) arrive through the shared live
+          // store (our /api/forex/prices). There's no candle stream, so the live
+          // candle is built from those prices here.
           let last = 0;
           stopForex = onLiveTicks(() => {
             const tick = getLiveTick(symbol);

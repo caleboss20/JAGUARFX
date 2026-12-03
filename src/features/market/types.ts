@@ -1,7 +1,7 @@
 /**
  * Our OWN shape for a market quote.
  *
- * We never pass raw API responses (Binance, OANDA, Alpaca...) to components.
+ * We never pass raw API responses (Binance, Yahoo Finance...) to components.
  * Each provider is converted into this type first, so the UI doesn't care
  * where the data came from and adding a new market doesn't touch components.
  */

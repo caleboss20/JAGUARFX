@@ -3,8 +3,7 @@
  * comes live from Binance, like on the Trade screen). Pure: no I/O.
  *
  * Prices: Yahoo Finance's public chart data, fetched on our server
- * (news-sources.ts) and cached for a minute. It works without the OANDA key,
- * so the News page always has forex prices. Watch only: Jaguar trades crypto
+ * (news-sources.ts) and cached for a minute. Watch only: Jaguar trades crypto
  * and forex; stocks, indices and commodities are here to follow the market.
  */
 
