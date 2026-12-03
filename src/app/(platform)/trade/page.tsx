@@ -6,10 +6,16 @@
  * "open Jaguar on your laptop" screen (<TradeScreen /> picks which).
  */
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { TradeScreen } from "@/features/trade/components/trade-screen";
 
 export const metadata: Metadata = { title: "Trade" };
 
 export default function TradePage() {
-  return <TradeScreen />;
+  // The market comes from the link (?symbol=...), only known at request time.
+  return (
+    <Suspense fallback={null}>
+      <TradeScreen />
+    </Suspense>
+  );
 }

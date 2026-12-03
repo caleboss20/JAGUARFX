@@ -5,8 +5,13 @@
  * The platform layout already shows "Open Jaguar on a tablet or laptop" below md and
  * hides the page with CSS; this makes sure phones never even MOUNT the
  * workspace, so they don't open the chart's WebSockets.
+ *
+ * Links like /trade?symbol=EUR_USD (search, journal) open that market. The
+ * `key` starts the workspace fresh when a link picks a different market.
  */
+import { useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { marketInfo } from "@/features/market/symbols";
 import { TradeWorkspace } from "./trade-workspace";
 
 const QUERY = "(min-width: 768px)"; // Tailwind's `md`
@@ -24,5 +29,7 @@ export function TradeScreen() {
     () => window.matchMedia(QUERY).matches,
     () => true,
   );
-  return isDesktop ? <TradeWorkspace /> : null;
+  const linked = useSearchParams().get("symbol") ?? undefined;
+  const symbol = linked && marketInfo(linked) ? linked : undefined;
+  return isDesktop ? <TradeWorkspace key={symbol} initialSymbol={symbol} /> : null;
 }

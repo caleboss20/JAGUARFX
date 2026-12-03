@@ -86,8 +86,8 @@ const toField = (n: number) => n.toFixed(priceDecimals(n));
 const parse = (s: string) =>
   s.trim() === "" || !Number.isFinite(Number(s)) ? undefined : Number(s);
 
-export function TradeWorkspace() {
-  const [symbol, setSymbol] = useState<string>(TICKER_SYMBOLS[0].symbol);
+export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
+  const [symbol, setSymbol] = useState<string>(initialSymbol ?? TICKER_SYMBOLS[0].symbol);
   // Your last timeframe comes back next visit (e.g. stay on 1m).
   const [savedInterval, setInterval] = useLocalPref<string>("jaguar-chart-interval", "5m");
   const interval = (
