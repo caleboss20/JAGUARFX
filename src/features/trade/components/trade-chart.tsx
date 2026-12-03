@@ -971,9 +971,6 @@ export function TradeChart({
             <span className="bg-border mx-1.5 h-4 w-px" aria-hidden />
             {/* Place on chart: pick a level, then click the chart at the price you want */}
             <div role="group" aria-label="Place on chart" className="flex items-center gap-0.5">
-              <span className="text-muted mr-1 text-[10.5px] @max-[46rem]:hidden">
-                Place on chart
-              </span>
               {PLACE_TOOLS.map((t) => (
                 <button
                   key={t.kind}
