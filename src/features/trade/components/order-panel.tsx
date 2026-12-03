@@ -29,7 +29,9 @@ import { TradeExplainer } from "./trade-explainer";
 
 const parseLevel = (s: string) => (s.trim() === "" || !(Number(s) > 0) ? undefined : Number(s));
 import type { BookTicker } from "@/features/market/use-book-ticker";
-import { CRYPTO_SWAP_PCT_PER_NIGHT, DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "../paper-account";
+import { CRYPTO_SWAP_PCT_PER_NIGHT, LEVERAGE_OPTIONS } from "../paper-account";
+import { useDailyLimits } from "../paper-engine";
+import { PlanPanel, PlanPlaceHint } from "@/features/plan/components/plan-panel";
 import {
   priceStep,
   type OrderType,
@@ -94,6 +96,7 @@ export function OrderPanel({
   leverage: number;
   onLeverageChange: (leverage: number) => void;
 }) {
+  const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
   const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
   const asset = market.displayName.split("/")[0];
   const step = entry ? priceStep(entry) : 1;
@@ -145,7 +148,7 @@ export function OrderPanel({
           )}
           <span className="text-muted tabular whitespace-nowrap">
             <span className="text-foreground font-semibold">{tradesToday}</span> /{" "}
-            {DEFAULT_GUARDRAILS.maxTradesPerDay} trades
+            {limits.maxTrades} trades
           </span>
         </div>
 
@@ -157,8 +160,7 @@ export function OrderPanel({
               <InfoTip title="Daily loss limit">
                 <p>
                   Losses from trades you <b>closed today</b>, against your daily limit of{" "}
-                  {formatMoney(dailyLossLimit)} ({DEFAULT_GUARDRAILS.dailyLossPercent}% of your
-                  starting balance).
+                  {formatMoney(dailyLossLimit)} ({limits.lossPercent}% of your starting balance).
                 </p>
                 <p>
                   When it&apos;s reached, trading <b>locks until tomorrow</b>. This stops revenge
@@ -184,6 +186,13 @@ export function OrderPanel({
             />
           </div>
         </div>
+
+        {/* ---- Your active plan: checklist + rule warnings ---- */}
+        <PlanPanel
+          riskPercent={parseLevel(fields.riskPercent) ?? 0}
+          rewardRisk={ticket.riskReward}
+          hasStop={Number(fields.stopLoss) > 0}
+        />
 
         {/* ---- Market ---- */}
         <MarketPicker symbol={symbol} onChange={onSymbolChange} />
@@ -276,7 +285,7 @@ export function OrderPanel({
               label="Risk per trade"
               suffix="%"
               value={fields.riskPercent}
-              hint={`${formatMoney(ticket.riskAmount)} · max ${DEFAULT_GUARDRAILS.maxRiskPerTradePercent}%`}
+              hint={`${formatMoney(ticket.riskAmount)} · max ${limits.maxRiskPercent}%`}
               issue={issueFor("riskPercent")}
               onChange={(v) => onFieldsChange({ riskPercent: v })}
             />
@@ -430,6 +439,7 @@ export function OrderPanel({
             {locked}
           </p>
         )}
+        {!locked && <PlanPlaceHint />}
         <button
           type="button"
           disabled={!ticket.ok || Boolean(locked)}

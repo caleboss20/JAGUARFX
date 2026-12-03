@@ -25,6 +25,7 @@ import { TICKER_SYMBOLS, type TradeInterval } from "@/features/market/symbols";
 import { useBookTicker } from "@/features/market/use-book-ticker";
 import { computeTicket, defaultLevels, type OrderType, type Side } from "../order-math";
 import {
+  useDailyLimits,
   freeMargin,
   lockReason,
   notify,
@@ -179,6 +180,7 @@ export function TradeWorkspace() {
   const boxRef = useRef<{ symbol: string; id: string } | null>(null);
 
   const account = usePaperAccount();
+  const limits = useDailyLimits();
   const openPnl = useOpenPnl();
   // Leverage for crypto: TradingView's paper default (10:1), remembered per trader.
   const [leverage, setLeverage] = useLocalPref<number>(
@@ -246,6 +248,7 @@ export function TradeWorkspace() {
     marketPrice,
     leverage,
     freeMargin: freeMargin(account, openPnl),
+    maxRiskPercent: limits.maxRiskPercent, // your plan's rule, or the safe default
   });
 
   // ---- The trade picked in the table (found by id: an open trade keeps its id when it closes) ----

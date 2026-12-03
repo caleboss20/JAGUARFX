@@ -37,6 +37,8 @@ export type TicketInput = {
   leverage: number;
   /** Balance not already set aside as margin for open positions / pending orders. */
   freeMargin: number;
+  /** Most % of the balance one trade may risk (your active plan's rule). Default: the safe guardrail. */
+  maxRiskPercent?: number;
 };
 
 export type TicketField = "entryPrice" | "stopLoss" | "takeProfit" | "riskPercent";
@@ -199,10 +201,11 @@ export function computeTicket(input: TicketInput): Ticket {
       message: "Your stop is too wide for this risk: the size rounds to zero.",
     });
   }
-  if (riskPercent > DEFAULT_GUARDRAILS.maxRiskPerTradePercent) {
+  const maxRisk = input.maxRiskPercent ?? DEFAULT_GUARDRAILS.maxRiskPerTradePercent;
+  if (riskPercent > maxRisk) {
     issues.push({
       level: "error",
-      message: `Above your ${DEFAULT_GUARDRAILS.maxRiskPerTradePercent}% max risk per trade.`,
+      message: `Above your ${maxRisk}% max risk per trade.`,
       field: "riskPercent",
     });
   }

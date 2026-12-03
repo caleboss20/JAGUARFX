@@ -37,6 +37,7 @@ import {
   clearTicks,
   getActivePlan,
   planSnapshot,
+  usePlans,
   type PlanSnapshot,
 } from "@/features/plan/plan-store";
 
@@ -354,6 +355,12 @@ export function dailyLimits(startingBalance: number) {
     maxRiskPercent: risk?.riskPerTradePct ?? DEFAULT_GUARDRAILS.maxRiskPerTradePercent,
     fromPlan: risk !== undefined,
   };
+}
+
+/** dailyLimits() that re-renders when the active plan or account changes. */
+export function useDailyLimits() {
+  usePlans(); // subscribe: a plan edit changes the limits
+  return dailyLimits(usePaperAccount().startingBalance);
 }
 
 /** Today's numbers for the guardrails. Pure: pass the state in. */
