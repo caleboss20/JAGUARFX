@@ -50,6 +50,7 @@ import {
   Rewind,
   Scissors,
   SkipForward,
+  Star,
   StepForward,
   Undo2,
   X,
@@ -1450,8 +1451,22 @@ type Replay = {
 };
 const REPLAY_SPEEDS = [1, 3, 10, 0.5];
 
-/** Timeframes shown as chips; the rest live in the menu (EdgeFlo shows 5m 15m 1h 4h D). */
-const QUICK_INTERVALS: TradeInterval[] = ["5m", "15m", "1h", "4h", "1d"];
+/**
+ * Your favourite timeframes, pinned as chips on the chart bar. Star any
+ * timeframe in the menu to pin it (like TradingView); saved on this device.
+ */
+const DEFAULT_FAVORITES = "5m,15m,1h,4h,1d";
+function useFavoriteIntervals(): [TradeInterval[], (v: TradeInterval) => void] {
+  const [raw, setRaw] = useLocalPref<string>("jaguar-timeframe-favorites", DEFAULT_FAVORITES);
+  const picked = raw.split(",");
+  // Kept in menu order (1m before 5m before 1h ...), unknown values dropped.
+  const favorites = TRADE_INTERVALS.map((i) => i.value).filter((v) => picked.includes(v));
+  const toggle = (v: TradeInterval) =>
+    setRaw(
+      (favorites.includes(v) ? favorites.filter((f) => f !== v) : [...favorites, v]).join(","),
+    );
+  return [favorites, toggle];
+}
 const intervalLabel = (v: TradeInterval) => TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
 
 /** Quick timeframe chips + the "more timeframes" menu (chart bar, or the page header). */
@@ -1462,29 +1477,33 @@ export function TimeframePicker({
   interval: TradeInterval;
   onChange: (v: TradeInterval) => void;
 }) {
+  const [favorites, toggleFavorite] = useFavoriteIntervals();
   return (
     <div role="group" aria-label="Chart timeframe" className="flex min-w-0 items-center gap-0.5">
       <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
-        {[...QUICK_INTERVALS, ...(QUICK_INTERVALS.includes(interval) ? [] : [interval])].map(
-          (value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => onChange(value)}
-              aria-pressed={value === interval}
-              className={cn(
-                "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
-                value === interval
-                  ? "bg-brand text-brand-foreground font-semibold"
-                  : "text-muted hover:text-foreground hover:bg-foreground/5",
-              )}
-            >
-              {intervalLabel(value)}
-            </button>
-          ),
-        )}
+        {[...favorites, ...(favorites.includes(interval) ? [] : [interval])].map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onChange(value)}
+            aria-pressed={value === interval}
+            className={cn(
+              "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
+              value === interval
+                ? "bg-brand text-brand-foreground font-semibold"
+                : "text-muted hover:text-foreground hover:bg-foreground/5",
+            )}
+          >
+            {intervalLabel(value)}
+          </button>
+        ))}
       </div>
-      <IntervalMenu interval={interval} onChange={onChange} />
+      <IntervalMenu
+        interval={interval}
+        onChange={onChange}
+        favorites={favorites}
+        onToggleFavorite={toggleFavorite}
+      />
     </div>
   );
 }
@@ -1526,9 +1545,13 @@ function ToolButton({
 function IntervalMenu({
   interval,
   onChange,
+  favorites,
+  onToggleFavorite,
 }: {
   interval: TradeInterval;
   onChange: (v: TradeInterval) => void;
+  favorites: TradeInterval[];
+  onToggleFavorite: (v: TradeInterval) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1561,32 +1584,54 @@ function IntervalMenu({
         <ChevronDown className="size-3.5" />
       </button>
       {open && (
-        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-48 overflow-y-auto rounded-lg border p-1 shadow-lg">
+        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-52 overflow-y-auto rounded-lg border p-1 shadow-lg">
+          <p className="text-muted px-2.5 pt-1.5 pb-1 text-[10.5px] leading-snug">
+            Tap <Star className="inline size-3 align-[-2px]" /> to pin a timeframe to the bar.
+          </p>
           {(["Minutes", "Hours", "Days", "Months"] as const).map((group) => (
             <div key={group} className="py-1">
               <p className="text-muted px-2.5 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase">
                 {group}
               </p>
               <ul>
-                {TRADE_INTERVALS.filter((i) => i.group === group).map((i) => (
-                  <li key={i.value}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChange(i.value);
-                        setOpen(false);
-                      }}
-                      className={cn(
-                        "flex h-8 w-full items-center rounded-md px-2.5 text-[12px]",
-                        i.value === interval
-                          ? "bg-foreground text-background font-medium"
-                          : "hover:bg-foreground/5",
-                      )}
-                    >
-                      {i.name}
-                    </button>
-                  </li>
-                ))}
+                {TRADE_INTERVALS.filter((i) => i.group === group).map((i) => {
+                  const fav = favorites.includes(i.value);
+                  return (
+                    <li key={i.value} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChange(i.value);
+                          setOpen(false);
+                        }}
+                        className={cn(
+                          "flex h-8 w-full items-center rounded-md px-2.5 text-[12px]",
+                          i.value === interval
+                            ? "bg-foreground text-background font-medium"
+                            : "hover:bg-foreground/5",
+                        )}
+                      >
+                        {i.name}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavorite(i.value)}
+                        aria-pressed={fav}
+                        aria-label={fav ? `Unpin ${i.name}` : `Pin ${i.name} to the bar`}
+                        title={fav ? "Unpin from the bar" : "Pin to the bar"}
+                        className={cn(
+                          "absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded",
+                          i.value === interval
+                            ? "hover:bg-background/15"
+                            : "hover:bg-foreground/10",
+                          fav ? "text-brand" : "text-muted/60",
+                        )}
+                      >
+                        <Star className={cn("size-3.5", fav && "fill-current")} />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

@@ -21,7 +21,7 @@ import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
-import { TICKER_SYMBOLS, type TradeInterval } from "@/features/market/symbols";
+import { TICKER_SYMBOLS, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
 import { useBookTicker } from "@/features/market/use-book-ticker";
 import { computeTicket, defaultLevels, type OrderType, type Side } from "../order-math";
 import {
@@ -82,7 +82,11 @@ const parse = (s: string) =>
 
 export function TradeWorkspace() {
   const [symbol, setSymbol] = useState<string>(TICKER_SYMBOLS[0].symbol);
-  const [interval, setInterval] = useState<TradeInterval>("5m");
+  // Your last timeframe comes back next visit (e.g. stay on 1m).
+  const [savedInterval, setInterval] = useLocalPref<string>("jaguar-chart-interval", "5m");
+  const interval = (
+    TRADE_INTERVALS.some((i) => i.value === savedInterval) ? savedInterval : "5m"
+  ) as TradeInterval;
   const [side, setSide] = useState<Side>("buy");
   const [orderType, setOrderType] = useState<OrderType>("market");
   const [fields, setFields] = useState<TicketFields>({
@@ -545,7 +549,7 @@ export function TradeWorkspace() {
           <>
             {orderType === "market"
               ? `Market order, fills now at about ${entry.toLocaleString("en-US")}.`
-              : `${orderType === "limit" ? "Limit" : "Stop"} order, waits for ${entry.toLocaleString("en-US")}.`}{" "}
+              : `${orderType === "limit" ? "Limit" : "Stop"} order: ${side === "buy" ? "buys" : "sells"} only if the price ${(orderType === "limit") === (side === "buy") ? "drops" : "rises"} to ${entry.toLocaleString("en-US")}.`}{" "}
             Stop loss <b>{fields.stopLoss}</b>
             {fields.takeProfit ? (
               <>
@@ -567,7 +571,7 @@ export function TradeWorkspace() {
             )}
           </>
         ),
-        confirmLabel: `Place ${side} order`,
+        confirmLabel: `Place ${side} ${orderType === "market" ? "" : `${orderType} `}order`,
         tone: side === "buy" ? "profit" : "loss",
         dontAskAgain: (checked) => checked && setSkipOrderConfirm(true),
       });
