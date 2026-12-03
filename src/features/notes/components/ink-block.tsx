@@ -25,6 +25,7 @@ import {
   Eraser,
   EyeOff,
   GripVertical,
+  MousePointerClick,
   Grid3x3,
   Highlighter,
   PenLine,
@@ -39,10 +40,12 @@ import { cn } from "@/lib/utils";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import {
   INK_WIDTH,
+  inkStep,
   inkSvg,
   parseStrokes,
   roundPoint,
   strokePath,
+  toInkPoint,
   touches,
   type InkStroke,
   type InkTool,
@@ -136,6 +139,9 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const [savedPlace, setSavedPlace] = useLocalPref<string>("jaguar-ink-tools-place", "");
   const [toolsHidden, setToolsHidden] = useLocalPref<boolean>("jaguar-ink-tools-hidden", false);
   const [more, setMore] = useLocalPref<boolean>("jaguar-ink-tools-more", false);
+  // Touchpad mode: click to start a line, click again to finish (no holding).
+  const [clickMode, setClickMode] = useLocalPref<boolean>("jaguar-ink-click-mode", false);
+  const [lineOpen, setLineOpen] = useState(false);
   const [dragPlace, setDragPlace] = useState<{ x: number; y: number } | null>(null);
   const [sx, sy] = savedPlace.split(",").map(Number);
   const place = dragPlace ?? (savedPlace ? { x: sx, y: sy } : { x: 0.5, y: 0 });
@@ -162,9 +168,7 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
 
   /** Screen position -> drawing units. */
   function toInk(e: { clientX: number; clientY: number }) {
-    const r = svgRef.current!.getBoundingClientRect();
-    const k = INK_WIDTH / r.width;
-    return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const;
+    return toInkPoint(e.clientX, e.clientY, svgRef.current!.getBoundingClientRect());
   }
 
   function paintLive() {
@@ -178,6 +182,20 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
     if (e.pointerType === "touch" && penDown.current) return; // palm while the pen writes
     if (e.pointerType === "pen") penDown.current = true;
     e.preventDefault();
+    if (tool !== "eraser") {
+      const step = inkStep({
+        type: "down",
+        drawing: !!drawing.current,
+        clickMode,
+        pointerType: e.pointerType,
+        buttons: e.buttons,
+      });
+      if (step === "finish") {
+        addPoints(drawing.current!, [e.nativeEvent]);
+        return finish();
+      }
+      if (clickMode && e.pointerType === "mouse") return begin(e); // no capture: moves come without a press
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId); // keep drawing even past the edge
     } catch {
@@ -206,6 +224,7 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
         points: [roundPoint(x, y, pressure ? e.pressure || 0.5 : 0.5)],
       },
     };
+    if (clickMode && e.pointerType === "mouse") setLineOpen(true);
     paintLive();
   }
 
@@ -223,15 +242,26 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
       save(erased.current);
       return;
     }
-    // Still pressing but the browser dropped the line (it sometimes "cancels"
-    // a drag halfway): carry on drawing instead of leaving a gap.
-    const pressing = e.buttons & 1;
-    if (!drawing.current && pressing && editable && tool !== "eraser") begin(e);
+    if (!editable || tool === "eraser") return;
+    const step = inkStep({
+      type: "move",
+      drawing: !!drawing.current,
+      clickMode,
+      pointerType: e.pointerType,
+      buttons: e.buttons,
+    });
+    // "begin": still pressing but the browser dropped the line (it sometimes
+    // "cancels" a drag halfway): carry on instead of leaving a gap.
+    if (step === "begin") begin(e);
+    // "finish": the button was already released (we missed the "up").
+    if (step === "finish") return finish();
     const d = drawing.current;
-    if (!d) return;
-    // Mouse button already released (we missed the "up"): finish the line here.
-    if (!pressing) return finish();
+    if (!d || step === "ignore") return;
     if (d.id !== e.pointerId) d.id = e.pointerId;
+    addPoints(d, list);
+  }
+
+  function addPoints(d: { stroke: InkStroke }, list: PointerEvent[]) {
     for (const ev of list) {
       const [x, y] = toInk(ev);
       d.stroke.points.push(roundPoint(x, y, d.stroke.pressure ? ev.pressure || 0.5 : 0.5));
@@ -242,7 +272,14 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   function onUp(e: React.PointerEvent<SVGSVGElement>) {
     if (e.pointerType === "pen") penDown.current = false;
     erased.current = null;
-    if (drawing.current?.id === e.pointerId) finish();
+    const step = inkStep({
+      type: "up",
+      drawing: drawing.current?.id === e.pointerId,
+      clickMode,
+      pointerType: e.pointerType,
+      buttons: e.buttons,
+    });
+    if (step === "finish") finish();
   }
 
   /** Lift the pen: save the line to the note. */
@@ -250,6 +287,7 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
     const d = drawing.current;
     if (!d) return;
     drawing.current = null;
+    setLineOpen(false);
     cancelAnimationFrame(frame.current);
     frame.current = 0;
     liveRef.current?.setAttribute("d", "");
@@ -313,7 +351,13 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
 
   return (
     <NodeViewWrapper className="ink-block my-4" data-drag-handle={false}>
-      <div className="bg-surface ring-border/70 relative overflow-hidden rounded-2xl ring-1">
+      <div
+        className="bg-surface ring-border/70 relative overflow-hidden rounded-2xl ring-1"
+        onPointerLeave={(e) => {
+          // Touchpad mode: moving off the drawing finishes the line.
+          if (clickMode && e.pointerType === "mouse" && drawing.current) finish();
+        }}
+      >
         {editable && !toolsHidden && (
           // The area the toolbar can move in (12px in from the edges).
           <div
@@ -459,6 +503,20 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
 
                 <Divider />
                 <ToolBtn
+                  label={
+                    clickMode
+                      ? "Touchpad mode is on: click to start a line, click again to finish"
+                      : "Touchpad mode: click to start a line, click again to finish (no holding)"
+                  }
+                  on={clickMode}
+                  onClick={() => {
+                    finish();
+                    setClickMode(!clickMode);
+                  }}
+                >
+                  <MousePointerClick />
+                </ToolBtn>
+                <ToolBtn
                   label="Clear the drawing"
                   disabled={!strokes.length}
                   onClick={() => window.confirm("Clear this whole drawing?") && save([])}
@@ -495,6 +553,7 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
           onPointerUp={onUp}
           // A "cancel" is the browser interrupting, not you lifting the pen: keep the line going.
           onPointerCancel={() => {}}
+
           onDragStart={(e) => e.preventDefault()}
           className={cn(
             "block w-full touch-none select-none",
@@ -516,6 +575,20 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
             fillOpacity={tool === "highlighter" ? 0.35 : 1}
           />
         </svg>
+        {editable && clickMode && (
+          <p
+            contentEditable={false}
+            className={cn(
+              "border-border/60 flex items-center justify-center gap-1.5 border-t px-3 py-1.5 text-center text-[12px]",
+              lineOpen ? "bg-brand/10 text-foreground" : "text-muted",
+            )}
+          >
+            <MousePointerClick className="size-3.5 shrink-0" />
+            {lineOpen
+              ? "Drawing… move to draw (you can lift your finger and slide again). Click to finish."
+              : "Touchpad mode: click once to start a line, move to draw, click again to finish."}
+          </p>
+        )}
         {editable && (
           <button
             type="button"

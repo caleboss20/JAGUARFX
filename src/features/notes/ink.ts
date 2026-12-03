@@ -116,3 +116,47 @@ export function parseStrokes(json: string | null | undefined): InkStroke[] {
     return [];
   }
 }
+
+/** Screen position -> drawing units. The whole box maps across, top edge = 0. */
+export function toInkPoint(
+  clientX: number,
+  clientY: number,
+  box: { left: number; top: number; width: number },
+): [number, number] {
+  const k = INK_WIDTH / box.width;
+  return [(clientX - box.left) * k, (clientY - box.top) * k];
+}
+
+/**
+ * What a pointer event does to the line.
+ *
+ *   hold mode (normal): press = start, move while pressed = draw, release = finish.
+ *   click mode (for laptop touchpads): click = start, move = draw (no need to
+ *     hold, so you can lift your finger and slide again when you reach the edge
+ *     of the pad), click again = finish. Only the mouse/touchpad uses it; a pen
+ *     or a finger on a touch screen always draws while touching.
+ */
+export type InkStep = "begin" | "add" | "finish" | "ignore";
+
+export function inkStep(e: {
+  type: "down" | "move" | "up";
+  /** true while a line is being drawn */
+  drawing: boolean;
+  clickMode: boolean;
+  pointerType: string;
+  /** Pressed buttons, as PointerEvent.buttons (1 = main button). */
+  buttons: number;
+}): InkStep {
+  const click = e.clickMode && e.pointerType === "mouse";
+  const pressing = (e.buttons & 1) === 1;
+  if (click) {
+    if (e.type === "down") return e.drawing ? "finish" : "begin";
+    if (e.type === "move") return e.drawing ? "add" : "ignore";
+    return "ignore"; // lifting the finger does not end the line
+  }
+  if (e.type === "down") return "begin";
+  if (e.type === "up") return e.drawing ? "finish" : "ignore";
+  // move
+  if (!pressing) return e.drawing ? "finish" : "ignore"; // missed the "up"
+  return e.drawing ? "add" : "begin"; // browser dropped the line mid-drag: carry on
+}

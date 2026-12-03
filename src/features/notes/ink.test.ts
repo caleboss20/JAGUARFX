@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  INK_WIDTH,
+  inkStep,
   inkSvg,
   outlineToPath,
   parseStrokes,
   roundPoint,
   strokePath,
+  toInkPoint,
   touches,
   type InkStroke,
 } from "./ink";
@@ -39,5 +42,75 @@ describe("ink", () => {
   it("exports an SVG and survives bad saved data", () => {
     expect(inkSvg([line], 300)).toContain('viewBox="0 0 1000 300"');
     expect(parseStrokes("not json")).toEqual([]);
+  });
+});
+
+describe("toInkPoint (no ceiling: the whole drawing is reachable)", () => {
+  const box = { left: 100, top: 250, width: 800 };
+  it("maps the top-left corner to 0,0", () => {
+    expect(toInkPoint(100, 250, box)).toEqual([0, 0]);
+  });
+  it("maps the very top edge to y = 0 wherever you are across", () => {
+    for (const x of [100, 300, 500, 900]) expect(toInkPoint(x, 250, box)[1]).toBe(0);
+  });
+  it("maps the right edge to the full width", () => {
+    expect(toInkPoint(900, 250, box)[0]).toBe(INK_WIDTH);
+  });
+  it("scales up and down the same way as across", () => {
+    // 400px down an 800px-wide box = half the drawing width
+    expect(toInkPoint(100, 650, box)[1]).toBe(INK_WIDTH / 2);
+  });
+  it("a line from the bottom to the top reaches the top", () => {
+    const ys = [1000, 800, 600, 400, 250].map((y) => toInkPoint(400, y, box)[1]);
+    expect(Math.min(...ys)).toBe(0);
+  });
+});
+
+describe("inkStep", () => {
+  const base = { drawing: false, clickMode: false, pointerType: "mouse", buttons: 0 };
+
+  describe("hold mode (press and drag)", () => {
+    it("press starts, move while pressed draws, release finishes", () => {
+      expect(inkStep({ ...base, type: "down", buttons: 1 })).toBe("begin");
+      expect(inkStep({ ...base, type: "move", drawing: true, buttons: 1 })).toBe("add");
+      expect(inkStep({ ...base, type: "up", drawing: true })).toBe("finish");
+    });
+    it("moving without pressing does nothing", () => {
+      expect(inkStep({ ...base, type: "move" })).toBe("ignore");
+    });
+    it("finishes if the release was missed", () => {
+      expect(inkStep({ ...base, type: "move", drawing: true, buttons: 0 })).toBe("finish");
+    });
+    it("carries on if the browser dropped the line mid-drag", () => {
+      expect(inkStep({ ...base, type: "move", drawing: false, buttons: 1 })).toBe("begin");
+    });
+  });
+
+  describe("touchpad mode (click to start, click to finish)", () => {
+    const tp = { ...base, clickMode: true };
+    it("a click starts a line", () => {
+      expect(inkStep({ ...tp, type: "down", buttons: 1 })).toBe("begin");
+    });
+    it("moving draws without holding the button", () => {
+      expect(inkStep({ ...tp, type: "move", drawing: true, buttons: 0 })).toBe("add");
+    });
+    it("lifting the finger does not end the line", () => {
+      expect(inkStep({ ...tp, type: "up", drawing: true })).toBe("ignore");
+    });
+    it("a second click finishes it", () => {
+      expect(inkStep({ ...tp, type: "down", drawing: true, buttons: 1 })).toBe("finish");
+    });
+    it("moving before the first click draws nothing", () => {
+      expect(inkStep({ ...tp, type: "move" })).toBe("ignore");
+    });
+    it("a stylus or finger still draws only while touching", () => {
+      for (const pointerType of ["pen", "touch"]) {
+        expect(inkStep({ ...tp, pointerType, type: "down", buttons: 1 })).toBe("begin");
+        expect(inkStep({ ...tp, pointerType, type: "move", drawing: true, buttons: 0 })).toBe(
+          "finish",
+        );
+        expect(inkStep({ ...tp, pointerType, type: "up", drawing: true })).toBe("finish");
+      }
+    });
   });
 });
