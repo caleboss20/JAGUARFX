@@ -88,7 +88,7 @@ export function NewsPage() {
   const [focus, setFocus] = useState<string | null>(null);
   const focusRow = focus ? rowFor(focus) : undefined;
   const pick = (id: string) => rowFor(id) && setFocus(id);
-  // The story open in Jaguar's reader (any headline click opens it).
+  // The story open in the preview panel (any headline click opens it).
   const reading = useOpenStory();
   const myRows = myMarkets.map(rowFor).filter((r): r is BoardRow => !!r);
 
@@ -760,7 +760,7 @@ function HeadlinesTable({
                     onClick={() => openStory(h)}
                     className="text-foreground/80 hover:bg-foreground/[0.05] rounded-md px-2 py-1 font-medium"
                   >
-                    Read here
+                    Preview
                   </button>
                   <a
                     href={h.url}

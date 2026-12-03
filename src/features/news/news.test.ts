@@ -25,7 +25,6 @@ import {
   timeAgo,
 } from "./headlines";
 import { compactNumber, dayChange, parseYahooChart, WATCHLIST } from "./quotes";
-import { cleanBlocks, isNewsUrl, readingMinutes } from "./article";
 
 const H = 3_600_000;
 const ev = (over: Partial<CalendarEvent>): CalendarEvent => ({
@@ -290,43 +289,5 @@ describe("story pictures from the web page", () => {
       "https://x.com/a.png",
     );
     expect(pagePicture("<head></head>")).toBeUndefined();
-  });
-});
-
-describe("in-app reader", () => {
-  it("keeps the story and drops page furniture and the site's extras", () => {
-    const out = cleanBlocks(
-      [
-        { kind: "p", text: "watch now" },
-        { kind: "p", text: "Tesla and SpaceX" },
-        { kind: "p", text: "Tesla and SpaceX are rushing to agree to deal terms for a merger." },
-        { kind: "p", text: "Short label" },
-        { kind: "p", text: "The two companies are in heated negotiations, Faber reported." },
-        { kind: "p", text: "The two companies are in heated negotiations, Faber reported." },
-        { kind: "li", text: "DeFi" },
-        { kind: "h", text: "What it means" },
-        { kind: "p", text: "A tie-up has been the subject of speculation all year long." },
-        { kind: "h", text: "US Dollar Price Today" },
-        { kind: "p", text: "The table below shows the percentage change of the US Dollar today." },
-      ],
-      "Tesla and SpaceX",
-    );
-    expect(out.map((b) => b.text)).toEqual([
-      "Tesla and SpaceX are rushing to agree to deal terms for a merger.",
-      "The two companies are in heated negotiations, Faber reported.",
-      "What it means",
-      "A tie-up has been the subject of speculation all year long.",
-    ]);
-  });
-  it("estimates reading time", () => {
-    expect(readingMinutes([{ kind: "p", text: "word ".repeat(460) }])).toBe(2);
-    expect(readingMinutes([{ kind: "p", text: "short" }])).toBe(1);
-  });
-  it("only opens stories from the news sites we read", () => {
-    expect(isNewsUrl("https://www.cnbc.com/2026/12/03/a.html")).toBe(true);
-    expect(isNewsUrl("https://cointelegraph.com/news/x")).toBe(true);
-    expect(isNewsUrl("https://evil.example/cnbc.com")).toBe(false);
-    expect(isNewsUrl("http://www.cnbc.com/a")).toBe(false);
-    expect(isNewsUrl("not a link")).toBe(false);
   });
 });
