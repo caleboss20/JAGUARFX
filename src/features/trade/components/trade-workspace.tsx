@@ -50,6 +50,7 @@ import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
+import { FeelingCheck } from "@/features/journal/components/feeling-check";
 import { OrderPanel, type TicketFields } from "./order-panel";
 import {
   PositionsPanel,
@@ -870,6 +871,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
       </div>
 
       <EngineToasts orderPanelOpen={orderPanelOpen} />
+      <FeelingCheck />
       <ConfirmHost />
     </div>
   );

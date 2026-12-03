@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { Switch } from "@/features/plan/components/plan-page";
 import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-account";
 import { useLocalPref } from "@/features/trade/use-local-pref";
+import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
 const TIP_KEYS = ["jaguar-journal-r-explained"];
@@ -34,6 +35,7 @@ export function SettingsPage() {
     DEFAULT_LEVERAGE.crypto,
   );
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
+  const [feelingCheck, setFeelingCheck] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
   const [tipsBack, setTipsBack] = useState(false);
 
   function bringTipsBack() {
@@ -108,6 +110,12 @@ export function SettingsPage() {
               </button>
             ))}
           </div>
+        </Row>
+        <Row
+          label="Ask how I feel after each trade"
+          hint="A quick emoji pick when a trade closes, saved to your journal. Helps you spot revenge trading early."
+        >
+          <Switch on={feelingCheck} onChange={setFeelingCheck} />
         </Row>
         <Row label="Volume bars on the chart" hint="How much was traded in each candle.">
           <Switch on={showVolume} onChange={setShowVolume} />

@@ -55,6 +55,18 @@ export type Review = {
   updatedAt?: number;
 };
 
+/** Feelings to pick from (journal review and the pop-up after a trade closes). */
+export const FEELINGS = [
+  "😌 Calm",
+  "💪 Confident",
+  "🤩 Excited",
+  "😬 Nervous",
+  "🤑 Greedy",
+  "😨 Afraid",
+  "😤 Frustrated",
+  "🥱 Bored",
+];
+
 export const EMPTY_REVIEW: Review = { reasons: [], mistakes: [], management: "", note: "" };
 
 /** The questions counted for "x of 7 answered". */

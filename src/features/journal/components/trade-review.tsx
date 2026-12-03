@@ -23,6 +23,7 @@ import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount, type ClosedTrade } from "@/features/trade/paper-engine";
 import {
   EMPTY_REVIEW,
+  FEELINGS,
   reviewProgress,
   tradeDrawings,
   updateReview,
@@ -64,16 +65,6 @@ const MISTAKES = [
   "Risked too much",
   "Revenge trade",
   "Chased the price (FOMO)",
-];
-const FEELINGS = [
-  "😌 Calm",
-  "💪 Confident",
-  "🤩 Excited",
-  "😬 Nervous",
-  "🤑 Greedy",
-  "😨 Afraid",
-  "😤 Frustrated",
-  "🥱 Bored",
 ];
 
 const marketName = (symbol: string) => marketInfo(symbol)?.displayName ?? symbol;
