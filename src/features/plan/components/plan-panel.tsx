@@ -75,7 +75,7 @@ export function PlanPanel({
   return (
     <section className="border-border rounded-lg border">
       <div className="flex items-center gap-2 px-3 pt-2.5">
-        <span className="size-2 rounded-full" style={{ background: plan.color }} />
+        <Target className="text-muted size-3.5" />
         <Link href="/plan" className="truncate text-[12px] font-semibold hover:underline">
           {plan.name || "Your plan"}
         </Link>

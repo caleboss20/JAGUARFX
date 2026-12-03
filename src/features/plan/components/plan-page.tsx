@@ -42,6 +42,7 @@ import {
   type Plan,
 } from "../plan-store";
 import { TEMPLATES, type Template } from "../templates";
+import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-dialog";
 import { useNow } from "../use-now";
 import { PlanRecord } from "./plan-record";
 
@@ -87,9 +88,8 @@ export function PlanPage() {
         {plans.map((p) => (
           <ListItem
             key={p.id}
-            color={p.color}
             title={p.name || "Untitled plan"}
-            sub={p.summary}
+            sub={p.summary || planMeta(p)}
             selected={plan?.id === p.id}
             badge={p.id === activeId ? "Active" : undefined}
             onClick={() => setPicked({ kind: "plan", id: p.id })}
@@ -101,7 +101,6 @@ export function PlanPage() {
         {TEMPLATES.map((t) => (
           <ListItem
             key={t.key}
-            color={t.color}
             title={t.name}
             sub={t.summary}
             selected={template?.key === t.key}
@@ -113,7 +112,12 @@ export function PlanPage() {
 
       {/* ---- Selected plan ---- */}
       {plan ? (
-        <PlanView key={plan.id} plan={plan} active={plan.id === activeId} />
+        <PlanView
+          key={plan.id}
+          plan={plan}
+          active={plan.id === activeId}
+          onSelect={(id) => setPicked({ kind: "plan", id })}
+        />
       ) : template ? (
         <TemplateView
           key={template.key}
@@ -125,12 +129,21 @@ export function PlanPage() {
           }}
         />
       ) : null}
+      <ConfirmHost />
     </div>
   );
 }
 
+/** "3 steps · 2 checks" when a plan has no summary yet. */
+function planMeta(p: Plan) {
+  const parts = [
+    p.steps.length && `${p.steps.length} step${p.steps.length > 1 ? "s" : ""}`,
+    p.criteria.length && `${p.criteria.length} check${p.criteria.length > 1 ? "s" : ""}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Empty: add your steps";
+}
+
 function ListItem(props: {
-  color: string;
   title: string;
   sub: string;
   selected: boolean;
@@ -143,27 +156,22 @@ function ListItem(props: {
       type="button"
       onClick={props.onClick}
       className={cn(
-        "flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors",
-        props.selected ? "bg-brand/10" : "hover:bg-foreground/[0.04]",
+        "flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors",
+        props.selected
+          ? "border-border bg-surface-raised"
+          : "hover:bg-foreground/[0.03] border-transparent",
       )}
     >
-      <span
-        className="mt-1 h-7 w-1 shrink-0 rounded-full"
-        style={{ background: props.color }}
-        aria-hidden
-      />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[13px] font-semibold">{props.title}</span>
           {props.badge && (
-            <span className="bg-brand text-brand-foreground rounded-full px-1.5 py-px text-[10px] font-bold">
-              {props.badge}
+            <span className="text-foreground ml-auto flex shrink-0 items-center gap-1 text-[10.5px] font-medium">
+              <CircleCheck className="size-3.5" /> {props.badge}
             </span>
           )}
           {props.tag && (
-            <span className="text-muted bg-foreground/[0.06] rounded-full px-1.5 py-px text-[10px] font-medium">
-              {props.tag}
-            </span>
+            <span className="text-muted ml-auto shrink-0 text-[10.5px]">{props.tag}</span>
           )}
         </span>
         {props.sub && <span className="text-muted block truncate text-[11.5px]">{props.sub}</span>}
@@ -212,9 +220,40 @@ const STAGES = [
   },
 ] as const;
 
-function PlanView({ plan, active }: { plan: Plan; active: boolean }) {
+function PlanView({
+  plan,
+  active,
+  onSelect,
+}: {
+  plan: Plan;
+  active: boolean;
+  onSelect: (id: string) => void;
+}) {
   const set = (patch: Partial<Plan>) => updatePlan(plan.id, patch);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  /** Make a copy and open it, so you can try changes without touching this plan. */
+  function duplicate() {
+    const { id, createdAt, ...rest } = plan;
+    void id;
+    void createdAt;
+    onSelect(createPlan({ ...rest, name: `${plan.name || "Untitled plan"} (copy)` }));
+  }
+  async function remove() {
+    const ok = await confirmAction({
+      title: `Delete "${plan.name || "Untitled plan"}"?`,
+      body: (
+        <>
+          Its steps, checklist and guardrails are removed for good. Trades already in your journal
+          keep their record.
+          {active && " It is your active plan, so the Trade screen goes back to the safe defaults."}
+        </>
+      ),
+      confirmLabel: "Delete plan",
+      cancelLabel: "Keep it",
+      tone: "loss",
+    });
+    if (ok) deletePlan(plan.id);
+  }
   const now = useNow();
   const reviewedDays =
     plan.reviewedAt !== undefined && now
@@ -225,8 +264,7 @@ function PlanView({ plan, active }: { plan: Plan; active: boolean }) {
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
       <section className="border-border bg-surface min-w-0 rounded-xl border p-5">
         {/* Title */}
-        <div className="flex items-start gap-3">
-          <span className="mt-2 size-3 shrink-0 rounded-full" style={{ background: plan.color }} />
+        <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <input
               value={plan.name}
@@ -243,47 +281,24 @@ function PlanView({ plan, active }: { plan: Plan; active: boolean }) {
               className="text-muted placeholder:text-muted/60 w-full bg-transparent text-[13px] outline-none"
             />
           </div>
-          <IconAction
-            label="Duplicate plan"
-            onClick={() => {
-              const { id, createdAt, ...rest } = plan;
-              void id;
-              void createdAt;
-              createPlan({ ...rest, name: `${plan.name} (copy)` });
-            }}
-          >
-            <Copy className="size-4" />
-          </IconAction>
-          {confirmDelete ? (
-            <span className="flex items-center gap-1 text-[12px]">
-              Delete?
-              <button
-                type="button"
-                onClick={() => deletePlan(plan.id)}
-                className="bg-loss rounded-md px-2 py-1 font-semibold text-white"
-              >
-                Yes
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(false)}
-                className="hover:bg-foreground/[0.06] rounded-md px-2 py-1"
-              >
-                No
-              </button>
-            </span>
-          ) : (
-            <IconAction label="Delete plan" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4" />
-            </IconAction>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <TextAction
+              onClick={duplicate}
+              title="Make a copy of this plan to try changes. The copy opens; this one stays as it is."
+            >
+              <Copy className="size-3.5" /> Duplicate
+            </TextAction>
+            <TextAction onClick={remove} title="Delete this plan (asks first)" danger>
+              <Trash2 className="size-3.5" /> Delete
+            </TextAction>
+          </div>
         </div>
 
         {/* Active switch */}
         <label
           className={cn(
-            "mt-4 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5",
-            active ? "bg-brand/10" : "bg-foreground/[0.04]",
+            "border-border mt-4 flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5",
+            !active && "border-dashed",
           )}
         >
           <Switch on={active} onChange={(on) => setActivePlan(on ? plan.id : undefined)} />
@@ -303,15 +318,25 @@ function PlanView({ plan, active }: { plan: Plan; active: boolean }) {
             <li key={stage.field} className="relative flex gap-4 pb-6 last:pb-0">
               {/* the line that joins the stages */}
               {i < STAGES.length - 1 && (
-                <span className="bg-border absolute top-9 bottom-0 left-[17px] w-px" aria-hidden />
+                <span
+                  className="bg-border absolute top-8 bottom-0 left-[13.5px] w-px"
+                  aria-hidden
+                />
               )}
-              <span className="bg-brand/15 text-brand-ink relative grid size-9 shrink-0 place-items-center rounded-full">
-                <stage.icon className="size-4" />
+              <span
+                className={cn(
+                  "relative grid size-7 shrink-0 place-items-center rounded-full border text-[12px] font-semibold",
+                  plan[stage.field].some(Boolean)
+                    ? "bg-foreground text-background border-foreground"
+                    : "border-border text-muted bg-surface",
+                )}
+              >
+                {plan[stage.field].some(Boolean) ? <Check className="size-3.5" /> : i + 1}
               </span>
               <div className="min-w-0 flex-1 pt-0.5">
-                <p className="text-[14px] font-semibold">
-                  <span className="text-muted mr-1.5 font-medium">{i + 1}.</span>
+                <p className="flex items-center gap-2 text-[14px] font-semibold">
                   {stage.title}
+                  <stage.icon className="text-muted size-3.5" aria-hidden />
                 </p>
                 <p className="text-muted text-[12px]">{stage.hint}</p>
                 <EditableList
@@ -921,7 +946,6 @@ function TemplateView({ template: t, onUse }: { template: Template; onUse: () =>
   return (
     <section className="border-border bg-surface min-w-0 rounded-xl border p-5">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="mt-2 size-3 rounded-full" style={{ background: t.color }} />
         <div className="min-w-0 flex-1">
           <p className="text-muted text-[11px] font-medium">Template · {t.level}</p>
           <h2 className="text-[20px] font-semibold tracking-tight">{t.name}</h2>
@@ -942,7 +966,10 @@ function TemplateView({ template: t, onUse }: { template: Template; onUse: () =>
         {STAGES.map((stage, i) => (
           <div key={stage.field}>
             <p className="flex items-center gap-2 text-[13px] font-semibold">
-              <stage.icon className="text-brand size-4" /> {i + 1}. {stage.title}
+              <span className="border-border text-muted grid size-5 place-items-center rounded-full border text-[10.5px]">
+                {i + 1}
+              </span>
+              {stage.title}
             </p>
             <ul className="text-muted mt-1.5 space-y-1 text-[12.5px] leading-relaxed">
               {t[stage.field].map((x) => (
@@ -1007,14 +1034,24 @@ export function Switch({ on, onChange }: { on: boolean; onChange: (on: boolean) 
   );
 }
 
-function IconAction(props: { label: string; onClick: () => void; children: React.ReactNode }) {
+/** A small bordered button that says what it does (no guessing what an icon means). */
+function TextAction(props: {
+  title: string;
+  onClick: () => void;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
-      aria-label={props.label}
-      title={props.label}
+      title={props.title}
       onClick={props.onClick}
-      className="text-muted hover:text-foreground hover:bg-foreground/[0.06] grid size-8 place-items-center rounded-md"
+      className={cn(
+        "border-border flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors",
+        props.danger
+          ? "text-muted hover:border-loss/40 hover:text-loss"
+          : "text-foreground hover:bg-foreground/[0.04]",
+      )}
     >
       {props.children}
     </button>
