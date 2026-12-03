@@ -20,11 +20,15 @@ import Link from "next/link";
 import {
   ChevronsLeft,
   ChevronsRight,
+  CircleUserRound,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   Sun,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 import { Suspense, useSyncExternalStore } from "react";
 import { JaguarMark } from "@/components/brand/jaguar-mark";
 import { Logo } from "@/components/layout/logo";
@@ -77,13 +81,6 @@ export function PlatformSidebar() {
             <JaguarMark className="size-5" />
           </Link>
         </div>
-        {/* Which money you're trading: always paper for now */}
-        <span
-          title="Paper trading: practice money, real prices"
-          className="bg-profit/10 text-profit sidebar-collapsed:hidden mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
-        >
-          <span className="bg-profit size-1.5 rounded-full" /> Paper
-        </span>
       </div>
 
       <div className="no-scrollbar sidebar-hidden:hidden flex-1 overflow-y-auto px-2.5 pt-3">
@@ -124,6 +121,23 @@ export function PlatformSidebar() {
           <span className="sidebar-collapsed:sr-only">Hide sidebar</span>
         </button>
         <ThemeRow />
+        <Suspense fallback={null}>
+          <SettingsRow />
+        </Suspense>
+        {/* Profile: your account and sync, coming later */}
+        <span
+          title="Profile: your account, coming soon"
+          className={cn(
+            ROW,
+            "text-muted/60 hover:text-muted/60 cursor-default hover:bg-transparent",
+          )}
+        >
+          <CircleUserRound className="size-[15px] shrink-0" />
+          <span className="sidebar-collapsed:sr-only">Profile</span>
+          <span className="bg-foreground/5 sidebar-collapsed:hidden ml-auto rounded px-1.5 text-[9.5px] font-semibold tracking-wide uppercase">
+            Soon
+          </span>
+        </span>
       </div>
 
       {/* ---- Hidden: a thin rail with the show button ---- */}
@@ -161,6 +175,25 @@ const BEFORE_HIDE_KEY = "jaguar-sidebar-before-hide";
 
 const ROW =
   "text-muted hover:text-foreground hover:bg-foreground/[0.04] sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors";
+
+/** Settings, highlighted like a nav item when you're on it. */
+function SettingsRow() {
+  const active = usePathname() === "/settings";
+  return (
+    <Link
+      href="/settings"
+      title="Settings"
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        ROW,
+        active && "bg-brand/15 text-brand-ink hover:bg-brand/15 hover:text-brand-ink font-semibold",
+      )}
+    >
+      <Settings className="size-[15px] shrink-0" />
+      <span className="sidebar-collapsed:sr-only">Settings</span>
+    </Link>
+  );
+}
 
 /** "Theme: Light" row: click to switch. */
 function ThemeRow() {
