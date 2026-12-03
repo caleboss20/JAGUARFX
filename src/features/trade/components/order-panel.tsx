@@ -18,6 +18,7 @@
  * order, warnings only inform. Placing the order arrives with the
  * paper-trading engine (paper-engine.ts) via `onPlace`.
  */
+import { NewsHeadsUp } from "@/features/news/components/news-heads-up";
 import { GuardrailSetup } from "@/features/plan/components/guardrail-setup";
 import { useRiskSet } from "@/features/plan/plan-store";
 import { AlertTriangle, Check, Minus, OctagonX, PanelRightClose, Plus } from "lucide-react";
@@ -140,6 +141,9 @@ export function OrderPanel({
       <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
         {/* ---- First trade: choose your guardrails (once, required) ---- */}
         {riskSet === false && <GuardrailSetup balance={balance} />}
+
+        {/* ---- Big news due for this market soon (advice, never a block) ---- */}
+        <NewsHeadsUp symbol={symbol} />
 
         {/* ---- Guardrail status (live) ---- */}
         <div className="flex items-center justify-between gap-3 text-[10.5px]">

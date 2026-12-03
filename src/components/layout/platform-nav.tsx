@@ -8,7 +8,7 @@
  * Client Components because they read the current URL to highlight the active item.
  * Both read from the same `platformNav` config, so they can never get out of sync.
  */
-import { FlaskConical, Newspaper } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { platformNav } from "@/config/site";
@@ -87,7 +87,6 @@ export function SidebarNav() {
 
 /** Pages on the way, shown greyed out with a "Soon" tag. */
 const SOON = [
-  { label: "News", hint: "market news and the economic calendar", icon: Newspaper },
   { label: "Backtesting", hint: "practise a strategy on past charts", icon: FlaskConical },
 ];
 

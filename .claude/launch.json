@@ -21,6 +21,22 @@
         "3001"
       ],
       "port": 3001
+    },
+    {
+      "name": "research-edgeflo",
+      "url": "https://www.edgeflo.com"
+    },
+    {
+      "name": "research-exness",
+      "url": "https://www.exness.com/calendar/"
+    },
+    {
+      "name": "research-forexfactory",
+      "url": "https://www.forexfactory.com/calendar"
+    },
+    {
+      "name": "research-tradingview",
+      "url": "https://www.tradingview.com/news/"
     }
   ]
 }

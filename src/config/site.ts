@@ -4,7 +4,14 @@
  * Keeping brand copy and navigation in ONE place means the navbar, sidebar,
  * metadata and footer can never drift out of sync.
  */
-import { ChartCandlestick, LayoutDashboard, NotebookPen, StickyNote, Target } from "lucide-react";
+import {
+  ChartCandlestick,
+  LayoutDashboard,
+  Newspaper,
+  NotebookPen,
+  StickyNote,
+  Target,
+} from "lucide-react";
 
 export const siteConfig = {
   name: "Jaguar",
@@ -37,4 +44,5 @@ export const platformNav = [
   { label: PLAN_SECTION, href: "/plan", icon: Target },
   { label: "Journal", href: "/journal", icon: NotebookPen },
   { label: "Notes", href: "/notes", icon: StickyNote },
+  { label: "News", href: "/news", icon: Newspaper },
 ] as const;
