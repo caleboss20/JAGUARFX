@@ -3,8 +3,11 @@
  * A drawing block inside a note: write and draw with a pen, like in an
  * exercise book (market structure, breakouts, HH / HL / LH / LL...).
  *
- *   [Pen] [Highlighter] [Eraser] | ● ● ● ● ● | thin  medium  thick |
- *   Paper: plain / lines / grid | ↶ Undo | Clear | + More space
+ *   one small floating pill:  ⋮⋮ ✎ 🖍 ⌫ ● ↶ ›
+ *   › slides out the rest:    ● ● ● ● ● | · • ● | ▢ ☰ ▦ (paper) | 🗑 ⊘
+ *   Drag it anywhere by ⋮⋮; ⊘ hides it and a round pen button brings it back.
+ *   Both are remembered.
+ *   the page (plain, lined or grid), then "+ More space" underneath
  *
  * Stored in the note as <figure data-type="ink" data-strokes="[...]">, with
  * an <img> of the drawing inside so PDF and Word downloads show it.
@@ -17,9 +20,23 @@
  */
 import { mergeAttributes, Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { Eraser, Highlighter, PenLine, Plus, Trash2, Undo2 } from "lucide-react";
+import {
+  ChevronRight,
+  Eraser,
+  EyeOff,
+  GripVertical,
+  Grid3x3,
+  Highlighter,
+  PenLine,
+  Plus,
+  Rows3,
+  Square,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import {
   INK_WIDTH,
   inkSvg,
@@ -100,9 +117,9 @@ const SIZES = [
   { name: "Thick", value: 9 },
 ];
 const PAPERS = [
-  { name: "Plain", value: "plain" },
-  { name: "Lines", value: "lines" },
-  { name: "Grid", value: "grid" },
+  { name: "Plain", value: "plain", icon: Square },
+  { name: "Lined", value: "lines", icon: Rows3 },
+  { name: "Grid", value: "grid", icon: Grid3x3 },
 ];
 
 function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
@@ -114,6 +131,25 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const [tool, setTool] = useState<InkTool | "eraser">("pen");
   const [color, setColor] = useState(COLORS[0].value);
   const [size, setSize] = useState(SIZES[1].value);
+
+  // The toolbar: where you moved it, and whether you hid it (remembered).
+  const [savedPlace, setSavedPlace] = useLocalPref<string>("jaguar-ink-tools-place", "");
+  const [toolsHidden, setToolsHidden] = useLocalPref<boolean>("jaguar-ink-tools-hidden", false);
+  const [more, setMore] = useLocalPref<boolean>("jaguar-ink-tools-more", false);
+  const [dragPlace, setDragPlace] = useState<{ x: number; y: number } | null>(null);
+  const [sx, sy] = savedPlace.split(",").map(Number);
+  const place = dragPlace ?? (savedPlace ? { x: sx, y: sy } : { x: 0.5, y: 0 });
+  const lastPlace = useRef<{ x: number; y: number } | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  const moving = useRef<{
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+    roomX: number;
+    roomY: number;
+  } | null>(null);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const liveRef = useRef<SVGPathElement>(null);
@@ -152,6 +188,13 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
       erased.current = strokes.filter((s) => !touches(s, x, y, 8));
       return;
     }
+    begin(e);
+  }
+
+  /** Start a line where the pointer is. */
+  function begin(e: React.PointerEvent<SVGSVGElement>) {
+    if (tool === "eraser") return;
+    const [x, y] = toInk(e);
     const pressure = e.pointerType === "pen";
     drawing.current = {
       id: e.pointerId,
@@ -180,8 +223,15 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
       save(erased.current);
       return;
     }
+    // Still pressing but the browser dropped the line (it sometimes "cancels"
+    // a drag halfway): carry on drawing instead of leaving a gap.
+    const pressing = e.buttons & 1;
+    if (!drawing.current && pressing && editable && tool !== "eraser") begin(e);
     const d = drawing.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d) return;
+    // Mouse button already released (we missed the "up"): finish the line here.
+    if (!pressing) return finish();
+    if (d.id !== e.pointerId) d.id = e.pointerId;
     for (const ev of list) {
       const [x, y] = toInk(ev);
       d.stroke.points.push(roundPoint(x, y, d.stroke.pressure ? ev.pressure || 0.5 : 0.5));
@@ -192,8 +242,13 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   function onUp(e: React.PointerEvent<SVGSVGElement>) {
     if (e.pointerType === "pen") penDown.current = false;
     erased.current = null;
+    if (drawing.current?.id === e.pointerId) finish();
+  }
+
+  /** Lift the pen: save the line to the note. */
+  function finish() {
     const d = drawing.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d) return;
     drawing.current = null;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
@@ -203,153 +258,281 @@ function InkView({ node, updateAttributes, editor }: ReactNodeViewProps) {
     save([...strokes, d.stroke]);
   }
 
+  // ---- Moving the toolbar: its spot is kept as 0-1 across and down the page ----
+  function startMove(e: React.PointerEvent<HTMLSpanElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* fine without capture */
+    }
+    const track = trackRef.current!.getBoundingClientRect();
+    const pill = pillRef.current!.getBoundingClientRect();
+    moving.current = {
+      x: e.clientX,
+      y: e.clientY,
+      left: pill.left - track.left,
+      top: pill.top - track.top,
+      roomX: Math.max(1, track.width - pill.width),
+      roomY: Math.max(1, track.height - pill.height),
+    };
+  }
+  function moveTools(e: React.PointerEvent<HTMLSpanElement>) {
+    const m = moving.current;
+    if (!m) return;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const next = {
+      x: clamp((m.left + e.clientX - m.x) / m.roomX),
+      y: clamp((m.top + e.clientY - m.y) / m.roomY),
+    };
+    lastPlace.current = next;
+    setDragPlace(next);
+  }
+  function endMove() {
+    if (!moving.current) return;
+    moving.current = null;
+    const p = lastPlace.current;
+    if (p) setSavedPlace(`${p.x.toFixed(3)},${p.y.toFixed(3)}`);
+    lastPlace.current = null;
+    setDragPlace(null);
+  }
+
+  const line = "color-mix(in oklab, var(--color-foreground) 7%, transparent)";
   const paperStyle: React.CSSProperties =
     paper === "lines"
       ? {
-          backgroundImage:
-            "repeating-linear-gradient(to bottom, transparent 0, transparent 31px, color-mix(in oklab, var(--color-brand) 22%, transparent) 31px, color-mix(in oklab, var(--color-brand) 22%, transparent) 32px)",
+          backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent 35px, ${line} 35px, ${line} 36px)`,
         }
       : paper === "grid"
         ? {
-            backgroundImage:
-              "linear-gradient(to right, color-mix(in oklab, var(--color-foreground) 8%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--color-foreground) 8%, transparent) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
+            backgroundImage: `linear-gradient(to right, ${line} 1px, transparent 1px), linear-gradient(to bottom, ${line} 1px, transparent 1px)`,
+            backgroundSize: "28px 28px",
           }
         : {};
 
   return (
-    <NodeViewWrapper className="ink-block my-3" data-drag-handle={false}>
-      {editable && (
-        <div
-          contentEditable={false}
-          className="border-border bg-surface flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 px-2 py-1.5"
-        >
-          <ToolBtn label="Pen" on={tool === "pen"} onClick={() => setTool("pen")}>
-            <PenLine />
-          </ToolBtn>
-          <ToolBtn
-            label="Highlighter"
-            on={tool === "highlighter"}
-            onClick={() => setTool("highlighter")}
+    <NodeViewWrapper className="ink-block my-4" data-drag-handle={false}>
+      <div className="bg-surface ring-border/70 relative overflow-hidden rounded-2xl ring-1">
+        {editable && !toolsHidden && (
+          // The area the toolbar can move in (12px in from the edges).
+          <div
+            ref={trackRef}
+            contentEditable={false}
+            className="pointer-events-none absolute inset-3 z-10"
           >
-            <Highlighter />
-          </ToolBtn>
-          <ToolBtn
-            label="Eraser: touch a line to remove it"
-            on={tool === "eraser"}
-            onClick={() => setTool("eraser")}
-          >
-            <Eraser />
-          </ToolBtn>
-          <span className="bg-border mx-1 h-5 w-px" />
-          {COLORS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              title={c.name}
-              aria-label={`${c.name} ink`}
-              aria-pressed={color === c.value}
-              onClick={() => {
-                setColor(c.value);
-                if (tool !== "pen") setTool("pen");
+            {/* One floating pill, like modern drawing apps. Drag it by its handle. */}
+            <div
+              ref={pillRef}
+              className="bg-surface/95 ring-border/80 pointer-events-auto absolute flex max-w-full flex-nowrap items-center gap-0.5 rounded-full py-1 pr-1.5 pl-0.5 shadow-[0_4px_16px_-4px_rgb(0_0_0/0.18)] ring-1 backdrop-blur"
+              style={{
+                left: `${place.x * 100}%`,
+                top: `${place.y * 100}%`,
+                transform: `translate(-${place.x * 100}%, -${place.y * 100}%)`,
               }}
-              className={cn(
-                "grid size-7 place-items-center rounded-full",
-                color === c.value && tool === "pen" && "ring-foreground/40 ring-2",
-              )}
-            >
-              <span className="size-4 rounded-full" style={{ background: c.value }} />
-            </button>
-          ))}
-          <span className="bg-border mx-1 h-5 w-px" />
-          {SIZES.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              title={s.name}
-              aria-label={`${s.name} pen`}
-              aria-pressed={size === s.value}
-              onClick={() => setSize(s.value)}
-              className={cn(
-                "grid size-7 place-items-center rounded-md",
-                size === s.value ? "bg-brand/15" : "hover:bg-foreground/5",
-              )}
             >
               <span
-                className="bg-foreground rounded-full"
-                style={{ width: s.value + 2, height: s.value + 2 }}
-              />
-            </button>
-          ))}
-          <span className="bg-border mx-1 h-5 w-px" />
-          <select
-            aria-label="Paper"
-            title="Paper"
-            value={paper}
-            onChange={(e) => updateAttributes({ paper: e.target.value })}
-            className="hover:bg-foreground/5 h-7 rounded-md bg-transparent px-1 text-[12px]"
-          >
-            {PAPERS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.name} paper
-              </option>
-            ))}
-          </select>
-          <div className="ml-auto flex items-center gap-1">
-            <ToolBtn
-              label="Undo last line"
-              disabled={!strokes.length}
-              onClick={() => save(strokes.slice(0, -1))}
-            >
-              <Undo2 />
-            </ToolBtn>
-            <ToolBtn
-              label="Clear the drawing"
-              disabled={!strokes.length}
-              onClick={() => window.confirm("Clear this whole drawing?") && save([])}
-            >
-              <Trash2 />
-            </ToolBtn>
-            <button
-              type="button"
-              onClick={() => updateAttributes({ height: height + 250 })}
-              className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-7 items-center gap-1 rounded-md px-2 text-[12px]"
-            >
-              <Plus className="size-3.5" /> More space
-            </button>
+                role="button"
+                tabIndex={-1}
+                title="Drag to move the tools"
+                aria-label="Move the tools"
+                onPointerDown={startMove}
+                onPointerMove={moveTools}
+                onPointerUp={endMove}
+                onPointerCancel={endMove}
+                className="text-muted/70 hover:text-foreground grid h-8 w-5 cursor-grab touch-none place-items-center active:cursor-grabbing"
+              >
+                <GripVertical className="size-4" />
+              </span>
+              <ToolBtn label="Pen" on={tool === "pen"} onClick={() => setTool("pen")}>
+                <PenLine />
+              </ToolBtn>
+              <ToolBtn
+                label="Highlighter"
+                on={tool === "highlighter"}
+                onClick={() => setTool("highlighter")}
+              >
+                <Highlighter />
+              </ToolBtn>
+              <ToolBtn
+                label="Eraser: touch a line to remove it"
+                on={tool === "eraser"}
+                onClick={() => setTool("eraser")}
+              >
+                <Eraser />
+              </ToolBtn>
+              {/* Current colour: tap to open the rest of the tools */}
+              <button
+                type="button"
+                title="Colour, size and paper"
+                aria-label="Colour, size and paper"
+                onClick={() => setMore(!more)}
+                className="grid size-8 place-items-center rounded-full"
+              >
+                <span
+                  className="size-[18px] rounded-full"
+                  style={{ background: tool === "highlighter" ? HIGHLIGHT : color }}
+                />
+              </button>
+              <ToolBtn
+                label="Undo last line"
+                disabled={!strokes.length}
+                onClick={() => save(strokes.slice(0, -1))}
+              >
+                <Undo2 />
+              </ToolBtn>
+              <ToolBtn label={more ? "Fewer tools" : "More tools"} onClick={() => setMore(!more)}>
+                <ChevronRight
+                  className={cn("transition-transform duration-300", more && "rotate-180")}
+                />
+              </ToolBtn>
+              {/* The rest slides out to the right when you open it */}
+              <div
+                aria-hidden={!more}
+                className={cn(
+                  "flex items-center gap-0.5 overflow-hidden transition-[max-width,opacity] duration-300 ease-out",
+                  more ? "max-w-[620px] opacity-100" : "pointer-events-none max-w-0 opacity-0",
+                )}
+              >
+                <Divider />
+                {COLORS.map((c) => {
+                  const on = color === c.value && tool === "pen";
+                  return (
+                    <button
+                      key={c.value}
+                      type="button"
+                      title={c.name}
+                      aria-label={`${c.name} ink`}
+                      aria-pressed={on}
+                      onClick={() => {
+                        setColor(c.value);
+                        setTool("pen");
+                      }}
+                      className="grid size-8 place-items-center rounded-full"
+                    >
+                      <span
+                        className={cn(
+                          "size-[18px] rounded-full transition-transform",
+                          on ? "ring-surface scale-110 ring-2 ring-offset-0" : "hover:scale-110",
+                        )}
+                        style={{
+                          background: c.value,
+                          boxShadow: on
+                            ? `0 0 0 4px color-mix(in oklab, ${c.value} 30%, transparent)`
+                            : undefined,
+                        }}
+                      />
+                    </button>
+                  );
+                })}
+                <Divider />
+                {SIZES.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    title={s.name}
+                    aria-label={`${s.name} pen`}
+                    aria-pressed={size === s.value}
+                    onClick={() => setSize(s.value)}
+                    className={cn(
+                      "grid size-8 place-items-center rounded-full transition-colors",
+                      size === s.value ? "bg-foreground/[0.08]" : "hover:bg-foreground/[0.05]",
+                    )}
+                  >
+                    <span
+                      className="bg-foreground/80 rounded-full"
+                      style={{ width: s.value + 1, height: s.value + 1 }}
+                    />
+                  </button>
+                ))}
+                <Divider />
+                {PAPERS.map((p) => (
+                  <ToolBtn
+                    key={p.value}
+                    label={`${p.name} paper`}
+                    on={paper === p.value}
+                    onClick={() => updateAttributes({ paper: p.value })}
+                  >
+                    <p.icon />
+                  </ToolBtn>
+                ))}
+
+                <Divider />
+                <ToolBtn
+                  label="Clear the drawing"
+                  disabled={!strokes.length}
+                  onClick={() => window.confirm("Clear this whole drawing?") && save([])}
+                >
+                  <Trash2 />
+                </ToolBtn>
+                <ToolBtn
+                  label="Hide the tools (bring them back with the pen button)"
+                  onClick={() => setToolsHidden(true)}
+                >
+                  <EyeOff />
+                </ToolBtn>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${INK_WIDTH} ${height}`}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        className={cn(
-          "border-border bg-surface block w-full touch-none border select-none",
-          editable ? "rounded-b-lg" : "rounded-lg",
-          editable && (tool === "eraser" ? "cursor-cell" : "cursor-crosshair"),
         )}
-        style={paperStyle}
-      >
-        {strokes.map((s, i) => (
+        {editable && toolsHidden && (
+          <button
+            type="button"
+            contentEditable={false}
+            onClick={() => setToolsHidden(false)}
+            title="Show the drawing tools"
+            aria-label="Show the drawing tools"
+            className="bg-foreground text-background absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full shadow-lg transition-transform hover:scale-105"
+          >
+            <PenLine className="size-4" />
+          </button>
+        )}
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${INK_WIDTH} ${height}`}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          // A "cancel" is the browser interrupting, not you lifting the pen: keep the line going.
+          onPointerCancel={() => {}}
+          onDragStart={(e) => e.preventDefault()}
+          className={cn(
+            "block w-full touch-none select-none",
+            editable && (tool === "eraser" ? "cursor-cell" : "cursor-crosshair"),
+          )}
+          style={paperStyle}
+        >
+          {strokes.map((s, i) => (
+            <path
+              key={i}
+              d={strokePath(s)}
+              fill={s.color}
+              fillOpacity={s.tool === "highlighter" ? 0.35 : 1}
+            />
+          ))}
           <path
-            key={i}
-            d={strokePath(s)}
-            fill={s.color}
-            fillOpacity={s.tool === "highlighter" ? 0.35 : 1}
+            ref={liveRef}
+            fill={tool === "highlighter" ? HIGHLIGHT : color}
+            fillOpacity={tool === "highlighter" ? 0.35 : 1}
           />
-        ))}
-        <path
-          ref={liveRef}
-          fill={tool === "highlighter" ? HIGHLIGHT : color}
-          fillOpacity={tool === "highlighter" ? 0.35 : 1}
-        />
-      </svg>
+        </svg>
+        {editable && (
+          <button
+            type="button"
+            contentEditable={false}
+            onClick={() => updateAttributes({ height: height + 250 })}
+            className="text-muted hover:text-foreground hover:bg-foreground/[0.03] flex h-8 w-full items-center justify-center gap-1 text-[12px] transition-colors"
+          >
+            <Plus className="size-3.5" /> More space
+          </button>
+        )}
+      </div>
     </NodeViewWrapper>
   );
+}
+
+function Divider() {
+  return <span className="bg-border mx-1 h-5 w-px" aria-hidden />;
 }
 
 function ToolBtn({
@@ -374,10 +557,10 @@ function ToolBtn({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "grid size-7 place-items-center rounded-md disabled:opacity-35 [&_svg]:size-4",
+        "grid size-8 place-items-center rounded-full transition-colors disabled:opacity-30 [&_svg]:size-[17px]",
         on
-          ? "bg-brand/15 text-brand-ink"
-          : "text-muted hover:text-foreground hover:bg-foreground/5",
+          ? "bg-foreground text-background"
+          : "text-muted hover:text-foreground hover:bg-foreground/[0.06]",
       )}
     >
       {children}

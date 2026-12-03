@@ -41,7 +41,7 @@ import {
   Underline,
   Undo2,
 } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /** Shrink a picture to at most 1200px wide, as a JPEG (keeps notes light). */
@@ -82,11 +82,18 @@ export function RichEditor({
   onChange: (html: string) => void;
 }) {
   const editorRef = useRef<Editor | null>(null);
-  const editor = useEditor({
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  // Built ONCE. TipTap re-applies its settings whenever this object changes,
+  // and that rebuilds drawings mid-stroke (lines broke into pieces after each
+  // autosave). The text you open with is only needed the first time.
+  const [options] = useState(() => ({
     immediatelyRender: false, // the page is server-rendered first
     extensions: [
       StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
+        heading: { levels: [1, 2, 3] as (1 | 2 | 3)[] },
         link: { openOnClick: false, autolink: true },
       }),
       TextStyleKit,
@@ -104,24 +111,25 @@ export function RichEditor({
     editorProps: {
       attributes: { class: "note-doc min-h-[50vh] outline-none" },
       // Paste or drop pictures straight into the note.
-      handlePaste: (_view, event) => {
+      handlePaste: (_view: unknown, event: ClipboardEvent) => {
         const files = [...(event.clipboardData?.files ?? [])];
         if (!files.some((f) => f.type.startsWith("image/")) || !editorRef.current) return false;
         void insertImages(editorRef.current, files);
         return true;
       },
-      handleDrop: (_view, event) => {
-        const files = [...((event as DragEvent).dataTransfer?.files ?? [])];
+      handleDrop: (_view: unknown, event: DragEvent) => {
+        const files = [...(event.dataTransfer?.files ?? [])];
         if (!files.some((f) => f.type.startsWith("image/")) || !editorRef.current) return false;
         void insertImages(editorRef.current, files);
         return true;
       },
     },
-    onCreate: ({ editor }) => {
+    onCreate: ({ editor }: { editor: Editor }) => {
       editorRef.current = editor;
     },
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
-  });
+    onUpdate: ({ editor }: { editor: Editor }) => onChangeRef.current(editor.getHTML()),
+  }));
+  const editor = useEditor(options);
 
   if (!editor) return <div className="min-h-[50vh]" />;
   return (
