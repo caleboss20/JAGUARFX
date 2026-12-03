@@ -20,11 +20,116 @@ export const TICKER_SYMBOLS = [
   { symbol: "LTCUSDT", displayName: "LTC/USD", name: "Litecoin", color: "#345d9d" },
 ] as const;
 
-export type MarketInfo = (typeof TICKER_SYMBOLS)[number];
+/**
+ * Forex markets (and gold), priced by OANDA.
+ *
+ * WHERE THE PRICES COME FROM: OANDA's v20 REST API, called only by OUR server
+ * (src/features/market/oanda.ts) because it needs a secret token. The browser
+ * talks to our own routes instead:
+ *   /api/forex/candles  -> chart history  (OANDA .../instruments/{instrument}/candles)
+ *   /api/forex/stream   -> live prices    (OANDA .../pricing/stream, up to 4 a second)
+ *
+ * `symbol` is OANDA's instrument name ("EUR_USD"). Every pair here is quoted
+ * in US dollars (XXX/USD), so a price move times the size is already a USD
+ * profit or loss, exactly like the crypto markets. (USD/JPY-style pairs need a
+ * currency conversion and come later.)
+ *
+ *   pip        the size of one "pip", the unit forex traders count moves in
+ *   lotUnits   how many units make one standard lot (100,000 currency units;
+ *              gold: 100 ounces)
+ *   spreadPips the broker spread we charge on paper, like a Standard account
+ */
+export const FOREX_SYMBOLS = [
+  {
+    symbol: "EUR_USD",
+    displayName: "EUR/USD",
+    name: "Euro vs US Dollar",
+    color: "#1d4ed8",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.0,
+  },
+  {
+    symbol: "GBP_USD",
+    displayName: "GBP/USD",
+    name: "British Pound vs US Dollar",
+    color: "#b91c1c",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.3,
+  },
+  {
+    symbol: "AUD_USD",
+    displayName: "AUD/USD",
+    name: "Australian Dollar vs US Dollar",
+    color: "#047857",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.2,
+  },
+  {
+    symbol: "NZD_USD",
+    displayName: "NZD/USD",
+    name: "New Zealand Dollar vs US Dollar",
+    color: "#334155",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.6,
+  },
+  {
+    symbol: "XAU_USD",
+    displayName: "XAU/USD",
+    name: "Gold vs US Dollar",
+    color: "#a16207",
+    pip: 0.1,
+    lotUnits: 100,
+    spreadPips: 2.5,
+  },
+] as const;
 
-/** Look up a supported market by its provider symbol ("BTCUSDT"). */
+export type MarketKind = "crypto" | "forex";
+
+/** One market of any kind. Forex markets carry their pip, lot and spread. */
+export type MarketInfo = {
+  symbol: string;
+  displayName: string;
+  name: string;
+  color: string;
+  kind: MarketKind;
+  pip?: number;
+  lotUnits?: number;
+  spreadPips?: number;
+};
+
+/** Every market Jaguar trades: crypto (Binance prices) then forex (OANDA prices). */
+export const MARKETS: readonly MarketInfo[] = [
+  ...TICKER_SYMBOLS.map((m) => ({ ...m, kind: "crypto" as const })),
+  ...FOREX_SYMBOLS.map((m) => ({ ...m, kind: "forex" as const })),
+];
+
+/** Look up a supported market by its provider symbol ("BTCUSDT", "EUR_USD"). */
 export function marketInfo(symbol: string): MarketInfo | undefined {
-  return TICKER_SYMBOLS.find((s) => s.symbol === symbol);
+  return MARKETS.find((s) => s.symbol === symbol);
+}
+
+/** True for OANDA markets (forex and gold). */
+export function isForex(symbol: string): boolean {
+  return FOREX_SYMBOLS.some((s) => s.symbol === symbol);
+}
+
+/**
+ * The forex market's weekly hours: it opens Sunday ~22:00 UTC and closes
+ * Friday ~22:00 UTC (21:00 in northern summer; we use 22:00 to keep it simple).
+ * No prices move while it's closed, so the Trade screen says so.
+ */
+export function forexOpen(now: number): boolean {
+  const d = new Date(now);
+  const day = d.getUTCDay(); // 0 = Sunday
+  const hour = d.getUTCHours();
+  if (day === 6) return false; // Saturday
+  if (day === 5 && hour >= 22) return false; // Friday evening
+  if (day === 0 && hour < 22) return false; // Sunday before the open
+  return true;
 }
 
 /**

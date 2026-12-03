@@ -1,5 +1,10 @@
 /**
- * Live price store: ONE shared WebSocket for every live price on the page.
+ * Live price store: ONE shared connection per data source for every live price on the page.
+ *
+ *   Crypto: Binance's public WebSocket (no key needed), straight from the browser.
+ *   Forex:  OUR server's /api/forex/stream (Server-Sent Events), which relays
+ *           OANDA's price stream (OANDA needs a secret token, so the browser
+ *           never talks to OANDA directly; see src/features/market/oanda.ts).
  *
  * Why a store? Several components show live prices (the ticker strip, the
  * floating price cards...). If each opened its own WebSocket we'd waste
@@ -16,6 +21,9 @@
  */
 import { useSyncExternalStore } from "react";
 import { BINANCE_WS_URL, TICKER_SYMBOLS } from "./symbols";
+
+/** Our own forex price relay (src/app/api/forex/stream/route.ts). */
+const FOREX_STREAM_URL = "/api/forex/stream";
 import type { Quote } from "./types";
 
 /** How many recent prices to keep per symbol (for sparklines). */
@@ -44,6 +52,12 @@ type StreamMessage = {
 const ticks = new Map<string, LiveTick>();
 const listeners = new Set<() => void>();
 let socket: WebSocket | null = null;
+let forex: EventSource | null = null;
+/** Latest forex bid / ask per instrument (OANDA's real prices). */
+const books = new Map<string, { bid: number; ask: number }>();
+/** Why forex prices are missing (e.g. OANDA not set up), or null. */
+let forexProblem: string | null = null;
+const historyAt = new Map<string, number>();
 /** 24h open per symbol (from miniTicker), so every trade can update the % change. */
 const opens = new Map<string, number>();
 /** Time of the newest trade seen per symbol: an older ticker price never overwrites it. */
@@ -102,18 +116,70 @@ function connect() {
   };
 }
 
+/**
+ * Forex: listen to our server's relay of OANDA prices.
+ *   "open" event   today's opening price per pair (for the % change)
+ *   message        {"s":"EUR_USD","b":bid,"a":ask,"t":ms}, up to 4 a second per pair
+ *   "problem"      forex isn't connected on the server: remember why and stop
+ */
+function connectForex() {
+  forex = new EventSource(FOREX_STREAM_URL);
+  forex.addEventListener("open", (e) => {
+    const data = (e as MessageEvent).data;
+    if (!data) return; // the connection's own "open" event has no data
+    for (const [s, o] of Object.entries(JSON.parse(data) as Record<string, number>))
+      opens.set(s, o);
+  });
+  forex.addEventListener("problem", (e) => {
+    forexProblem = JSON.parse((e as MessageEvent).data) as string;
+    forex?.close();
+    notify();
+  });
+  forex.onmessage = (e) => {
+    const { s, b, a, t } = JSON.parse(e.data) as { s: string; b: number; a: number; t: number };
+    forexProblem = null;
+    books.set(s, { bid: b, ask: a });
+    // The sparkline gets at most one point a second, like crypto's miniTicker.
+    const push = t - (historyAt.get(s) ?? 0) >= 1000;
+    if (push) historyAt.set(s, t);
+    setTick(s, (b + a) / 2, push);
+    scheduleNotify();
+  };
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!socket) connect();
+  if (!forex && typeof EventSource !== "undefined") connectForex();
 
   return () => {
     listeners.delete(listener);
-    // Last subscriber gone (e.g. user navigated away): close the connection.
-    if (listeners.size === 0 && socket) {
-      socket.close();
+    // Last subscriber gone (e.g. user navigated away): close the connections.
+    if (listeners.size === 0) {
+      socket?.close();
       socket = null;
+      forex?.close();
+      forex = null;
     }
   };
+}
+
+/** Live forex bid / ask (undefined until the first price, or for crypto). */
+export function useForexBook(symbol: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => books.get(symbol),
+    () => undefined,
+  );
+}
+
+/** Why forex prices aren't flowing (shown on the Trade screen), or null. */
+export function useForexProblem() {
+  return useSyncExternalStore(
+    subscribe,
+    () => forexProblem,
+    () => null,
+  );
 }
 
 /**
