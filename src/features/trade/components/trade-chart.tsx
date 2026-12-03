@@ -59,7 +59,10 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CandleStyleMenu, candleColors, volumeBase } from "./candle-style";
+import { CandleStyleMenu, volumeBase } from "./candle-style";
+import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
+import { useChartStudies } from "./use-chart-studies";
+import { readIndicators, type ChartType } from "../chart-studies";
 import {
   getDrawings,
   redoDrawings,
@@ -276,6 +279,11 @@ export function TradeChart({
   // Candle colours (green & red, ash & black, white & black), same for every chart.
   const [candleStyle, setCandleStyle] = useLocalPref<string>("jaguar-candle-style", "color");
   const candleStyleRef = useRef(candleStyle);
+  // Chart type (candles, Heikin Ashi, line...) and indicators, same for every chart.
+  const [chartType, setChartType] = useLocalPref<string>("jaguar-chart-type", "candles");
+  const [indicatorsRaw, setIndicatorsRaw] = useLocalPref<string>("jaguar-indicators", "");
+  const indicators = readIndicators(indicatorsRaw);
+  const setIndicators = (s: typeof indicators) => setIndicatorsRaw(JSON.stringify(s));
   // Date-range buttons (1D ... All): the range waiting for its candles to load.
   const rangeRef = useRef<RangeId | null>(null);
   const [activeRange, setActiveRange] = useState<RangeId | null>(null);
@@ -402,7 +410,6 @@ export function TradeChart({
           horzLine: { labelBackgroundColor: p.foreground },
         },
       });
-      candles.applyOptions(candleColors(candleStyleRef.current, p));
     };
     applyTheme();
     const observer = new MutationObserver(applyTheme);
@@ -428,7 +435,6 @@ export function TradeChart({
     const el = containerRef.current;
     if (!el || !candlesRef.current) return;
     const p = readPalette(el);
-    candlesRef.current.applyOptions(candleColors(candleStyle, p));
     const candles = candlesRef.current.data() as { time: Time; open?: number; close?: number }[];
     const volume = volumeRef.current;
     if (volume) {
@@ -443,6 +449,17 @@ export function TradeChart({
       );
     }
   }, [candleStyle]);
+
+  // Chart type + indicators (they also set the candles' own colours).
+  useChartStudies({
+    chartRef,
+    candlesRef,
+    containerRef,
+    chartGen,
+    chartType: chartType as ChartType,
+    candleStyle,
+    indicators,
+  });
 
   useEffect(() => {
     showVolumeRef.current = showVolume;
@@ -1054,6 +1071,8 @@ export function TradeChart({
             </>
           )}
           {toolbarExtra}
+          <IndicatorsMenu value={indicators} onChange={setIndicators} />
+          <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
           <CandleStyleMenu
             style={candleStyle}
             onChange={setCandleStyle}
@@ -1257,6 +1276,17 @@ export function TradeChart({
                   </span>
                 </>
               )}
+              <StudyChips value={indicators} onChange={setIndicators} />
+            </div>
+          )}
+
+          {/* Indicator chips on their own when the market legend is off */}
+          {!showLegend && (
+            <div
+              className="pointer-events-none absolute left-3 z-10 flex flex-wrap items-center gap-1.5"
+              style={{ top: quote && onQuickTrade && !replay ? 50 : 8 }}
+            >
+              <StudyChips value={indicators} onChange={setIndicators} />
             </div>
           )}
 
