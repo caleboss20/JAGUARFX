@@ -53,7 +53,7 @@ export function PersonSection() {
           <Points items={LEFT} className="lg:text-right" iconRight />
 
           <div className="relative mx-auto w-full max-w-[430px]">
-            <div className="overflow-hidden rounded-[2rem] border border-white/[0.06] bg-[#08080a]">
+            <div className="border-foreground/[0.06] bg-surface overflow-hidden rounded-[2rem] border">
               <Image
                 src="/home/person.webp"
                 alt="A smiling trader holding up her phone"

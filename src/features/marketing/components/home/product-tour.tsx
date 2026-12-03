@@ -73,7 +73,7 @@ export function ProductTour() {
         <div
           role="tablist"
           aria-label="Platform screens"
-          className="mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border border-white/[0.06] bg-[#0e0e10] p-1.5 sm:grid-cols-3 lg:grid-cols-5"
+          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-3 lg:grid-cols-5"
         >
           {TABS.map((t, i) => {
             const on = i === active;
@@ -90,7 +90,7 @@ export function ProductTour() {
                 }}
                 className={cn(
                   "relative overflow-hidden rounded-2xl px-4 py-3.5 text-left transition-colors",
-                  on ? "bg-white/[0.07]" : "hover:bg-white/[0.04]",
+                  on ? "bg-foreground/[0.07]" : "hover:bg-foreground/[0.04]",
                 )}
               >
                 <span className="flex items-center gap-2 text-[15px] font-semibold">

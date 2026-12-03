@@ -67,7 +67,7 @@ export function Steps() {
               </h3>
               <p className="text-muted mt-3 text-[15px] leading-relaxed">{s.text}</p>
               {"soon" in s && (
-                <span className="text-muted mt-auto w-fit rounded-full border border-white/[0.08] px-3 py-1 text-xs">
+                <span className="text-muted border-foreground/[0.08] mt-auto w-fit rounded-full border px-3 py-1 text-xs">
                   Coming soon
                 </span>
               )}
@@ -268,7 +268,7 @@ export function Pricing() {
           <Card glow={false} className="flex flex-col p-8 md:p-10">
             <div className="flex items-center justify-between gap-3">
               <p className="text-lg font-semibold">Live</p>
-              <span className="text-muted flex items-center gap-1.5 rounded-full border border-white/[0.08] px-3 py-1 text-xs">
+              <span className="text-muted border-foreground/[0.08] flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs">
                 <BadgeCheck className="size-3.5" aria-hidden />
                 Licensed traders
               </span>
@@ -335,7 +335,7 @@ export function Faq() {
           {FAQ.map((f) => (
             <details
               key={f.q}
-              className="group rounded-2xl border border-white/[0.06] bg-[#0e0e10] open:bg-[#121214]"
+              className="group border-foreground/[0.06] bg-surface open:bg-surface-raised rounded-2xl border"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
                 {f.q}
@@ -380,7 +380,7 @@ export function FinalCta() {
               </ButtonLink>
               <a
                 href="#platform"
-                className="text-foreground inline-flex h-13 items-center rounded-xl border border-white/[0.08] bg-white/[0.05] px-7 text-base font-semibold transition-colors hover:bg-white/[0.1]"
+                className="text-foreground border-foreground/[0.08] bg-foreground/[0.05] hover:bg-foreground/[0.1] inline-flex h-13 items-center rounded-xl border px-7 text-base font-semibold transition-colors"
               >
                 See the platform
               </a>

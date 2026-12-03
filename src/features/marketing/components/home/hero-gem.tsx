@@ -79,6 +79,9 @@ export function HeroGem({ className }: { className?: string }) {
     let visible = true;
     const draw = (time: number) => {
       const s = time / 1000;
+      // On the light site the pale gold lines would vanish: use deeper amber.
+      const light = document.documentElement.classList.contains("light");
+      const line = light ? "200,120,10" : "255,200,110";
       ctx.clearRect(0, 0, w, h);
       const size = Math.min(w, h) * 0.34;
       const cx = w / 2;
@@ -114,7 +117,9 @@ export function HeroGem({ className }: { className?: string }) {
           if (front !== p[2] < 0) continue;
           const [px, py] = project(p);
           const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(s * 1.3 + d.a * 3));
-          ctx.fillStyle = `rgba(255,${190 + Math.round(40 * twinkle)},120,${0.25 + 0.45 * twinkle})`;
+          ctx.fillStyle = light
+            ? `rgba(215,${130 + Math.round(30 * twinkle)},20,${0.3 + 0.5 * twinkle})`
+            : `rgba(255,${190 + Math.round(40 * twinkle)},120,${0.25 + 0.45 * twinkle})`;
           ctx.beginPath();
           ctx.arc(px, py, d.size, 0, Math.PI * 2);
           ctx.fill();
@@ -124,7 +129,7 @@ export function HeroGem({ className }: { className?: string }) {
 
       // Facets, back to front, shaded by a light that circles slowly
       const rv = GEM.verts.map(rotate);
-      const light: V3 = [Math.cos(s * 0.5) * 0.6, 0.7, -0.6];
+      const lamp: V3 = [Math.cos(s * 0.5) * 0.6, 0.7, -0.6];
       const faces = GEM.faces
         .map((f) => {
           const [a, b, c] = [rv[f[0]], rv[f[1]], rv[f[2]]];
@@ -143,15 +148,15 @@ export function HeroGem({ className }: { className?: string }) {
         .sort((p, q) => q.depth - p.depth);
       for (const { f, n } of faces) {
         const facing = -n[2]; // > 0: towards the viewer
-        const lit = Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
+        const lit = Math.max(0, n[0] * lamp[0] + n[1] * lamp[1] + n[2] * lamp[2]);
         const pts = f.map((i) => project(rv[i]));
         ctx.beginPath();
         pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
         ctx.closePath();
-        const alpha = facing > 0 ? 0.05 + lit * 0.34 : 0.02;
+        const alpha = (facing > 0 ? 0.05 + lit * 0.34 : 0.02) * (light ? 0.4 : 1);
         ctx.fillStyle = `rgba(255,${150 + Math.round(lit * 80)},${30 + Math.round(lit * 90)},${alpha})`;
         ctx.fill();
-        ctx.strokeStyle = `rgba(255,200,110,${facing > 0 ? 0.55 : 0.14})`;
+        ctx.strokeStyle = `rgba(${line},${facing > 0 ? (light ? 0.75 : 0.55) : 0.14})`;
         ctx.lineWidth = facing > 0 ? 1.1 : 0.7;
         ctx.stroke();
       }
@@ -163,7 +168,7 @@ export function HeroGem({ className }: { className?: string }) {
         if (tw < 0.05) return;
         const [x, y] = project(p);
         const r = 2 + tw * 9;
-        ctx.strokeStyle = `rgba(255,240,200,${tw})`;
+        ctx.strokeStyle = light ? `rgba(200,120,10,${tw})` : `rgba(255,240,200,${tw})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x - r, y);
@@ -171,7 +176,7 @@ export function HeroGem({ className }: { className?: string }) {
         ctx.moveTo(x, y - r);
         ctx.lineTo(x, y + r);
         ctx.stroke();
-        ctx.fillStyle = `rgba(255,250,230,${tw})`;
+        ctx.fillStyle = light ? `rgba(220,140,20,${tw})` : `rgba(255,250,230,${tw})`;
         ctx.beginPath();
         ctx.arc(x, y, 1.6, 0, Math.PI * 2);
         ctx.fill();

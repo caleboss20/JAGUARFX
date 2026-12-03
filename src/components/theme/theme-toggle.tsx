@@ -30,7 +30,14 @@ export function useIsDark() {
 /** Switch light <-> dark and remember it. */
 export function toggleTheme() {
   const next = !getIsDark();
+  setTheme(next);
+}
+
+/** Switch to dark (true) or light (false) and remember it. */
+export function setTheme(dark: boolean) {
+  const next = dark;
   document.documentElement.classList.toggle("dark", next);
+  document.documentElement.classList.toggle("light", !next);
   try {
     localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
   } catch {
@@ -53,6 +60,32 @@ export function ThemeToggle({ className }: { className?: string }) {
       )}
     >
       {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+    </button>
+  );
+}
+
+/*
+ * The public site (homepage, sign up, log in) is dark unless light was picked
+ * ON PURPOSE (<html class="light">), like EquityEdge. This button reads and
+ * sets that, and keeps the app's theme in step with it.
+ */
+const getIsLight = () => document.documentElement.classList.contains("light");
+const getServerIsLight = () => false;
+
+export function SiteThemeToggle({ className }: { className?: string }) {
+  const isLight = useSyncExternalStore(subscribe, getIsLight, getServerIsLight);
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(isLight)}
+      aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
+      title={isLight ? "Dark mode" : "Light mode"}
+      className={cn(
+        "text-foreground border-foreground/[0.06] bg-foreground/[0.04] hover:bg-foreground/[0.08] grid size-11 place-items-center rounded-xl border transition-colors",
+        className,
+      )}
+    >
+      {isLight ? <Moon className="size-5" /> : <Sun className="size-5" />}
     </button>
   );
 }

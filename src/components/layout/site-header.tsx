@@ -18,6 +18,7 @@ import { Container } from "./container";
 import { HeaderShell } from "./header-shell";
 import { Logo } from "./logo";
 import { MobileMenu } from "./mobile-menu";
+import { SiteThemeToggle } from "@/components/theme/theme-toggle";
 
 export function SiteHeader() {
   return (
@@ -27,13 +28,13 @@ export function SiteHeader() {
 
         <nav
           aria-label="Main"
-          className="hidden items-center gap-1 rounded-2xl border border-white/[0.06] bg-white/[0.04] p-1.5 backdrop-blur lg:flex"
+          className="border-foreground/[0.06] bg-foreground/[0.04] hidden items-center gap-1 rounded-2xl border p-1.5 backdrop-blur lg:flex"
         >
           {marketingNav.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="text-muted hover:text-foreground rounded-xl px-4 py-2 text-[15px] transition-colors hover:bg-white/[0.06]"
+              className="text-muted hover:text-foreground hover:bg-foreground/[0.06] rounded-xl px-4 py-2 text-[15px] transition-colors"
             >
               {item.label}
             </Link>
@@ -41,9 +42,10 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center justify-end gap-2 lg:flex-1">
+          <SiteThemeToggle className="hidden md:grid" />
           <Link
             href="/login"
-            className="text-foreground hidden h-11 items-center rounded-xl border border-white/[0.06] bg-white/[0.06] px-5 text-[15px] font-semibold transition-colors hover:bg-white/[0.1] md:inline-flex"
+            className="text-foreground border-foreground/[0.06] bg-foreground/[0.06] hover:bg-foreground/[0.1] hidden h-11 items-center rounded-xl border px-5 text-[15px] font-semibold transition-colors md:inline-flex"
           >
             Log in
           </Link>

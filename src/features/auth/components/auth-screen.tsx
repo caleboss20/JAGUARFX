@@ -17,6 +17,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Eye, EyeOff, Info, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
+import { SiteThemeToggle } from "@/components/theme/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { HeroGem } from "@/features/marketing/components/home/hero-gem";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,8 @@ export function AuthScreen({ mode }: { mode: Mode }) {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-[1400px] gap-6 p-3 md:p-5 lg:grid-cols-[1.05fr_1fr] lg:gap-10">
       <Showcase />
-      <div className="flex items-center justify-center px-2 py-10 md:px-8">
+      <div className="relative flex items-center justify-center px-2 py-10 md:px-8">
+        <SiteThemeToggle className="absolute top-2 right-2" />
         <Form key={mode} mode={mode} />
       </div>
     </main>
@@ -40,7 +42,7 @@ export function AuthScreen({ mode }: { mode: Mode }) {
 /** Left side: the brand card with the live diamond. Hidden on phones to keep the form first. */
 function Showcase() {
   return (
-    <section className="relative isolate hidden overflow-hidden rounded-[2rem] border border-white/[0.06] bg-[#0b0b0d] lg:flex lg:flex-col">
+    <section className="border-foreground/[0.06] bg-surface relative isolate hidden overflow-hidden rounded-[2rem] border lg:flex lg:flex-col">
       <div
         aria-hidden
         className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgb(255_163_26/0.10),transparent_70%)]"
@@ -105,7 +107,7 @@ function Form({ mode }: { mode: Mode }) {
       </p>
 
       {/* Log in | Sign up switch */}
-      <div className="mt-8 grid grid-cols-2 gap-1 rounded-2xl border border-white/[0.06] bg-white/[0.04] p-1.5">
+      <div className="border-foreground/[0.06] bg-foreground/[0.04] mt-8 grid grid-cols-2 gap-1 rounded-2xl border p-1.5">
         {(
           [
             ["login", "Log in", "/login"],
@@ -120,7 +122,7 @@ function Form({ mode }: { mode: Mode }) {
               "rounded-xl py-2.5 text-center text-[15px] font-semibold transition-colors",
               m === mode
                 ? "bg-brand text-brand-foreground"
-                : "text-muted hover:text-foreground hover:bg-white/[0.05]",
+                : "text-muted hover:text-foreground hover:bg-foreground/[0.05]",
             )}
           >
             {label}
@@ -157,11 +159,7 @@ function Form({ mode }: { mode: Mode }) {
           label="Password"
           error={errors.password}
           hint={signup ? "At least 8 characters." : undefined}
-          extra={
-            !signup && (
-              <ForgotPassword />
-            )
-          }
+          extra={!signup && <ForgotPassword />}
         >
           <div className="relative">
             <input
@@ -209,15 +207,15 @@ function Form({ mode }: { mode: Mode }) {
       </form>
 
       <div className="text-muted my-7 flex items-center gap-4 text-sm">
-        <span className="h-px flex-1 bg-white/[0.08]" />
+        <span className="bg-foreground/[0.08] h-px flex-1" />
         or
-        <span className="h-px flex-1 bg-white/[0.08]" />
+        <span className="bg-foreground/[0.08] h-px flex-1" />
       </div>
 
       <button
         type="button"
         onClick={() => setSent(true)}
-        className="flex h-14 w-full items-center justify-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.04] text-base font-semibold transition-colors hover:bg-white/[0.08]"
+        className="border-foreground/[0.08] bg-foreground/[0.04] hover:bg-foreground/[0.08] flex h-14 w-full items-center justify-center gap-3 rounded-xl border text-base font-semibold transition-colors"
       >
         <GoogleMark />
         {signup ? "Sign up with Google" : "Log in with Google"}
@@ -259,9 +257,9 @@ function ForgotPassword() {
         Forgot password?
       </button>
       {open && (
-        <p className="text-muted mt-2 rounded-xl bg-white/[0.04] px-4 py-3 text-sm leading-relaxed">
-          Accounts aren&apos;t open yet, so there&apos;s no password to reset. Your practice is saved
-          in this browser:{" "}
+        <p className="text-muted bg-foreground/[0.04] mt-2 rounded-xl px-4 py-3 text-sm leading-relaxed">
+          Accounts aren&apos;t open yet, so there&apos;s no password to reset. Your practice is
+          saved in this browser:{" "}
           <Link href="/trade" className="text-foreground font-semibold underline">
             go straight to trading
           </Link>
@@ -350,9 +348,9 @@ function Field({
 
 function inputClass(bad: boolean) {
   return cn(
-    "h-14 w-full rounded-xl border bg-white/[0.04] px-4 text-base text-foreground placeholder:text-white/30 outline-none transition-colors",
-    "focus:border-brand/60 focus:bg-white/[0.06]",
-    bad ? "border-loss/60" : "border-white/[0.06]",
+    "h-14 w-full rounded-xl border bg-foreground/[0.04] px-4 text-base text-foreground placeholder:text-foreground/30 outline-none transition-colors",
+    "focus:border-brand/60 focus:bg-foreground/[0.06]",
+    bad ? "border-loss/60" : "border-foreground/[0.06]",
   );
 }
 

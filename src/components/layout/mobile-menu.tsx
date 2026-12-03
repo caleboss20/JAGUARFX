@@ -1,4 +1,5 @@
 "use client";
+import { SiteThemeToggle } from "@/components/theme/theme-toggle";
 /**
  * Hamburger menu for the marketing navbar, shown below the `lg` breakpoint
  * (that's where the inline nav links are hidden).
@@ -47,6 +48,10 @@ export function MobileMenu() {
               </Link>
             ))}
           </nav>
+          <div className="mt-5 flex items-center justify-between">
+            <span className="text-muted text-sm">Light or dark</span>
+            <SiteThemeToggle />
+          </div>
           <div className="mt-6 flex flex-col gap-3">
             <ButtonLink
               href="/login"

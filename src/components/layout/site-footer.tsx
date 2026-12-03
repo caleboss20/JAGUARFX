@@ -63,7 +63,7 @@ const LEGAL = [
 
 export function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-white/[0.06] bg-[#070708]">
+    <footer className="border-foreground/[0.06] bg-surface relative overflow-hidden border-t">
       {/* ---- Live prices ---- */}
       <div className="border-border border-b">
         <FooterTicker />
@@ -108,7 +108,7 @@ export function SiteFooter() {
         </div>
 
         {/* ---- Newsletter ---- */}
-        <div className="mt-14 rounded-3xl border border-white/[0.06] bg-[radial-gradient(ellipse_at_0%_100%,rgb(255_163_26/0.1),transparent_60%)] p-7 md:p-9">
+        <div className="border-foreground/[0.06] mt-14 rounded-3xl border bg-[radial-gradient(ellipse_at_0%_100%,rgb(255_163_26/0.1),transparent_60%)] p-7 md:p-9">
           <div className="max-w-xl">
             <NewsletterForm />
           </div>

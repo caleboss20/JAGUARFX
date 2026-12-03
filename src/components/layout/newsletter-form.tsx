@@ -24,9 +24,7 @@ export function NewsletterForm() {
       });
       const data = (await res.json()) as { ok: boolean; soon?: boolean; message?: string };
       setStatus(
-        data.ok
-          ? { kind: "done" }
-          : { kind: data.soon ? "soon" : "error", message: data.message },
+        data.ok ? { kind: "done" } : { kind: data.soon ? "soon" : "error", message: data.message },
       );
     } catch {
       setStatus({ kind: "error", message: "No connection. Check your internet and try again." });
@@ -59,7 +57,7 @@ export function NewsletterForm() {
           placeholder="Enter your email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="text-foreground placeholder:text-muted focus:border-brand h-12 min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 text-[15px] outline-none"
+          className="text-foreground placeholder:text-muted focus:border-brand border-foreground/[0.08] bg-foreground/[0.04] h-12 min-w-0 flex-1 rounded-xl border px-4 text-[15px] outline-none"
         />
         <button
           type="submit"

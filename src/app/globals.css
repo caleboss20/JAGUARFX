@@ -615,7 +615,7 @@ body {
 }
 
 /*
- * PUBLIC SITE (homepage): always dark, in the Nacelle font, like the big
+ * PUBLIC SITE (homepage, sign up, log in): dark unless light is picked, in the Nacelle font, like the big
  * prop-firm sites. Applied by the (marketing) layout's wrapper, so the
  * platform keeps its own fonts and light/dark theme.
  */
@@ -640,9 +640,25 @@ body {
   font-feature-settings: "kern", "liga";
 }
 
+/* Light version, only when picked on purpose (<html class="light">, see <SiteThemeToggle />). */
+.light .site-public {
+  --color-background: #ffffff;
+  --color-page: #ffffff;
+  --color-surface: #f5f5f6;
+  --color-surface-raised: #ececef;
+  --color-border: #e4e4e8;
+  --color-foreground: #0b0b0d;
+  --color-muted: #5d5d66;
+  --color-brand-ink: #b35c00;
+  --color-profit: #16a34a;
+  --color-loss: #dc2626;
+  --glass-shadow: rgb(0 0 0 / 0.12);
+  color-scheme: light;
+}
+
 /* Words in a headline shown in grey, EquityEdge-style ("Explore <span>our</span> platform") */
 .site-public .dim {
-  color: rgb(255 255 255 / 0.42);
+  color: color-mix(in srgb, var(--color-foreground) 42%, transparent);
 }
 
 /* A product screenshot fades in and rises as it scrolls into view (CSS only). */

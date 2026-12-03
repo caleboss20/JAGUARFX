@@ -46,7 +46,7 @@ export function Hero() {
           </ButtonLink>
           <a
             href="#platform"
-            className="text-foreground inline-flex h-13 items-center rounded-xl border border-white/[0.08] bg-white/[0.05] px-7 text-base font-semibold backdrop-blur transition-colors hover:bg-white/[0.1]"
+            className="text-foreground border-foreground/[0.08] bg-foreground/[0.05] hover:bg-foreground/[0.1] inline-flex h-13 items-center rounded-xl border px-7 text-base font-semibold backdrop-blur transition-colors"
           >
             Take the tour
           </a>
@@ -67,9 +67,9 @@ export function Hero() {
       </Container>
 
       <Container className="mt-16 md:mt-24">
-        <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-3xl border border-white/[0.06] bg-white/[0.06] lg:grid-cols-4">
+        <dl className="border-foreground/[0.06] bg-foreground/[0.06] mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-3xl border lg:grid-cols-4">
           {FACTS.map((f) => (
-            <div key={f.value} className="bg-[#0e0e10] px-6 py-7 md:px-8 md:py-9">
+            <div key={f.value} className="bg-surface px-6 py-7 md:px-8 md:py-9">
               <dt className="text-4xl font-semibold tracking-tight md:text-5xl">{f.value}</dt>
               <dd className="text-muted mt-3 text-sm leading-relaxed md:text-[15px]">{f.text}</dd>
             </div>

@@ -45,7 +45,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "relative isolate overflow-hidden rounded-3xl border border-white/[0.06] bg-[#0e0e10]",
+        "border-foreground/[0.06] bg-surface relative isolate overflow-hidden rounded-3xl border",
         className,
       )}
     >
@@ -75,14 +75,14 @@ export function Screenshot({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0b0c] shadow-[0_40px_120px_-30px_rgb(0_0_0/0.9)] md:rounded-3xl",
+        "border-foreground/[0.08] bg-surface overflow-hidden rounded-2xl border shadow-[0_40px_120px_-30px_rgb(0_0_0/0.9)] md:rounded-3xl",
         className,
       )}
     >
-      <div className="flex h-8 items-center gap-1.5 border-b border-white/[0.06] px-4 md:h-9">
-        <span className="size-2.5 rounded-full bg-white/15" />
-        <span className="size-2.5 rounded-full bg-white/15" />
-        <span className="size-2.5 rounded-full bg-white/15" />
+      <div className="border-foreground/[0.06] flex h-8 items-center gap-1.5 border-b px-4 md:h-9">
+        <span className="bg-foreground/15 size-2.5 rounded-full" />
+        <span className="bg-foreground/15 size-2.5 rounded-full" />
+        <span className="bg-foreground/15 size-2.5 rounded-full" />
       </div>
       <Image
         src={src}

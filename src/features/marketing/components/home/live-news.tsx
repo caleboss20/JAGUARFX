@@ -84,7 +84,7 @@ const out = (h: Headline) => ({ href: h.url, target: "_blank", rel: "noopener no
 /** The publisher's own picture for a story, as their feed shares it (same as the News page). */
 function Picture({ h, className }: { h: Headline; className?: string }) {
   return (
-    <span className={cn("block overflow-hidden rounded-xl bg-white/[0.05]", className)}>
+    <span className={cn("bg-foreground/[0.05] block overflow-hidden rounded-xl", className)}>
       {h.image && (
         // eslint-disable-next-line @next/next/no-img-element -- pictures from the news sites
         <img
@@ -110,7 +110,7 @@ async function LiveFeed() {
   return (
     <Card glow={false} className="p-5 md:p-8">
       {/* Top bar, like the News page: live dot and the next big report */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-4 py-3.5 text-sm md:px-5">
+      <div className="bg-foreground/[0.04] flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-sm md:px-5">
         <p className="flex items-center gap-2 font-semibold">
           <span className="relative flex size-2">
             <span className="bg-profit absolute inline-flex size-full animate-ping rounded-full opacity-60" />
@@ -145,7 +145,7 @@ async function LiveFeed() {
                 </p>
               )}
               <p className="text-muted mt-4 flex items-center gap-2 text-sm">
-                <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-xs">
+                <span className="bg-foreground/[0.06] rounded-md px-1.5 py-0.5 text-xs">
                   {TOPIC[lead.topic]}
                 </span>
                 {timeAgo(lead.at, now)} · <span className="text-foreground">{lead.source}</span>
@@ -156,7 +156,7 @@ async function LiveFeed() {
           </a>
 
           {rest.length > 0 && (
-            <ul className="mt-8 divide-y divide-white/[0.06] border-t border-white/[0.06]">
+            <ul className="divide-foreground/[0.06] border-foreground/[0.06] mt-8 divide-y border-t">
               {rest.map((h) => (
                 <li key={h.id}>
                   <a {...out(h)} className="group flex gap-4 py-5 md:gap-6">
@@ -171,7 +171,7 @@ async function LiveFeed() {
                         </span>
                       )}
                       <span className="text-muted mt-2 flex items-center gap-2 text-xs md:text-sm">
-                        <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-xs">
+                        <span className="bg-foreground/[0.06] rounded-md px-1.5 py-0.5 text-xs">
                           {TOPIC[h.topic]}
                         </span>
                         {timeAgo(h.at, now)} · {h.source}
@@ -198,16 +198,16 @@ async function LiveFeed() {
 function FeedSkeleton() {
   return (
     <Card glow={false} className="p-5 md:p-8">
-      <div className="h-12 animate-pulse rounded-2xl bg-white/[0.04]" />
+      <div className="bg-foreground/[0.04] h-12 animate-pulse rounded-2xl" />
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.15fr]">
-        <div className="h-40 animate-pulse rounded-xl bg-white/[0.04]" />
-        <div className="aspect-[16/9] animate-pulse rounded-xl bg-white/[0.06]" />
+        <div className="bg-foreground/[0.04] h-40 animate-pulse rounded-xl" />
+        <div className="bg-foreground/[0.06] aspect-[16/9] animate-pulse rounded-xl" />
       </div>
       <div className="mt-8 space-y-6">
         {Array.from({ length: 3 }, (_, i) => (
           <div key={i} className="space-y-2">
-            <div className="h-4 w-11/12 animate-pulse rounded bg-white/[0.06]" />
-            <div className="h-3 w-40 animate-pulse rounded bg-white/[0.04]" />
+            <div className="bg-foreground/[0.06] h-4 w-11/12 animate-pulse rounded" />
+            <div className="bg-foreground/[0.04] h-3 w-40 animate-pulse rounded" />
           </div>
         ))}
       </div>
