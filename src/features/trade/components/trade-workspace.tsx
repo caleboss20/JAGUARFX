@@ -16,6 +16,7 @@
  *
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
+import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
 import { useEffect, useRef, useState } from "react";
 import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
@@ -172,6 +173,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
     "jaguar-trade-order-panel",
     true,
   );
+  const [planOpen, setPlanOpen] = useLocalPref<boolean>("jaguar-trade-plan-open", false);
   const [positionsOpen, setPositionsOpen] = useLocalPref<boolean>(
     "jaguar-trade-positions-open",
     false,
@@ -630,6 +632,8 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
       <AccountBar
         orderPanelOpen={orderPanelOpen}
         onOrderPanelChange={setOrderPanelOpen}
+        planOpen={planOpen}
+        onPlanChange={setPlanOpen}
         symbol={symbol}
         onSymbolChange={setSymbol}
         extra={
@@ -820,6 +824,16 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
             </section>
           )}
         </div>
+
+        {/* ---- Your whole plan, readable while you look at the chart ---- */}
+        {planOpen && (
+          <aside
+            aria-label="My plan"
+            className="border-border bg-surface w-[290px] shrink-0 overflow-hidden rounded-md border max-xl:absolute max-xl:inset-y-1 max-xl:left-1 max-xl:z-40 max-xl:shadow-2xl"
+          >
+            <PlanSidePanel onClose={() => setPlanOpen(false)} />
+          </aside>
+        )}
 
         {/* ---- Order panel (folded away completely; the top bar's Trade button brings it back).
              Laptops: a column beside the chart. Tablets (< lg): it floats over the

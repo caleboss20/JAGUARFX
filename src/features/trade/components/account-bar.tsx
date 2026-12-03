@@ -12,7 +12,7 @@
  * guardrail lives in the order panel. Open P&L and Equity move with every
  * tick; each label has a clickable (i) explaining it.
  */
-import { ChevronDown, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { ChevronDown, PanelRightClose, PanelRightOpen, Target } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
@@ -26,6 +26,8 @@ import { MarketPicker } from "./market-picker";
 export function AccountBar({
   orderPanelOpen,
   onOrderPanelChange,
+  planOpen,
+  onPlanChange,
   symbol,
   onSymbolChange,
   extra,
@@ -34,6 +36,9 @@ export function AccountBar({
   extra?: React.ReactNode;
   orderPanelOpen: boolean;
   onOrderPanelChange: (open: boolean) => void;
+  /** Your whole plan in a panel beside the chart. */
+  planOpen: boolean;
+  onPlanChange: (open: boolean) => void;
   /** The market on the (active) chart; picked from the top-left symbol box. */
   symbol: string;
   onSymbolChange: (symbol: string) => void;
@@ -115,6 +120,18 @@ export function AccountBar({
       <div className="flex shrink-0 items-center gap-1.5">
         <AlertSettingsMenu />
         <AccountMenu />
+        <button
+          type="button"
+          onClick={() => onPlanChange(!planOpen)}
+          aria-pressed={planOpen}
+          title={planOpen ? "Close my plan" : "Read your whole plan beside the chart"}
+          className={cn(
+            "border-border flex h-9 items-center gap-1.5 rounded-md border px-3 text-[12px] font-medium transition-colors",
+            planOpen ? "bg-foreground/[0.06] text-foreground" : "text-muted hover:text-foreground",
+          )}
+        >
+          <Target className="size-3.5" /> My plan
+        </button>
         {!orderPanelOpen && (
           <button
             type="button"
