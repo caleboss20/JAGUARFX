@@ -122,8 +122,11 @@ export type Drawing =
         a: DrawingPoint;
         b: DrawingPoint;
       }
-    /** Supply / demand zone: grey box from its start time, extending to the right edge. */
-    | { id: string; type: "zone"; a: DrawingPoint; b: DrawingPoint }
+    /**
+     * Zones: a box from its start time, extending to the right edge.
+     * "supply" = faint red, "zone" = demand, ash grey. Either colour can be changed.
+     */
+    | { id: string; type: "zone" | "supply"; a: DrawingPoint; b: DrawingPoint }
     /** Premium / discount: a swing range split in two at its 50% (equilibrium). */
     | { id: string; type: "pd"; a: DrawingPoint; b: DrawingPoint }
     /**

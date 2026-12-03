@@ -368,9 +368,16 @@ const GROUPS: Group[] = [
       },
       {
         section: "Shapes",
+        tool: "supply",
+        label: "Supply zone",
+        hint: "Drag over the zone: faint red box that extends to the right (colour can be changed)",
+        icon: SupplyZoneIcon,
+      },
+      {
+        section: "Shapes",
         tool: "zone",
-        label: "Supply / demand zone",
-        hint: "Drag over the zone: grey box that extends to the right",
+        label: "Demand zone",
+        hint: "Drag over the zone: ash box that extends to the right (colour can be changed)",
         icon: ZoneIcon,
       },
     ],
@@ -1167,6 +1174,16 @@ function TextIcon({ className, strokeWidth }: IconProps) {
   return (
     <svg {...iconBase(strokeWidth)} className={className}>
       <path d="M5 5h14M12 5v14M9.5 19h5" />
+    </svg>
+  );
+}
+
+function SupplyZoneIcon({ className, strokeWidth }: IconProps) {
+  // Same box as the demand zone, tinted red.
+  return (
+    <svg {...iconBase(strokeWidth)} className={className}>
+      <path d="M4 8h17M4 16h17M4 8v8" />
+      <rect x="4" y="8" width="17" height="8" fill="#f23645" fillOpacity="0.35" stroke="none" />
     </svg>
   );
 }

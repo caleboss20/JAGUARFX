@@ -100,6 +100,34 @@ const STYLEABLE = new Set([
   "text",
 ]);
 const STYLE_KEY = "jaguar-draw-style";
+/** Supply and demand zones: their own default colours, a colour choice, no line style. */
+const ZONE_TYPES = new Set(["zone", "supply"]);
+export const ZONE_DEFAULT: Record<string, string> = { supply: "#f23645", zone: "#787b86" };
+const ZONE_KEY = "jaguar-zone-colors";
+/** The colour you last gave each kind of zone, so new ones come out the same. */
+function zoneColors(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(ZONE_KEY) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function saveZoneColor(type: string, color: string) {
+  try {
+    localStorage.setItem(ZONE_KEY, JSON.stringify({ ...zoneColors(), [type]: color }));
+  } catch {
+    /* private window: just this zone */
+  }
+}
+/** Grey fills read lighter, so they get a bit more; colours stay faint. */
+const zoneOpacity = (color: string, selected: boolean) =>
+  color.toLowerCase() === "#787b86" || color.toLowerCase() === "#9598a1"
+    ? selected
+      ? 0.3
+      : 0.22
+    : selected
+      ? 0.2
+      : 0.13;
 export const SWATCHES = [
   { color: "#2962ff", name: "Blue" },
   { color: "#9598a1", name: "Ash" },
@@ -457,6 +485,10 @@ export function DrawingLayer({
 
   function add(d: Drawing) {
     if (STYLEABLE.has(d.type)) d = { ...lastStyle(), ...d };
+    if (ZONE_TYPES.has(d.type) && !d.color) {
+      const saved = zoneColors()[d.type];
+      if (saved) d = { ...d, color: saved };
+    }
     if (d.type === "barspattern" && !d.pattern.length) {
       // Copy the candles between the two clicks and place the copy right after them.
       const all = (getApis()?.series.data() ?? []) as unknown as Bar[];
@@ -1369,9 +1401,10 @@ export function DrawingLayer({
               </>
             );
 
-            if (d.type === "zone") {
-              // Supply / demand zone: soft grey box, no border, extends right
-              // so the zone stays in view as new candles print.
+            if (d.type === "zone" || d.type === "supply") {
+              // Supply zone (faint red) / demand zone (ash): soft box, no border,
+              // extends right so the zone stays in view as new candles print.
+              const zoneColor = d.color ?? ZONE_DEFAULT[d.type];
               const x1 = Math.min(a.x, b.x);
               const y1 = Math.min(a.y, b.y);
               const zh = Math.abs(b.y - a.y);
@@ -1382,8 +1415,8 @@ export function DrawingLayer({
                     y={y1}
                     width={Math.max(4, width - x1)}
                     height={zh}
-                    fill="#787b86"
-                    fillOpacity={selected ? 0.3 : 0.22}
+                    fill={zoneColor}
+                    fillOpacity={zoneOpacity(zoneColor, selected)}
                     style={{
                       pointerEvents: interactive ? "all" : "none",
                       cursor: interactive ? "move" : undefined,
@@ -2661,6 +2694,10 @@ export function DrawingLayer({
         if (!sel || !interactive) return null;
         const st = styleOf(sel);
         const styleable = STYLEABLE.has(sel.type);
+        const zone = ZONE_TYPES.has(sel.type);
+        // Zones only take a colour (no line width or dashes).
+        const colorable = styleable || zone;
+        if (zone) st.color = sel.color ?? ZONE_DEFAULT[sel.type];
         const patchSel = (patch: Partial<Drawing>) =>
           setDrawings(
             getDrawings(symbol).map((x) => (x.id === sel.id ? ({ ...x, ...patch } as Drawing) : x)),
@@ -2687,7 +2724,9 @@ export function DrawingLayer({
         };
         const update = (patch: DrawingStyle) => {
           setDrawings(getDrawings(symbol).map((x) => (x.id === sel.id ? { ...x, ...patch } : x)));
-          saveLastStyle({ ...st, ...patch });
+          // A zone's colour stays with zones; new lines keep the style you use for lines.
+          if (!zone) saveLastStyle({ ...st, ...patch });
+          else if (patch.color) saveZoneColor(sel.type, patch.color);
         };
         const btn = "grid h-7 min-w-7 place-items-center rounded-md px-1 hover:bg-foreground/5";
         return (
@@ -2698,7 +2737,7 @@ export function DrawingLayer({
             style={{ pointerEvents: "auto" }}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {styleable &&
+            {colorable &&
               SWATCHES.map((c) => (
                 <button
                   key={c.color}
@@ -2718,7 +2757,7 @@ export function DrawingLayer({
                   />
                 </button>
               ))}
-            {styleable && (
+            {colorable && (
               <label className={btn + " cursor-pointer"} title="Any colour">
                 <span
                   className="block size-4 rounded-full"
@@ -2775,7 +2814,7 @@ export function DrawingLayer({
                 ))}
               </>
             )}
-            {styleable && <span className="bg-border mx-1 h-5 w-px" aria-hidden />}
+            {colorable && <span className="bg-border mx-1 h-5 w-px" aria-hidden />}
             <button
               type="button"
               title="Settings: style, text and exact prices"
