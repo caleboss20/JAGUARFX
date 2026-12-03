@@ -13,7 +13,7 @@ import { useSyncExternalStore } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
-import { plannedRR, resultR, riskPerUnit } from "../trade-story";
+import { plannedRR, resultR, riskUsd } from "../trade-story";
 
 export const TERMS = {
   R: {
@@ -104,7 +104,7 @@ export function RExplainer({ trade }: { trade?: ClosedTrade }) {
   const seen = useSyncExternalStore(subscribe, readSeen, () => true);
   if (seen || !trade) return null;
 
-  const risk = riskPerUnit(trade) * trade.size;
+  const risk = riskUsd(trade);
   const r = resultR(trade);
   const rr = plannedRR(trade);
   const won = trade.pnl >= 0;

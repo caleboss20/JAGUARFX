@@ -79,7 +79,9 @@ const DEFAULT_PANES: Pane[] = Array.from({ length: 5 }, (_, i) => ({
 function readPanes(raw: string): Pane[] {
   try {
     const p = JSON.parse(raw) as Pane[];
-    if (Array.isArray(p) && p.length === 5) return p;
+    // A market Jaguar no longer offers (e.g. NZD/USD) falls back to that pane's default.
+    if (Array.isArray(p) && p.length === 5)
+      return p.map((pane, i) => (marketInfo(pane.symbol) ? pane : DEFAULT_PANES[i]));
   } catch {}
   return DEFAULT_PANES;
 }
@@ -258,6 +260,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
 
   const entry = orderType === "market" ? marketPrice : parse(fields.entryPrice);
   const ticket = computeTicket({
+    symbol,
     side,
     type: orderType,
     entry,

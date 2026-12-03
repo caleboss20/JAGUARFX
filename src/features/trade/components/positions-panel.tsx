@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { getLiveTick, useLiveTick } from "@/features/market/live-store";
 import { exitPrice } from "../paper-account";
-import { marketInfo } from "@/features/market/symbols";
+import { marketInfo, valueUsd } from "@/features/market/symbols";
 import { FEE_RATE_PER_SIDE } from "../order-math";
 import { confirmAction } from "./confirm-dialog";
 import {
@@ -378,7 +378,10 @@ function SideCell({ side }: { side: "buy" | "sell" }) {
 
 /** What closing now would add to the balance: P&L minus entry + exit fees. */
 function netIfClosed(p: Position, price: number) {
-  return markPnl(p, price) - p.size * (p.entry + price) * FEE_RATE_PER_SIDE;
+  return (
+    markPnl(p, price) -
+    (valueUsd(p.symbol, p.size, p.entry) + valueUsd(p.symbol, p.size, price)) * FEE_RATE_PER_SIDE
+  );
 }
 
 const sizeText = (n: number) => String(Number(n.toPrecision(6)));
@@ -406,7 +409,7 @@ function PositionRow({
   const [modifying, setModifying] = useState(false);
   const tick = useLiveTick(p.symbol);
   const pnl = tick ? markPnl(p, tick.price) : 0;
-  const pct = (pnl / (p.entry * p.size)) * 100;
+  const pct = (pnl / valueUsd(p.symbol, p.size, p.entry)) * 100;
   return (
     <tr
       className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}

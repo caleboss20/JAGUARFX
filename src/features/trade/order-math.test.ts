@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeTicket,
+  positionPnl,
   defaultLevels,
   priceStep,
   sizeDecimals,
@@ -94,5 +95,37 @@ describe("helpers", () => {
     expect(q.ask - q.bid).toBeCloseTo(3); // 0.03%
     expect(exitPrice("buy", 10_000)).toBe(q.bid);
     expect(exitPrice("sell", 10_000)).toBe(q.ask);
+  });
+});
+
+describe("USD/CAD: prices in Canadian dollars, money in US dollars", () => {
+  // Buy USD/CAD at 1.40000, stop 50 pips lower, target 100 pips higher, risk $100.
+  const usdcad: TicketInput = {
+    ...base,
+    symbol: "USD_CAD",
+    entry: 1.4,
+    stopLoss: 1.395,
+    takeProfit: 1.41,
+    riskPercent: 1,
+    marketPrice: 1.4,
+    leverage: 50,
+  };
+  it("sizes so the stop loses the risk in US dollars", () => {
+    const t = computeTicket(usdcad);
+    // 0.005 CAD per unit at the stop = 0.005 / 1.395 USD per unit.
+    expect(t.size).toBeCloseTo((100 * 1.395) / 0.005, -1);
+    expect(t.lossAtStop).toBeCloseTo(100, 0);
+    expect(t.lossAtStop).toBeLessThanOrEqual(100);
+  });
+  it("values the position in US dollars (1 unit = $1)", () => {
+    const t = computeTicket(usdcad);
+    expect(t.notional).toBeCloseTo(t.size, 6);
+    expect(t.margin).toBeCloseTo(t.size / 50, 6);
+  });
+  it("converts profit to dollars at the exit price", () => {
+    const p = { side: "buy" as const, entry: 1.4, size: 100_000, symbol: "USD_CAD" };
+    // 100 pips on 100,000 USD = 1,000 CAD = 1,000 / 1.41 USD.
+    expect(positionPnl(p, 1.41)).toBeCloseTo(1000 / 1.41, 6);
+    expect(positionPnl({ ...p, symbol: "EUR_USD" }, 1.41)).toBeCloseTo(1000, 6);
   });
 });

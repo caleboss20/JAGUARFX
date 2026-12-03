@@ -2,10 +2,10 @@
  * Live price store: ONE shared connection per data source for every live price on the page.
  *
  *   Crypto: Binance's public WebSocket (no key needed), straight from the browser.
- *   Forex:  Kraken's public WebSocket for EUR/USD, GBP/USD and AUD/USD, and gold
+ *   Forex:  Kraken's public WebSocket for EUR/USD, GBP/USD, AUD/USD and USD/CAD, and gold
  *           (Binance's PAXG) on the Binance socket: both live, like crypto.
  *           OUR server's /api/forex/prices, asked every few seconds, fills in
- *           today's opening prices, NZD/USD (Yahoo) and any feed that's down
+ *           today's opening prices and any feed that's down
  *           (see src/features/market/forex-feed.ts).
  *
  * Why a store? Several components show live prices (the ticker strip, the
@@ -30,6 +30,7 @@ const KRAKEN_LIVE: Record<string, string> = {
   "EUR/USD": "EUR_USD",
   "GBP/USD": "GBP_USD",
   "AUD/USD": "AUD_USD",
+  "USD/CAD": "USD_CAD",
 };
 /** Gold: Binance's PAXG token (backed 1:1 by real gold) stands in for XAU/USD. */
 const GOLD_STREAM = "PAXGUSDT";

@@ -29,10 +29,10 @@ export const TICKER_SYMBOLS = [
  *   /api/forex/candles  -> chart history
  *   /api/forex/prices   -> latest prices, asked every few seconds
  *
- * `symbol` is the pair written "EUR_USD". Every pair here is quoted
- * in US dollars (XXX/USD), so a price move times the size is already a USD
- * profit or loss, exactly like the crypto markets. (USD/JPY-style pairs need a
- * currency conversion and come later.)
+ * `symbol` is the pair written "EUR_USD". Most pairs are quoted in US dollars
+ * (XXX/USD), so a price move times the size is already a USD profit or loss,
+ * like crypto. USD/CAD is quoted in Canadian dollars (`usdBase`): its profit
+ * is converted to dollars with quoteToUsd() below.
  *
  *   pip        the size of one "pip", the unit forex traders count moves in
  *   lotUnits   how many units make one standard lot (100,000 currency units;
@@ -68,13 +68,15 @@ export const FOREX_SYMBOLS = [
     spreadPips: 1.2,
   },
   {
-    symbol: "NZD_USD",
-    displayName: "NZD/USD",
-    name: "New Zealand Dollar vs US Dollar",
-    color: "#334155",
+    symbol: "USD_CAD",
+    displayName: "USD/CAD",
+    name: "US Dollar vs Canadian Dollar",
+    color: "#dc2626",
     pip: 0.0001,
     lotUnits: 100_000,
-    spreadPips: 1.6,
+    spreadPips: 1.5,
+    // Priced in Canadian dollars: profits are converted back to US dollars.
+    usdBase: true,
   },
   {
     symbol: "XAU_USD",
@@ -99,6 +101,8 @@ export type MarketInfo = {
   pip?: number;
   lotUnits?: number;
   spreadPips?: number;
+  /** USD/XXX pairs (USD/CAD): the price is in the other currency, not dollars. */
+  usdBase?: boolean;
 };
 
 /** Every market Jaguar trades: crypto (Binance prices) then forex (Yahoo Finance prices). */
@@ -184,3 +188,19 @@ export const TRADE_INTERVALS = [
 ] as const;
 
 export type TradeInterval = (typeof TRADE_INTERVALS)[number]["value"];
+
+/**
+ * US dollars per 1 unit of the market's price currency. 1 for crypto and
+ * XXX/USD pairs (prices are already in dollars). For USD/CAD the price is in
+ * Canadian dollars, so 1 CAD = 1 / price USD (at 1.40, 1 CAD = $0.714).
+ * Every profit, loss, margin and fee is in quote currency x this = dollars.
+ */
+export function quoteToUsd(symbol: string | undefined, price: number): number {
+  if (!symbol || !(price > 0)) return 1;
+  return marketInfo(symbol)?.usdBase ? 1 / price : 1;
+}
+
+/** A position's value in US dollars: size x price, converted to dollars. */
+export function valueUsd(symbol: string | undefined, size: number, price: number): number {
+  return size * price * quoteToUsd(symbol, price);
+}

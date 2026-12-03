@@ -1,15 +1,15 @@
 /**
  * Where Jaguar's FOREX prices come from (server side). No accounts or keys.
  *
- *   EUR/USD, GBP/USD, AUD/USD  Kraken (a regulated exchange that trades these
- *                              pairs): chart history from its public OHLC API;
- *                              the browser gets live prices straight from
- *                              Kraken's WebSocket (live-store.ts), like crypto.
- *   XAU/USD (gold)             Binance's PAXG, a token backed 1:1 by real gold:
- *                              live, within a few dollars of spot gold.
- *   NZD/USD                    Yahoo Finance (Kraken doesn't list it): its
- *                              price only changes about once a minute.
- *   Weekly / monthly charts    Yahoo Finance for every pair (years of history).
+ *   EUR/USD, GBP/USD, AUD/USD, USD/CAD
+ *       Kraken, a regulated exchange that trades these pairs: chart history
+ *       from its public OHLC API; the browser gets live prices straight from
+ *       Kraken's WebSocket (live-store.ts), like crypto.
+ *   XAU/USD (gold)
+ *       Binance's PAXG, a token backed 1:1 by real gold: live, within a few
+ *       dollars of spot gold.
+ *   Weekly / monthly charts
+ *       Yahoo Finance for every pair (years of history).
  *
  * History and live prices for a pair always come from the same place, so the
  * live candle never jumps away from the candles before it.
@@ -41,6 +41,7 @@ export const KRAKEN_PAIRS: Record<string, string> = {
   EUR_USD: "EURUSD",
   GBP_USD: "GBPUSD",
   AUD_USD: "AUDUSD",
+  USD_CAD: "USDCAD",
 };
 const KRAKEN = "https://api.kraken.com/0/public";
 
@@ -388,7 +389,7 @@ async function krakenLatest() {
     `/Ticker?pair=${names.join(",")}`,
   );
   // Kraken answers with its own long names ("ZEURZUSD"): match them by letters.
-  const plain = (k: string) => k.replace(/^X|^Z|Z(?=USD$)/g, "");
+  const plain = (k: string) => k.replace(/^[XZ]|Z(?=[A-Z]{3}$)/g, "");
   return Object.entries(KRAKEN_PAIRS).map(([instrument, pair]) => {
     const entry = Object.entries(result).find(([k]) => k === pair || plain(k) === pair)?.[1];
     if (!entry) throw new Error(`No Kraken price for ${instrument}`);

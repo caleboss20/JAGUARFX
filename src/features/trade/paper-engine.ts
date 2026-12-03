@@ -22,7 +22,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
-import { marketInfo } from "@/features/market/symbols";
+import { marketInfo, valueUsd } from "@/features/market/symbols";
 import { exitFill, FEE_RATE_PER_SIDE, pendingFill, positionPnl, type Side } from "./order-math";
 import {
   brokerQuote,
@@ -327,7 +327,7 @@ export function settleSwaps(now = Date.now()) {
     const due = nights - (p.swapNights ?? 0);
     if (due <= 0) return p;
     changed = true;
-    const charge = swapPerNight(p.size * p.entry, p.symbol) * due;
+    const charge = swapPerNight(valueUsd(p.symbol, p.size, p.entry), p.symbol) * due;
     emit({
       tone: "loss",
       kind: "swap",
@@ -340,7 +340,10 @@ export function settleSwaps(now = Date.now()) {
 }
 
 /** Profit or loss of a position at `price`, before exit fees. */
-export function unrealizedPnl(p: Pick<Position, "side" | "entry" | "size">, price: number) {
+export function unrealizedPnl(
+  p: Pick<Position, "side" | "entry" | "size"> & { symbol?: string },
+  price: number,
+) {
   return positionPnl(p, price);
 }
 
@@ -406,16 +409,20 @@ export function todayStats(s: PaperState) {
 
 /** Balance set aside as margin: open positions + pending orders (value / leverage). */
 export function usedMargin(s: PaperState) {
-  const m = (size: number, price: number, lev = 1) => (size * price) / lev;
+  const m = (symbol: string, size: number, price: number, lev = 1) =>
+    valueUsd(symbol, size, price) / lev;
   return (
-    s.positions.reduce((sum, p) => sum + m(p.size, p.entry, p.leverage), 0) +
-    s.pending.reduce((sum, o) => sum + m(o.size, o.price, o.leverage), 0)
+    s.positions.reduce((sum, p) => sum + m(p.symbol, p.size, p.entry, p.leverage), 0) +
+    s.pending.reduce((sum, o) => sum + m(o.symbol, o.size, o.price, o.leverage), 0)
   );
 }
 
 /** Margin held by OPEN positions only (what brokers use for margin level). */
 export function positionMargin(s: PaperState) {
-  return s.positions.reduce((sum, p) => sum + (p.size * p.entry) / (p.leverage ?? 1), 0);
+  return s.positions.reduce(
+    (sum, p) => sum + valueUsd(p.symbol, p.size, p.entry) / (p.leverage ?? 1),
+    0,
+  );
 }
 
 /** Balance still available to open new positions. */
@@ -469,12 +476,12 @@ export function placeOrder(req: OrderRequest): string | null {
   const s = load();
   const locked = lockReason(s);
   if (locked) return locked;
-  if ((req.size * req.price) / req.leverage > freeMargin(s))
+  if (valueUsd(req.symbol, req.size, req.price) / req.leverage > freeMargin(s))
     return "Not enough free margin for this position.";
 
   const label = `${req.size} ${req.displayName.split("/")[0]}`;
   if (req.type === "market") {
-    const fee = req.size * req.price * FEE_RATE_PER_SIDE;
+    const fee = valueUsd(req.symbol, req.size, req.price) * FEE_RATE_PER_SIDE;
     const id = uid();
     captureEntry(id, req.symbol); // journal: remember the chart (your drawings) + plan at entry
     clearTicks(); // the next trade starts with a fresh checklist
@@ -539,8 +546,8 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
   if (!p) return s;
   captureExit(id, p.symbol); // journal: add what you drew while the trade was open
   const gross = unrealizedPnl(p, price);
-  const entryFee = p.size * p.entry * FEE_RATE_PER_SIDE;
-  const exitFee = p.size * price * FEE_RATE_PER_SIDE;
+  const entryFee = valueUsd(p.symbol, p.size, p.entry) * FEE_RATE_PER_SIDE;
+  const exitFee = valueUsd(p.symbol, p.size, price) * FEE_RATE_PER_SIDE;
   const swap = p.swap ?? 0;
   const trade: ClosedTrade = {
     ...p,
@@ -700,7 +707,7 @@ export function onPrice(symbol: string, mid: number) {
     const fill = pendingFill(o, { bid, ask });
     if (fill === null) continue;
     if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
-    const fee = o.size * fill * FEE_RATE_PER_SIDE;
+    const fee = valueUsd(o.symbol, o.size, fill) * FEE_RATE_PER_SIDE;
     captureEntry(o.id, o.symbol, o.plan); // journal: chart + the plan checklist from when you placed it
     s = {
       ...s,

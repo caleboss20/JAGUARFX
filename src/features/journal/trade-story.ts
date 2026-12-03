@@ -9,9 +9,12 @@
  * R-multiples: 1R = the money you stood to lose at your ORIGINAL stop.
  * +2R means you made twice what you risked; -1R means a full planned loss.
  */
+import { quoteToUsd } from "@/features/market/symbols";
 
 /** The parts of a closed trade the story needs. */
 export type StoryTrade = {
+  /** The market, so USD/CAD risk is counted in dollars like the P&L. */
+  symbol?: string;
   side: "buy" | "sell";
   entry: number;
   exit: number;
@@ -39,9 +42,14 @@ export function riskPerUnit(t: StoryTrade): number {
   return Math.abs(t.entry - (t.initialStopLoss ?? t.stopLoss));
 }
 
+/** Dollars at risk when the trade opened (1R): size x stop distance, in dollars. */
+export function riskUsd(t: StoryTrade): number {
+  return riskPerUnit(t) * t.size * quoteToUsd(t.symbol, t.initialStopLoss ?? t.stopLoss);
+}
+
 /** Net result in R (after costs). 0 when the risk is unknown. */
 export function resultR(t: StoryTrade): number {
-  const risk = riskPerUnit(t) * t.size;
+  const risk = riskUsd(t);
   return risk > 0 ? t.pnl / risk : 0;
 }
 

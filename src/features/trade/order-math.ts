@@ -13,6 +13,7 @@
  *     R:R     = reward $ ÷ risk $
  */
 import { priceDecimals } from "@/lib/format";
+import { quoteToUsd } from "@/features/market/symbols";
 import { CRYPTO_SPREAD_PCT, DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "./paper-account";
 
 export type Side = "buy" | "sell";
@@ -23,6 +24,8 @@ export type OrderType = "market" | "limit" | "stop";
 export const FEE_RATE_PER_SIDE = 0;
 
 export type TicketInput = {
+  /** The market, so USD/CAD profits are converted to dollars (optional for crypto / XXX/USD). */
+  symbol?: string;
   side: Side;
   type: OrderType;
   /** Fill price: the live ask/bid for market orders, the typed price otherwise. */
@@ -186,13 +189,17 @@ export function computeTicket(input: TicketInput): Ticket {
   }
 
   // ---- Sizing ----
+  // Price moves are in the market's quote currency; `usd` turns them into dollars
+  // (1 for XXX/USD and crypto; for USD/CAD, Canadian dollars at that price).
+  const usd = (price: number) => quoteToUsd(input.symbol, price);
   const stopDistance = Math.abs(entry - stopLoss);
   const decimals = sizeDecimals(entry);
-  const size = floorTo(riskAmount / stopDistance, decimals);
-  const notional = size * entry;
+  const size = floorTo(riskAmount / (stopDistance * usd(stopLoss)), decimals);
+  const notional = size * entry * usd(entry);
   const margin = notional / leverage;
-  const lossAtStop = size * stopDistance;
-  const rewardAtTarget = takeProfit !== undefined ? size * Math.abs(takeProfit - entry) : undefined;
+  const lossAtStop = size * stopDistance * usd(stopLoss);
+  const rewardAtTarget =
+    takeProfit !== undefined ? size * Math.abs(takeProfit - entry) * usd(takeProfit) : undefined;
   const riskReward =
     rewardAtTarget !== undefined && lossAtStop > 0 ? rewardAtTarget / lossAtStop : undefined;
   // Round-trip cost: one spread (in at the ask, out at the bid) + any commission.
@@ -216,7 +223,7 @@ export function computeTicket(input: TicketInput): Ticket {
   if (margin > freeMargin) {
     // The margin this position needs doesn't fit in the free margin.
     // Fixes: lower the risk, widen the stop, or (if allowed) use more leverage.
-    const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+    const dollars = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
     const stopPct = (stopDistance / entry) * 100;
     const room = freeMargin * leverage; // biggest position value that fits
     const maxRisk = Math.floor(((room * stopDistance) / entry / balance) * 100 * 100) / 100;
@@ -231,9 +238,9 @@ export function computeTicket(input: TicketInput): Ticket {
     issues.push({
       level: "error",
       message:
-        `Risking ${usd(riskAmount)} with a stop only ${stopPct.toFixed(2)}% away needs a ` +
-        `${usd(notional)} position. At ${leverage}:1 that's ${usd(margin)} of margin, but you ` +
-        `only have ${usd(freeMargin)} free.`,
+        `Risking ${dollars(riskAmount)} with a stop only ${stopPct.toFixed(2)}% away needs a ` +
+        `${dollars(notional)} position. At ${leverage}:1 that's ${dollars(margin)} of margin, but you ` +
+        `only have ${dollars(freeMargin)} free.`,
       fixes: [
         ...(needed
           ? [{ label: `Use ${needed}:1 leverage`, patch: { leverage: String(needed) } }]
@@ -331,6 +338,10 @@ export function exitFill(
 }
 
 /** Profit or loss of a position closed at `price` (before fees and swap). */
-export function positionPnl(p: { side: Side; entry: number; size: number }, price: number) {
-  return (price - p.entry) * p.size * (p.side === "buy" ? 1 : -1);
+export function positionPnl(
+  p: { side: Side; entry: number; size: number; symbol?: string },
+  price: number,
+) {
+  // In dollars: a USD/CAD profit is in Canadian dollars, converted at the exit price.
+  return (price - p.entry) * p.size * (p.side === "buy" ? 1 : -1) * quoteToUsd(p.symbol, price);
 }

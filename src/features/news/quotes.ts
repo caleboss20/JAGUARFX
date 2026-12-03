@@ -222,7 +222,6 @@ export const WATCHLIST: WatchItem[] = [
     name: "New Zealand Dollar / U.S. Dollar",
     group: "forex",
     unit: "USD",
-    trade: "NZD_USD",
     words: /\b(nzd\/?usd|kiwi|new zealand dollar)\b/i,
   },
   {
