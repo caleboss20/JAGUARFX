@@ -21,7 +21,13 @@ import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
-import { TICKER_SYMBOLS, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
+import {
+  isForex,
+  marketInfo,
+  TICKER_SYMBOLS,
+  TRADE_INTERVALS,
+  type TradeInterval,
+} from "@/features/market/symbols";
 import { useBookTicker } from "@/features/market/use-book-ticker";
 import { computeTicket, defaultLevels, type OrderType, type Side } from "../order-math";
 import {
@@ -38,7 +44,7 @@ import {
   watchedSymbols,
 } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
-import { brokerQuote, DEFAULT_LEVERAGE } from "../paper-account";
+import { brokerQuote, DEFAULT_LEVERAGE, leverageOptions, spreadFor } from "../paper-account";
 import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
@@ -186,11 +192,18 @@ export function TradeWorkspace() {
   const account = usePaperAccount();
   const limits = useDailyLimits();
   const openPnl = useOpenPnl();
-  // Leverage for crypto: TradingView's paper default (10:1), remembered per trader.
-  const [leverage, setLeverage] = useLocalPref<number>(
+  // Leverage, remembered per market type: crypto 10:1 and forex 50:1 by default
+  // (TradingView's paper trading defaults).
+  const [cryptoLeverage, setCryptoLeverage] = useLocalPref<number>(
     "jaguar-leverage-crypto",
     DEFAULT_LEVERAGE.crypto,
   );
+  const [forexLeverage, setForexLeverage] = useLocalPref<number>(
+    "jaguar-leverage-forex",
+    DEFAULT_LEVERAGE.forex,
+  );
+  const leverage = isForex(symbol) ? forexLeverage : cryptoLeverage;
+  const setLeverage = isForex(symbol) ? setForexLeverage : setCryptoLeverage;
   const locked = lockReason(account);
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
@@ -199,8 +212,8 @@ export function TradeWorkspace() {
   const lastTrade = useLiveTick(symbol);
   // Exchange mid price -> broker-style quote with a Standard-account spread.
   const mid = book ? (book.bid + book.ask) / 2 : lastTrade?.price;
-  const quote = mid !== undefined ? brokerQuote(mid) : undefined;
-  const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
+  const quote = mid !== undefined ? brokerQuote(mid, symbol) : undefined;
+  const market = marketInfo(symbol)!;
   const marketPrice = quote ? (side === "buy" ? quote.ask : quote.bid) : undefined;
 
   // ---- Run the paper engine: every live tick checks fills, stops, targets and swap ----
@@ -253,6 +266,8 @@ export function TradeWorkspace() {
     leverage,
     freeMargin: freeMargin(account, openPnl),
     maxRiskPercent: limits.maxRiskPercent, // your plan's rule, or the safe default
+    spreadPct: mid ? spreadFor(mid, symbol) / mid : undefined,
+    leverageOptions: leverageOptions(symbol),
   });
 
   // ---- The trade picked in the table (found by id: an open trade keeps its id when it closes) ----
@@ -671,7 +686,7 @@ export function TradeWorkspace() {
               <div className="border-border bg-surface absolute top-12 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-md">
                 <span className="text-muted">Viewing</span>
                 <span className="font-semibold">
-                  {TICKER_SYMBOLS.find((m) => m.symbol === selected.symbol)?.displayName}{" "}
+                  {marketInfo(selected.symbol)?.displayName}{" "}
                   {selPending
                     ? `${selPending.type} ${selPending.side} (pending)`
                     : selClosed
@@ -753,10 +768,7 @@ export function TradeWorkspace() {
                         <TradeChart
                           compact
                           symbol={pane.symbol}
-                          displayName={
-                            TICKER_SYMBOLS.find((m) => m.symbol === pane.symbol)?.displayName ??
-                            pane.symbol
-                          }
+                          displayName={marketInfo(pane.symbol)?.displayName ?? pane.symbol}
                           interval={pane.interval}
                           onIntervalChange={(v) => setPaneInterval(i, v)}
                         />

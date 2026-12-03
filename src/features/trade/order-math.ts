@@ -39,6 +39,10 @@ export type TicketInput = {
   freeMargin: number;
   /** Most % of the balance one trade may risk (your active plan's rule). Default: the safe guardrail. */
   maxRiskPercent?: number;
+  /** The market's spread as a fraction of the price (default: crypto's). */
+  spreadPct?: number;
+  /** Leverage choices for this market, to suggest a fix (default: crypto's). */
+  leverageOptions?: readonly number[];
 };
 
 export type TicketField = "entryPrice" | "stopLoss" | "takeProfit" | "riskPercent";
@@ -192,7 +196,7 @@ export function computeTicket(input: TicketInput): Ticket {
   const riskReward =
     rewardAtTarget !== undefined && lossAtStop > 0 ? rewardAtTarget / lossAtStop : undefined;
   // Round-trip cost: one spread (in at the ask, out at the bid) + any commission.
-  const estimatedFees = notional * (CRYPTO_SPREAD_PCT + FEE_RATE_PER_SIDE * 2);
+  const estimatedFees = notional * ((input.spreadPct ?? CRYPTO_SPREAD_PCT) + FEE_RATE_PER_SIDE * 2);
 
   // ---- Guardrails and sanity checks ----
   if (size <= 0) {
@@ -221,7 +225,9 @@ export function computeTicket(input: TicketInput): Ticket {
     const widened = isBuy
       ? Math.floor((entry - minDistance) * 10 ** dp) / 10 ** dp
       : Math.ceil((entry + minDistance) * 10 ** dp) / 10 ** dp;
-    const needed = LEVERAGE_OPTIONS.find((l) => l > leverage && notional / l <= freeMargin);
+    const needed = (input.leverageOptions ?? LEVERAGE_OPTIONS).find(
+      (l) => l > leverage && notional / l <= freeMargin,
+    );
     issues.push({
       level: "error",
       message:

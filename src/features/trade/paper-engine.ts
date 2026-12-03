@@ -22,6 +22,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
+import { marketInfo } from "@/features/market/symbols";
 import { FEE_RATE_PER_SIDE, type Side } from "./order-math";
 import {
   brokerQuote,
@@ -305,9 +306,12 @@ export function onEngineEvent(listener: (e: EngineEvent) => void) {
 const dir = (side: Side) => (side === "buy" ? 1 : -1);
 
 /** Live P&L as brokers show it: valued at the price you'd close at (incl. spread). */
-export function markPnl(p: Pick<Position, "side" | "entry" | "size" | "swap">, mid: number) {
+export function markPnl(
+  p: Pick<Position, "side" | "entry" | "size" | "swap" | "symbol">,
+  mid: number,
+) {
   // Like MT5: open P&L includes the swap charged so far.
-  return unrealizedPnl(p, exitPrice(p.side, mid)) + (p.swap ?? 0);
+  return unrealizedPnl(p, exitPrice(p.side, mid, p.symbol)) + (p.swap ?? 0);
 }
 
 /**
@@ -323,12 +327,12 @@ export function settleSwaps(now = Date.now()) {
     const due = nights - (p.swapNights ?? 0);
     if (due <= 0) return p;
     changed = true;
-    const charge = swapPerNight(p.size * p.entry) * due;
+    const charge = swapPerNight(p.size * p.entry, p.symbol) * due;
     emit({
       tone: "loss",
       kind: "swap",
       title: "Overnight swap charged",
-      detail: `${p.symbol.replace("USDT", "")} ${charge < 0 ? "−" : "+"}$${Math.abs(charge).toFixed(2)}${due > 1 ? ` (${due} nights)` : ""}`,
+      detail: `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${charge < 0 ? "−" : "+"}$${Math.abs(charge).toFixed(2)}${due > 1 ? ` (${due} nights)` : ""}`,
     });
     return { ...p, swap: (p.swap ?? 0) + charge, swapNights: nights };
   });
@@ -557,7 +561,7 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
     tone: trade.pnl >= 0 ? "profit" : "loss",
     kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
     title: word,
-    detail: `${p.symbol.replace("USDT", "")} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · saved to your journal`,
+    detail: `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · saved to your journal`,
     // Every closed trade is journaled automatically (charts included); this invites the review.
     link: { href: `/journal/${trade.id}`, label: "Review it" },
   });
@@ -573,7 +577,7 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
 /** Close at market: `mid` is the live price; longs fill at the bid, shorts at the ask. */
 export function closePosition(id: string, mid: number) {
   const p = load().positions.find((x) => x.id === id);
-  if (p) commit(closeIn(load(), id, exitPrice(p.side, mid), "manual"));
+  if (p) commit(closeIn(load(), id, exitPrice(p.side, mid, p.symbol), "manual"));
 }
 
 /** Close every open position at its symbol's current price. */
@@ -581,7 +585,7 @@ export function closeAll(priceFor: (symbol: string) => number | undefined) {
   let s = load();
   for (const p of s.positions) {
     const price = priceFor(p.symbol);
-    if (price !== undefined) s = closeIn(s, p.id, exitPrice(p.side, price), "manual");
+    if (price !== undefined) s = closeIn(s, p.id, exitPrice(p.side, price, p.symbol), "manual");
   }
   commit(s);
 }
@@ -684,7 +688,7 @@ export function resetAccount(startingBalance = load().startingBalance) {
  */
 export function onPrice(symbol: string, mid: number) {
   settleSwaps(); // cheap when no rollover has passed
-  const { bid, ask } = brokerQuote(mid);
+  const { bid, ask } = brokerQuote(mid, symbol);
   let s = load();
   let changed = false;
 

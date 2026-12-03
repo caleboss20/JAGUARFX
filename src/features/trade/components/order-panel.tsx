@@ -24,14 +24,14 @@ import { AlertTriangle, Check, Minus, OctagonX, PanelRightClose, Plus } from "lu
 import { useId } from "react";
 import { formatMoney, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { TICKER_SYMBOLS } from "@/features/market/symbols";
+import { isForex, marketInfo } from "@/features/market/symbols";
 import { InfoTip } from "@/components/ui/info-tip";
 import { MarketPicker } from "./market-picker";
 import { TradeExplainer } from "./trade-explainer";
 
 const parseLevel = (s: string) => (s.trim() === "" || !(Number(s) > 0) ? undefined : Number(s));
 import type { BookTicker } from "@/features/market/use-book-ticker";
-import { CRYPTO_SWAP_PCT_PER_NIGHT, LEVERAGE_OPTIONS } from "../paper-account";
+import { leverageOptions, swapRate } from "../paper-account";
 import { useDailyLimits } from "../paper-engine";
 import { PlanPanel, PlanPlaceHint } from "@/features/plan/components/plan-panel";
 import {
@@ -100,8 +100,13 @@ export function OrderPanel({
 }) {
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
   const riskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
-  const market = TICKER_SYMBOLS.find((s) => s.symbol === symbol)!;
+  const market = marketInfo(symbol)!;
   const asset = market.displayName.split("/")[0];
+  // Forex counts size in lots (1 lot = 100,000 units; gold: 100 ounces).
+  const fx = isForex(symbol);
+  const sizeText = fx
+    ? `${(ticket.size / (market.lotUnits ?? 1)).toFixed(2)} lots`
+    : `${ticket.size.toFixed(ticket.sizeDecimals)} ${asset}`;
   const step = entry ? priceStep(entry) : 1;
   const isBuy = side === "buy";
 
@@ -338,8 +343,10 @@ export function OrderPanel({
                 </InfoTip>
               </span>
               <div className="bg-surface-raised tabular mt-1.5 flex h-9 items-center justify-between rounded-lg px-3 text-[12px] font-semibold">
-                {ticket.size > 0 ? ticket.size.toFixed(ticket.sizeDecimals) : "—"}
-                <span className="text-muted text-[10.5px] font-normal">{asset} · auto</span>
+                {ticket.size > 0 ? sizeText.split(" ")[0] : "—"}
+                <span className="text-muted text-[10.5px] font-normal">
+                  {fx ? "lots" : asset} · auto
+                </span>
               </div>
               <span className="text-muted tabular mt-1.5 block text-[10.5px]">
                 Value {formatMoney(ticket.notional)}
@@ -379,7 +386,7 @@ export function OrderPanel({
               aria-label="Leverage"
               className="bg-surface-raised mt-1.5 grid grid-cols-5 rounded-lg p-1"
             >
-              {LEVERAGE_OPTIONS.map((l) => (
+              {leverageOptions(symbol).map((l) => (
                 <button
                   key={l}
                   type="button"
@@ -426,7 +433,7 @@ export function OrderPanel({
           <div className="text-muted flex justify-between text-[10.5px]">
             <span>Overnight swap (if held past 00:00 UTC)</span>
             <span className="tabular">
-              −{formatMoney(ticket.notional * CRYPTO_SWAP_PCT_PER_NIGHT)} / night
+              −{formatMoney(ticket.notional * swapRate(symbol))} / night
             </span>
           </div>
         </Section>
@@ -489,8 +496,7 @@ export function OrderPanel({
           </span>
           {ticket.ok && entry && (
             <span className="tabular text-[10.5px] opacity-90">
-              {ticket.size.toFixed(ticket.sizeDecimals)} {asset} @{" "}
-              {orderType === "market" ? "market" : formatQuote(entry)}
+              {sizeText} @ {orderType === "market" ? "market" : formatQuote(entry)}
             </span>
           )}
         </button>
