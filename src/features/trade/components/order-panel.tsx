@@ -259,6 +259,16 @@ export function OrderPanel({
           </div>
         </div>
 
+        {orderType !== "market" && (
+          <OrderTypeNote
+            side={side}
+            type={orderType}
+            price={Number(fields.entryPrice) || undefined}
+            market={quote ? (isBuy ? quote.ask : quote.bid) : undefined}
+            onSwitch={onOrderTypeChange}
+          />
+        )}
+
         {/* ---- Levels ---- */}
         <Section title="Levels">
           {orderType !== "market" && (
@@ -749,5 +759,74 @@ function SideHalf({
         {price === undefined ? "—" : formatQuote(price)}
       </span>
     </button>
+  );
+}
+
+/**
+ * Limit or stop, in plain English. A buy LIMIT waits for the price to drop to
+ * yours (buy the dip); a buy STOP waits for it to rise to yours (buy the
+ * breakout). Mirrored for sells. When the price is on the wrong side for this
+ * type, say so and offer the type that fits.
+ */
+function OrderTypeNote({
+  side,
+  type,
+  price,
+  market,
+  onSwitch,
+}: {
+  side: Side;
+  type: "limit" | "stop";
+  price: number | undefined;
+  market: number | undefined;
+  onSwitch: (type: OrderType) => void;
+}) {
+  const isBuy = side === "buy";
+  const waitsForDrop = (type === "limit") === isBuy; // buy limit / sell stop
+  const verb = isBuy ? "Buys" : "Sells";
+  const at = price ? formatQuote(price) : "your price";
+  const wrongSide = price !== undefined && market !== undefined && waitsForDrop !== price < market;
+  const other = type === "limit" ? "stop" : "limit";
+  return (
+    <div
+      className={cn(
+        "rounded-lg px-3 py-2 text-[11px] leading-snug",
+        wrongSide ? "bg-brand/10 text-brand-ink" : "bg-surface-raised text-muted",
+      )}
+    >
+      <p>
+        <b className="text-foreground font-semibold">
+          {isBuy ? "Buy" : "Sell"} {type}:
+        </b>{" "}
+        {verb} only if the price {waitsForDrop ? "drops" : "rises"} to {at}
+        {type === "limit"
+          ? isBuy
+            ? " (buy the dip)."
+            : " (sell the bounce)."
+          : isBuy
+            ? " (buy the breakout)."
+            : " (sell the breakdown)."}
+      </p>
+      {wrongSide && market !== undefined && (
+        <p className="mt-1">
+          Your price is {price! > market ? "above" : "below"} the market ({formatQuote(market)}), so
+          a {type} would fill straight away.{" "}
+          <button
+            type="button"
+            onClick={() => onSwitch(other)}
+            className="font-semibold underline underline-offset-2"
+          >
+            Make it a {other}
+          </button>
+        </p>
+      )}
+      {!wrongSide && market !== undefined && (
+        <p className="mt-1">
+          Want to {isBuy ? "buy" : "sell"} {waitsForDrop ? "higher" : "lower"} instead? Choose{" "}
+          {other === "limit" ? "Limit" : "Stop"} and set a price {waitsForDrop ? "above" : "below"}{" "}
+          {formatQuote(market)}.
+        </p>
+      )}
+    </div>
   );
 }
