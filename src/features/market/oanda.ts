@@ -40,9 +40,17 @@ export function oandaConfig() {
   return { token, accountId, ...HOSTS[env] };
 }
 
-/** Shown to the trader (and in logs) when the settings above are missing. */
+/** For the server logs only (never shown to traders): what to fix. */
 export const NOT_CONNECTED =
-  "Forex prices aren't connected yet: add OANDA_API_TOKEN and OANDA_ACCOUNT_ID to the server settings.";
+  "Forex prices aren't connected: add OANDA_API_TOKEN and OANDA_ACCOUNT_ID to the server settings.";
+
+/**
+ * What traders see when forex prices can't load, whatever the reason
+ * (settings missing, OANDA down). Friendly, no technical details. Starts with
+ * "Forex" so the chart knows to show it as is.
+ */
+export const FOREX_UNAVAILABLE =
+  "Forex prices are taking a short break right now. Crypto markets are open as usual, so check back on forex a little later.";
 
 const headers = (token: string) => ({
   Authorization: `Bearer ${token}`,

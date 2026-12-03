@@ -24,7 +24,7 @@ export function klinesUrl(
 
 /**
  * Fetch candle rows; throws an Error whose message is safe to show the trader
- * (e.g. "Forex prices aren't connected yet...") when our forex route says why.
+ * (e.g. "Forex prices are taking a short break...") when our forex route says why.
  */
 export async function fetchKlines<Row>(url: string, signal?: AbortSignal): Promise<Row[]> {
   const res = await fetch(url, { signal });

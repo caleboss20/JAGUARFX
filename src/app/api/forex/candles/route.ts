@@ -9,7 +9,12 @@
  *
  * 503 when OANDA isn't set up yet, 400 for an unknown market or timeframe.
  */
-import { getForexCandles, NOT_CONNECTED, oandaConfig } from "@/features/market/oanda";
+import {
+  FOREX_UNAVAILABLE,
+  getForexCandles,
+  NOT_CONNECTED,
+  oandaConfig,
+} from "@/features/market/oanda";
 import { isForex, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
 
 export async function GET(request: Request) {
@@ -21,7 +26,10 @@ export async function GET(request: Request) {
 
   if (!isForex(symbol) || !TRADE_INTERVALS.some((i) => i.value === interval))
     return Response.json({ error: "Unknown market or timeframe" }, { status: 400 });
-  if (!oandaConfig()) return Response.json({ error: NOT_CONNECTED }, { status: 503 });
+  if (!oandaConfig()) {
+    console.error(`[forex] ${NOT_CONNECTED}`);
+    return Response.json({ error: FOREX_UNAVAILABLE }, { status: 503 });
+  }
 
   try {
     const rows = await getForexCandles(symbol, interval, {
@@ -32,6 +40,6 @@ export async function GET(request: Request) {
     return Response.json(rows);
   } catch (error) {
     console.error(`[forex] candles ${symbol} ${interval}:`, error);
-    return Response.json({ error: "Couldn't load forex candles" }, { status: 502 });
+    return Response.json({ error: FOREX_UNAVAILABLE }, { status: 502 });
   }
 }

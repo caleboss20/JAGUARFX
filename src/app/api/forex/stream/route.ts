@@ -14,6 +14,7 @@
  * we send one "error" event with the reason and stop.
  */
 import {
+  FOREX_UNAVAILABLE,
   getDailyOpens,
   NOT_CONNECTED,
   oandaConfig,
@@ -33,9 +34,10 @@ export async function GET(request: Request) {
     encoder.encode(`${event ? `event: ${event}\n` : ""}data: ${JSON.stringify(data)}\n\n`);
 
   if (!oandaConfig()) {
+    console.error(`[forex] ${NOT_CONNECTED}`);
     // `retry` slows EventSource's reconnects right down: nothing to retry for.
     return new Response(
-      `retry: 600000\nevent: problem\ndata: ${JSON.stringify(NOT_CONNECTED)}\n\n`,
+      `retry: 600000\nevent: problem\ndata: ${JSON.stringify(FOREX_UNAVAILABLE)}\n\n`,
       {
         headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
       },
