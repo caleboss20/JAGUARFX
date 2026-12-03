@@ -16,10 +16,12 @@
  *
  * All the numbers come from journal-stats.ts (unit-tested).
  */
-import { ChevronLeft, ChevronRight, Lightbulb, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lightbulb, NotebookPen, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { usePaperAccount } from "@/features/trade/paper-engine";
+import { useNotes, type Note } from "@/features/notes/notes-store";
 import {
   byDay,
   dayKey,
@@ -72,12 +74,30 @@ function tint(total: number, level: number): string | undefined {
 
 const tone = (v: number) => (v > 0 ? "text-profit" : v < 0 ? "text-loss" : "text-muted");
 
+/** Months from this month to the one holding `day` ("2026-12-03"). */
+function monthsTo(day: string): number {
+  const [y, m] = day.split("-").map(Number);
+  const now = new Date();
+  return (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
+}
+
 export function JournalView() {
   const { closed, startingBalance } = usePaperAccount();
   const today = useToday();
-  const [monthOffset, setMonthOffset] = useState(0);
+  // Notes you added to the journal (Notes > "Add to journal"), by day.
+  const notes = useNotes();
+  const notesByDay = useMemo(() => {
+    const map = new Map<string, Note[]>();
+    for (const n of notes)
+      if (n.journalDay) map.set(n.journalDay, [...(map.get(n.journalDay) ?? []), n]);
+    return map;
+  }, [notes]);
+  // A link like /journal?day=2026-12-03 opens that day.
+  const linked = useSearchParams().get("day");
+  const linkedDay = linked && /^\d{4}-\d{2}-\d{2}$/.test(linked) ? linked : null;
+  const [monthOffset, setMonthOffset] = useState(() => (linkedDay ? monthsTo(linkedDay) : 0));
   const [unit, setUnit] = useState<Unit>("$");
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(linkedDay);
 
   // The month shown, counted from the current one (0 = this month).
   const [year, month] = useMemo(() => {
@@ -105,7 +125,7 @@ export function JournalView() {
     };
   }, [closed, year, month, unit, startingBalance]);
 
-  if (closed.length === 0 || today === null) return <JournalList />;
+  if ((closed.length === 0 && notesByDay.size === 0) || today === null) return <JournalList />;
 
   const monthName = new Date(year, month, 1).toLocaleString(undefined, {
     month: "long",
@@ -183,6 +203,7 @@ export function JournalView() {
                 const key = dayKey(date.getTime());
                 const d = stats.days.get(key);
                 const outside = date.getMonth() !== month;
+                const dayNotes = outside ? undefined : notesByDay.get(key);
                 const selected = day === key;
                 const level = d && !outside ? heatLevel(d.total, stats.maxAbs) : 0;
                 const deep = level >= 3; // white text on the deepest shades
@@ -190,20 +211,22 @@ export function JournalView() {
                   <button
                     key={key}
                     type="button"
-                    disabled={!d || outside}
+                    disabled={(!d && !dayNotes) || outside}
                     onClick={() => setDay(selected ? null : key)}
                     aria-pressed={selected}
-                    aria-label={
+                    aria-label={`${
                       d
                         ? `${date.toDateString()}: ${d.trades} trade${d.trades > 1 ? "s" : ""} (${d.wins} won, ${d.trades - d.wins} lost), ${formatIn(d.total, unit)}`
                         : date.toDateString()
-                    }
+                    }${dayNotes ? `, ${dayNotes.length} note${dayNotes.length > 1 ? "s" : ""}` : ""}`}
                     style={{ background: tint(d?.total ?? 0, level) }}
                     className={cn(
                       "relative flex h-[4.5rem] flex-col rounded-lg p-1.5 text-left transition-shadow",
                       outside && "opacity-30",
                       !d && !outside && "bg-foreground/[0.025]",
-                      d && !outside && "hover:ring-foreground/20 cursor-pointer hover:ring-1",
+                      (d || dayNotes) &&
+                        !outside &&
+                        "hover:ring-foreground/20 cursor-pointer hover:ring-1",
                       selected && "ring-brand ring-2 hover:ring-2",
                     )}
                   >
@@ -264,6 +287,19 @@ export function JournalView() {
                           )}
                         </span>
                       </>
+                    )}
+                    {dayNotes && (
+                      <span
+                        className={cn(
+                          "absolute right-1.5 bottom-1.5 flex items-center gap-0.5 text-[10px] font-semibold",
+                          level >= 3 ? "text-white/90" : "text-muted",
+                        )}
+                        title={`${dayNotes.length} note${dayNotes.length > 1 ? "s" : ""} from Notes`}
+                        aria-hidden
+                      >
+                        <NotebookPen className="size-3" />
+                        {dayNotes.length > 1 && dayNotes.length}
+                      </span>
                     )}
                   </button>
                 );
@@ -336,6 +372,7 @@ export function JournalView() {
         <DayPreview
           day={day}
           trades={closed.filter((t) => dayKey(t.closedAt) === day)}
+          notes={notesByDay.get(day) ?? []}
           unit={unit}
           startingBalance={startingBalance}
           onClose={closePreview}

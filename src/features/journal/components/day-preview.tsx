@@ -5,12 +5,13 @@
  *
  *   - the day's result, trades, wins / losses
  *   - a 24-hour timeline showing when each trade was open
+ *   - your notes for that day (added from Notes with "Add to journal")
  *   - every trade in order, each with its chart (captured at entry, press play
  *     to relive it), its numbers and what you wrote in your review
  *
  * Close with ×, Esc, or a click outside.
  */
-import { ArrowDown, ArrowUp, ChevronRight, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, NotebookPen, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,8 @@ import {
 import { formatIn, valueIn, type Unit } from "../journal-stats";
 import { formatDuration, resultR, sessionAt } from "../trade-story";
 import { TradeReplayChart } from "./trade-replay-chart";
+import type { Note } from "@/features/notes/notes-store";
+import { htmlToText, noteName } from "@/features/notes/note-format";
 
 const marketName = (symbol: string) => marketInfo(symbol)?.displayName ?? symbol;
 const clock = (ms: number) =>
@@ -39,8 +42,11 @@ export function DayPreview({
   trades,
   unit,
   startingBalance,
+  notes,
   onClose,
 }: {
+  /** Notes you added to this day. */
+  notes: Note[];
   /** "2026-12-01" */
   day: string;
   /** The trades that closed that day. */
@@ -87,7 +93,7 @@ export function DayPreview({
               })}
             </h2>
             <p className="text-muted mt-0.5 text-[12px]">
-              {ordered.length} trade{ordered.length > 1 ? "s" : ""} · {wins} won ·{" "}
+              {ordered.length} trade{ordered.length !== 1 ? "s" : ""} · {wins} won ·{" "}
               {ordered.length - wins} lost
             </p>
           </div>
@@ -105,7 +111,12 @@ export function DayPreview({
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <DayTimeline day={day} trades={ordered} />
+          {notes.length > 0 && <DayNotes notes={notes} />}
+          {ordered.length > 0 ? (
+            <DayTimeline day={day} trades={ordered} />
+          ) : (
+            <p className="text-muted mt-4 text-[12.5px]">No trades closed this day.</p>
+          )}
           <ol className="mt-5 space-y-4">
             {ordered.map((t, i) => (
               <TradeCard
@@ -272,5 +283,37 @@ function TradeCard({
         <ChevronRight className="size-3.5" />
       </Link>
     </li>
+  );
+}
+
+/** The notes you added to this day, each opening in Notes. */
+function DayNotes({ notes }: { notes: Note[] }) {
+  return (
+    <section className="mb-5">
+      <p className="text-muted mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
+        <NotebookPen className="size-3.5" /> Your notes
+      </p>
+      <ul className="space-y-1.5">
+        {notes.map((n) => {
+          const text = htmlToText(n.body).replace(/\s+/g, " ").trim();
+          return (
+            <li key={n.id}>
+              <Link
+                href={`/notes?note=${n.id}`}
+                className="border-border bg-surface hover:border-foreground/25 block rounded-lg border px-3 py-2"
+              >
+                <span className="flex items-center gap-1 text-[13px] font-semibold">
+                  {noteName(n)}
+                  <ChevronRight className="text-muted ml-auto size-4" />
+                </span>
+                {text && (
+                  <span className="text-muted line-clamp-2 text-[12px] leading-snug">{text}</span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

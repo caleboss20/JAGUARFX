@@ -4,6 +4,7 @@
  * A short heading on top says what the page is for, in plain words.
  */
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PageBody } from "@/components/layout/page-header";
 import { JournalView } from "@/features/journal/components/journal-view";
 
@@ -18,7 +19,10 @@ export default function JournalPage() {
           Every trade you close lands here. Look back, see what worked, and learn from it.
         </p>
       </div>
-      <JournalView />
+      {/* Reads ?day=2026-12-03 (links from Notes), only known at request time */}
+      <Suspense fallback={null}>
+        <JournalView />
+      </Suspense>
     </PageBody>
   );
 }
