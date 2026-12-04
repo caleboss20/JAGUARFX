@@ -14,7 +14,16 @@ export const PAPER_ACCOUNT = {
 } as const;
 
 /** Starting balances a trader can choose for a new paper account. Start as small as a real first deposit. */
-export const STARTING_BALANCE_OPTIONS = [10, 50, 100, 1_000, 10_000, 100_000, 1_000_000] as const;
+/** Cub (practice) accounts: $10 to $100, what young traders can really afford. */
+export const STARTING_BALANCE_OPTIONS = [10, 25, 50, 100] as const;
+
+/**
+ * Small accounts trade like a broker's "cent account": sizes 100 times
+ * smaller (forex from 10 units, gold from 0.01 ounce), so $10 can still risk
+ * cents, not dollars. Real brokers offer this for exactly these deposits.
+ */
+export const CENT_ACCOUNT_BELOW = 1_000;
+export const isCentAccount = (startingBalance: number) => startingBalance < CENT_ACCOUNT_BELOW;
 
 export const DEFAULT_GUARDRAILS = {
   /**

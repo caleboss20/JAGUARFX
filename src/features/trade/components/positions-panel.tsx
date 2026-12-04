@@ -509,9 +509,9 @@ function PositionRow({
                       about $0 instead of a loss.
                     </p>
                     <p className="mt-2">
-                      &ldquo;About&rdquo; because price can jump a little past your stop between
-                      two price updates, so it can close a few cents worse (this is called
-                      slippage, and real brokers have it too). You can undo this any time.
+                      &ldquo;About&rdquo; because price can jump a little past your stop between two
+                      price updates, so it can close a few cents worse (this is called slippage, and
+                      real brokers have it too). You can undo this any time.
                     </p>
                   </>
                 ),

@@ -26,7 +26,10 @@ export function RememberTradeButton({
     return (
       <span className="ml-auto flex items-center gap-1.5 text-[12px]">
         <Check className="size-3.5" /> Saved to Hunt
-        <Link href="/hunt" className="text-muted hover:text-foreground underline underline-offset-2">
+        <Link
+          href="/hunt"
+          className="text-muted hover:text-foreground underline underline-offset-2"
+        >
           Open Hunt
         </Link>
       </span>

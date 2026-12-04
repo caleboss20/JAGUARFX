@@ -31,7 +31,7 @@ import {
 const RULES = [
   {
     title: "Start with what you'd really deposit",
-    text: "$100, $500: the money you'd actually put in a real account. Not $100,000.",
+    text: "$10, $50, $500: the money you'd actually put in a real account. Not $100,000.",
   },
   {
     title: "Every reset stays on your record",
@@ -78,7 +78,7 @@ export function WildModeDialog() {
   const wild = info?.wild?.apex ? undefined : info?.wild; // Apex has its own screen
   /** Your one Wild account still in play (not blown), if it isn't the one trading now. */
   const otherWild = accounts.list.find(
-    (x) => x.wild && !x.wild.apex && !x.wild.blownAt && x.id !== info?.id,
+    (x) => x.wild && !x.wild.apex && !x.wild.blownAt && !x.wild.graduatedAt && x.id !== info?.id,
   );
 
   return (
@@ -167,7 +167,14 @@ export function WildModeDialog() {
                 </p>
               )}
 
-              {wild.blownAt ? null : wild.lockedAt ? (
+              {wild.graduatedAt && (
+                <p className="bg-brand/10 mt-3 rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
+                  Graduated to Apex on {day(wild.graduatedAt)}. Its money moved there, and it&apos;s
+                  on your record as a win.
+                </p>
+              )}
+
+              {wild.blownAt || wild.graduatedAt ? null : wild.lockedAt ? (
                 <p className="text-muted mt-3 text-[12.5px] leading-relaxed">
                   No resets, no top-ups, no way back. Every trade here counts. Make it count.
                 </p>
@@ -293,7 +300,7 @@ export function WildModeDialog() {
             </div>
           )}
 
-          {(!wild || wild.blownAt) && !otherWild && (
+          {(!wild || wild.blownAt || wild.graduatedAt) && !otherWild && (
             <div className="border-border mt-5 border-t pt-4">
               <p className="text-[13px] font-semibold">
                 {wild ? "Start a new Wild account" : "Start a Wild account"}
@@ -353,7 +360,15 @@ export function WildModeDialog() {
               <ul className="mt-2 space-y-1.5">
                 {record.map((e) => (
                   <li key={e.id} className="text-[12.5px] leading-snug">
-                    <span className={e.how === "blown" ? "text-loss" : "text-muted"}>
+                    <span
+                      className={
+                        e.how === "blown"
+                          ? "text-loss"
+                          : e.how === "graduated"
+                            ? "font-medium"
+                            : "text-muted"
+                      }
+                    >
                       {recordLine(e)}
                     </span>
                     <span className="text-muted"> · {day(e.endedAt)}</span>

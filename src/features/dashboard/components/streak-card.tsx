@@ -80,9 +80,7 @@ export function StreakCard({ account }: { account: PaperState }) {
               >
                 {d.active && <Check className="size-3.5 text-white" strokeWidth={3} />}
               </span>
-              <span
-                className={cn("text-[10.5px]", d.today ? "font-semibold" : "text-muted")}
-              >
+              <span className={cn("text-[10.5px]", d.today ? "font-semibold" : "text-muted")}>
                 {letter}
               </span>
             </li>

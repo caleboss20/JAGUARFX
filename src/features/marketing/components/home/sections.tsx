@@ -80,7 +80,7 @@ const STEPS = [
     n: "01",
     art: "paper",
     title: "Practise on paper",
-    text: "Pick the balance you'd really put in, $100 or $10,000, and trade it like it's your own money. Live crypto, forex and gold prices, no card, no deposit.",
+    text: "Pick the balance you'd really put in, from $10, and trade it like it's your own money. Live crypto, forex and gold prices, no card, no deposit.",
   },
   {
     n: "02",
@@ -110,7 +110,7 @@ export function Steps() {
               key={s.n}
               art={s.art}
               artClass="left-8 right-auto"
-              cardClass="h-auto min-h-[300px] justify-start pt-32 md:min-h-[330px]"
+              cardClass="h-auto min-h-[300px] flex-1 justify-start pt-32 md:min-h-[330px]"
             >
               <span className="text-brand text-sm font-semibold tracking-wider">{s.n}</span>
               <h3 className="mt-3 text-[26px] leading-tight font-semibold tracking-tight">

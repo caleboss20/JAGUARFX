@@ -42,6 +42,7 @@ import {
   type Ticket,
   type TicketField,
   type TicketIssue,
+  lotsText,
 } from "../order-math";
 
 /** What the user typed. Strings, so half-typed numbers ("59,7") don't fight the input. */
@@ -106,7 +107,7 @@ export function OrderPanel({
   // Forex counts size in lots (1 lot = 100,000 units; gold: 100 ounces).
   const fx = isForex(symbol);
   const sizeText = fx
-    ? `${(ticket.size / (market.lotUnits ?? 1)).toFixed(2)} lots`
+    ? lotsText(ticket.size, market.lotUnits ?? 1)
     : `${ticket.size.toFixed(ticket.sizeDecimals)} ${asset}`;
   const step = entry ? priceStep(entry) : 1;
   const isBuy = side === "buy";

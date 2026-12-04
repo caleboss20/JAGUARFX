@@ -2,7 +2,7 @@
 /**
  * Wild mode: paper money treated like real money.
  *
- *   - A Wild account starts with what you'd really deposit ($100 to $5,000).
+ *   - A Wild account starts with what you'd really deposit ($10 to $5,000).
  *   - Switched on, resets still work, but every one stays on your record.
  *   - Locked (3 taps on the lock), there's no way back: no reset, no top-up,
  *     no delete, no switching it off. Ever.
@@ -14,8 +14,8 @@
  */
 import { useSyncExternalStore } from "react";
 
-/** Wild deposits: $100 to $5,000 (Cub is smaller, Apex bigger). */
-export const REAL_DEPOSITS = [100, 250, 500, 1_000, 2_500, 5_000] as const;
+/** Wild deposits: $10 to $5,000, what young traders can really afford (Cub: $10 to $100). */
+export const REAL_DEPOSITS = [10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000] as const;
 /** An account is blown when it has this share of its start left (and nothing open). */
 export const BLOWN_SHARE = 0.1;
 /** Taps on the lock before it locks for good. */
@@ -29,8 +29,8 @@ export type WildRecordEntry = {
   since: number;
   /** When it was blown or reset (ms). */
   endedAt: number;
-  /** Blown, started again (reset), or left Wild mode. */
-  how: "blown" | "reset" | "left";
+  /** Blown, started again (reset), left Wild mode, or graduated to Apex (a win). */
+  how: "blown" | "reset" | "left" | "graduated";
   finalBalance: number;
   locked: boolean;
   /** Set for Apex accounts (otherwise Wild). */
@@ -93,6 +93,8 @@ export function recordLine(entry: WildRecordEntry) {
   const span = `${days} day${days === 1 ? "" : "s"}`;
   if (e.how === "blown")
     return `${e.name}: blown in ${span} (${money(e.startingBalance)} down to ${money(e.finalBalance)})`;
+  if (e.how === "graduated")
+    return `${e.name}: graduated to Apex after ${span} (${money(e.startingBalance)} grown to ${money(e.finalBalance)})`;
   if (e.how === "left")
     return `${e.name}: left Wild mode after ${span}, at ${money(e.finalBalance)}`;
   return `${e.name}: started again after ${span} (${money(e.startingBalance)} at ${money(e.finalBalance)})`;

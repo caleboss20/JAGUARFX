@@ -18,7 +18,7 @@ const LEVELS = [
     name: "Cub",
     icon: Cat,
     tagline: "Learn the moves",
-    points: ["Practice money", "Reset any time", "Every trade explained"],
+    points: ["$10 to $100 practice money", "Reset any time", "Every trade explained"],
   },
   {
     id: "wild",
@@ -26,7 +26,7 @@ const LEVELS = [
     icon: PawPrint,
     tagline: "Make it count",
     points: [
-      "$100 to $5,000: what you'd really deposit",
+      "$10 to $5,000: what you'd really deposit",
       "Resets go on your record",
       "Lock it with 3 taps, for good",
     ],
@@ -37,9 +37,9 @@ const LEVELS = [
     icon: Mountain,
     tagline: "As real as it gets",
     points: [
-      `Earned: Wild alive ${APEX_WILD_DAYS} days`,
-      "Locked from the first second",
-      "Strict rules, like real money",
+      `Earned: Wild alive ${APEX_WILD_DAYS} days, not below its start`,
+      "Your Wild money moves in. No free money",
+      "Locked from the first second, strict rules",
     ],
   },
 ] as const;

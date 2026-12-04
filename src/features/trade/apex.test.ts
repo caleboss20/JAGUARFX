@@ -3,6 +3,8 @@ import {
   apexAccess,
   apexOrderBlock,
   APEX_QUIZ,
+  depositsDue,
+  depositTime,
   lossInLife,
   monthlyStatements,
   stopMoveAllowed,
@@ -11,49 +13,52 @@ import {
 const DAY = 86_400_000;
 const now = 100 * DAY;
 
-describe("Apex: getting in", () => {
+describe("Apex: getting in (graduating from Wild)", () => {
+  const base = { wildStart: 50, wildBalance: 65, wildOpen: 0, hasLiveApex: false, now };
+  const wild = { since: now - 31 * DAY };
+
   it("needs a Wild account alive 30 days", () => {
-    expect(apexAccess({ wildBalance: 600, hasLiveApex: false, now }).ok).toBe(false);
-    const young = apexAccess({
-      wild: { since: now - 12 * DAY },
-      wildBalance: 600,
-      hasLiveApex: false,
-      now,
+    expect(apexAccess(base).ok).toBe(false);
+    expect(apexAccess({ ...base, wild: { since: now - 12 * DAY } })).toMatchObject({
+      ok: false,
+      daysLeft: 18,
     });
-    expect(young).toMatchObject({ ok: false, daysLeft: 18 });
-    const blown = apexAccess({
-      wild: { since: 0, blownAt: now - DAY },
-      wildBalance: 600,
-      hasLiveApex: false,
-      now,
-    });
-    expect(blown.ok).toBe(false);
+    expect(apexAccess({ ...base, wild: { since: 0, blownAt: now - DAY } }).ok).toBe(false);
   });
 
-  it("caps the deposit at 10× the Wild balance, from $5,000", () => {
-    const wild = { since: now - 31 * DAY };
-    expect(apexAccess({ wild, wildBalance: 400, hasLiveApex: false, now }).ok).toBe(false);
-    expect(apexAccess({ wild, wildBalance: 2_600, hasLiveApex: false, now })).toEqual({
-      ok: true,
-      maxDeposit: 26_000,
-    });
+  it("starts Apex with exactly the Wild balance: Kofi, $50 grown to $65", () => {
+    expect(apexAccess({ ...base, wild })).toEqual({ ok: true, amount: 65 });
+  });
+
+  it("refuses a Wild account below where it started ($100 down to $15)", () => {
+    const r = apexAccess({ ...base, wild, wildStart: 100, wildBalance: 15 });
+    expect(r).toMatchObject({ ok: false });
+    expect(!r.ok && r.reason).toMatch(/below where it started/);
+    expect(apexAccess({ ...base, wild, wildStart: 100, wildBalance: 100 }).ok).toBe(true);
+  });
+
+  it("needs nothing open in Wild (its money moves over)", () => {
+    expect(apexAccess({ ...base, wild, wildOpen: 1 }).ok).toBe(false);
   });
 
   it("stays closed 30 days after a blown Apex, and one at a time", () => {
-    const wild = { since: 0 };
-    const cool = apexAccess({
-      wild,
-      wildBalance: 1_000,
-      lastApexBlownAt: now - 10 * DAY,
-      hasLiveApex: false,
-      now,
-    });
+    const cool = apexAccess({ ...base, wild, lastApexBlownAt: now - 10 * DAY });
     expect(cool).toMatchObject({ ok: false, daysLeft: 20 });
-    expect(apexAccess({ wild, wildBalance: 1_000, hasLiveApex: true, now }).ok).toBe(false);
+    expect(apexAccess({ ...base, wild, hasLiveApex: true }).ok).toBe(false);
   });
 
   it("has a quiz whose answers are real options", () => {
     for (const q of APEX_QUIZ) expect(q.options[q.answer]).toBeDefined();
+  });
+});
+
+describe("Apex: monthly deposit", () => {
+  it("is due on each monthly anniversary", () => {
+    const since = new Date(2026, 11, 4, 10).getTime();
+    expect(depositsDue(since, new Date(2027, 0, 3).getTime())).toBe(0);
+    expect(depositsDue(since, new Date(2027, 0, 4, 11).getTime())).toBe(1);
+    expect(depositsDue(since, new Date(2027, 3, 5).getTime())).toBe(4);
+    expect(new Date(depositTime(since, 2)).getMonth()).toBe(1);
   });
 });
 
@@ -107,5 +112,19 @@ describe("Apex: monthly statement", () => {
       ["2026-11", 10_000, 10_200, 1, 1],
     ]);
     expect(rows[0].costs).toBe(5);
+  });
+
+  it("shows deposits, and months with only a deposit", () => {
+    const dec = new Date(2026, 11, 10).getTime();
+    const jan = new Date(2027, 0, 4).getTime();
+    const rows = monthlyStatements(
+      165,
+      [{ closedAt: dec, pnl: 15, fees: 0 }],
+      [{ at: jan, amount: 100 }],
+    );
+    expect(rows.map((r) => [r.key, r.start, r.deposits, r.net, r.end])).toEqual([
+      ["2027-01", 65, 100, 0, 165],
+      ["2026-12", 50, 0, 15, 65],
+    ]);
   });
 });

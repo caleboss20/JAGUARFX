@@ -7,9 +7,11 @@
  * trader in plain words (the Apex screen and Settings), so nothing feels
  * random.
  *
- *   Getting in        earned: a Wild account alive 30 days, a short check that
- *                     you understand, and a deposit you've earned the right to.
+ *   Getting in        earned: a Wild account alive 30 days and not below
+ *                     where it started, and a short check that you understand.
+ *                     You graduate: the Wild money moves in, nothing more.
  *   From the start    locked for good. No reset, top-up, delete or way out.
+ *                     Money comes in only from a monthly deposit set once.
  *   While trading     type the dollars you could lose, 2% max per trade, 5% a
  *                     day max, 15 minutes off after a loss, market orders take
  *                     a moment to fill, news costs more, stops only tighten.
@@ -41,21 +43,25 @@ export const APEX_NEWS_SPREAD = 3;
 /** "Around big news": this many minutes before and after a high-impact report. */
 export const APEX_NEWS_WINDOW_MIN = 5;
 
-/** Deposits you can choose. You can't pick more than 10× your Wild balance. */
-export const APEX_DEPOSITS = [5_000, 10_000, 25_000, 50_000, 100_000] as const;
-export const APEX_DEPOSIT_MULTIPLE = 10;
+/** Monthly deposits you can set once when you open Apex (0 = none). */
+export const APEX_MONTHLY_OPTIONS = [0, 5, 10, 25, 50, 100, 250] as const;
 
 /** The rules, each with the real-money habit it trains. Shown to the trader. */
 export const APEX_RULES = [
   {
     title: "You earn your way in",
-    text: `Your Wild account has to stay alive for ${APEX_WILD_DAYS} days first. And the most you can deposit is ${APEX_DEPOSIT_MULTIPLE} times your Wild balance.`,
-    why: "People take crazy risks with money they didn't earn (the \"house money effect\"). That's why free paper money feels fake. Apex money is earned.",
+    text: `Your Wild account has to stay alive ${APEX_WILD_DAYS} days and not be below where it started. Then you graduate: its money moves into Apex. Exactly what you grew, no more, no less.`,
+    why: "People take crazy risks with money they didn't earn (the \"house money effect\"). That's why free paper money feels fake. Every dollar in Apex is one you earned.",
   },
   {
     title: "Locked from the first second",
     text: "No reset, no top-up, no delete, no way out. Ever. There's no 3 taps: opening Apex is the lock.",
     why: "A real account can't be reset. Knowing there's no second chance changes every click.",
+  },
+  {
+    title: "New money only from your monthly deposit",
+    text: "When you open Apex you can set a monthly deposit, like 100 cedis a month, or none. It arrives on its own every month. You can never change it, especially not after a loss.",
+    why: 'Real accounts grow from savings too. But topping up after a loss to "fix" it is how people lose far more than they planned.',
   },
   {
     title: "Say what this money is in your life",
@@ -94,7 +100,7 @@ export const APEX_RULES = [
   },
   {
     title: "Blown at 30% down",
-    text: `Lose 30% of your deposit and the account is blown: on your record, your streak starts again, you go back to Wild, and Apex stays closed for ${APEX_COOLDOWN_DAYS} days.`,
+    text: `Lose 30% of what you put in and the account is blown: on your record, your streak starts again, you start a new Wild account and climb again, and Apex stays closed for ${APEX_COOLDOWN_DAYS} days.`,
     why: "Real traders who lose 30% rarely recover. Apex ends where real accounts usually do.",
   },
 ] as const;
@@ -102,17 +108,17 @@ export const APEX_RULES = [
 /** The short check before Apex opens: you must get every one right. */
 export const APEX_QUIZ = [
   {
-    q: "You lose 30% of your Apex deposit. What happens?",
+    q: "You lose 30% of your Apex money. What happens?",
     options: [
       "I reset it and try again",
-      "It's blown: on my record, back to Wild, Apex closed for 30 days",
+      "It's blown: on my record, I climb again from Wild, Apex closed for 30 days",
       "Nothing, it's paper money",
     ],
     answer: 1,
   },
   {
-    q: "Your balance is $10,000. What's the most one trade can risk?",
-    options: ["$200", "$1,000", "As much as I want"],
+    q: "Your balance is $500. What's the most one trade can risk?",
+    options: ["$10", "$100", "As much as I want"],
     answer: 0,
   },
   {
@@ -136,21 +142,25 @@ export const APEX_QUIZ = [
 // ---------------------------------------------------------------------------
 
 export type ApexAccess =
-  { ok: true; maxDeposit: number } | { ok: false; reason: string; daysLeft?: number };
+  { ok: true; amount: number } | { ok: false; reason: string; daysLeft?: number };
 
 /**
- * Can you open an Apex account now? Pure: pass in your Wild account (if any),
- * its balance, when your last Apex account was blown (if ever), and whether
- * you already have one in play.
+ * Can you graduate to Apex now? Pure: pass in your Wild account (if any), its
+ * start and balance, its open trades and orders, when your last Apex account
+ * was blown (if ever), and whether you already have one in play.
+ * The answer's `amount` is what Apex starts with: your Wild balance.
  */
 export function apexAccess(opts: {
   wild?: { since: number; blownAt?: number };
+  wildStart: number;
   wildBalance: number;
+  /** Open positions + pending orders on the Wild account. */
+  wildOpen: number;
   lastApexBlownAt?: number;
   hasLiveApex: boolean;
   now: number;
 }): ApexAccess {
-  const { wild, wildBalance, lastApexBlownAt, hasLiveApex, now } = opts;
+  const { wild, wildStart, wildBalance, wildOpen, lastApexBlownAt, hasLiveApex, now } = opts;
   if (hasLiveApex) return { ok: false, reason: "You already have an Apex account. One at a time." };
   if (lastApexBlownAt && now - lastApexBlownAt < APEX_COOLDOWN_DAYS * DAY) {
     const daysLeft = Math.ceil((lastApexBlownAt + APEX_COOLDOWN_DAYS * DAY - now) / DAY);
@@ -171,13 +181,38 @@ export function apexAccess(opts: {
       daysLeft,
     };
   }
-  const maxDeposit = wildBalance * APEX_DEPOSIT_MULTIPLE;
-  if (maxDeposit < APEX_DEPOSITS[0])
+  if (wildBalance < wildStart - 0.005)
     return {
       ok: false,
-      reason: `Grow your Wild account to $${(APEX_DEPOSITS[0] / APEX_DEPOSIT_MULTIPLE).toLocaleString("en-US")} first: Apex starts at $${APEX_DEPOSITS[0].toLocaleString("en-US")}, and you can deposit up to ${APEX_DEPOSIT_MULTIPLE}× your Wild balance.`,
+      reason: `Your Wild account is below where it started ($${wildBalance.toFixed(2)} of $${wildStart.toFixed(2)}). Grow it back first: Apex is earned by surviving and by not losing.`,
     };
-  return { ok: true, maxDeposit };
+  if (wildOpen > 0)
+    return {
+      ok: false,
+      reason: "Close your open trades and orders in Wild first: its money moves into Apex.",
+    };
+  return { ok: true, amount: wildBalance };
+}
+
+/**
+ * How many monthly deposits are due by `now`: one on each monthly
+ * anniversary of `since` (opened 4 Dec: 4 Jan, 4 Feb, ...). Pure.
+ */
+export function depositsDue(since: number, now: number): number {
+  let n = 0;
+  for (;;) {
+    const d = new Date(since);
+    d.setMonth(d.getMonth() + n + 1);
+    if (d.getTime() > now || n > 1200) return n;
+    n++;
+  }
+}
+
+/** When deposit number n (1, 2, ...) arrives. */
+export function depositTime(since: number, n: number): number {
+  const d = new Date(since);
+  d.setMonth(d.getMonth() + n);
+  return d.getTime();
 }
 
 // ---------------------------------------------------------------------------
@@ -235,6 +270,8 @@ export type StatementMonth = {
   trades: number;
   wins: number;
   costs: number;
+  /** Money that came in from your monthly deposit. */
+  deposits: number;
   net: number;
 };
 
@@ -242,30 +279,39 @@ export type StatementMonth = {
 export function monthlyStatements(
   balance: number,
   closed: { closedAt: number; pnl: number; fees: number; swap?: number }[],
+  deposits: { at: number; amount: number }[] = [],
 ): StatementMonth[] {
+  const monthKey = (ms: number) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
   const byMonth = new Map<string, typeof closed>();
-  for (const t of closed) {
-    const d = new Date(t.closedAt);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    byMonth.set(key, [...(byMonth.get(key) ?? []), t]);
+  const depositsBy = new Map<string, number>();
+  for (const t of closed)
+    byMonth.set(monthKey(t.closedAt), [...(byMonth.get(monthKey(t.closedAt)) ?? []), t]);
+  for (const d of deposits) {
+    depositsBy.set(monthKey(d.at), (depositsBy.get(monthKey(d.at)) ?? 0) + d.amount);
+    if (!byMonth.has(monthKey(d.at))) byMonth.set(monthKey(d.at), []);
   }
   const keys = [...byMonth.keys()].sort().reverse();
   let end = balance;
   return keys.map((key) => {
     const list = byMonth.get(key)!;
     const net = list.reduce((s, t) => s + t.pnl, 0);
+    const deposited = depositsBy.get(key) ?? 0;
     const [y, m] = key.split("-").map(Number);
     const row: StatementMonth = {
       key,
       label: new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-      start: end - net,
+      start: end - net - deposited,
       end,
       trades: list.length,
       wins: list.filter((t) => t.pnl > 0).length,
       costs: list.reduce((s, t) => s + t.fees - Math.min(0, t.swap ?? 0), 0),
+      deposits: deposited,
       net,
     };
-    end -= net;
+    end -= net + deposited;
     return row;
   });
 }

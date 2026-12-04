@@ -130,8 +130,7 @@ export function addMatches(found: HuntMatch[]): HuntMatch[] {
   const h = getHunt();
   const seen = new Set(h.matches.map((m) => `${m.setupId}|${m.time}`));
   const fresh = found.filter((m) => !seen.has(`${m.setupId}|${m.time}`));
-  if (fresh.length)
-    save({ ...h, matches: [...fresh, ...h.matches].slice(0, KEEP_MATCHES) });
+  if (fresh.length) save({ ...h, matches: [...fresh, ...h.matches].slice(0, KEEP_MATCHES) });
   return fresh;
 }
 

@@ -56,9 +56,7 @@ async function closedBars(symbol: string, interval: string, ms: number): Promise
 export function HuntWatcher() {
   const { setups, on } = useHunt();
   const keys = [
-    ...new Set(
-      setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`),
-    ),
+    ...new Set(setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`)),
   ].join(",");
   const [cards, setCards] = useState<{ match: HuntMatch; setup: HuntSetup }[]>([]);
   useEffect(() => unlockSoundOnFirstTouch(), []);
@@ -84,7 +82,10 @@ export function HuntWatcher() {
             const setup = getHunt().setups.find((s) => s.id === m.setupId);
             if (!setup) continue;
             const after = bars.filter((b) => b.t > m.time);
-            const res = m.time < bars[0].t ? { outcome: "none" as const, r: 0 } : resolveShadow(m, setup.direction, after);
+            const res =
+              m.time < bars[0].t
+                ? { outcome: "none" as const, r: 0 }
+                : resolveShadow(m, setup.direction, after);
             if (res) setMatchOutcome(m.id, res.outcome, res.r);
           }
           const found: HuntMatch[] = [];

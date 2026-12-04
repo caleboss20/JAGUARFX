@@ -11,6 +11,7 @@
  * go (nothing is lost if you leave), and a Save button confirms it and takes
  * you to the next trade still waiting for a review.
  */
+import { lotsText } from "@/features/trade/order-math";
 import {
   ArrowDown,
   ArrowLeft,
@@ -242,7 +243,7 @@ function TradeReviewBody({
             <Row label="Size">
               {/* Forex counts in lots (1 lot = 100,000 units), crypto in coins */}
               {isForex(trade.symbol)
-                ? `${(trade.size / (marketInfo(trade.symbol)?.lotUnits ?? 1)).toFixed(2)} lots`
+                ? lotsText(trade.size, marketInfo(trade.symbol)?.lotUnits ?? 1)
                 : trade.size}
             </Row>
           </Group>

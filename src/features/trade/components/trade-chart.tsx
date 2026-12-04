@@ -1119,8 +1119,7 @@ export function TradeChart({
       const spots: { id: string; y: number }[] = [];
       for (const [id, p] of ids) {
         const y = candles.priceToCoordinate(Number(p));
-        if (y !== null && y > 8 && y < el.clientHeight - 30)
-          spots.push({ id, y: Math.round(y) });
+        if (y !== null && y > 8 && y < el.clientHeight - 30) spots.push({ id, y: Math.round(y) });
       }
       const key = JSON.stringify(spots);
       if (key !== last) {

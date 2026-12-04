@@ -68,7 +68,12 @@ export function HuntChart({
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const [bars, setBars] = useState<Bar[] | null>(null);
   /** Index of the moment's candle in `bars`. */
-  const at = bars ? Math.max(0, bars.findIndex((b) => b.t >= time)) : 0;
+  const at = bars
+    ? Math.max(
+        0,
+        bars.findIndex((b) => b.t >= time),
+      )
+    : 0;
   /** Candles shown: up to and including this index. */
   const [shown, setShown] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -258,7 +263,9 @@ export function HuntChart({
             if (!canMore) setShown(at);
             setPlaying((x) => !x);
           }}
-          label={playing ? "Pause" : canMore ? "Play what happened next" : "Replay from your moment"}
+          label={
+            playing ? "Pause" : canMore ? "Play what happened next" : "Replay from your moment"
+          }
         >
           {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
         </Btn>

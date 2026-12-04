@@ -15,7 +15,6 @@ import {
 } from "./paper-engine";
 import { recordLine, type WildRecordEntry } from "./wild";
 
-
 describe("Wild mode", () => {
   it("is a Wild account from the start, not locked yet", () => {
     createAccount("Wild", 500, true);

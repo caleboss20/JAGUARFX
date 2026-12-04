@@ -22,7 +22,9 @@ describe("readLayouts", () => {
   it("drops layouts with a market or timeframe Jaguar no longer has", () => {
     const bad = { ...good, name: "Old", panes: [{ symbol: "NOPE", interval: "1m" }] };
     const odd = { ...good, name: "Odd", panes: [{ symbol: "BTCUSDT", interval: "zz" }] };
-    expect(readLayouts(JSON.stringify([good, bad, odd])).map((l) => l.name)).toEqual(["Scalping BTC"]);
+    expect(readLayouts(JSON.stringify([good, bad, odd])).map((l) => l.name)).toEqual([
+      "Scalping BTC",
+    ]);
   });
   it("survives empty or broken storage", () => {
     expect(readLayouts("")).toEqual([]);

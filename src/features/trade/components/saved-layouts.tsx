@@ -52,12 +52,17 @@ export function readLayouts(raw: string): SavedLayout[] {
 function describe(l: SavedLayout) {
   const charts = l.panes
     .slice(0, l.count)
-    .map((p) => `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${intervalSpec(p.interval)?.label ?? p.interval}`)
+    .map(
+      (p) =>
+        `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${intervalSpec(p.interval)?.label ?? p.interval}`,
+    )
     .join(", ");
   const ind = readIndicators(l.indicators).map(indicatorLabel);
   return [
     `${l.count} chart${l.count === 1 ? "" : "s"}: ${charts}`,
-    ind.length ? ind.slice(0, 4).join(", ") + (ind.length > 4 ? ` +${ind.length - 4}` : "") : "No indicators",
+    ind.length
+      ? ind.slice(0, 4).join(", ") + (ind.length > 4 ? ` +${ind.length - 4}` : "")
+      : "No indicators",
   ].join(" · ");
 }
 
@@ -170,7 +175,9 @@ export function SavedLayoutsMenu({
               Your layouts ({layouts.length})
             </p>
             {layouts.length === 0 ? (
-              <p className="text-muted mt-1 text-[11px]">None yet. Set up your charts, then save.</p>
+              <p className="text-muted mt-1 text-[11px]">
+                None yet. Set up your charts, then save.
+              </p>
             ) : (
               <ul className="mt-1 max-h-64 space-y-0.5 overflow-y-auto">
                 {layouts.map((l) => (
@@ -192,7 +199,9 @@ export function SavedLayoutsMenu({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setRaw(JSON.stringify(layouts.filter((x) => x.name !== l.name)))}
+                      onClick={() =>
+                        setRaw(JSON.stringify(layouts.filter((x) => x.name !== l.name)))
+                      }
                       aria-label={`Delete layout ${l.name}`}
                       title="Delete"
                       className="text-muted hover:text-foreground grid size-7 shrink-0 place-items-center rounded"

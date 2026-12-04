@@ -46,6 +46,8 @@ export type TicketInput = {
   spreadPct?: number;
   /** Leverage choices for this market, to suggest a fix (default: crypto's). */
   leverageOptions?: readonly number[];
+  /** A small account sized like a broker's cent account: steps 100 times smaller. */
+  centAccount?: boolean;
 };
 
 export type TicketField = "entryPrice" | "stopLoss" | "takeProfit" | "riskPercent";
@@ -84,6 +86,13 @@ export type Ticket = {
 };
 
 /** Decimals for the position size, so a BTC size isn't "0.012345678". */
+/** "0.01 lots", or "0.0012 lots" on a cent account. */
+export function lotsText(size: number, lotUnits = 1) {
+  const lots = size / lotUnits;
+  const whole = Math.abs(lots * 100 - Math.round(lots * 100)) < 1e-6;
+  return `${lots.toFixed(whole ? 2 : 4)} lots`;
+}
+
 export function sizeDecimals(price: number): number {
   if (price >= 1000) return 5;
   if (price >= 10) return 3;
@@ -194,7 +203,8 @@ export function computeTicket(input: TicketInput): Ticket {
   const usd = (price: number) => quoteToUsd(input.symbol, price);
   const stopDistance = Math.abs(entry - stopLoss);
   // Forex and gold: whole micro lots (0.01 lot), like a real broker. Crypto: decimals.
-  const step = sizeStep(input.symbol);
+  const lot = sizeStep(input.symbol);
+  const step = lot && input.centAccount ? lot / 100 : lot;
   const rawSize = riskAmount / (stopDistance * usd(stopLoss));
   const decimals = step ? 0 : sizeDecimals(entry);
   const size = step ? Math.floor(rawSize / step + 1e-9) * step : floorTo(rawSize, decimals);

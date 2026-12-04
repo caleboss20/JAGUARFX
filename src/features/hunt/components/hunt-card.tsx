@@ -60,13 +60,12 @@ export function HuntCard() {
           <p className="text-muted mt-3 text-sm">
             {top ? (
               <>
-                You miss this one most: <b className="text-foreground">{top.name}</b>. Next time
-                it shows up, look closely.
+                You miss this one most: <b className="text-foreground">{top.name}</b>. Next time it
+                shows up, look closely.
               </>
             ) : (
               <>
-                Watching {setups.length} setup{setups.length === 1 ? "" : "s"} while Jaguar is
-                open.
+                Watching {setups.length} setup{setups.length === 1 ? "" : "s"} while Jaguar is open.
               </>
             )}
           </p>

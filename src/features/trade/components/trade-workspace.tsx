@@ -39,6 +39,7 @@ import {
   notify,
   onPrice,
   placeOrder,
+  settleApexDeposits,
   settleSwaps,
   todayStats,
   updatePosition,
@@ -46,7 +47,13 @@ import {
   watchedSymbols,
 } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
-import { brokerQuote, DEFAULT_LEVERAGE, leverageOptions, spreadFor } from "../paper-account";
+import {
+  brokerQuote,
+  DEFAULT_LEVERAGE,
+  isCentAccount,
+  leverageOptions,
+  spreadFor,
+} from "../paper-account";
 import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
@@ -270,9 +277,14 @@ export function TradeWorkspace({
 
   // ---- Run the paper engine: every live tick checks fills, stops, targets and swap ----
   useEffect(() => {
-    settleSwaps(); // charge any nights missed while the app was closed
-    // Rollover can pass with no tick for a quiet market: check once a minute too.
-    const id = window.setInterval(() => settleSwaps(), 60_000);
+    // Charge any nights missed while the app was closed, and pay in any Apex
+    // monthly deposits that came due. Neither needs a tick: check once a minute too.
+    const settle = () => {
+      settleSwaps();
+      settleApexDeposits();
+    };
+    settle();
+    const id = window.setInterval(settle, 60_000);
     return () => window.clearInterval(id);
   }, []);
   useEffect(
@@ -352,6 +364,7 @@ export function TradeWorkspace({
     maxRiskPercent: limits.maxRiskPercent, // your plan's rule, or the safe default
     spreadPct: mid ? spreadFor(mid, symbol) / mid : undefined,
     leverageOptions: leverageOptions(symbol),
+    centAccount: isCentAccount(account.startingBalance),
   });
 
   // ---- The trade picked in the table (found by id: an open trade keeps its id when it closes) ----

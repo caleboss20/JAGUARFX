@@ -81,8 +81,8 @@ export function Rise({
   return (
     // rise-in (CSS, glide in on scroll) sits on its own layer so it never
     // fights the hover's transform.
-    <div className={cn("rise-in relative", className)}>
-      <HoverCard className="relative pt-20">
+    <div className={cn("rise-in relative h-full", className)}>
+      <HoverCard className="relative flex h-full flex-col pt-20">
         <HoverArt
           className={cn(
             "pointer-events-none absolute top-0 right-6 z-10 h-[180px] md:h-[200px]",

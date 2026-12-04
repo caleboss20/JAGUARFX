@@ -14,13 +14,7 @@ import { confirmAction } from "@/features/trade/components/confirm-dialog";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
 import { directionLabel, type HuntMatch, type HuntSetup } from "../hunt";
-import {
-  removeSetup,
-  renameSetup,
-  setHuntOn,
-  setMatchStatus,
-  useHunt,
-} from "../hunt-store";
+import { removeSetup, renameSetup, setHuntOn, setMatchStatus, useHunt } from "../hunt-store";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
@@ -202,9 +196,7 @@ export function HuntPage() {
               );
             })}
             detail={
-              selectedMatch && (
-                <MatchDetail match={selectedMatch} setup={setupOf(selectedMatch)} />
-              )
+              selectedMatch && <MatchDetail match={selectedMatch} setup={setupOf(selectedMatch)} />
             }
           />
         )
@@ -219,7 +211,10 @@ export function HuntPage() {
               sub={`${preyTitle(s)} · ${s.source === "missed" ? "Missed trade" : "Remembered"}`}
               right={
                 <span className="text-muted text-[10.5px]">
-                  {new Date(s.time).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                  {new Date(s.time).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                  })}
                 </span>
               }
             />
@@ -348,8 +343,7 @@ function Panel({
 
 function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) {
   const [liveDrawings] = useDrawings(match.symbol);
-  if (!setup)
-    return <p className="text-muted text-[13px]">The setup behind this was deleted.</p>;
+  if (!setup) return <p className="text-muted text-[13px]">The setup behind this was deleted.</p>;
   const name = marketInfo(match.symbol)?.displayName ?? match.symbol;
   return (
     <div>
@@ -407,11 +401,10 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
         </span>
         {setup.movePct !== undefined && (
           <span className="text-muted">
-            Last time price went {setup.movePct}% {setup.direction === "short" ? "down" : "up"} in the
-            next candles.
+            Last time price went {setup.movePct}% {setup.direction === "short" ? "down" : "up"} in
+            the next candles.
           </span>
         )}
-
       </div>
       {(match.outcome === "win" || match.outcome === "loss") && (
         <p className="border-border mt-3 rounded-lg border px-3 py-2 text-[12.5px]">
@@ -423,8 +416,8 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
           ) : match.outcome === "win" ? (
             <>
               <b className="text-profit">Missed win {fmtR(match.r ?? 0)}.</b> You didn&apos;t take
-              it, and price went on to reach the target Hunt would have set. Next time this
-              setup appears, look closely.
+              it, and price went on to reach the target Hunt would have set. Next time this setup
+              appears, look closely.
             </>
           ) : (
             <>
@@ -576,7 +569,9 @@ function EmptyHunt() {
         <span className="bg-brand mx-auto grid size-12 place-items-center rounded-full text-white">
           <Eye className="size-5" />
         </span>
-        <h2 className="mt-4 text-[20px] font-semibold tracking-tight">Show Jaguar your first setup</h2>
+        <h2 className="mt-4 text-[20px] font-semibold tracking-tight">
+          Show Jaguar your first setup
+        </h2>
         <p className="text-muted mt-2 text-[13.5px] leading-relaxed">
           Hunt learns from moments you show it, whatever your strategy: a liquidity sweep, a fair
           value gap, a big candle, a bounce from your zone.

@@ -16,9 +16,9 @@ const LEVELS = [
     n: "Level 1",
     name: "Cub",
     tagline: "Learn the moves",
-    money: "Practice money",
+    money: "$10 to $100 practice money",
     points: [
-      "Every trade explained in plain words, even the ones that go wrong",
+      "Every trade explained in plain words, even the ones that go wrong. Small accounts trade like a broker's cent account",
       "Reset any time. Mistakes here are how you learn",
       "Build your streak, your journal and your rules",
     ],
@@ -29,7 +29,7 @@ const LEVELS = [
     n: "Level 2",
     name: "Wild",
     tagline: "Make it count",
-    money: "$100 to $5,000, what you'd really deposit",
+    money: "$10 to $5,000, what you'd really deposit",
     points: [
       "One Wild account, grown for months, like a real broker account",
       "Every reset and every blown account stays on your record",
@@ -42,9 +42,9 @@ const LEVELS = [
     n: "Level 3",
     name: "Apex",
     tagline: "As real as it gets",
-    money: "$5,000 to $100,000, earned in Wild",
+    money: "Exactly what you grew in Wild",
     points: [
-      "Opens only after 30 days alive in Wild, and a check that you know the rules",
+      "Graduate after 30 days alive in Wild, not below where you started. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
       "Type what you could lose before every order. 2% a trade, 5% a day, 15 minutes off after a loss",
       "Real-broker fills, wider spreads in the news, stops that only tighten, a monthly statement",
     ],
@@ -66,7 +66,7 @@ export function LevelsShowcase() {
               key={l.name}
               art={l.art}
               artClass="left-8 right-auto h-[150px] md:h-[170px]"
-              cardClass="h-auto min-h-[490px] justify-start pt-28"
+              cardClass="h-auto min-h-[440px] flex-1 justify-start pt-28"
             >
               <span className="text-brand text-sm font-semibold tracking-wider">{l.n}</span>
               <h3 className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">
@@ -91,9 +91,9 @@ export function LevelsShowcase() {
 
         <p className="text-muted mx-auto mt-10 max-w-2xl text-center text-[15px] leading-relaxed">
           Why it works: people take wild risks with money they didn&apos;t earn, and that&apos;s
-          exactly why most paper traders crash on their first real account. In Jaguar the bigger
-          money is earned, the record never forgets, and every rule says why it exists. Choose your
-          level any time in Settings. Cub is always there to practise.
+          exactly why most paper traders crash on their first real account. In Jaguar the Apex money
+          is earned, the record never forgets, and every rule says why it exists. Choose your level
+          any time in Settings. Cub is always there to practise.
         </p>
       </Container>
     </section>

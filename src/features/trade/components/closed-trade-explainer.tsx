@@ -9,7 +9,13 @@ import { cn } from "@/lib/utils";
 import type { ClosedTrade } from "../paper-engine";
 import { explainTrade } from "../trade-explain";
 
-export function ClosedTradeExplainer({ trade, onClose }: { trade: ClosedTrade; onClose: () => void }) {
+export function ClosedTradeExplainer({
+  trade,
+  onClose,
+}: {
+  trade: ClosedTrade;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const e = explainTrade(trade);
 
@@ -67,9 +73,7 @@ export function ClosedTradeExplainer({ trade, onClose }: { trade: ClosedTrade; o
         </ol>
 
         <div className="border-border mt-5 rounded-lg border">
-          <p className="border-border border-b px-3 py-2 text-[12px] font-semibold">
-            The maths
-          </p>
+          <p className="border-border border-b px-3 py-2 text-[12px] font-semibold">The maths</p>
           <dl className="divide-border divide-y text-[12.5px]">
             {e.maths.map((m, i) => (
               <div

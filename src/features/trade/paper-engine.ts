@@ -33,6 +33,8 @@ import {
   APEX_FILL_DELAY_MS,
   APEX_NEWS_SPREAD,
   APEX_NEWS_WINDOW_MIN,
+  depositsDue,
+  depositTime,
   lossInLife,
   stopMoveAllowed,
   type ApexAccess,
@@ -184,7 +186,7 @@ function commit(next: PaperState) {
 function checkBlown(s: PaperState) {
   const a = loadAccounts();
   const info = a.list.find((x) => x.id === a.active);
-  if (!info?.wild || info.wild.blownAt) return;
+  if (!info?.wild || info.wild.blownAt || info.wild.graduatedAt) return;
   const apex = !!info.wild.apex;
   const share = apex ? APEX_BLOWN_SHARE : BLOWN_SHARE;
   if (s.positions.length || s.balance > s.startingBalance * share) return;
@@ -211,9 +213,9 @@ function checkBlown(s: PaperState) {
       tone: "loss",
       title: `${info.name} is blown`,
       detail:
-        "You lost 30% of your Apex deposit. It's on your record for good, your streak starts again, and Apex opens again in 30 days. Back to Wild: grow it.",
+        "You lost 30% of what you put in. It's on your record for good, your streak starts again, and Apex opens again in 30 days. Start a new Wild account and climb again.",
     });
-    const wild = a.list.find((x) => x.wild && !x.wild.apex && !x.wild.blownAt);
+    const wild = a.list.find(isLiveWild);
     if (wild) setTimeout(() => switchAccount(wild.id), 0);
     return;
   }
@@ -279,6 +281,13 @@ export type WildInfo = {
   apex?: boolean;
   /** Apex: what this money would be in your life, e.g. "my rent for a year". */
   meaning?: string;
+  /** Wild: graduated to Apex (its money moved there). A win on your record. */
+  graduatedAt?: number;
+  /** Apex: the monthly deposit, set once when it opened (never changes). */
+  monthly?: number;
+  /** Apex: monthly deposits already paid in, and when. */
+  depositsPaid?: number;
+  deposits?: { at: number; amount: number }[];
 };
 export type PaperAccountInfo = { id: string; name: string; wild?: WildInfo };
 export type AccountsState = { active: string; list: PaperAccountInfo[] };
@@ -347,49 +356,30 @@ export function switchAccount(id: string) {
   emit({ tone: "neutral", title: `Switched to ${name}`, detail: "This account is now trading." });
 }
 
+/** A Wild account still in play: not blown, not graduated (and not Apex). */
+const isLiveWild = (x: PaperAccountInfo) =>
+  !!x.wild && !x.wild.apex && !x.wild.blownAt && !x.wild.graduatedAt;
+const isLiveApex = (x: PaperAccountInfo) => !!x.wild?.apex && !x.wild.blownAt;
+
 /** Create a new account with its own balance, and switch to it. */
-export function createAccount(
-  name: string,
-  startingBalance: number,
-  wild = false,
-  apex?: { meaning?: string },
-) {
+export function createAccount(name: string, startingBalance: number, wild = false) {
   const a = loadAccounts();
-  if (apex) {
-    const access = apexAccessNow();
-    if (!access.ok || startingBalance > access.maxDeposit) {
-      emit({
-        tone: "loss",
-        title: "Apex isn't open to you yet",
-        detail: access.ok
-          ? `Your deposit can be at most $${access.maxDeposit.toLocaleString("en-US")} (10× your Wild balance).`
-          : access.reason,
-      });
-      return;
-    }
-  }
-  // One Wild account at a time (and one Apex), like one real broker account
-  // you grow: a new one only once the current one is blown.
-  const live = wild && a.list.find((x) => x.wild && !x.wild.blownAt && !x.wild.apex === !apex);
+  // One Wild account at a time, like one real broker account you grow: a new
+  // one only once the current one is blown (or graduated to Apex).
+  const live = wild && a.list.find(isLiveWild);
   if (live) {
     emit({
       tone: "loss",
-      title: `You already have ${apex ? "an Apex" : "a Wild"} account`,
-      detail: `${live.name} is your ${apex ? "Apex" : "Wild"} account. Grow that one: a new one opens only if it's blown.`,
+      title: "You already have a Wild account",
+      detail: `${live.name} is your Wild account. Grow that one: a new one opens only if it's blown.`,
     });
     return;
   }
-  const now = Date.now();
-  const flags: WildInfo | undefined = apex
-    ? {
-        since: now,
-        lockedAt: now,
-        apex: true,
-        meaning: apex.meaning?.trim().slice(0, 60) || undefined,
-      }
-    : wild
-      ? { since: now }
-      : undefined;
+  addAccount(name, startingBalance, wild ? { since: Date.now() } : undefined);
+}
+
+function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
+  const a = loadAccounts();
   const id = uid();
   const clean = name.trim().slice(0, 24) || `Account ${a.list.length + 1}`;
   try {
@@ -406,20 +396,107 @@ export function createAccount(
   emit({
     tone: "neutral",
     title: `${clean} created`,
-    detail: `Starting balance $${startingBalance.toLocaleString("en-US")}.`,
+    detail: `Starting balance $${startingBalance.toLocaleString("en-US", { maximumFractionDigits: 2 })}.`,
   });
 }
 
-/** Can you open an Apex account now? (Reads your accounts and record.) */
+/** Any account's saved state, without switching to it. */
+export function peekAccount(id: string): PaperState {
+  if (id === loadAccounts().active) return load();
+  try {
+    const raw = localStorage.getItem(keyFor(id));
+    return raw ? { ...INITIAL, ...(JSON.parse(raw) as PaperState) } : INITIAL;
+  } catch {
+    return INITIAL;
+  }
+}
+
+/** Can you graduate to Apex now? (Reads your accounts and record.) */
 export function apexAccessNow(now = Date.now()): ApexAccess {
   const list = loadAccounts().list;
-  const wild = list.find((x) => x.wild && !x.wild.apex && !x.wild.blownAt);
+  const wild = list.find(isLiveWild);
+  const ws = wild ? peekAccount(wild.id) : undefined;
   return apexAccess({
     wild: wild?.wild,
-    wildBalance: wild ? peekBalance(wild.id) : 0,
+    wildStart: ws?.startingBalance ?? 0,
+    wildBalance: ws?.balance ?? 0,
+    wildOpen: ws ? ws.positions.length + ws.pending.length : 0,
     lastApexBlownAt: getWildRecord().find((e) => e.level === "apex" && e.how === "blown")?.endedAt,
-    hasLiveApex: list.some((x) => x.wild?.apex && !x.wild.blownAt),
+    hasLiveApex: list.some(isLiveApex),
     now,
+  });
+}
+
+/**
+ * Graduate: your Wild account's money moves into a new Apex account, locked
+ * from the first second. The Wild account closes as a win on your record.
+ * `monthly`: the deposit that arrives every month (0 = none), set once.
+ */
+export function graduateToApex(opts: { name: string; meaning?: string; monthly: number }) {
+  const access = apexAccessNow();
+  const wild = loadAccounts().list.find(isLiveWild);
+  if (!access.ok || !wild?.wild) {
+    emit({
+      tone: "loss",
+      title: "Apex isn't open to you yet",
+      detail: access.ok ? "First you need a Wild account that's still alive." : access.reason,
+    });
+    return;
+  }
+  const now = Date.now();
+  const ws = peekAccount(wild.id);
+  // The money leaves Wild...
+  const emptied = { ...ws, balance: 0 };
+  if (wild.id === loadAccounts().active) state = emptied;
+  try {
+    localStorage.setItem(keyFor(wild.id), JSON.stringify(emptied));
+  } catch {}
+  patchAccount(wild.id, (x) => ({ ...x, wild: { ...x.wild!, graduatedAt: now } }));
+  addWildRecord({
+    name: wild.name,
+    startingBalance: ws.startingBalance,
+    since: wild.wild.since,
+    endedAt: now,
+    how: "graduated",
+    finalBalance: access.amount,
+    locked: !!wild.wild.lockedAt,
+  });
+  // ...and opens Apex.
+  addAccount(opts.name || "Apex", Math.round(access.amount * 100) / 100, {
+    since: now,
+    lockedAt: now,
+    apex: true,
+    meaning: opts.meaning?.trim().slice(0, 60) || undefined,
+    monthly: opts.monthly > 0 ? opts.monthly : undefined,
+  });
+}
+
+/**
+ * Apex monthly deposits: each monthly anniversary of the account, the amount
+ * you set once arrives. It also raises what counts as "put in" (the 30% line).
+ */
+export function settleApexDeposits(now = Date.now()) {
+  const info = activeAccountInfo();
+  const w = info.wild;
+  if (!w?.apex || !w.monthly || w.blownAt) return;
+  const due = depositsDue(w.since, now);
+  const paid = w.depositsPaid ?? 0;
+  if (due <= paid) return;
+  const fresh = Array.from({ length: due - paid }, (_, i) => ({
+    at: depositTime(w.since, paid + i + 1),
+    amount: w.monthly!,
+  }));
+  const total = fresh.reduce((x, d) => x + d.amount, 0);
+  patchAccount(info.id, (x) => ({
+    ...x,
+    wild: { ...x.wild!, depositsPaid: due, deposits: [...(x.wild!.deposits ?? []), ...fresh] },
+  }));
+  const s = load();
+  commit({ ...s, balance: s.balance + total, startingBalance: s.startingBalance + total });
+  emit({
+    tone: "profit",
+    title: `Monthly deposit: +$${total.toLocaleString("en-US")}`,
+    detail: "Your savings arrived in Apex, like a real deposit. It can't be changed.",
   });
 }
 
@@ -634,6 +711,8 @@ export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
 
 /** Why trading is locked right now, or null when it's open. */
 export function lockReason(s: PaperState): string | null {
+  if (activeAccountInfo().wild?.graduatedAt)
+    return "This Wild account graduated to Apex: its money moved there. Trade on your Apex account.";
   if (activeAccountInfo().wild?.blownAt)
     return activeAccountInfo().wild?.lockedAt
       ? "This Wild account is blown and locked: it stays on your record as it is. Start a new account to keep trading."
@@ -1013,6 +1092,7 @@ export function resetAccount(startingBalance = load().startingBalance) {
  */
 export function onPrice(symbol: string, mid: number) {
   settleSwaps(); // cheap when no rollover has passed
+  settleApexDeposits();
   const { bid, ask } = brokerQuote(mid, symbol);
   let s = load();
   let changed = false;

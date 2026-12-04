@@ -18,7 +18,7 @@ import { useNow } from "@/features/plan/use-now";
 import {
   APEX_COOL_OFF_MIN,
   APEX_DAILY_LOSS_PERCENT,
-  APEX_DEPOSITS,
+  APEX_MONTHLY_OPTIONS,
   APEX_MAX_RISK_PERCENT,
   APEX_QUIZ,
   APEX_RULES,
@@ -29,8 +29,9 @@ import {
 } from "../apex";
 import {
   apexAccessNow,
-  createAccount,
-  peekBalance,
+  graduateToApex,
+  peekAccount,
+  settleApexDeposits,
   switchAccount,
   useAccounts,
   usePaperAccount,
@@ -73,7 +74,7 @@ export function ApexDialog() {
 
 function ApexBody() {
   const accounts = useAccounts();
-  const record = useWildRecord().filter((e) => e.level === "apex");
+  const record = useWildRecord().filter((e) => e.level === "apex" || e.how === "graduated");
   const info = accounts.list.find((x) => x.id === accounts.active) ?? accounts.list[0];
   const onApex = !!info.wild?.apex;
   const otherApex = accounts.list.find((x) => x.wild?.apex && !x.wild.blownAt && x.id !== info.id);
@@ -131,7 +132,15 @@ function ApexBody() {
           <ul className="mt-2 space-y-1.5">
             {record.map((e) => (
               <li key={e.id} className="text-[12.5px] leading-snug">
-                <span className={e.how === "blown" ? "text-loss" : "text-muted"}>
+                <span
+                  className={
+                    e.how === "blown"
+                      ? "text-loss"
+                      : e.how === "graduated"
+                        ? "font-medium"
+                        : "text-muted"
+                  }
+                >
                   {recordLine(e)}
                 </span>
               </li>
@@ -182,25 +191,35 @@ function GetIn() {
   const now = useNow();
   const accounts = useAccounts(); // re-check when accounts change
   const access = now ? apexAccessNow(now) : null;
-  const wild = accounts.list.find((x) => x.wild && !x.wild.apex && !x.wild.blownAt);
+  const wild = accounts.list.find(
+    (x) => x.wild && !x.wild.apex && !x.wild.blownAt && !x.wild.graduatedAt,
+  );
+  const ws = wild ? peekAccount(wild.id) : undefined;
   const daysAlive = wild?.wild && now ? Math.floor((now - wild.wild.since) / DAY) : 0;
+  const notBelow = !!ws && ws.balance >= ws.startingBalance - 0.005;
+  const nothingOpen = !!ws && ws.positions.length + ws.pending.length === 0;
 
-  const [step, setStep] = useState<"look" | "quiz" | "deposit">("look");
+  const [step, setStep] = useState<"look" | "quiz" | "setup">("look");
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [checked, setChecked] = useState(false);
-  const [deposit, setDeposit] = useState<number>(APEX_DEPOSITS[0]);
   const [name, setName] = useState("");
   const [meaning, setMeaning] = useState("");
+  const [monthly, setMonthly] = useState<number>(0);
   const [sure, setSure] = useState(false);
 
   const allRight = APEX_QUIZ.every((q, i) => answers[i] === q.answer);
+  const dayOfMonth = now ? new Date(now).getDate() : 1;
 
   return (
     <div className="mt-5">
       {/* How close you are */}
       <div className="border-border rounded-lg border p-3">
         <p className="text-[13px] font-semibold">Earn your way in</p>
-        <ul className="mt-2 space-y-2 text-[12.5px]">
+        <p className="text-muted mt-0.5 text-[12px] leading-relaxed">
+          You don&apos;t buy Apex, you graduate to it. Your Wild account&apos;s money moves in:
+          exactly what you grew, no more.
+        </p>
+        <ul className="mt-2.5 space-y-2 text-[12.5px]">
           <Need done={!!wild} text={wild ? `Wild account: ${wild.name}` : "Have a Wild account"} />
           <li>
             <Need
@@ -215,9 +234,14 @@ function GetIn() {
             </div>
           </li>
           <Need
-            done={!!wild && peekBalance(wild.id) * 10 >= APEX_DEPOSITS[0]}
-            text={`Wild balance of at least ${whole(APEX_DEPOSITS[0] / 10)} (you can deposit up to 10× it)`}
+            done={notBelow}
+            text={
+              ws
+                ? `Not below where it started (${formatMoney(ws.balance)} of ${formatMoney(ws.startingBalance)})`
+                : "Not below where it started"
+            }
           />
+          <Need done={nothingOpen} text="No open trades or orders in Wild" />
         </ul>
         {access && !access.ok && (
           <p className="text-muted mt-3 text-[12px] leading-relaxed">{access.reason}</p>
@@ -281,7 +305,7 @@ function GetIn() {
           )}
           <button
             type="button"
-            onClick={() => (allRight ? setStep("deposit") : setChecked(true))}
+            onClick={() => (allRight ? setStep("setup") : setChecked(true))}
             disabled={answers.filter((a) => a !== undefined).length < APEX_QUIZ.length}
             className="bg-brand h-10 w-full rounded-md text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
           >
@@ -290,10 +314,18 @@ function GetIn() {
         </div>
       )}
 
-      {/* Deposit, what it means, and the last step */}
-      {access?.ok && step === "deposit" && (
+      {/* Graduate: name, what it means, the monthly deposit, the last step */}
+      {access?.ok && step === "setup" && (
         <div className="mt-4">
           <p className="text-[13px] font-semibold">All right. Now set it up</p>
+          <div className="bg-foreground/[0.04] mt-3 rounded-lg px-3 py-2.5">
+            <p className="text-muted text-[11.5px]">Apex starts with</p>
+            <p className="text-[20px] font-semibold tabular-nums">{formatMoney(access.amount)}</p>
+            <p className="text-muted text-[11.5px]">
+              Your Wild balance. It moves over, and {wild?.name ?? "Wild"} closes as a win on your
+              record.
+            </p>
+          </div>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -302,40 +334,44 @@ function GetIn() {
             aria-label="Account name"
             className="border-border focus:border-brand mt-3 h-9 w-full rounded-md border bg-transparent px-2.5 text-[13px] outline-none"
           />
-          <p className="text-muted mt-3 mb-1.5 text-[11.5px]">
-            Your deposit (up to {whole(access.maxDeposit)}: 10× your Wild balance)
-          </p>
-          <div className="grid grid-cols-5 gap-1.5">
-            {APEX_DEPOSITS.map((amount) => (
-              <button
-                key={amount}
-                type="button"
-                disabled={amount > access.maxDeposit}
-                onClick={() => setDeposit(amount)}
-                aria-pressed={deposit === amount}
-                className={cn(
-                  "h-9 rounded-md border text-[12px] font-semibold tabular-nums disabled:opacity-35",
-                  deposit === amount
-                    ? "border-brand bg-brand/10"
-                    : "border-border hover:bg-foreground/5",
-                )}
-              >
-                {whole(amount)}
-              </button>
-            ))}
-          </div>
           <label className="mt-3 block">
             <span className="text-muted text-[11.5px]">
-              What would {whole(deposit)} be in your life? (Losses will show as a share of it.)
+              What is this money in your life? (Losses will show as a share of it.)
             </span>
             <input
               value={meaning}
               onChange={(e) => setMeaning(e.target.value)}
               maxLength={60}
-              placeholder="my rent for a year"
+              placeholder="my transport money for a month"
               className="border-border focus:border-brand mt-1.5 h-9 w-full rounded-md border bg-transparent px-2.5 text-[13px] outline-none"
             />
           </label>
+          <p className="text-muted mt-3 mb-1.5 text-[11.5px]">
+            Monthly deposit: what you&apos;d really save each month. Set once, never changed.
+          </p>
+          <div className="grid grid-cols-7 gap-1.5">
+            {APEX_MONTHLY_OPTIONS.map((amount) => (
+              <button
+                key={amount}
+                type="button"
+                onClick={() => setMonthly(amount)}
+                aria-pressed={monthly === amount}
+                className={cn(
+                  "h-9 rounded-md border text-[12px] font-semibold tabular-nums",
+                  monthly === amount
+                    ? "border-brand bg-brand/10"
+                    : "border-border hover:bg-foreground/5",
+                )}
+              >
+                {amount ? whole(amount) : "None"}
+              </button>
+            ))}
+          </div>
+          <p className="text-muted mt-1.5 text-[11.5px]">
+            {monthly
+              ? `${whole(monthly)} arrives on the ${ordinal(dayOfMonth)} of every month.`
+              : "No new money: Apex only grows from your trading."}
+          </p>
           <label className="bg-brand/10 mt-4 flex items-start gap-2 rounded-lg p-3 text-[12.5px] leading-relaxed">
             <input
               type="checkbox"
@@ -345,25 +381,32 @@ function GetIn() {
             />
             <span>
               I understand: this account is <b>locked from the first second</b>. No reset, no
-              top-up, no delete, no way out. If I lose 30%, it&apos;s blown and on my record.
+              top-up, no delete, no way out. If I lose 30% of what I put in, it&apos;s blown and on
+              my record.
             </span>
           </label>
           <button
             type="button"
             disabled={!sure}
             onClick={() => {
-              createAccount(name || "Apex", deposit, true, { meaning });
+              graduateToApex({ name, meaning, monthly });
               closeApex();
             }}
             className="bg-brand mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
           >
-            <Lock className="size-3.5" /> Open Apex with {whole(deposit)}. Locked forever
+            <Lock className="size-3.5" /> Graduate to Apex with {formatMoney(access.amount)}. Locked
+            forever
           </button>
         </div>
       )}
     </div>
   );
 }
+
+const ordinal = (n: number) => {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+  return `${n}${s}`;
+};
 
 function Need({ done, text }: { done: boolean; text: string }) {
   return (
@@ -386,12 +429,13 @@ function Need({ done, text }: { done: boolean; text: string }) {
 // ---------------------------------------------------------------------------
 
 function OnApex() {
+  useEffect(() => settleApexDeposits(), []); // a deposit may have come due
   const accounts = useAccounts();
   const s = usePaperAccount();
   const now = useNow();
   const info = accounts.list.find((x) => x.id === accounts.active)!;
   const w = info.wild!;
-  const statements = monthlyStatements(s.balance, s.closed);
+  const statements = monthlyStatements(s.balance, s.closed, w.deposits);
   const todayPnl = now
     ? s.closed
         .filter((t) => new Date(t.closedAt).toDateString() === new Date(now).toDateString())
@@ -409,10 +453,15 @@ function OnApex() {
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold">{info.name}</p>
           <p className="text-muted text-[12px]">
-            Since {day(w.since)} · started {whole(s.startingBalance)} · now{" "}
+            Since {day(w.since)} · put in {formatMoney(s.startingBalance)} · now{" "}
             <span className="text-foreground font-medium">{formatMoney(s.balance)}</span>
           </p>
           {w.meaning && <p className="text-muted mt-0.5 text-[12px]">This money is {w.meaning}.</p>}
+          <p className="text-muted mt-0.5 text-[12px]">
+            {w.monthly
+              ? `Monthly deposit: ${whole(w.monthly)}, on the ${ordinal(new Date(w.since).getDate())} of every month. Set for good.`
+              : "No monthly deposit: Apex grows only from your trading."}
+          </p>
         </div>
         <span className="bg-brand flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-white">
           <Lock className="size-3" aria-hidden /> Locked forever
@@ -421,8 +470,8 @@ function OnApex() {
 
       {w.blownAt ? (
         <p className="bg-loss/10 text-loss mt-3 rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
-          Blown on {day(w.blownAt)}. It stays exactly like this, on your record. Back to Wild: Apex
-          opens again 30 days after it was blown.
+          Blown on {day(w.blownAt)}. It stays exactly like this, on your record. Start a new Wild
+          account and climb again: Apex opens again 30 days after it was blown.
         </p>
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -442,11 +491,13 @@ function OnApex() {
             <table className="w-full text-[12px] tabular-nums">
               <thead className="text-muted">
                 <tr className="border-border border-b">
-                  {["Month", "Start", "End", "Trades", "Won", "Costs", "Result"].map((h) => (
-                    <th key={h} className="px-2.5 py-2 text-left font-medium">
-                      {h}
-                    </th>
-                  ))}
+                  {["Month", "Start", "Deposits", "Trades", "Won", "Costs", "Result", "End"].map(
+                    (h) => (
+                      <th key={h} className="px-2.5 py-2 text-left font-medium">
+                        {h}
+                      </th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -454,7 +505,9 @@ function OnApex() {
                   <tr key={m.key} className="border-border border-b last:border-0">
                     <td className="px-2.5 py-2 font-medium whitespace-nowrap">{m.label}</td>
                     <td className="px-2.5 py-2">{formatMoney(m.start)}</td>
-                    <td className="px-2.5 py-2">{formatMoney(m.end)}</td>
+                    <td className="px-2.5 py-2">
+                      {m.deposits ? `+${formatMoney(m.deposits)}` : "–"}
+                    </td>
                     <td className="px-2.5 py-2">{m.trades}</td>
                     <td className="px-2.5 py-2">{m.wins}</td>
                     <td className="px-2.5 py-2">{formatMoney(m.costs)}</td>
@@ -467,6 +520,7 @@ function OnApex() {
                       {m.net > 0 ? "+" : m.net < 0 ? "−" : ""}
                       {formatMoney(Math.abs(m.net))}
                     </td>
+                    <td className="px-2.5 py-2 font-medium">{formatMoney(m.end)}</td>
                   </tr>
                 ))}
               </tbody>
