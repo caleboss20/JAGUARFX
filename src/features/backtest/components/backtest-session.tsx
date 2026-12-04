@@ -20,9 +20,12 @@ import {
   Pause,
   Play,
   StepForward,
+  Tag,
+  CalendarClock,
+  Columns2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { marketInfo, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
@@ -42,12 +45,17 @@ import {
   statsOf,
   stepBar,
   stopValid,
+  tagStats,
   targetFor,
   type BtOpen,
   type BtPending,
   type Side,
 } from "../backtest-engine";
 import { newId, saveSession, type Session } from "../backtest-store";
+import { pastEvents } from "../past-events";
+import { CompanionChart } from "./companion-chart";
+import { MonteCarloCard } from "./monte-carlo-card";
+import { TagChip, TagPicker } from "./trade-tags";
 
 type Row = [number, string, string, string, string, string, ...unknown[]];
 const toBar = (r: Row): BacktestBar => ({
@@ -60,6 +68,16 @@ const toBar = (r: Row): BacktestBar => ({
 });
 
 type OrderType = "market" | "limit" | "stop";
+/** A sensible bigger-picture timeframe for the second chart. */
+const HIGHER: Record<string, string> = {
+  "1m": "15m",
+  "5m": "1h",
+  "15m": "4h",
+  "30m": "4h",
+  "1h": "4h",
+  "4h": "1d",
+  "1d": "1w",
+};
 const SPEEDS = [1, 2, 5, 10];
 const RRS = [1, 1.5, 2, 3];
 const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
@@ -76,6 +94,12 @@ function countShown(bars: BacktestBar[], until: number, tf: number) {
   while (n < bars.length && bars[n].time + tf <= until) n++;
   return n;
 }
+
+/** "3 h 20 min" until something, in replay time. */
+const fmtIn = (ms: number) => {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+};
 
 const fmtDate = (sec: number) =>
   new Date(sec * 1000).toLocaleString(undefined, {
@@ -106,6 +130,8 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [showHelp, setShowHelp] = useLocalPref<boolean>("jaguar-backtest-help", true);
+  const [showEvents, setShowEvents] = useLocalPref<boolean>("jaguar-backtest-events", true);
+  const [split, setSplit] = useLocalPref<boolean>("jaguar-backtest-split", false);
   const barsRef = useRef(bars);
   useEffect(() => {
     barsRef.current = bars;
@@ -119,6 +145,8 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
   const [tpMode, setTpMode] = useState<"rr" | "price" | "none">("rr");
   const [tpText, setTpText] = useState("");
   const [note, setNote] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [placeMode, setPlaceMode] = useState<PlaceKind | null>(null);
 
   const name = marketInfo(s.symbol)?.displayName ?? s.symbol;
@@ -168,6 +196,9 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
   const shown = ready ? countShown(bars, until, tf) : 0;
   const last = shown ? bars[shown - 1] : undefined;
   const atEnd = ready && shown >= bars.length;
+  const revealed = useMemo(() => bars.slice(0, shown), [bars, shown]);
+  // The second chart's timeframe: chosen by you, or one step up from the main one.
+  const interval2 = (s.interval2 ?? HIGHER[s.interval] ?? "4h") as TradeInterval;
 
   // Fetch the next batch before the replay runs out.
   useEffect(() => {
@@ -237,6 +268,10 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
 
   // ---- The order being set up ----
   const stats = useMemo(() => statsOf(s.trades, s.balance), [s.trades, s.balance]);
+  const usedTags = useMemo(
+    () => [...new Set([...s.trades, ...s.open].flatMap((t) => t.tags ?? []))],
+    [s.trades, s.open],
+  );
   const riskUsd = s.riskUsd ?? (stats.balance * s.riskPct) / 100;
   const now = last?.close;
   const entry = type === "market" ? now : Number(entryText) || undefined;
@@ -281,6 +316,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
       size,
       risk: riskUsd,
       note: note.trim() || undefined,
+      tags: tags.length ? tags : undefined,
     };
     if (type === "market") {
       const t: BtOpen = { ...base, entry, openedAt: last.time };
@@ -293,6 +329,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
     setEntryText("");
     setTpText("");
     setNote("");
+    setTags([]);
   }
 
   /** Close all (share 1) or half (0.5) of a trade at the last close. */
@@ -411,6 +448,25 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
       priority: 1,
     });
   const markers: ChartMarker[] = [];
+  // Big news events already in the past of the replay (never the hidden future).
+  const firstBar = ready ? bars[0]?.time : undefined;
+  const events = useMemo(
+    () =>
+      firstBar !== undefined ? pastEvents(firstBar * 1000, until * 1000 + 3 * 86_400_000) : [],
+    [firstBar, until],
+  );
+  const seenEvents = events.filter((e) => e.at < until * 1000);
+  const nextEvent = events.find((e) => e.at >= until * 1000);
+  if (showEvents)
+    for (const e of seenEvents)
+      markers.push({
+        id: e.id,
+        time: e.at,
+        kind: "event",
+        side: "buy",
+        tone: "neutral",
+        text: e.label,
+      });
   for (const t of [...s.trades, ...s.open])
     markers.push({
       id: `${t.id}-in`,
@@ -516,20 +572,42 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_330px]">
         {/* Chart + replay bar */}
         <section className="border-border bg-surface flex min-w-0 flex-col overflow-hidden rounded-2xl border">
-          <div className="relative flex min-h-[560px] flex-1 flex-col">
-            <TradeChart
-              symbol={s.symbol}
-              displayName={name}
-              interval={s.interval as TradeInterval}
-              onIntervalChange={changeInterval}
-              backtest={{ bars: ready ? bars : [], shown }}
-              lines={lines}
-              markers={markers}
-              placeMode={placeMode}
-              onPlaceModeChange={setPlaceMode}
-              onPlace={onPlace}
-              riskAmount={riskUsd}
-            />
+          <div
+            className={cn(
+              "relative grid min-h-[560px] flex-1",
+              split &&
+                "divide-border grid-rows-[420px_420px] divide-y 2xl:grid-cols-2 2xl:grid-rows-[minmax(560px,1fr)] 2xl:divide-x 2xl:divide-y-0",
+            )}
+          >
+            <div className="relative flex min-w-0 flex-col">
+              <TradeChart
+                symbol={s.symbol}
+                displayName={name}
+                interval={s.interval as TradeInterval}
+                onIntervalChange={changeInterval}
+                backtest={{ bars: ready ? bars : [], shown }}
+                lines={lines}
+                markers={markers}
+                placeMode={placeMode}
+                onPlaceModeChange={setPlaceMode}
+                onPlace={onPlace}
+                riskAmount={riskUsd}
+              />
+            </div>
+            {split && ready && (
+              <div className="relative flex min-w-0 flex-col">
+                <CompanionChart
+                  symbol={s.symbol}
+                  displayName={name}
+                  interval={interval2}
+                  onIntervalChange={(i) => setS((p) => ({ ...p, interval2: i }))}
+                  until={until}
+                  revealed={revealed}
+                  lines={lines}
+                  markers={markers}
+                />
+              </div>
+            )}
             {status !== "ready" && (
               <div className="bg-surface/80 text-muted absolute inset-0 z-30 grid place-items-center p-6 text-center text-sm">
                 {status === "loading" ? (
@@ -595,6 +673,30 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                 ))}
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setSplit(!split)}
+              aria-pressed={split}
+              title="Add a second chart on another timeframe, locked to the same moment"
+              className={cn(
+                "flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium",
+                split ? "border-brand bg-brand/10" : "border-border text-muted",
+              )}
+            >
+              <Columns2 className="size-4" /> Two charts
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowEvents(!showEvents)}
+              aria-pressed={showEvents}
+              title="Mark big US news (Fed rate decisions, jobs reports) on the chart"
+              className={cn(
+                "flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium",
+                showEvents ? "border-brand bg-brand/10" : "border-border text-muted",
+              )}
+            >
+              <CalendarClock className="size-4" /> News events
+            </button>
             <p className="text-muted ml-auto text-right text-xs leading-snug">
               {last ? (
                 <>
@@ -604,6 +706,11 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                   {atEnd && end
                     ? "You've reached today: nothing more to replay."
                     : "Everything after this is hidden."}
+                  {showEvents && nextEvent && nextEvent.at - until * 1000 <= 86_400_000 && (
+                    <span className="text-brand-ink mt-0.5 block font-medium">
+                      {nextEvent.title} in {fmtIn(nextEvent.at - until * 1000)}: expect big moves.
+                    </span>
+                  )}
                 </>
               ) : null}
             </p>
@@ -853,6 +960,29 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
             />
           </label>
 
+          <div className="text-sm">
+            <button
+              type="button"
+              onClick={() => setTagsOpen(!tagsOpen)}
+              aria-expanded={tagsOpen}
+              className="text-muted hover:text-foreground flex items-center gap-1.5"
+            >
+              <Tag className="size-3.5" /> Tags (optional){tags.length > 0 && `: ${tags.length}`}
+            </button>
+            {tags.length > 0 && !tagsOpen && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {tags.map((t) => (
+                  <TagChip key={t} tag={t} onRemove={() => setTags(tags.filter((x) => x !== t))} />
+                ))}
+              </div>
+            )}
+            {tagsOpen && (
+              <div className="mt-2">
+                <TagPicker value={tags} onChange={setTags} extra={usedTags} />
+              </div>
+            )}
+          </div>
+
           <dl className="border-border space-y-1 border-t pt-3 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted">Entry</dt>
@@ -896,8 +1026,19 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
             setS((p) => ({ ...p, pending: (p.pending ?? []).filter((o) => o.id !== id) }))
           }
         />
-        <Scorecard session={s} stats={stats} />
+        <Scorecard
+          session={s}
+          stats={stats}
+          usedTags={usedTags}
+          onTags={(id, next) =>
+            setS((p) => ({
+              ...p,
+              trades: p.trades.map((t) => (t.id === id ? { ...t, tags: next } : t)),
+            }))
+          }
+        />
       </div>
+      <MonteCarloCard session={s} balance={stats.balance} />
     </div>
   );
 }
@@ -968,6 +1109,13 @@ function OpenTrades({
                   {t.target !== undefined ? formatQuote(t.target) : "none"}
                   {t.note && <> · {t.note}</>}
                 </p>
+                {t.tags && t.tags.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {t.tags.map((x) => (
+                      <TagChip key={x} tag={x} />
+                    ))}
+                  </div>
+                )}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <button
                     type="button"
@@ -1024,7 +1172,19 @@ function OpenTrades({
   );
 }
 
-function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<typeof statsOf> }) {
+function Scorecard({
+  session: s,
+  stats,
+  usedTags,
+  onTags,
+}: {
+  session: Session;
+  stats: ReturnType<typeof statsOf>;
+  usedTags: string[];
+  onTags: (id: string, tags: string[]) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const byTag = tagStats(s.trades);
   const items: [string, string, string?, string?][] = [
     ["Balance", formatMoney(stats.balance)],
     ["Net result", signed(stats.netPnl), pnlClass(stats.netPnl)],
@@ -1087,6 +1247,34 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
         ))}
       </div>
       {stats.curve.length > 2 && <Curve values={stats.curve} />}
+      {byTag.length > 0 && (
+        <div className="mt-4">
+          <p className="flex items-center gap-1 text-sm font-medium">
+            By tag
+            <InfoTip title="Results by tag">
+              How each setup did, and what each mistake cost, in R (units of what you risked). Look
+              for the setups worth keeping and the mistakes worth fixing.
+            </InfoTip>
+          </p>
+          <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">
+            {byTag.map((g) => (
+              <li
+                key={g.tag}
+                className="border-border flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5"
+              >
+                <TagChip tag={g.tag} />
+                <span className="text-muted text-xs tabular-nums">
+                  {g.trades} trade{g.trades === 1 ? "" : "s"} · {Math.round(g.winRate)}% won ·{" "}
+                  <span className={pnlClass(g.totalR)}>
+                    {g.totalR >= 0 ? "+" : ""}
+                    {g.totalR.toFixed(1)}R
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {recent.length > 0 && (
         <table className="mt-4 w-full text-sm">
           <thead className="text-muted text-left text-xs">
@@ -1101,38 +1289,67 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
           </thead>
           <tbody>
             {recent.slice(0, 50).map((t) => (
-              <tr key={t.id} className="border-border border-t align-top">
-                <td className="py-1.5">
-                  {new Date(t.openedAt * 1000).toLocaleString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                  {t.note && <span className="text-muted block text-xs">{t.note}</span>}
-                </td>
-                <td className={cn("py-1.5", t.side === "buy" ? "text-profit" : "text-loss")}>
-                  {t.side === "buy" ? "Buy" : "Sell"}
-                </td>
-                <td className="py-1.5 text-right tabular-nums">{formatQuote(t.entry)}</td>
-                <td className="py-1.5 text-right tabular-nums">{formatQuote(t.exit)}</td>
-                <td className="text-muted hidden py-1.5 pl-6 sm:table-cell">
-                  {t.reason === "target"
-                    ? "Target hit"
-                    : t.reason === "stop"
-                      ? t.exit === t.entry
-                        ? "Stopped at break even"
-                        : "Stopped out"
-                      : "Closed by you"}
-                </td>
-                <td className={cn("py-1.5 text-right tabular-nums", pnlClass(t.pnl))}>
-                  {signed(t.pnl)}{" "}
-                  <span className="text-muted text-xs">
-                    {t.r >= 0 ? "+" : ""}
-                    {t.r.toFixed(1)}R
-                  </span>
-                </td>
-              </tr>
+              <Fragment key={t.id}>
+                <tr className="border-border border-t align-top">
+                  <td className="py-1.5">
+                    {new Date(t.openedAt * 1000).toLocaleString(undefined, {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    {t.note && <span className="text-muted block text-xs">{t.note}</span>}
+                    <span className="mt-1 flex flex-wrap items-center gap-1">
+                      {(t.tags ?? []).map((x) => (
+                        <TagChip key={x} tag={x} />
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setEditing(editing === t.id ? null : t.id)}
+                        aria-expanded={editing === t.id}
+                        title="Tag the setup and any mistakes"
+                        className="text-muted hover:text-foreground flex items-center gap-0.5 text-[11px]"
+                      >
+                        <Tag className="size-3" /> {t.tags?.length ? "Edit" : "Tag"}
+                      </button>
+                    </span>
+                  </td>
+                  <td className={cn("py-1.5", t.side === "buy" ? "text-profit" : "text-loss")}>
+                    {t.side === "buy" ? "Buy" : "Sell"}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums">{formatQuote(t.entry)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{formatQuote(t.exit)}</td>
+                  <td className="text-muted hidden py-1.5 pl-6 sm:table-cell">
+                    {t.reason === "target"
+                      ? "Target hit"
+                      : t.reason === "stop"
+                        ? t.exit === t.entry
+                          ? "Stopped at break even"
+                          : "Stopped out"
+                        : "Closed by you"}
+                  </td>
+                  <td className={cn("py-1.5 text-right tabular-nums", pnlClass(t.pnl))}>
+                    {signed(t.pnl)}{" "}
+                    <span className="text-muted text-xs">
+                      {t.r >= 0 ? "+" : ""}
+                      {t.r.toFixed(1)}R
+                    </span>
+                  </td>
+                </tr>
+                {editing === t.id && (
+                  <tr>
+                    <td colSpan={6} className="pb-3">
+                      <div className="bg-surface-raised rounded-lg p-3">
+                        <TagPicker
+                          value={t.tags ?? []}
+                          onChange={(next) => onTags(t.id, next)}
+                          extra={usedTags}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

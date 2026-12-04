@@ -13,6 +13,8 @@ export type Session = {
   name: string;
   symbol: string;
   interval: string;
+  /** Timeframe of the optional second chart. */
+  interval2?: string;
   /** Where the replay started (ms). */
   startAt: number;
   /** Older sessions: time (UNIX seconds) of the last candle revealed. */

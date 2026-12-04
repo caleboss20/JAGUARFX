@@ -509,9 +509,24 @@ export function TradeChart({
     });
     const d = btDrawnRef.current;
     const shown = Math.max(1, Math.min(btShown, btBars.length));
+    // Same history, just the last candle changed (a forming candle grew) and/or
+    // one more revealed: update in place, keeping where the trader scrolled to.
+    const sameStart =
+      !!d.bars &&
+      d.shown >= 1 &&
+      (shown === d.shown || shown === d.shown + 1) &&
+      btBars[0].time === d.bars[0]?.time &&
+      btBars[d.shown - 1]?.time === d.bars[d.shown - 1]?.time;
     if (d.bars === btBars && shown === d.shown + 1) {
       candles.update(bar(btBars[shown - 1]));
       volume.update(vol(btBars[shown - 1]));
+    } else if (d.bars !== btBars && sameStart) {
+      candles.update(bar(btBars[d.shown - 1]));
+      volume.update(vol(btBars[d.shown - 1]));
+      if (shown === d.shown + 1) {
+        candles.update(bar(btBars[shown - 1]));
+        volume.update(vol(btBars[shown - 1]));
+      }
     } else if (d.bars !== btBars || shown !== d.shown) {
       const decimals = priceDecimals(btBars[shown - 1].close);
       candles.applyOptions({
@@ -1017,6 +1032,15 @@ export function TradeChart({
       .map((m) => {
         const time = ((Math.floor(m.time / ms) * ms) / 1000) as Time;
         const color = m.tone === "profit" ? p.profit : m.tone === "loss" ? p.loss : p.foreground;
+        if (m.kind === "event")
+          return {
+            id: m.id,
+            time,
+            position: "aboveBar",
+            shape: "square",
+            color: p.brand,
+            text: m.text,
+          };
         return m.kind === "entry"
           ? {
               id: m.id,
@@ -1554,7 +1578,8 @@ export type BacktestBar = {
 export type ChartMarker = {
   id: string;
   time: number;
-  kind: "entry" | "exit";
+  /** "event": a scheduled news event (rate decision, jobs report), drawn as a small square. */
+  kind: "entry" | "exit" | "event";
   side: "buy" | "sell";
   tone: "profit" | "loss" | "neutral";
   text: string;

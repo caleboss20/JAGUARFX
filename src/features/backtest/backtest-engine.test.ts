@@ -3,10 +3,12 @@ import {
   closeTrade,
   exitOn,
   fillOn,
+  monteCarlo,
   sizeFor,
   statsOf,
   stepBar,
   stopValid,
+  tagStats,
   targetFor,
   type Bar,
   type BtOpen,
@@ -109,5 +111,51 @@ describe("waiting orders", () => {
     expect(ok.pending).toHaveLength(0);
     const bad = stepBar(S, [], bar(2, 103, 104, 94, 96), [p]);
     expect(bad.closed[0]).toMatchObject({ reason: "stop", exit: 95 });
+  });
+});
+
+describe("monteCarlo", () => {
+  it("is the same every time for the same trades", () => {
+    const a = monteCarlo([2, -1, -1, 2], { start: 1000, riskPct: 1, trades: 50 });
+    const b = monteCarlo([2, -1, -1, 2], { start: 1000, riskPct: 1, trades: 50 });
+    expect(a).toEqual(b);
+    expect(a!.bands).toHaveLength(51);
+    expect(a!.bands[0]).toEqual([1000, 1000, 1000, 1000, 1000]);
+  });
+  it("orders the bands low to high", () => {
+    const m = monteCarlo([1.5, -1], { start: 1000, riskPct: 1, trades: 100 })!;
+    for (const b of m.bands) expect([...b].sort((x, y) => x - y)).toEqual(b);
+  });
+  it("always wins with only winners, and fixed risk adds up exactly", () => {
+    const m = monteCarlo([1], { start: 1000, riskPct: 1, riskUsd: 10, trades: 10 })!;
+    expect(m.profitChance).toBe(100);
+    expect(m.bands[10][2]).toBe(1100);
+    expect(m.medianLosingRun).toBe(0);
+  });
+  it("has nothing to say without trades", () => {
+    expect(monteCarlo([], { start: 1000, riskPct: 1, trades: 10 })).toBeUndefined();
+  });
+});
+
+describe("tagStats", () => {
+  it("groups results by tag and flags mistakes", () => {
+    const s = tagStats([
+      { r: 2, pnl: 20, tags: ["Breakout"] },
+      { r: -1, pnl: -10, tags: ["Breakout", "Chased price"] },
+      { r: -1, pnl: -10, tags: ["Chased price"] },
+      { r: 1, pnl: 10 },
+    ]);
+    expect(s).toHaveLength(2);
+    expect(s.find((x) => x.tag === "Breakout")).toMatchObject({
+      trades: 2,
+      winRate: 50,
+      avgR: 0.5,
+      mistake: false,
+    });
+    expect(s.find((x) => x.tag === "Chased price")).toMatchObject({
+      trades: 2,
+      totalR: -2,
+      mistake: true,
+    });
   });
 });

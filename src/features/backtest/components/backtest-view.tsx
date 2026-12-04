@@ -12,7 +12,8 @@ import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-
 import { MARKETS, marketInfo, TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { statsOf } from "../backtest-engine";
+import { statsOf, tagStats } from "../backtest-engine";
+import { TagChip } from "./trade-tags";
 import { deleteSession, newId, saveSession, useSessions, type Session } from "../backtest-store";
 import { BacktestSession } from "./backtest-session";
 
@@ -115,7 +116,103 @@ export function BacktestView() {
           )}
         </section>
       </div>
+      <Patterns sessions={sessions} />
     </div>
+  );
+}
+
+/** Across every backtest: mistakes that keep coming back, and the setups that work. */
+function Patterns({ sessions }: { sessions: Session[] }) {
+  const all = sessions.flatMap((s) => s.trades.map((t) => ({ ...t, session: s.id })));
+  const stats = tagStats(all);
+  if (!stats.length) return null;
+  const inHowMany = (tag: string) =>
+    new Set(all.filter((t) => t.tags?.includes(tag)).map((t) => t.session)).size;
+  const mistakes = stats
+    .filter((g) => g.mistake && g.trades >= 2)
+    .sort((a, b) => a.totalR - b.totalR);
+  const setups = stats.filter((g) => !g.mistake && g.trades >= 3).sort((a, b) => b.avgR - a.avgR);
+  const r = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(1)}R`;
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <h2 className="font-semibold">Patterns across your backtests</h2>
+      <p className="text-muted mt-1 text-sm">
+        From the tags on your practice trades. R is what you risked per trade, so different balances
+        compare fairly.
+      </p>
+      <div className="mt-4 grid gap-6 md:grid-cols-2">
+        <div>
+          <p className="text-sm font-medium">Mistakes that keep coming back</p>
+          {mistakes.length === 0 ? (
+            <p className="text-muted mt-1 text-sm">
+              None repeated yet. Tag a trade with a mistake when it happens, and the repeats show up
+              here.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2 text-sm">
+              {mistakes.map((g) => {
+                const n = inHowMany(g.tag);
+                return (
+                  <li key={g.tag} className="flex items-start justify-between gap-3">
+                    <span>
+                      <TagChip tag={g.tag} />
+                      <span className="text-muted block text-xs">
+                        {g.trades} trades in {n} backtest{n === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                    <span className="text-right text-xs">
+                      <span
+                        className={cn(
+                          "block font-semibold tabular-nums",
+                          g.totalR < 0 ? "text-loss" : "text-profit",
+                        )}
+                      >
+                        {r(g.totalR)}
+                      </span>
+                      <span className="text-muted">
+                        {g.totalR < 0 ? "what it cost you" : "in total"}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <div>
+          <p className="text-sm font-medium">Your setups, best first</p>
+          {setups.length === 0 ? (
+            <p className="text-muted mt-1 text-sm">
+              Tag 3 or more trades with the same setup to compare them here.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2 text-sm">
+              {setups.map((g) => (
+                <li key={g.tag} className="flex items-start justify-between gap-3">
+                  <span>
+                    <TagChip tag={g.tag} />
+                    <span className="text-muted block text-xs">
+                      {g.trades} trades · {Math.round(g.winRate)}% won
+                    </span>
+                  </span>
+                  <span className="text-right text-xs">
+                    <span
+                      className={cn(
+                        "block font-semibold tabular-nums",
+                        g.avgR > 0 ? "text-profit" : g.avgR < 0 && "text-loss",
+                      )}
+                    >
+                      {r(g.avgR)}
+                    </span>
+                    <span className="text-muted">a trade</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -31,6 +31,8 @@ export type BtOpen = {
   openedAt: number;
   /** Why you took it, in your own words. */
   note?: string;
+  /** Labels: the setup ("Breakout") and any mistakes ("Chased price"). */
+  tags?: string[];
 };
 
 export type ExitReason = "target" | "stop" | "manual";
@@ -148,6 +150,7 @@ export function stepBar(
       size: p.size,
       risk: p.risk,
       note: p.note,
+      tags: p.tags,
       entry: price,
       openedAt: bar.time,
     };
@@ -207,4 +210,141 @@ export function statsOf(trades: BtTrade[], startBalance: number): BtStats {
     longestLosingRun: longest,
     curve,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Monte Carlo: where could this strategy be after 100, 200, 300 more trades?
+// ---------------------------------------------------------------------------
+
+export type MonteCarlo = {
+  /** Balance after each future trade (index 0 = today): 5th, 25th, 50th, 75th, 95th percentile. */
+  bands: [number, number, number, number, number][];
+  /** Share of runs that end above the starting balance (0-100). */
+  profitChance: number;
+  /** Share of runs that lose half the balance at some point (0-100). */
+  halfLossChance: number;
+  /** Typical (median) biggest drop from a high, in %. */
+  medianDrawdownPct: number;
+  /** Typical (median) longest losing streak. */
+  medianLosingRun: number;
+};
+
+/**
+ * Replay your results in a random order, many times. Each run picks future
+ * trades from your own past R results (any of them, repeats allowed), sizes
+ * them the way you do (a % of the balance, or fixed dollars) and tracks the
+ * balance. Seeded, so the same trades always give the same picture.
+ */
+export function monteCarlo(
+  rs: number[],
+  opts: {
+    start: number;
+    riskPct: number;
+    riskUsd?: number;
+    trades: number;
+    runs?: number;
+    seed?: number;
+  },
+): MonteCarlo | undefined {
+  if (!rs.length || opts.start <= 0) return undefined;
+  const runs = opts.runs ?? 500;
+  let seed = opts.seed ?? 42;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const paths: number[][] = [];
+  const ends: number[] = [];
+  const dds: number[] = [];
+  const streaks: number[] = [];
+  let halfLoss = 0;
+  for (let k = 0; k < runs; k++) {
+    let b = opts.start;
+    let peak = b;
+    let dd = 0;
+    let run = 0;
+    let longest = 0;
+    let hitHalf = false;
+    const path = [b];
+    for (let i = 0; i < opts.trades; i++) {
+      const r = rs[Math.floor(rand() * rs.length)];
+      const risk = opts.riskUsd ?? (Math.max(0, b) * opts.riskPct) / 100;
+      b += r * risk;
+      path.push(b);
+      peak = Math.max(peak, b);
+      if (peak > 0) dd = Math.max(dd, ((peak - b) / peak) * 100);
+      run = r < 0 ? run + 1 : 0;
+      longest = Math.max(longest, run);
+      if (b <= opts.start / 2) hitHalf = true;
+    }
+    paths.push(path);
+    ends.push(b);
+    dds.push(dd);
+    streaks.push(longest);
+    if (hitHalf) halfLoss++;
+  }
+  const pct = (sorted: number[], q: number) =>
+    sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const bands: MonteCarlo["bands"] = [];
+  for (let i = 0; i <= opts.trades; i++) {
+    const col = paths.map((p) => p[i]).sort((a, b) => a - b);
+    bands.push([pct(col, 0.05), pct(col, 0.25), pct(col, 0.5), pct(col, 0.75), pct(col, 0.95)]);
+  }
+  const median = (v: number[]) =>
+    pct(
+      [...v].sort((a, b) => a - b),
+      0.5,
+    );
+  return {
+    bands,
+    profitChance: (ends.filter((e) => e > opts.start).length / runs) * 100,
+    halfLossChance: (halfLoss / runs) * 100,
+    medianDrawdownPct: median(dds),
+    medianLosingRun: median(streaks),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Tags: how each setup did, and which mistakes keep coming back
+// ---------------------------------------------------------------------------
+
+export const SETUP_TAGS = ["Breakout", "Pullback", "Reversal", "Range", "Trend follow", "News"];
+export const MISTAKE_TAGS = [
+  "Entered early",
+  "Chased price",
+  "No clear setup",
+  "Moved my stop",
+  "Closed too soon",
+  "Revenge trade",
+];
+export const isMistake = (tag: string) => MISTAKE_TAGS.includes(tag);
+
+export type TagStat = {
+  tag: string;
+  trades: number;
+  winRate: number;
+  avgR: number;
+  /** Sum of R: what the tag earned or cost in total, in units of risk. */
+  totalR: number;
+  mistake: boolean;
+};
+
+/** Results per tag, biggest groups first. */
+export function tagStats(trades: Pick<BtTrade, "r" | "pnl" | "tags">[]): TagStat[] {
+  const by = new Map<string, { n: number; wins: number; r: number }>();
+  for (const t of trades)
+    for (const tag of new Set(t.tags ?? [])) {
+      const g = by.get(tag) ?? { n: 0, wins: 0, r: 0 };
+      g.n++;
+      if (t.pnl > 0) g.wins++;
+      g.r += t.r;
+      by.set(tag, g);
+    }
+  return [...by]
+    .map(([tag, g]) => ({
+      tag,
+      trades: g.n,
+      winRate: (g.wins / g.n) * 100,
+      avgR: g.r / g.n,
+      totalR: g.r,
+      mistake: isMistake(tag),
+    }))
+    .sort((a, b) => b.trades - a.trades || a.tag.localeCompare(b.tag));
 }
