@@ -29,9 +29,19 @@ export type BtOpen = {
   risk: number;
   /** Candle time (UNIX seconds) it opened on. */
   openedAt: number;
+  /** Why you took it, in your own words. */
+  note?: string;
 };
 
 export type ExitReason = "target" | "stop" | "manual";
+
+/** An order waiting for price: a limit (better price) or stop (breakout) entry. */
+export type BtPending = Omit<BtOpen, "entry" | "openedAt"> & {
+  type: "limit" | "stop";
+  price: number;
+  /** Candle time (UNIX seconds) it was placed on. */
+  placedAt: number;
+};
 
 export type BtTrade = BtOpen & {
   exit: number;
@@ -90,12 +100,30 @@ export function closeTrade(
   return { ...t, exit, closedAt, reason, pnl, r: t.risk > 0 ? pnl / t.risk : 0 };
 }
 
-/** Run one revealed candle against the open trades. */
+/**
+ * Did this candle fill a waiting order, and at what price? A limit buys at or
+ * below its price (sells at or above); a stop buys at or above (sells at or
+ * below). A candle that opens past the price fills at its open.
+ */
+export function fillOn(p: BtPending, bar: Bar): number | undefined {
+  const up = (p.side === "buy") === (p.type === "stop"); // fills when price rises to it
+  if (up) {
+    if (bar.open >= p.price) return bar.open;
+    if (bar.high >= p.price) return p.price;
+  } else {
+    if (bar.open <= p.price) return bar.open;
+    if (bar.low <= p.price) return p.price;
+  }
+  return undefined;
+}
+
+/** Run one revealed candle against the open trades and waiting orders. */
 export function stepBar(
   symbol: string,
   open: BtOpen[],
   bar: Bar,
-): { open: BtOpen[]; closed: BtTrade[] } {
+  pending: BtPending[] = [],
+): { open: BtOpen[]; closed: BtTrade[]; pending: BtPending[]; filled: BtOpen[] } {
   const still: BtOpen[] = [];
   const closed: BtTrade[] = [];
   for (const t of open) {
@@ -104,7 +132,33 @@ export function stepBar(
     if (hit) closed.push(closeTrade(symbol, t, hit.exit, bar.time, hit.reason));
     else still.push(t);
   }
-  return { open: still, closed };
+  const waiting: BtPending[] = [];
+  const filled: BtOpen[] = [];
+  for (const p of pending) {
+    const price = bar.time > p.placedAt ? fillOn(p, bar) : undefined;
+    if (price === undefined) {
+      waiting.push(p);
+      continue;
+    }
+    const t: BtOpen = {
+      id: p.id,
+      side: p.side,
+      stop: p.stop,
+      target: p.target,
+      size: p.size,
+      risk: p.risk,
+      note: p.note,
+      entry: price,
+      openedAt: bar.time,
+    };
+    filled.push(t);
+    // Filled and stopped in the same candle? Count the stop (the cautious guess).
+    const worst = p.side === "buy" ? bar.low : bar.high;
+    if ((worst - p.stop) * dir(p.side) <= 0)
+      closed.push(closeTrade(symbol, t, p.stop, bar.time, "stop"));
+    else still.push(t);
+  }
+  return { open: still, closed, pending: waiting, filled };
 }
 
 export type BtStats = {

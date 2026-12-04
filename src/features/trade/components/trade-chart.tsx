@@ -205,7 +205,14 @@ export function TradeChart({
   toolbarHidden = false,
   onToolbarHiddenChange,
   toolsSlot,
+  backtest,
 }: {
+  /**
+   * Backtesting: show these past candles (the first `shown` of them) instead of
+   * live prices. The backtest page moves `shown` forward; no live data, no
+   * bar replay button, no date-range buttons.
+   */
+  backtest?: { bars: BacktestBar[]; shown: number };
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
   interval: TradeInterval;
@@ -251,7 +258,9 @@ export function TradeChart({
   const candlesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [liveStatus, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const backtestMode = backtest !== undefined;
+  const status = backtestMode ? (backtest.bars.length ? "ready" : "loading") : liveStatus;
   /** Why the chart couldn't load, when we know (e.g. forex not connected yet). */
   const [problem, setProblem] = useState<string | null>(null);
   // Forex trades Sunday 22:00 UTC to Friday 22:00 UTC; say so at the weekend.
@@ -476,12 +485,53 @@ export function TradeChart({
     });
   }, [cursorStyle]);
 
+  // ---- Backtesting: the page's past candles, revealed one at a time ----
+  const btDrawnRef = useRef<{ bars: BacktestBar[] | null; shown: number }>({
+    bars: null,
+    shown: 0,
+  });
+  const btBars = backtest?.bars;
+  const btShown = backtest?.shown ?? 0;
+  useEffect(() => {
+    const chart = chartRef.current;
+    const candles = candlesRef.current;
+    const volume = volumeRef.current;
+    if (!btBars || !chart || !candles || !volume || !btBars.length) return;
+    const el = containerRef.current;
+    const palette = el ? readPalette(el) : null;
+    const bar = (b: BacktestBar) => ({ ...b, time: b.time as UTCTimestamp });
+    const vol = (b: BacktestBar) => ({
+      time: b.time as UTCTimestamp,
+      value: b.volume ?? 0,
+      color: palette
+        ? withAlpha(volumeBase(candleStyleRef.current, palette, b.close >= b.open), 0.35)
+        : undefined,
+    });
+    const d = btDrawnRef.current;
+    const shown = Math.max(1, Math.min(btShown, btBars.length));
+    if (d.bars === btBars && shown === d.shown + 1) {
+      candles.update(bar(btBars[shown - 1]));
+      volume.update(vol(btBars[shown - 1]));
+    } else if (d.bars !== btBars || shown !== d.shown) {
+      const decimals = priceDecimals(btBars[shown - 1].close);
+      candles.applyOptions({
+        priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
+      });
+      candles.setData(btBars.slice(0, shown).map(bar));
+      volume.setData(btBars.slice(0, shown).map(vol));
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: shown - VISIBLE * 0.75, to: shown + VISIBLE * 0.25 });
+    }
+    btDrawnRef.current = { bars: btBars, shown };
+  }, [btBars, btShown, chartGen]);
+
   // ---- Load history, then stream live candles, for the current symbol + timeframe ----
   useEffect(() => {
     const chart = chartRef.current;
     const candles = candlesRef.current;
     const volume = volumeRef.current;
-    if (!chart || !candles || !volume) return;
+    if (!chart || !candles || !volume || backtestMode) return;
 
     let cancelled = false;
     let lastTime = 0; // newest candle on the chart (ms); older WS messages are ignored
@@ -657,7 +707,7 @@ export function TradeChart({
       socket?.close();
       stopForex?.();
     };
-  }, [symbol, interval, reloadKey, chartGen]);
+  }, [symbol, interval, reloadKey, chartGen, backtestMode]);
 
   // ---- Bar replay: show the candles up to the cut, step forward on a timer ----
   useEffect(() => {
@@ -1042,7 +1092,7 @@ export function TradeChart({
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {!compact && (
+          {!compact && !backtestMode && (
             <>
               <ToolButton
                 label={
@@ -1278,8 +1328,21 @@ export function TradeChart({
               <span className="text-muted">
                 · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
               </span>
-              <span className="bg-profit size-1.5 rounded-full" title="Live" />
-              {tick && (
+              {backtestMode ? (
+                (() => {
+                  // Replay: the last revealed candle, never today's live price.
+                  const bar = backtest.bars[backtest.shown - 1];
+                  return (
+                    <>
+                      <span className="text-muted">· Replay</span>
+                      {bar && <span className="tabular font-medium">{formatQuote(bar.close)}</span>}
+                    </>
+                  );
+                })()
+              ) : (
+                <span className="bg-profit size-1.5 rounded-full" title="Live" />
+              )}
+              {tick && !backtestMode && (
                 <>
                   <span className="tabular font-medium">{formatQuote(tick.price)}</span>
                   <span className={cn("tabular", change >= 0 ? "text-profit" : "text-loss")}>
@@ -1447,33 +1510,45 @@ export function TradeChart({
         </div>
       )}
       {/* ---- Footer: candle countdown + live UTC clock (like TradingView) ---- */}
-      <ChartClock
-        interval={interval}
-        ranges={
-          <div role="group" aria-label="Date range" className="flex items-center gap-0.5">
-            {RANGES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                title={r.title}
-                onClick={() => pickRange(r.id)}
-                aria-pressed={activeRange === r.id}
-                className={cn(
-                  "h-5 rounded px-1.5 font-medium transition-colors",
-                  activeRange === r.id && r.interval === interval
-                    ? "bg-foreground/10 text-foreground"
-                    : "hover:text-foreground hover:bg-foreground/5",
-                )}
-              >
-                {r.id}
-              </button>
-            ))}
-          </div>
-        }
-      />
+      {!backtestMode && (
+        <ChartClock
+          interval={interval}
+          ranges={
+            <div role="group" aria-label="Date range" className="flex items-center gap-0.5">
+              {RANGES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  title={r.title}
+                  onClick={() => pickRange(r.id)}
+                  aria-pressed={activeRange === r.id}
+                  className={cn(
+                    "h-5 rounded px-1.5 font-medium transition-colors",
+                    activeRange === r.id && r.interval === interval
+                      ? "bg-foreground/10 text-foreground"
+                      : "hover:text-foreground hover:bg-foreground/5",
+                  )}
+                >
+                  {r.id}
+                </button>
+              ))}
+            </div>
+          }
+        />
+      )}
     </div>
   );
 }
+
+/** A past candle for backtesting (time in UNIX seconds). */
+export type BacktestBar = {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+};
 
 /** An arrow / dot on the candle where something happened (time in ms). */
 export type ChartMarker = {

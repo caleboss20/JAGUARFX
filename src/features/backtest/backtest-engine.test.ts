@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   closeTrade,
   exitOn,
+  fillOn,
   sizeFor,
   statsOf,
   stepBar,
@@ -85,5 +86,28 @@ describe("statsOf", () => {
   });
   it("is empty without trades", () => {
     expect(statsOf([], 500)).toMatchObject({ trades: 0, balance: 500, maxDrawdownPct: 0 });
+  });
+});
+
+describe("waiting orders", () => {
+  const base = { id: "p", stop: 95, target: 110, size: 2, risk: 10, placedAt: 1 };
+  it("a buy limit fills when price dips to it", () => {
+    const p = { ...base, side: "buy" as const, type: "limit" as const, price: 100 };
+    expect(fillOn(p, bar(2, 103, 104, 101, 102))).toBeUndefined();
+    expect(fillOn(p, bar(2, 103, 104, 99, 102))).toBe(100);
+    expect(fillOn(p, bar(2, 98, 104, 97, 102))).toBe(98); // gapped below: fills at the open
+  });
+  it("a buy stop fills when price breaks above it", () => {
+    const p = { ...base, side: "buy" as const, type: "stop" as const, price: 105 };
+    expect(fillOn(p, bar(2, 100, 104, 99, 102))).toBeUndefined();
+    expect(fillOn(p, bar(2, 100, 106, 99, 105))).toBe(105);
+  });
+  it("turns into an open trade, or a stopped one if the same candle hits the stop", () => {
+    const p = { ...base, side: "buy" as const, type: "limit" as const, price: 100 };
+    const ok = stepBar(S, [], bar(2, 103, 104, 99, 102), [p]);
+    expect(ok.open[0]).toMatchObject({ entry: 100, openedAt: 2 });
+    expect(ok.pending).toHaveLength(0);
+    const bad = stepBar(S, [], bar(2, 103, 104, 94, 96), [p]);
+    expect(bad.closed[0]).toMatchObject({ reason: "stop", exit: 95 });
   });
 });

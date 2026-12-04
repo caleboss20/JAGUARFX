@@ -1,28 +1,39 @@
 "use client";
 
 /**
- * One backtest: replay past candles and practise your strategy on them.
+ * One backtest, laid out like the Trade screen so nothing is new to learn:
  *
- *   [ chart: candles up to the replay point            ] [ order ticket   ]
- *   [ play / next candle / speed / date                ] [ open trades    ]
- *   [ scorecard + every trade                                            ]
+ *   [ How backtesting works: 3 steps (can be hidden)                      ]
+ *   [ the Trade chart: timeframes, drawings, indicators ] [ order panel   ]
+ *   [ replay bar: Play / Next candle / Skip / speed / date ]              ]
+ *   [ open trades and waiting orders ] [ scorecard + every trade          ]
  *
- * Everything is saved as you go (backtest-store.ts), so you can leave and
- * carry on later from the same candle.
+ * The chart only has the candles up to the replay point, so there's no
+ * peeking. The replay point is kept as a time (`until`), which lets you switch
+ * timeframe in the middle of a backtest. Everything is saved as you go.
  */
 import {
   ArrowLeft,
-  ChevronRight,
-  Crosshair,
+  CircleHelp,
+  FastForward,
   Loader2,
   Pause,
   Play,
   StepForward,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { marketInfo, TRADE_INTERVALS } from "@/features/market/symbols";
+import { marketInfo, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
+import {
+  TradeChart,
+  type BacktestBar,
+  type ChartLine,
+  type ChartMarker,
+  type PlaceKind,
+} from "@/features/trade/components/trade-chart";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -32,111 +43,142 @@ import {
   stepBar,
   stopValid,
   targetFor,
-  type Bar,
   type BtOpen,
+  type BtPending,
   type Side,
 } from "../backtest-engine";
 import { newId, saveSession, type Session } from "../backtest-store";
-import { BacktestChart } from "./backtest-chart";
 
-type Row = [number, string, string, string, string, ...unknown[]];
-const toBar = (r: Row): Bar => ({
+type Row = [number, string, string, string, string, string, ...unknown[]];
+const toBar = (r: Row): BacktestBar => ({
   time: Math.floor(r[0] / 1000),
   open: +r[1],
   high: +r[2],
   low: +r[3],
   close: +r[4],
+  volume: +r[5],
 });
 
+type OrderType = "market" | "limit" | "stop";
 const SPEEDS = [1, 2, 5, 10];
-const RRS = [0, 1, 1.5, 2, 3];
+const RRS = [1, 1.5, 2, 3];
 const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
 const pnlClass = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "");
+const round = (n: number) => +n.toPrecision(8);
 
-/** How many candles are revealed: every candle up to the cursor. */
-function countShown(bars: Bar[], cursor: number) {
+/** Candle length in seconds (monthly charts can't be backtested: months differ in length). */
+const tfSeconds = (interval: string) =>
+  (TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 0) / 1000;
+
+/** How many candles have fully closed by `until`. */
+function countShown(bars: BacktestBar[], until: number, tf: number) {
   let n = 0;
-  while (n < bars.length && bars[n].time <= cursor) n++;
-  return Math.max(1, n);
+  while (n < bars.length && bars[n].time + tf <= until) n++;
+  return n;
 }
 
+const fmtDate = (sec: number) =>
+  new Date(sec * 1000).toLocaleString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 export function BacktestSession({ initial, onExit }: { initial: Session; onExit: () => void }) {
-  const [s, setS] = useState(initial);
-  const [bars, setBars] = useState<Bar[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  // Older saves kept the last candle's start time; turn it into "revealed until".
+  const [s, setS] = useState<Session>(() => ({
+    ...initial,
+    until:
+      initial.until ??
+      (initial.cursor ? initial.cursor + tfSeconds(initial.interval) : initial.startAt / 1000),
+    pending: initial.pending ?? [],
+  }));
+  const until = s.until!;
+  const tf = tfSeconds(s.interval);
+  const [bars, setBars] = useState<BacktestBar[]>([]);
+  const [loadedFor, setLoadedFor] = useState("");
   const [error, setError] = useState("");
-  const [end, setEnd] = useState(false); // no more history after the last candle
+  const [end, setEnd] = useState(false);
   const moreLoading = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [side, setSide] = useState<Side>("buy");
-  const [stopText, setStopText] = useState("");
-  const [picking, setPicking] = useState(false);
+  const [showHelp, setShowHelp] = useLocalPref<boolean>("jaguar-backtest-help", true);
   const barsRef = useRef(bars);
   useEffect(() => {
     barsRef.current = bars;
   }, [bars]);
 
-  const name = marketInfo(s.symbol)?.displayName ?? s.symbol;
-  const tf = TRADE_INTERVALS.find((i) => i.value === s.interval);
+  // Order panel
+  const [side, setSide] = useState<Side>("buy");
+  const [type, setType] = useState<OrderType>("market");
+  const [entryText, setEntryText] = useState("");
+  const [stopText, setStopText] = useState("");
+  const [tpMode, setTpMode] = useState<"rr" | "price" | "none">("rr");
+  const [tpText, setTpText] = useState("");
+  const [note, setNote] = useState("");
+  const [placeMode, setPlaceMode] = useState<PlaceKind | null>(null);
 
-  // Save every change (this browser only).
+  const name = marketInfo(s.symbol)?.displayName ?? s.symbol;
+  const loadKey = `${s.symbol}|${s.interval}`;
+  const status = error ? "error" : loadedFor === loadKey ? "ready" : "loading";
+
   useEffect(() => {
     saveSession(s);
   }, [s]);
 
-  // ---- History: some candles before the start for context, then the replay ----
+  // ---- History around the replay point, for the current timeframe ----
+  // Loaded when the backtest opens and again when you switch timeframe.
+  const untilRef = useRef(until);
+  useEffect(() => {
+    untilRef.current = until;
+  }, [until]);
   useEffect(() => {
     const ac = new AbortController();
-    (async () => {
-      try {
-        const [before, after] = await Promise.all([
-          fetchKlines<Row>(
-            klinesUrl(s.symbol, s.interval, { limit: 200, endTime: s.startAt - 1 }),
-            ac.signal,
-          ),
-          fetchKlines<Row>(
-            klinesUrl(s.symbol, s.interval, { limit: 1000, startTime: s.startAt }),
-            ac.signal,
-          ),
-        ]);
-        const all = [...before, ...after].map(toBar);
-        // De-duplicate (sources can overlap at the seam) and sort.
+    const at = untilRef.current * 1000;
+    const tfMs = tfSeconds(s.interval) * 1000;
+    Promise.all([
+      fetchKlines<Row>(klinesUrl(s.symbol, s.interval, { limit: 300, endTime: at - 1 }), ac.signal),
+      fetchKlines<Row>(
+        klinesUrl(s.symbol, s.interval, { limit: 1000, startTime: at - tfMs }),
+        ac.signal,
+      ),
+    ])
+      .then(([before, after]) => {
         const seen = new Set<number>();
-        const list = all
+        const list = [...before, ...after]
+          .map(toBar)
           .filter((b) => (seen.has(b.time) ? false : (seen.add(b.time), true)))
           .sort((a, b) => a.time - b.time);
         if (list.length < 2) throw new Error("No candles for this date. Try a more recent start.");
         setBars(list);
         setEnd(after.length < 1000);
-        // A new session starts at the last candle before the chosen date.
-        setS((prev) =>
-          prev.cursor ? prev : { ...prev, cursor: list[Math.max(0, before.length - 1)].time },
-        );
-        setStatus("ready");
-      } catch (e) {
-        if (ac.signal.aborted) return;
-        setError(e instanceof Error ? e.message : "Prices couldn't load.");
-        setStatus("error");
-      }
-    })();
+        setError("");
+        setLoadedFor(`${s.symbol}|${s.interval}`);
+      })
+      .catch((e) => {
+        if (!ac.signal.aborted) setError(e instanceof Error ? e.message : "Prices couldn't load.");
+      });
     return () => ac.abort();
-    // The session's market and start never change once it exists.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [s.symbol, s.interval]);
 
-  const shown = bars.length ? countShown(bars, s.cursor) : 0;
-  const last = bars[shown - 1];
-  const atEnd = shown >= bars.length;
+  const ready = status === "ready";
+  const shown = ready ? countShown(bars, until, tf) : 0;
+  const last = shown ? bars[shown - 1] : undefined;
+  const atEnd = ready && shown >= bars.length;
 
-  // Load the next batch of candles before the replay runs out.
+  // Fetch the next batch before the replay runs out.
   useEffect(() => {
-    if (status !== "ready" || end || moreLoading.current || bars.length - shown > 30) return;
+    if (!ready || end || moreLoading.current || bars.length - shown > 30) return;
     moreLoading.current = true;
-    const from = bars[bars.length - 1].time * 1000 + 1;
-    fetchKlines<Row>(klinesUrl(s.symbol, s.interval, { limit: 1000, startTime: from }))
+    const lastBar = bars[bars.length - 1];
+    fetchKlines<Row>(
+      klinesUrl(s.symbol, s.interval, { limit: 1000, startTime: lastBar.time * 1000 + 1 }),
+    )
       .then((rows) => {
-        const more = rows.map(toBar).filter((b) => b.time > bars[bars.length - 1].time);
+        const more = rows.map(toBar).filter((b) => b.time > lastBar.time);
         if (!more.length) setEnd(true);
         else setBars((b) => [...b, ...more]);
       })
@@ -144,33 +186,41 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
       .finally(() => {
         moreLoading.current = false;
       });
-  }, [status, end, bars, shown, s.symbol, s.interval]);
+  }, [ready, end, bars, shown, s.symbol, s.interval]);
 
-  // ---- Replay: reveal the next candle and let it hit stops / targets ----
-  const step = useCallback(() => {
+  // ---- Replay: reveal candles; each one fills orders and hits stops / targets ----
+  const step = useCallback((count = 1) => {
     setS((prev) => {
       const all = barsRef.current;
-      const i = countShown(all, prev.cursor);
-      const bar = all[i];
-      if (!bar) return prev;
-      const r = stepBar(prev.symbol, prev.open, bar);
-      return { ...prev, cursor: bar.time, open: r.open, trades: [...prev.trades, ...r.closed] };
+      const t = tfSeconds(prev.interval);
+      let next = prev;
+      for (let i = 0; i < count; i++) {
+        const bar = all[countShown(all, next.until!, t)];
+        if (!bar) break;
+        const r = stepBar(next.symbol, next.open, bar, next.pending ?? []);
+        next = {
+          ...next,
+          until: bar.time + t,
+          open: r.open,
+          pending: r.pending,
+          trades: [...next.trades, ...r.closed],
+        };
+      }
+      return next;
     });
   }, []);
 
-  // Playing stops by itself at the last candle.
-  const running = playing && !atEnd;
+  const running = playing && !atEnd && ready;
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(step, 1000 / speed);
+    const id = setInterval(() => step(), 1000 / speed);
     return () => clearInterval(id);
   }, [running, speed, step]);
 
-  // Right arrow = next candle (when you're not typing in a box).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest("input, textarea, select");
-      if (e.key === "ArrowRight" && !typing) {
+      if (e.key === "ArrowRight" && e.shiftKey && !typing) {
         e.preventDefault();
         step();
       }
@@ -179,110 +229,304 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
     return () => window.removeEventListener("keydown", onKey);
   }, [step]);
 
-  // ---- Numbers ----
+  function changeInterval(next: TradeInterval) {
+    if (!tfSeconds(next)) return; // monthly charts: not for backtesting
+    setPlaying(false);
+    setS((prev) => ({ ...prev, interval: next }));
+  }
+
+  // ---- The order being set up ----
   const stats = useMemo(() => statsOf(s.trades, s.balance), [s.trades, s.balance]);
-  const balance = stats.balance;
-  const riskUsd = (balance * s.riskPct) / 100;
-  const entry = last?.close;
-  const stop = Number(stopText);
-  const valid = entry !== undefined && stopText !== "" && stopValid(side, entry, stop);
-  const target = valid && s.rr > 0 ? targetFor(side, entry, stop, s.rr) : undefined;
-  const size = valid ? sizeFor(s.symbol, riskUsd, entry, stop) : 0;
+  const riskUsd = (stats.balance * s.riskPct) / 100;
+  const now = last?.close;
+  const entry = type === "market" ? now : Number(entryText) || undefined;
+  const stop = Number(stopText) || undefined;
+  const entryProblem =
+    type === "market" || !entry || now === undefined
+      ? ""
+      : type === "limit" && (side === "buy" ? entry >= now : entry <= now)
+        ? `A ${side} limit waits for a better price: ${side === "buy" ? "below" : "above"} ${formatQuote(now)}.`
+        : type === "stop" && (side === "buy" ? entry <= now : entry >= now)
+          ? `A ${side} stop waits for a breakout: ${side === "buy" ? "above" : "below"} ${formatQuote(now)}.`
+          : "";
+  const stopOk = entry !== undefined && stop !== undefined && stopValid(side, entry, stop);
   const stopProblem =
-    entry !== undefined && stopText !== "" && !valid
-      ? side === "buy"
-        ? "For a buy, the stop goes below the price."
-        : "For a sell, the stop goes above the price."
+    entry !== undefined && stop !== undefined && !stopOk
+      ? `For a ${side}, the stop goes ${side === "buy" ? "below" : "above"} the entry.`
       : "";
+  const target =
+    !stopOk || tpMode === "none"
+      ? undefined
+      : tpMode === "rr"
+        ? targetFor(side, entry!, stop!, s.rr || 2)
+        : Number(tpText) || undefined;
+  const targetProblem =
+    tpMode === "price" &&
+    target !== undefined &&
+    entry !== undefined &&
+    (target - entry) * (side === "buy" ? 1 : -1) <= 0
+      ? `For a ${side}, the target goes ${side === "buy" ? "above" : "below"} the entry.`
+      : "";
+  const size = stopOk ? sizeFor(s.symbol, riskUsd, entry!, stop!) : 0;
+  const canPlace =
+    ready && !!last && stopOk && !entryProblem && !targetProblem && entry !== undefined;
 
   function place() {
-    if (!valid || !last) return;
-    const t: BtOpen = {
+    if (!canPlace || !last || entry === undefined || stop === undefined) return;
+    const base = {
       id: newId(),
       side,
-      entry: last.close,
       stop,
       target,
       size,
       risk: riskUsd,
-      openedAt: last.time,
+      note: note.trim() || undefined,
     };
-    setS((prev) => ({ ...prev, open: [...prev.open, t] }));
+    if (type === "market") {
+      const t: BtOpen = { ...base, entry, openedAt: last.time };
+      setS((p) => ({ ...p, open: [...p.open, t] }));
+    } else {
+      const o: BtPending = { ...base, type, price: entry, placedAt: last.time };
+      setS((p) => ({ ...p, pending: [...(p.pending ?? []), o] }));
+    }
     setStopText("");
+    setEntryText("");
+    setTpText("");
+    setNote("");
   }
 
-  function closeNow(id: string) {
+  /** Close all (share 1) or half (0.5) of a trade at the last close. */
+  function closeNow(id: string, share = 1) {
     if (!last) return;
-    setS((prev) => {
-      const t = prev.open.find((x) => x.id === id);
-      if (!t) return prev;
+    setS((p) => {
+      const t = p.open.find((x) => x.id === id);
+      if (!t) return p;
+      if (share >= 1)
+        return {
+          ...p,
+          open: p.open.filter((x) => x.id !== id),
+          trades: [...p.trades, closeTrade(p.symbol, t, last.close, last.time, "manual")],
+        };
+      const part = { ...t, id: newId(), size: t.size * share, risk: t.risk * share };
+      const rest = { ...t, size: t.size - part.size, risk: t.risk - part.risk };
       return {
-        ...prev,
-        open: prev.open.filter((x) => x.id !== id),
-        trades: [...prev.trades, closeTrade(prev.symbol, t, last.close, last.time, "manual")],
+        ...p,
+        open: p.open.map((x) => (x.id === id ? rest : x)),
+        trades: [...p.trades, closeTrade(p.symbol, part, last.close, last.time, "manual")],
       };
     });
   }
 
-  /** Quick stops: just past the last candle, or past the last 10 candles' extreme. */
-  const quickStop = (n: number) => {
-    const win = bars.slice(Math.max(0, shown - n), shown);
-    if (!win.length) return;
-    const pad = (last?.close ?? 0) * 0.0002;
-    const v =
-      side === "buy"
-        ? Math.min(...win.map((b) => b.low)) - pad
-        : Math.max(...win.map((b) => b.high)) + pad;
-    setStopText(String(+v.toPrecision(8)));
-  };
+  function breakEven(id: string) {
+    setS((p) => ({ ...p, open: p.open.map((x) => (x.id === id ? { ...x, stop: x.entry } : x)) }));
+  }
+
+  function moveOpen(id: string, key: "stop" | "target", price: number) {
+    setS((p) => ({
+      ...p,
+      open: p.open.map((x) => (x.id === id ? { ...x, [key]: round(price) } : x)),
+    }));
+  }
+
+  function onPlace(kind: PlaceKind, price: number) {
+    setPlaceMode(null);
+    if (kind === "sl") setStopText(String(round(price)));
+    else if (kind === "tp") {
+      setTpMode("price");
+      setTpText(String(round(price)));
+    } else if (now !== undefined) {
+      // Clicking an entry makes it a waiting order: a limit if it's a better
+      // price than now, a stop if it's a breakout.
+      const better = side === "buy" ? price < now : price > now;
+      setType(better ? "limit" : "stop");
+      setEntryText(String(round(price)));
+    }
+  }
+
+  // ---- What the chart shows: the ticket's levels, open trades, waiting orders, arrows ----
+  const lines: ChartLine[] = [];
+  if (type !== "market" && entry && !entryProblem)
+    lines.push({
+      id: "t-entry",
+      price: entry,
+      kind: "entry",
+      style: "ticket",
+      title: `${side === "buy" ? "Buy" : "Sell"} ${type}`,
+      onMove: (p) => setEntryText(String(round(p))),
+    });
+  if (stop)
+    lines.push({
+      id: "t-sl",
+      price: stop,
+      kind: "sl",
+      style: "ticket",
+      title: "Stop",
+      onMove: (p) => setStopText(String(round(p))),
+    });
+  if (target && !targetProblem)
+    lines.push({
+      id: "t-tp",
+      price: target,
+      kind: "tp",
+      style: "ticket",
+      title: "Target",
+      onMove: (p) => {
+        setTpMode("price");
+        setTpText(String(round(p)));
+      },
+    });
+  for (const t of s.open) {
+    lines.push({
+      id: `${t.id}-e`,
+      price: t.entry,
+      kind: "entry",
+      style: "position",
+      title: t.side === "buy" ? "Buy" : "Sell",
+    });
+    lines.push({
+      id: `${t.id}-s`,
+      price: t.stop,
+      kind: "sl",
+      style: "position",
+      title: "SL",
+      onMove: (p) => moveOpen(t.id, "stop", p),
+    });
+    if (t.target)
+      lines.push({
+        id: `${t.id}-t`,
+        price: t.target,
+        kind: "tp",
+        style: "position",
+        title: "TP",
+        onMove: (p) => moveOpen(t.id, "target", p),
+      });
+  }
+  for (const o of s.pending ?? [])
+    lines.push({
+      id: `${o.id}-p`,
+      price: o.price,
+      kind: "entry",
+      style: "position",
+      title: `${o.side === "buy" ? "Buy" : "Sell"} ${o.type}`,
+      priority: 1,
+    });
+  const markers: ChartMarker[] = [];
+  for (const t of [...s.trades, ...s.open])
+    markers.push({
+      id: `${t.id}-in`,
+      time: t.openedAt * 1000,
+      kind: "entry",
+      side: t.side,
+      tone: "neutral",
+      text: t.side === "buy" ? "Buy" : "Sell",
+    });
+  for (const t of s.trades)
+    markers.push({
+      id: `${t.id}-out`,
+      time: t.closedAt * 1000,
+      kind: "exit",
+      side: t.side,
+      tone: t.pnl >= 0 ? "profit" : "loss",
+      text: `${t.r >= 0 ? "+" : ""}${t.r.toFixed(1)}R`,
+    });
+
+  const field =
+    "border-border bg-surface focus:border-brand h-9 w-full rounded-lg border px-2.5 tabular-nums outline-none";
 
   return (
     <div className="space-y-4">
-      {/* Top bar */}
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onExit}
-            className="border-border hover:bg-foreground/[0.04] grid size-9 shrink-0 place-items-center rounded-lg border"
-            aria-label="Back to your backtests"
+            className="border-border hover:bg-foreground/[0.04] flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
           >
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-4" /> All backtests
           </button>
           <div className="min-w-0">
             <p className="truncate font-semibold">{s.name}</p>
             <p className="text-muted text-sm">
-              {name} · {tf?.name ?? s.interval} candles · practice balance {formatMoney(s.balance)}
+              {name} · practice balance {formatMoney(s.balance)} · saved automatically
             </p>
           </div>
         </div>
-        <p className="text-muted text-sm">
-          Saved automatically. No fees or spread: the results show the strategy itself.
-        </p>
+        {!showHelp && (
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            className="text-muted hover:text-foreground flex items-center gap-1.5 text-sm"
+          >
+            <CircleHelp className="size-4" /> How does this work?
+          </button>
+        )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        {/* Chart + replay controls */}
-        <section className="border-border bg-surface flex flex-col overflow-hidden rounded-2xl border">
-          <div className="relative h-[460px] lg:h-[540px]">
-            {status === "ready" ? (
-              <BacktestChart
-                bars={bars}
-                shown={shown}
-                open={s.open}
-                trades={s.trades}
-                draft={{ stop: valid ? stop : undefined, target }}
-                onPickPrice={
-                  picking
-                    ? (p) => {
-                        setStopText(String(+p.toPrecision(8)));
-                        setPicking(false);
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <div className="text-muted grid h-full place-items-center p-6 text-center text-sm">
+      {showHelp && (
+        <section className="bg-brand/[0.07] relative rounded-2xl p-4">
+          <button
+            type="button"
+            onClick={() => setShowHelp(false)}
+            aria-label="Hide the explanation"
+            className="text-muted hover:text-foreground absolute top-3 right-3 grid size-7 place-items-center rounded-md"
+          >
+            <X className="size-4" />
+          </button>
+          <p className="font-semibold">How backtesting works</p>
+          <p className="text-muted mt-0.5 max-w-3xl text-sm">
+            The chart has gone back in time to {fmtDate(s.startAt / 1000)}. Everything after that is
+            hidden, exactly like it was for a trader back then. You trade it as if it were live,
+            then reveal what happened next. Nothing here touches your paper account.
+          </p>
+          <ol className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+            {[
+              [
+                "Read the chart",
+                "Use the same timeframes, drawing tools and indicators as the Trade screen. Look for your setup.",
+              ],
+              [
+                "Place a practice trade",
+                "Pick Buy or Sell on the right and set a stop loss (type it, or press SL above the chart and click a price). The size is worked out for you.",
+              ],
+              [
+                "Reveal the next candles",
+                "Press Next candle (or Play). Each new candle checks your stop and target. Your results build up in the scorecard below.",
+              ],
+            ].map(([title, text], i) => (
+              <li key={title} className="flex gap-2.5">
+                <span className="bg-brand grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold text-white">
+                  {i + 1}
+                </span>
+                <span>
+                  <span className="font-medium">{title}</span>
+                  <span className="text-muted block leading-snug">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <div className="grid gap-4 xl:grid-cols-[1fr_330px]">
+        {/* Chart + replay bar */}
+        <section className="border-border bg-surface flex min-w-0 flex-col overflow-hidden rounded-2xl border">
+          <div className="relative flex min-h-[560px] flex-1 flex-col">
+            <TradeChart
+              symbol={s.symbol}
+              displayName={name}
+              interval={s.interval as TradeInterval}
+              onIntervalChange={changeInterval}
+              backtest={{ bars: ready ? bars : [], shown }}
+              lines={lines}
+              markers={markers}
+              placeMode={placeMode}
+              onPlaceModeChange={setPlaceMode}
+              onPlace={onPlace}
+              riskAmount={riskUsd}
+            />
+            {status !== "ready" && (
+              <div className="bg-surface/80 text-muted absolute inset-0 z-30 grid place-items-center p-6 text-center text-sm">
                 {status === "loading" ? (
                   <span className="flex items-center gap-2">
                     <Loader2 className="size-4 animate-spin" /> Loading past candles…
@@ -292,17 +536,13 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                 )}
               </div>
             )}
-            {picking && (
-              <p className="bg-surface-raised border-border absolute top-3 left-1/2 -translate-x-1/2 rounded-lg border px-3 py-1.5 text-sm">
-                Click the chart where your stop goes
-              </p>
-            )}
           </div>
           <div className="border-border flex flex-wrap items-center gap-2 border-t p-3">
             <button
               type="button"
               onClick={() => setPlaying(!running)}
-              disabled={status !== "ready" || atEnd}
+              disabled={!ready || atEnd}
+              title="Reveal candles one after another, at the speed on the right"
               className="bg-brand flex h-9 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold text-white disabled:opacity-40"
             >
               {running ? <Pause className="size-4" /> : <Play className="size-4" />}
@@ -310,231 +550,439 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
             </button>
             <button
               type="button"
-              onClick={step}
-              disabled={status !== "ready" || atEnd}
-              title="Next candle (right arrow key)"
+              onClick={() => step()}
+              disabled={!ready || atEnd}
+              title="Reveal one more candle (Shift + right arrow)"
               className="border-border hover:bg-foreground/[0.04] flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium disabled:opacity-40"
             >
               <StepForward className="size-4" /> Next candle
             </button>
-            <div
-              className="bg-surface-raised flex rounded-lg p-0.5"
-              role="group"
-              aria-label="Speed"
+            <button
+              type="button"
+              onClick={() => step(10)}
+              disabled={!ready || atEnd}
+              title="Reveal 10 candles at once. Your stops, targets and orders are still checked on every one."
+              className="border-border hover:bg-foreground/[0.04] flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium disabled:opacity-40"
             >
-              {SPEEDS.map((x) => (
-                <button
-                  key={x}
-                  type="button"
-                  onClick={() => setSpeed(x)}
-                  aria-pressed={speed === x}
-                  title={`${x} candle${x > 1 ? "s" : ""} a second`}
-                  className={cn(
-                    "rounded-md px-2.5 py-1.5 text-xs font-medium",
-                    speed === x ? "bg-surface text-foreground shadow-sm" : "text-muted",
-                  )}
-                >
-                  {x}x
-                </button>
-              ))}
-            </div>
-            <span className="text-muted ml-auto text-sm tabular-nums">
-              {last
-                ? new Date(last.time * 1000).toLocaleString(undefined, {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : ""}
-              {atEnd && end && status === "ready" && " · up to today, nothing more to replay"}
-            </span>
-          </div>
-        </section>
-
-        {/* Order ticket + open trades */}
-        <div className="flex flex-col gap-4">
-          <section className="border-border bg-surface rounded-2xl border p-4">
-            <h2 className="flex items-center gap-1.5 font-semibold">
-              New practice trade
-              <InfoTip title="How practice trades work">
-                You enter at the close of the last candle on the chart. Pick your stop; the size is
-                set so hitting it loses exactly your risk. Then replay: each new candle checks your
-                stop and target. If one candle touches both, Jaguar counts the stop (we can&apos;t
-                see inside a candle, so it assumes the worse).
-              </InfoTip>
-            </h2>
-            <div className="bg-surface-raised mt-3 grid grid-cols-2 rounded-lg p-0.5">
-              {(["buy", "sell"] as const).map((x) => (
-                <button
-                  key={x}
-                  type="button"
-                  onClick={() => setSide(x)}
-                  aria-pressed={side === x}
-                  className={cn(
-                    "rounded-md py-1.5 text-sm font-semibold",
-                    side === x ? "bg-surface shadow-sm" : "text-muted",
-                    side === x && (x === "buy" ? "text-profit" : "text-loss"),
-                  )}
-                >
-                  {x === "buy" ? "Buy" : "Sell"}
-                </button>
-              ))}
-            </div>
-            <p className="text-muted mt-3 flex justify-between text-sm">
-              Entry (last close)
-              <span className="text-foreground tabular-nums">
-                {entry !== undefined ? formatQuote(entry) : "-"}
-              </span>
-            </p>
-            <label className="mt-3 block text-sm">
-              <span className="text-muted">Stop loss</span>
-              <div className="mt-1 flex gap-1.5">
-                <input
-                  type="number"
-                  step="any"
-                  inputMode="decimal"
-                  value={stopText}
-                  onChange={(e) => setStopText(e.target.value)}
-                  placeholder="Price"
-                  className="border-border bg-surface focus:border-brand h-9 min-w-0 flex-1 rounded-lg border px-2.5 tabular-nums outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setPicking(!picking)}
-                  aria-pressed={picking}
-                  title="Click the chart to set the stop"
-                  className={cn(
-                    "grid size-9 shrink-0 place-items-center rounded-lg border",
-                    picking
-                      ? "border-brand bg-brand/10"
-                      : "border-border hover:bg-foreground/[0.04]",
-                  )}
-                >
-                  <Crosshair className="size-4" />
-                </button>
-              </div>
-            </label>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => quickStop(1)}
-                className="border-border hover:bg-foreground/[0.04] rounded-md border px-2 py-1 text-xs"
+              <FastForward className="size-4" /> Skip 10
+            </button>
+            <div className="flex items-center gap-1.5">
+              <span className="text-muted text-xs">Speed</span>
+              <div
+                className="bg-surface-raised flex rounded-lg p-0.5"
+                role="group"
+                aria-label="Speed"
               >
-                Past last candle
-              </button>
-              <button
-                type="button"
-                onClick={() => quickStop(10)}
-                className="border-border hover:bg-foreground/[0.04] rounded-md border px-2 py-1 text-xs"
-              >
-                Past last 10 candles
-              </button>
-            </div>
-            {stopProblem && <p className="text-loss mt-1.5 text-xs">{stopProblem}</p>}
-
-            <div className="mt-3 text-sm">
-              <span className="text-muted">Target</span>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {RRS.map((rr) => (
+                {SPEEDS.map((x) => (
                   <button
-                    key={rr}
+                    key={x}
                     type="button"
-                    onClick={() => setS((p) => ({ ...p, rr }))}
-                    aria-pressed={s.rr === rr}
+                    onClick={() => setSpeed(x)}
+                    aria-pressed={speed === x}
+                    title={`${x} candle${x > 1 ? "s" : ""} a second`}
                     className={cn(
-                      "rounded-md border px-2 py-1 text-xs",
-                      s.rr === rr
-                        ? "border-brand bg-brand/10 font-semibold"
-                        : "border-border hover:bg-foreground/[0.04]",
+                      "rounded-md px-2.5 py-1.5 text-xs font-medium",
+                      speed === x ? "bg-surface text-foreground" : "text-muted",
                     )}
                   >
-                    {rr ? `1 : ${rr}` : "None"}
+                    {x}x
                   </button>
                 ))}
               </div>
             </div>
+            <p className="text-muted ml-auto text-right text-xs leading-snug">
+              {last ? (
+                <>
+                  Replaying{" "}
+                  <span className="text-foreground font-medium">{fmtDate(last.time)}</span>
+                  <br />
+                  {atEnd && end
+                    ? "You've reached today: nothing more to replay."
+                    : "Everything after this is hidden."}
+                </>
+              ) : null}
+            </p>
+          </div>
+        </section>
 
-            <dl className="mt-3 space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted">Risk ({s.riskPct}%)</dt>
-                <dd className="tabular-nums">{formatMoney(riskUsd)}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted">Target price</dt>
-                <dd className="tabular-nums">{target !== undefined ? formatQuote(target) : "-"}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-muted">Size</dt>
-                <dd className="tabular-nums">{valid ? +size.toPrecision(4) : "-"}</dd>
-              </div>
-            </dl>
-            <button
-              type="button"
-              onClick={place}
-              disabled={!valid}
-              className={cn(
-                "mt-3 h-10 w-full rounded-lg text-sm font-semibold text-white disabled:opacity-40",
-                side === "buy" ? "bg-profit" : "bg-loss",
-              )}
-            >
-              {valid
-                ? `${side === "buy" ? "Buy" : "Sell"} at ${formatQuote(entry!)}`
-                : "Set a stop to trade"}
-            </button>
-          </section>
+        {/* Order panel (like the Trade screen's) */}
+        <section className="border-border bg-surface flex flex-col gap-3 rounded-2xl border p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Practice order</h2>
+            <InfoTip title="Practice orders">
+              Orders here never touch your paper account. Size is set from your stop: if the stop is
+              hit you lose exactly your risk. If one candle reaches both your stop and your target,
+              Jaguar counts the stop, because nobody can tell which came first inside a candle.
+            </InfoTip>
+          </div>
+          {/* Sell / Buy, like the Trade screen */}
+          <div className="grid grid-cols-2 gap-2">
+            {(["sell", "buy"] as const).map((x) => (
+              <button
+                key={x}
+                type="button"
+                onClick={() => {
+                  if (x === side) return;
+                  // A stop or target for the other side would be on the wrong side now.
+                  setSide(x);
+                  setStopText("");
+                  setTpText("");
+                  setEntryText("");
+                }}
+                aria-pressed={side === x}
+                className={cn(
+                  "rounded-lg border-2 py-2 text-center transition-colors",
+                  side === x
+                    ? x === "buy"
+                      ? "border-profit bg-profit text-white"
+                      : "border-loss bg-loss text-white"
+                    : "border-border hover:bg-foreground/[0.04]",
+                )}
+              >
+                <span className="block text-sm font-semibold">{x === "buy" ? "Buy" : "Sell"}</span>
+                <span
+                  className={cn(
+                    "block text-xs tabular-nums",
+                    side === x ? "text-white/85" : "text-muted",
+                  )}
+                >
+                  {now !== undefined ? formatQuote(now) : "-"}
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="text-muted -mt-1 text-xs leading-snug">
+            {side === "buy"
+              ? "Buy if you think price will go up."
+              : "Sell if you think price will go down."}
+          </p>
 
-          <section className="border-border bg-surface rounded-2xl border p-4">
-            <h2 className="font-semibold">Open ({s.open.length})</h2>
-            {s.open.length === 0 ? (
-              <p className="text-muted mt-2 text-sm">No open practice trades.</p>
-            ) : (
-              <ul className="mt-2 space-y-2">
-                {s.open.map((t) => {
-                  const now = last
-                    ? closeTrade(s.symbol, t, last.close, last.time, "manual")
-                    : undefined;
-                  return (
-                    <li key={t.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span>
-                        <span
-                          className={cn(
-                            "font-medium",
-                            t.side === "buy" ? "text-profit" : "text-loss",
-                          )}
-                        >
-                          {t.side === "buy" ? "Buy" : "Sell"}
-                        </span>{" "}
-                        <span className="text-muted tabular-nums">{formatQuote(t.entry)}</span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        {now && (
-                          <span className={cn("tabular-nums", pnlClass(now.pnl))}>
-                            {now.r >= 0 ? "+" : ""}
-                            {now.r.toFixed(2)}R
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => closeNow(t.id)}
-                          className="border-border hover:bg-foreground/[0.04] rounded-md border px-2 py-1 text-xs"
-                        >
-                          Close
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+          <div className="bg-surface-raised grid grid-cols-3 rounded-lg p-0.5">
+            {(["market", "limit", "stop"] as const).map((x) => (
+              <button
+                key={x}
+                type="button"
+                onClick={() => setType(x)}
+                aria-pressed={type === x}
+                className={cn(
+                  "rounded-md py-1.5 text-xs font-medium capitalize",
+                  type === x ? "bg-surface text-foreground" : "text-muted",
+                )}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          <p className="text-muted -mt-1 text-xs leading-snug">
+            {type === "market"
+              ? "Enter now, at the last candle's close."
+              : type === "limit"
+                ? `Wait for a better price: ${side === "buy" ? "below" : "above"} the current one.`
+                : `Wait for a breakout: ${side === "buy" ? "above" : "below"} the current price.`}
+          </p>
+
+          {type !== "market" && (
+            <label className="block text-sm">
+              <span className="text-muted">Entry price</span>
+              <input
+                type="number"
+                step="any"
+                inputMode="decimal"
+                value={entryText}
+                onChange={(e) => setEntryText(e.target.value)}
+                placeholder="Type it, or press Entry above the chart"
+                className={cn(field, "mt-1")}
+              />
+              {entryProblem && <span className="text-loss mt-1 block text-xs">{entryProblem}</span>}
+            </label>
+          )}
+
+          <label className="block text-sm">
+            <span className="text-muted flex items-center gap-1">
+              Stop loss
+              <InfoTip title="Stop loss">
+                The price where you admit the idea was wrong and get out. Every practice trade needs
+                one, just like on the Trade screen. Tip: press SL above the chart, then click the
+                chart where it goes. You can drag the line afterwards.
+              </InfoTip>
+            </span>
+            <input
+              type="number"
+              step="any"
+              inputMode="decimal"
+              value={stopText}
+              onChange={(e) => setStopText(e.target.value)}
+              placeholder="Type it, or press SL above the chart"
+              className={cn(field, "mt-1")}
+            />
+            {stopProblem && <span className="text-loss mt-1 block text-xs">{stopProblem}</span>}
+          </label>
+
+          <div className="text-sm">
+            <span className="text-muted flex items-center gap-1">
+              Take profit
+              <InfoTip title="Take profit">
+                Where you bank the win. 1 : 2 means aiming to win twice what you risk. Choose a
+                ratio, a price of your own (or press TP above the chart), or none and close it
+                yourself.
+              </InfoTip>
+            </span>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {RRS.map((rr) => (
+                <button
+                  key={rr}
+                  type="button"
+                  onClick={() => {
+                    setTpMode("rr");
+                    setS((p) => ({ ...p, rr }));
+                  }}
+                  aria-pressed={tpMode === "rr" && s.rr === rr}
+                  className={cn(
+                    "rounded-md border px-2 py-1 text-xs",
+                    tpMode === "rr" && s.rr === rr
+                      ? "border-brand bg-brand/10 font-semibold"
+                      : "border-border hover:bg-foreground/[0.04]",
+                  )}
+                >
+                  1 : {rr}
+                </button>
+              ))}
+              {(["price", "none"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setTpMode(m)}
+                  aria-pressed={tpMode === m}
+                  className={cn(
+                    "rounded-md border px-2 py-1 text-xs",
+                    tpMode === m
+                      ? "border-brand bg-brand/10 font-semibold"
+                      : "border-border hover:bg-foreground/[0.04]",
+                  )}
+                >
+                  {m === "price" ? "My price" : "None"}
+                </button>
+              ))}
+            </div>
+            {tpMode === "price" && (
+              <input
+                type="number"
+                step="any"
+                inputMode="decimal"
+                value={tpText}
+                onChange={(e) => setTpText(e.target.value)}
+                placeholder="Type it, or press TP above the chart"
+                className={cn(field, "mt-1.5")}
+              />
             )}
-          </section>
-        </div>
+            {targetProblem && <span className="text-loss mt-1 block text-xs">{targetProblem}</span>}
+          </div>
+
+          <label className="block text-sm">
+            <span className="text-muted flex items-center gap-1">
+              Risk per trade
+              <InfoTip title="Risk per trade">
+                The share of your practice balance you lose if the stop is hit. Most traders keep it
+                at 0.5% to 2%.
+              </InfoTip>
+            </span>
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                type="number"
+                min={0.1}
+                max={10}
+                step={0.1}
+                value={s.riskPct}
+                onChange={(e) =>
+                  setS((p) => ({
+                    ...p,
+                    riskPct: Math.min(10, Math.max(0.1, Number(e.target.value) || 1)),
+                  }))
+                }
+                className={cn(field, "w-20")}
+              />
+              <span className="text-muted">% = {formatMoney(riskUsd)}</span>
+            </div>
+          </label>
+
+          <label className="block text-sm">
+            <span className="text-muted">Why this trade? (optional)</span>
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Bounce off support"
+              className={cn(field, "mt-1")}
+            />
+          </label>
+
+          <dl className="border-border space-y-1 border-t pt-3 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-muted">Entry</dt>
+              <dd className="tabular-nums">{entry !== undefined ? formatQuote(entry) : "-"}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Target</dt>
+              <dd className="tabular-nums">{target !== undefined ? formatQuote(target) : "-"}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">Size</dt>
+              <dd className="tabular-nums">{stopOk ? round(size) : "-"}</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            onClick={place}
+            disabled={!canPlace}
+            className={cn(
+              "h-10 w-full rounded-lg text-sm font-semibold text-white disabled:opacity-40",
+              side === "buy" ? "bg-profit" : "bg-loss",
+            )}
+          >
+            {!stop
+              ? "Set a stop loss first"
+              : type === "market"
+                ? `${side === "buy" ? "Buy" : "Sell"} now`
+                : `Place ${side} ${type}`}
+          </button>
+        </section>
       </div>
 
-      <Scorecard session={s} stats={stats} />
+      <div className="grid gap-4 xl:grid-cols-[1fr_2fr]">
+        <OpenTrades
+          session={s}
+          lastClose={last?.close}
+          lastTime={last?.time}
+          onClose={closeNow}
+          onBreakEven={breakEven}
+          onCancel={(id) =>
+            setS((p) => ({ ...p, pending: (p.pending ?? []).filter((o) => o.id !== id) }))
+          }
+        />
+        <Scorecard session={s} stats={stats} />
+      </div>
     </div>
+  );
+}
+
+function OpenTrades({
+  session: s,
+  lastClose,
+  lastTime,
+  onClose,
+  onBreakEven,
+  onCancel,
+}: {
+  session: Session;
+  lastClose?: number;
+  lastTime?: number;
+  onClose: (id: string, share?: number) => void;
+  onBreakEven: (id: string) => void;
+  onCancel: (id: string) => void;
+}) {
+  const pending = s.pending ?? [];
+  const btn = "border-border hover:bg-foreground/[0.04] rounded-md border px-2 py-1 text-xs";
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <div className="flex items-center gap-1">
+        <h2 className="font-semibold">Open trades and orders</h2>
+        <InfoTip title="Managing a trade">
+          Break even moves your stop to your entry, so the worst case is no loss. Close half banks
+          part of the profit and lets the rest run. You can also drag the SL and TP lines on the
+          chart.
+        </InfoTip>
+      </div>
+      {s.open.length === 0 && pending.length === 0 ? (
+        <p className="text-muted mt-2 text-sm">
+          Nothing open. Place a practice order on the right, then reveal candles.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-2 text-sm">
+          {s.open.map((t) => {
+            const now =
+              lastClose !== undefined && lastTime !== undefined
+                ? closeTrade(s.symbol, t, lastClose, lastTime, "manual")
+                : undefined;
+            const atBe = t.stop === t.entry;
+            return (
+              <li key={t.id} className="border-border rounded-lg border p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    <span
+                      className={cn("font-medium", t.side === "buy" ? "text-profit" : "text-loss")}
+                    >
+                      {t.side === "buy" ? "Buy" : "Sell"}
+                    </span>{" "}
+                    <span className="text-muted tabular-nums">at {formatQuote(t.entry)}</span>
+                  </span>
+                  {now && (
+                    <span className={cn("tabular-nums", pnlClass(now.pnl))}>
+                      {signed(now.pnl)}{" "}
+                      <span className="text-xs">
+                        ({now.r >= 0 ? "+" : ""}
+                        {now.r.toFixed(2)}R)
+                      </span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-muted mt-0.5 text-xs tabular-nums">
+                  Stop {formatQuote(t.stop)}
+                  {atBe && " (break even)"} · Target{" "}
+                  {t.target !== undefined ? formatQuote(t.target) : "none"}
+                  {t.note && <> · {t.note}</>}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onBreakEven(t.id)}
+                    disabled={atBe || !now || now.pnl <= 0}
+                    title={
+                      now && now.pnl > 0
+                        ? "Move the stop to your entry"
+                        : "Available once the trade is in profit"
+                    }
+                    className={cn(btn, "disabled:opacity-40")}
+                  >
+                    Break even
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onClose(t.id, 0.5)}
+                    title="Close half at the last candle's close"
+                    className={btn}
+                  >
+                    Close half
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onClose(t.id)}
+                    title="Close at the last candle's close"
+                    className={btn}
+                  >
+                    Close
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+          {pending.map((o) => (
+            <li
+              key={o.id}
+              className="border-border flex items-center justify-between gap-2 rounded-lg border border-dashed p-2.5"
+            >
+              <span>
+                <span className="font-medium capitalize">
+                  {o.side} {o.type}
+                </span>{" "}
+                <span className="text-muted tabular-nums">waiting for {formatQuote(o.price)}</span>
+              </span>
+              <button type="button" onClick={() => onCancel(o.id)} className={btn}>
+                Cancel
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -543,7 +991,12 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
     ["Balance", formatMoney(stats.balance)],
     ["Net result", signed(stats.netPnl), pnlClass(stats.netPnl)],
     ["Trades", String(stats.trades)],
-    ["Win rate", stats.winRate === undefined ? "-" : `${Math.round(stats.winRate)}%`],
+    [
+      "Win rate",
+      stats.winRate === undefined ? "-" : `${Math.round(stats.winRate)}%`,
+      "",
+      "The share of trades that made money. A strategy can win less than half its trades and still make money if wins are bigger than losses.",
+    ],
     [
       "Avg R",
       stats.avgR === undefined ? "-" : `${stats.avgR >= 0 ? "+" : ""}${stats.avgR.toFixed(2)}R`,
@@ -564,7 +1017,7 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
       "Biggest drop",
       `${stats.maxDrawdownPct.toFixed(1)}%`,
       "",
-      "The largest fall from a high point of the balance. It tells you how painful the strategy's bad patches are.",
+      "The largest fall from a high point of the balance. It shows how painful the strategy's bad patches are.",
     ],
     [
       "Losses in a row",
@@ -573,16 +1026,16 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
       "The longest losing streak. Expect at least this many in a row when you trade it for real.",
     ],
   ];
-  const recent = [...s.trades].sort((a, b) => b.openedAt - a.openedAt);
+  const recent = [...s.trades].sort((a, b) => b.closedAt - a.closedAt);
   return (
     <section className="border-border bg-surface rounded-2xl border p-5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-semibold">Scorecard</h2>
-        {stats.trades > 0 && stats.trades < 30 && (
-          <span className="text-muted text-xs">
-            {stats.trades} of 30 trades: results start to mean something around 30
-          </span>
-        )}
+        <span className="text-muted text-xs">
+          {stats.trades < 30
+            ? `${stats.trades} of 30 trades: a strategy's numbers start to mean something around 30`
+            : `${stats.trades} trades: enough to trust the numbers`}
+        </span>
       </div>
       <div className="border-border bg-border mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border sm:grid-cols-4">
         {items.map(([label, value, cls, tip]) => (
@@ -610,7 +1063,7 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
           </thead>
           <tbody>
             {recent.slice(0, 50).map((t) => (
-              <tr key={t.id} className="border-border border-t">
+              <tr key={t.id} className="border-border border-t align-top">
                 <td className="py-1.5">
                   {new Date(t.openedAt * 1000).toLocaleString(undefined, {
                     day: "numeric",
@@ -618,20 +1071,23 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
+                  {t.note && <span className="text-muted block text-xs">{t.note}</span>}
                 </td>
-                <td className={t.side === "buy" ? "text-profit" : "text-loss"}>
+                <td className={cn("py-1.5", t.side === "buy" ? "text-profit" : "text-loss")}>
                   {t.side === "buy" ? "Buy" : "Sell"}
                 </td>
-                <td className="text-right tabular-nums">{formatQuote(t.entry)}</td>
-                <td className="text-right tabular-nums">{formatQuote(t.exit)}</td>
-                <td className="text-muted hidden pl-6 sm:table-cell">
+                <td className="py-1.5 text-right tabular-nums">{formatQuote(t.entry)}</td>
+                <td className="py-1.5 text-right tabular-nums">{formatQuote(t.exit)}</td>
+                <td className="text-muted hidden py-1.5 pl-6 sm:table-cell">
                   {t.reason === "target"
                     ? "Target hit"
                     : t.reason === "stop"
-                      ? "Stopped out"
+                      ? t.exit === t.entry
+                        ? "Stopped at break even"
+                        : "Stopped out"
                       : "Closed by you"}
                 </td>
-                <td className={cn("text-right tabular-nums", pnlClass(t.pnl))}>
+                <td className={cn("py-1.5 text-right tabular-nums", pnlClass(t.pnl))}>
                   {signed(t.pnl)}{" "}
                   <span className="text-muted text-xs">
                     {t.r >= 0 ? "+" : ""}
@@ -644,9 +1100,8 @@ function Scorecard({ session: s, stats }: { session: Session; stats: ReturnType<
         </table>
       )}
       {recent.length === 0 && (
-        <p className="text-muted mt-4 flex items-center gap-1 text-sm">
-          Place a practice trade, then press Play or Next candle{" "}
-          <ChevronRight className="size-3.5" /> your results build up here.
+        <p className="text-muted mt-4 text-sm">
+          Finished trades appear here with your win rate, average R and more.
         </p>
       )}
     </section>

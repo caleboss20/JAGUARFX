@@ -6,7 +6,7 @@
  * completely separate from the paper account.
  */
 import { useSyncExternalStore } from "react";
-import type { BtOpen, BtTrade } from "./backtest-engine";
+import type { BtOpen, BtPending, BtTrade } from "./backtest-engine";
 
 export type Session = {
   id: string;
@@ -15,8 +15,13 @@ export type Session = {
   interval: string;
   /** Where the replay started (ms). */
   startAt: number;
-  /** Time (UNIX seconds) of the last candle revealed. */
+  /** Older sessions: time (UNIX seconds) of the last candle revealed. */
   cursor: number;
+  /**
+   * Everything up to this moment (UNIX seconds) is revealed: the end of the
+   * last candle shown. Kept as a time, so the timeframe can change mid-replay.
+   */
+  until?: number;
   balance: number;
   riskPct: number;
   /** Default target, as reward : risk (2 = 1:2). 0 = no target. */
@@ -24,6 +29,8 @@ export type Session = {
   createdAt: number;
   updatedAt: number;
   open: BtOpen[];
+  /** Limit / stop orders waiting for price. */
+  pending?: BtPending[];
   trades: BtTrade[];
 };
 

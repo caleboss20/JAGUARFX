@@ -4,7 +4,7 @@
  * Backtesting home: start a new backtest (market, timeframe, start date,
  * practice balance, risk) or carry on with a saved one.
  */
-import { FlaskConical, Play, Trash2 } from "lucide-react";
+import { Dices, Eye, FlaskConical, Play, ShieldCheck, Target, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNow } from "@/features/plan/use-now";
 import { confirmAction } from "@/features/trade/components/confirm-dialog";
@@ -28,86 +28,132 @@ export function BacktestView() {
     return <BacktestSession key={current.id} initial={current} onExit={() => setActive(null)} />;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
-      <NewBacktest onStart={(s) => (saveSession(s), setActive(s.id))} />
-      <section className="border-border bg-surface rounded-2xl border p-5">
-        <h2 className="font-semibold">Your backtests</h2>
-        {sessions.length === 0 ? (
-          <div className="text-muted mt-4 flex items-start gap-3 text-sm">
-            <FlaskConical className="text-brand-ink mt-0.5 size-5 shrink-0" aria-hidden />
-            <p className="leading-relaxed">
-              A backtest replays a past chart candle by candle, so you can practise a strategy on
-              months of history in an afternoon. You only see what a trader saw at the time, take
-              practice trades with a stop, and Jaguar keeps score. It&apos;s separate from your
-              paper account.
-            </p>
-          </div>
-        ) : (
-          <ul className="mt-3 space-y-2">
-            {sessions.map((s) => {
-              const st = statsOf(s.trades, s.balance);
-              return (
-                <li
-                  key={s.id}
-                  className="border-border flex flex-wrap items-center gap-3 rounded-xl border p-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{s.name}</p>
-                    <p className="text-muted text-xs">
-                      {marketInfo(s.symbol)?.displayName ?? s.symbol} ·{" "}
-                      {TRADE_INTERVALS.find((i) => i.value === s.interval)?.label} · from{" "}
-                      {new Date(s.startAt).toLocaleDateString(undefined, {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </p>
-                  </div>
-                  <div className="text-right text-sm">
-                    <p
-                      className={cn(
-                        "font-semibold tabular-nums",
-                        st.netPnl > 0 ? "text-profit" : st.netPnl < 0 && "text-loss",
-                      )}
+    <div className="space-y-4">
+      <Explainer />
+      <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+        <NewBacktest onStart={(s) => (saveSession(s), setActive(s.id))} />
+        <section className="border-border bg-surface rounded-2xl border p-5">
+          <h2 className="font-semibold">Your backtests</h2>
+          {sessions.length === 0 ? (
+            <div className="text-muted mt-4 flex items-start gap-3 text-sm">
+              <FlaskConical className="text-brand-ink mt-0.5 size-5 shrink-0" aria-hidden />
+              <p className="leading-relaxed">
+                A backtest replays a past chart candle by candle, so you can practise a strategy on
+                months of history in an afternoon. You only see what a trader saw at the time, take
+                practice trades with a stop, and Jaguar keeps score. It&apos;s separate from your
+                paper account.
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {sessions.map((s) => {
+                const st = statsOf(s.trades, s.balance);
+                return (
+                  <li
+                    key={s.id}
+                    className="border-border flex flex-wrap items-center gap-3 rounded-xl border p-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{s.name}</p>
+                      <p className="text-muted text-xs">
+                        {marketInfo(s.symbol)?.displayName ?? s.symbol} ·{" "}
+                        {TRADE_INTERVALS.find((i) => i.value === s.interval)?.label} · from{" "}
+                        {new Date(s.startAt).toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                    <div className="text-right text-sm">
+                      <p
+                        className={cn(
+                          "font-semibold tabular-nums",
+                          st.netPnl > 0 ? "text-profit" : st.netPnl < 0 && "text-loss",
+                        )}
+                      >
+                        {st.netPnl > 0 ? "+" : ""}
+                        {formatMoney(st.netPnl)}
+                      </p>
+                      <p className="text-muted text-xs">
+                        {st.trades} trade{st.trades === 1 ? "" : "s"}
+                        {st.winRate !== undefined && ` · ${Math.round(st.winRate)}% won`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActive(s.id)}
+                      className="bg-brand flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white"
                     >
-                      {st.netPnl > 0 ? "+" : ""}
-                      {formatMoney(st.netPnl)}
-                    </p>
-                    <p className="text-muted text-xs">
-                      {st.trades} trade{st.trades === 1 ? "" : "s"}
-                      {st.winRate !== undefined && ` · ${Math.round(st.winRate)}% won`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActive(s.id)}
-                    className="bg-brand flex h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white"
-                  >
-                    <Play className="size-3.5" /> Continue
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${s.name}`}
-                    onClick={async () => {
-                      const ok = await confirmAction({
-                        title: `Delete "${s.name}"?`,
-                        body: <>Its {s.trades.length} practice trades are removed too.</>,
-                        confirmLabel: "Delete",
-                        tone: "loss",
-                      });
-                      if (ok) deleteSession(s.id);
-                    }}
-                    className="text-muted hover:text-loss grid size-8 place-items-center rounded-lg"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                      <Play className="size-3.5" /> Continue
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${s.name}`}
+                      onClick={async () => {
+                        const ok = await confirmAction({
+                          title: `Delete "${s.name}"?`,
+                          body: <>Its {s.trades.length} practice trades are removed too.</>,
+                          confirmLabel: "Delete",
+                          tone: "loss",
+                        });
+                        if (ok) deleteSession(s.id);
+                      }}
+                      className="text-muted hover:text-loss grid size-8 place-items-center rounded-lg"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
+  );
+}
+
+/** What backtesting is, for someone who has never heard the word. */
+function Explainer() {
+  const points = [
+    [
+      Eye,
+      "Trade the past as if it were live",
+      "Pick a date. The chart stops there and hides everything after it. You decide, then reveal the next candles to see what happened.",
+    ],
+    [
+      Target,
+      "Find out if your idea works",
+      "Take the same kind of trade 30 times or more. The scorecard tells you if it made money, how often it won and how bad the losing streaks got.",
+    ],
+    [
+      ShieldCheck,
+      "No risk, and much faster",
+      "Months of charts in an afternoon, with a separate practice balance. Your paper account is never touched.",
+    ],
+  ] as const;
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <h2 className="font-semibold">What is backtesting?</h2>
+      <p className="text-muted mt-1 max-w-3xl text-sm">
+        Testing a trading idea on old charts before you trust it with money. Professional traders do
+        it before trading any new strategy.
+      </p>
+      <ul className="mt-4 grid gap-4 text-sm md:grid-cols-3">
+        {points.map(([Icon, title, text]) => (
+          <li key={title} className="flex gap-3">
+            <span className="bg-brand/10 text-brand-ink grid size-9 shrink-0 place-items-center rounded-lg">
+              <Icon className="size-4.5" aria-hidden />
+            </span>
+            <span>
+              <span className="font-medium">{title}</span>
+              <span className="text-muted block leading-snug">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -197,8 +243,23 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
             onChange={(e) => setDate(e.target.value)}
             className={cn(field, "mt-1")}
           />
-          <span className="text-muted mt-1 block text-xs">
-            Empty = three months ago. Forex keeps less history on small timeframes.
+          <span className="mt-1 flex items-start justify-between gap-2">
+            <span className="text-muted text-xs">
+              Empty = three months ago. Forex keeps less history on small timeframes.
+            </span>
+            <button
+              type="button"
+              disabled={!now}
+              onClick={() => {
+                // Any day from two years to two weeks ago: you can't pick a stretch you remember.
+                const back = 14 + Math.floor(Math.random() * (730 - 14));
+                setDate(isoDay(now - back * DAY));
+              }}
+              title="A random date, so you can't pick a period you already remember"
+              className="text-brand-ink flex shrink-0 items-center gap-1 text-xs font-medium hover:underline"
+            >
+              <Dices className="size-3.5" /> Surprise me
+            </button>
           </span>
         </label>
         <div className="grid grid-cols-2 gap-3">
