@@ -30,7 +30,7 @@ const LEVELS = [
     icon: Cat,
     tagline: "Learn the moves",
     points: [
-      { icon: Wallet, text: "$10 to $100 practice money" },
+      { icon: Wallet, text: "$10 to $100,000 practice money" },
       { icon: RotateCcw, text: "Reset any time" },
       { icon: MessageSquareText, text: "Every trade explained" },
     ],
@@ -41,7 +41,7 @@ const LEVELS = [
     icon: PawPrint,
     tagline: "Make it count",
     points: [
-      { icon: Wallet, text: "$10 to $5,000: what you'd really deposit" },
+      { icon: Wallet, text: "$10 to $100,000: what you'd really deposit" },
       { icon: History, text: "Resets go on your record" },
       { icon: Lock, text: "Lock it with 3 taps, for good" },
     ],

@@ -14,8 +14,14 @@ export const PAPER_ACCOUNT = {
 } as const;
 
 /** Starting balances a trader can choose for a new paper account. Start as small as a real first deposit. */
-/** Cub (practice) accounts: $10 to $100, what young traders can really afford. */
-export const STARTING_BALANCE_OPTIONS = [10, 25, 50, 100] as const;
+/**
+ * Cub (practice) accounts: any size from $10 to $100,000. Small amounts are
+ * what young traders can really afford; the big ones are prop-firm sizes, to
+ * practise a challenge-sized account without doing a challenge.
+ */
+export const STARTING_BALANCE_OPTIONS = [
+  10, 25, 50, 100, 500, 1_000, 5_000, 10_000, 25_000, 50_000, 100_000,
+] as const;
 
 /**
  * Small accounts trade like a broker's "cent account": sizes 100 times

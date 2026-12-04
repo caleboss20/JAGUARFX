@@ -2,7 +2,8 @@
 /**
  * Wild mode: paper money treated like real money.
  *
- *   - A Wild account starts with what you'd really deposit ($10 to $5,000).
+ *   - A Wild account starts with what you'd really deposit ($10 to $100,000),
+ *     and says where that money would come from and how long it took to save.
  *   - Switched on, resets still work, but every one stays on your record.
  *   - Locked (3 taps on the lock), there's no way back: no reset, no top-up,
  *     no delete, no switching it off. Ever.
@@ -14,8 +15,25 @@
  */
 import { useSyncExternalStore } from "react";
 
-/** Wild deposits: $10 to $5,000, what young traders can really afford (Cub: $10 to $100). */
-export const REAL_DEPOSITS = [10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000] as const;
+/** Wild deposits: any size from $10 to $100,000. Big is allowed; it just has to feel big. */
+export const REAL_DEPOSITS = [
+  10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000,
+] as const;
+
+/** Where the Wild money would come from in real life. */
+export const MONEY_SOURCES = ["Savings", "My salary", "Family or a gift", "A prop firm"] as const;
+export type MoneySource = (typeof MONEY_SOURCES)[number];
+
+/** How long it took (or would take) to save it, in months. */
+export const SAVE_MONTHS = [1, 3, 6, 12, 24, 60] as const;
+
+/** "about 12 months of saving", or the prop-firm line. */
+export function moneyInLife(source: MoneySource, months: number) {
+  if (source === "A prop firm") return "a prop firm's money: lose it, and the firm takes it back";
+  if (months >= 60) return "5 years or more of saving";
+  if (months >= 12) return `${months / 12 === 1 ? "a year" : `${months / 12} years`} of saving`;
+  return `${months === 1 ? "a month" : `${months} months`} of saving`;
+}
 /** An account is blown when it has this share of its start left (and nothing open). */
 export const BLOWN_SHARE = 0.1;
 /** Taps on the lock before it locks for good. */

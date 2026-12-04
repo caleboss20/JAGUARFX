@@ -23,7 +23,11 @@ import {
 import {
   closeWildMode,
   LOCK_TAPS,
+  MONEY_SOURCES,
+  type MoneySource,
+  moneyInLife,
   REAL_DEPOSITS,
+  SAVE_MONTHS,
   recordLine,
   useWildModeOpen,
   useWildRecord,
@@ -32,7 +36,7 @@ import {
 const RULES = [
   {
     title: "Start with what you'd really deposit",
-    text: "$10, $50, $500: the money you'd actually put in a real account. Not $100,000.",
+    text: "$10, $500, $25,000: whatever you'd really put in a real account, and where it would come from. Not money you'd never have.",
   },
   {
     title: "Every reset stays on your record",
@@ -57,6 +61,9 @@ export function WildModeDialog() {
   const record = useWildRecord();
   const [deposit, setDeposit] = useState<number>(500);
   const [name, setName] = useState("");
+  const [source, setSource] = useState<MoneySource | null>(null);
+  const [months, setMonths] = useState<number | null>(null);
+  const ready = source === "A prop firm" || (source !== null && months !== null);
   const [taps, setTaps] = useState(0);
   const [leaving, setLeaving] = useState(false);
 
@@ -154,6 +161,11 @@ export function WildModeDialog() {
                   <p className="text-muted text-[12px]">
                     Wild since {day(wild.since)} · {formatMoney(peekBalance(info.id))}
                   </p>
+                  {wild.source && (
+                    <p className="text-muted text-[12px]">
+                      This money is {moneyInLife(wild.source as MoneySource, wild.saveMonths ?? 0)}.
+                    </p>
+                  )}
                 </div>
                 {wild.lockedAt ? (
                   <span className="bg-brand flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-white">
@@ -345,13 +357,76 @@ export function WildModeDialog() {
                   </button>
                 ))}
               </div>
+              <p className="text-muted mt-4 mb-1.5 text-[11.5px]">
+                Where would this money come from?
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {MONEY_SOURCES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSource(s)}
+                    aria-pressed={source === s}
+                    className={cn(
+                      "h-9 rounded-md border text-[12.5px] font-medium",
+                      source === s
+                        ? "border-brand bg-brand/10"
+                        : "border-border hover:bg-foreground/5",
+                    )}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              {source && source !== "A prop firm" && (
+                <>
+                  <p className="text-muted mt-4 mb-1.5 text-[11.5px]">
+                    How long did it take you (or would it take you) to save it?
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SAVE_MONTHS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setMonths(m)}
+                        aria-pressed={months === m}
+                        className={cn(
+                          "h-9 rounded-md border text-[12.5px] font-medium",
+                          months === m
+                            ? "border-brand bg-brand/10"
+                            : "border-border hover:bg-foreground/5",
+                        )}
+                      >
+                        {m >= 60
+                          ? "5+ years"
+                          : m >= 12
+                            ? `${m / 12} year${m > 12 ? "s" : ""}`
+                            : `${m} month${m > 1 ? "s" : ""}`}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {ready && (
+                <p className="bg-foreground/[0.04] mt-3 rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
+                  {formatMoney(deposit).replace(".00", "")} is{" "}
+                  <span className="font-semibold">{moneyInLife(source!, months ?? 0)}</span>. Trade
+                  it like that.
+                </p>
+              )}
               <button
                 type="button"
+                disabled={!ready}
                 onClick={() => {
-                  createAccount(name || "Wild", deposit, true);
+                  createAccount(name || "Wild", deposit, true, {
+                    source: source!,
+                    saveMonths: months ?? 0,
+                  });
                   setName("");
+                  setSource(null);
+                  setMonths(null);
                 }}
-                className="bg-brand mt-4 h-10 w-full rounded-md text-[13px] font-semibold text-white hover:opacity-90"
+                className="bg-brand mt-4 h-10 w-full rounded-md text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
               >
                 Start with {formatMoney(deposit).replace(".00", "")}
               </button>

@@ -85,7 +85,7 @@ export const APEX_RULES = [
   },
   {
     title: "Stops only get tighter",
-    text: "You can move your stop closer to safety, never further away. You can't remove it.",
+    text: "You can move your stop closer to safety, never further away. You can't remove it. On by default; switch it off on this screen and Jaguar warns you instead.",
     why: 'People hold losing trades hoping they come back, and cut winners early (the "disposition effect"). A stop you can\'t widen stops that.',
   },
   {

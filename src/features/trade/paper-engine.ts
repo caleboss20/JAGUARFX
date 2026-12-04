@@ -246,6 +246,13 @@ export function lockWild(id: string) {
   );
 }
 
+/** Apex: the trader's choice for "stops only get tighter" (on = lock, off = warn). */
+export function setApexStopRule(id: string, tighterOnly: boolean) {
+  patchAccount(id, (x) =>
+    x.wild?.apex ? { ...x, wild: { ...x.wild, looseStops: !tighterOnly } } : x,
+  );
+}
+
 /** Turn Wild mode off (only while it isn't locked). It goes on your record. */
 export function leaveWild(id: string) {
   const info = loadAccounts().list.find((x) => x.id === id);
@@ -288,6 +295,11 @@ export type WildInfo = {
   /** Apex: monthly deposits already paid in, and when. */
   depositsPaid?: number;
   deposits?: { at: number; amount: number }[];
+  /** Wild: where the money would come from, and how long it took to save. */
+  source?: string;
+  saveMonths?: number;
+  /** Apex: "stops only get tighter" switched off by the trader (Jaguar warns instead). */
+  looseStops?: boolean;
 };
 export type PaperAccountInfo = { id: string; name: string; wild?: WildInfo };
 export type AccountsState = { active: string; list: PaperAccountInfo[] };
@@ -362,7 +374,12 @@ const isLiveWild = (x: PaperAccountInfo) =>
 const isLiveApex = (x: PaperAccountInfo) => !!x.wild?.apex && !x.wild.blownAt;
 
 /** Create a new account with its own balance, and switch to it. */
-export function createAccount(name: string, startingBalance: number, wild = false) {
+export function createAccount(
+  name: string,
+  startingBalance: number,
+  wild = false,
+  origin?: { source: string; saveMonths: number },
+) {
   const a = loadAccounts();
   // One Wild account at a time, like one real broker account you grow: a new
   // one only once the current one is blown (or graduated to Apex).
@@ -375,7 +392,7 @@ export function createAccount(name: string, startingBalance: number, wild = fals
     });
     return;
   }
-  addAccount(name, startingBalance, wild ? { since: Date.now() } : undefined);
+  addAccount(name, startingBalance, wild ? { since: Date.now(), ...origin } : undefined);
 }
 
 function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
@@ -975,13 +992,14 @@ export function updatePosition(
   if (!p) return "That position is already closed.";
   const buy = p.side === "buy";
   let error: string | null = null;
-  if (
+  const apexInfo = activeAccountInfo().wild;
+  const widened =
     patch.stopLoss !== undefined &&
-    activeAccountInfo().wild?.apex &&
-    !stopMoveAllowed(p.side, p.stopLoss, patch.stopLoss)
-  )
+    !!apexInfo?.apex &&
+    !stopMoveAllowed(p.side, p.stopLoss, patch.stopLoss);
+  if (widened && !apexInfo?.looseStops)
     error =
-      "Apex: stops only get tighter. You can move it closer to safety, never further away. That's the habit that saves real accounts.";
+      "Apex: stops only get tighter. You can move it closer to safety, never further away. That's the habit that saves real accounts. You can switch this rule off on the Apex screen.";
   else if (
     patch.stopLoss !== undefined &&
     (buy ? patch.stopLoss >= price : patch.stopLoss <= price)
@@ -996,6 +1014,13 @@ export function updatePosition(
     emit({ tone: "loss", title: "Level not moved", detail: error });
     return error;
   }
+  if (widened)
+    emit({
+      tone: "loss",
+      title: "Stop moved further away",
+      detail:
+        'This trade can now lose more than you planned. Moving a stop "just a bit" again and again is how small losses become big ones.',
+    });
   commit({
     ...s,
     positions: s.positions.map((x) => (x.id === id ? { ...x, ...patch } : x)),
@@ -1058,7 +1083,9 @@ export function resetAccount(startingBalance = load().startingBalance) {
     emit({
       tone: "loss",
       title: "Locked accounts can't be reset",
-      detail: "You locked this Wild account, so there's no way back. Make the next trade count.",
+      detail: info.wild.apex
+        ? "Apex is like a real account: no reset, no top-up, no fresh start. Only if it's blown does it close, and that stays on your record."
+        : "You locked this Wild account, so there's no way back. Make the next trade count.",
     });
     return;
   }

@@ -26,15 +26,15 @@ export const LEVELS: Level[] = [
     name: "Cub",
     oneLine: "A safe place to learn. Nothing here can really hurt you.",
     forWho: "You're new, or you want to try something without pressure.",
-    money: "Pretend money: $10, $25, $50 or $100.",
+    money: "Pretend money, any size from $10 to $100,000.",
     facts: [
       {
         q: "Can I start again?",
         a: "Yes, any time, as many times as you want. Mistakes in Cub are how you learn.",
       },
       {
-        q: "Why such small amounts?",
-        a: "Because that's what most new traders can really put in a real account. Practising with the money you'd really have makes the practice count.",
+        q: "Which amount should I pick?",
+        a: "Any. Small amounts ($10 to $100) are what most new traders can really put in a real account. The big ones ($5,000 to $100,000) are prop-firm sizes, if you want to practise a challenge-sized account.",
       },
       {
         q: "What do I do here?",
@@ -47,7 +47,8 @@ export const LEVELS: Level[] = [
     name: "Wild",
     oneLine: "Pretend money, but you treat it like your own.",
     forWho: "You know the basics and want your choices to count.",
-    money: "What you'd really deposit: $10 up to $5,000.",
+    money:
+      "What you'd really deposit, from $10 up to $100,000. You also say where it comes from and how long it took to save.",
     facts: [
       {
         q: "What's different from Cub?",
@@ -137,7 +138,8 @@ export const APEX_RULES_SIMPLE: Rule[] = [
   },
   {
     title: "Stops only get tighter",
-    simple: "You can move your stop loss closer to safety, but never further away.",
+    simple:
+      "You can move your stop loss closer to safety, but never further away. It's on by default; you can switch it off on the Apex screen, and then Jaguar warns you instead.",
     example:
       'You bought at 100 with a stop at 95. Price falls to 96. You want to move the stop to 90 to "give it room". Apex says no. You can move it to 97 or 98, but not lower than 95.',
     why: "People hold losing trades hoping they come back, and they lose far more than planned. A stop you can't move away stops that habit. A real broker lets you move your stop anywhere, so the habit you build here is what protects you there.",
@@ -256,7 +258,7 @@ export const CONFUSED: { q: string; a: string }[] = [
   },
   {
     q: "Why won't Apex let me move my stop? Is it the same at a real broker?",
-    a: 'No, a real broker lets you move your stop anywhere, even further away. That freedom is exactly how many traders lose big: the price comes near the stop, they move it "just a bit", then again, and a small loss becomes a big one. So Apex has a training rule: stops only get tighter, toward safety, never further away. Practise it here, and when you trade real money, you keep doing it by yourself, with no one forcing you.',
+    a: 'No, a real broker lets you move your stop anywhere, even further away. That freedom is exactly how many traders lose big: the price comes near the stop, they move it "just a bit", then again, and a small loss becomes a big one. So Apex has a training rule: stops only get tighter, toward safety, never further away. Practise it here, and when you trade real money, you keep doing it by yourself, with no one forcing you. You choose: switch the rule off on the Apex screen, and Jaguar only warns you.',
   },
   {
     q: "Why did my Apex order take a second?",

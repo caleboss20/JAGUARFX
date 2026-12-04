@@ -27,7 +27,7 @@ const LEVELS = [
     n: "Level 1",
     name: "Cub",
     tagline: "Learn the moves",
-    money: "$10 to $100 practice money",
+    money: "$10 to $100,000 practice money",
     points: [
       {
         icon: MessageSquareText,
@@ -43,7 +43,7 @@ const LEVELS = [
     n: "Level 2",
     name: "Wild",
     tagline: "Make it count",
-    money: "$10 to $5,000, what you'd really deposit",
+    money: "$10 to $100,000, what you'd really deposit",
     points: [
       {
         icon: CalendarDays,
