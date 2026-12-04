@@ -199,6 +199,25 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 - **Undo breakeven**: after Breakeven, the button becomes "Undo breakeven" and puts the old stop back. The confirm explains slippage (a stop can fill a few cents past its level).
 - Later: a "streak freeze" (one missed day forgiven per week), streak milestones.
 
+## 9c. Real stakes: make paper money feel real (Planned, discussed 2026-12-04)
+**The problem:** traders say paper trading isn't real, because losing fake money doesn't hurt, so fear and greed never show up. **The aim:** close that gap as far as possible, so your psychology shows up in Jaguar before it costs real money. It won't be 100% the same as real money, and we say so honestly.
+
+**The insight:** people don't only fear losing money. They fear losing things they *earned* and *can't get back*: a streak, a rank, a record, their word. Jaguar puts those on the line.
+
+**Ideas, best first:**
+1. **Real-stakes mode** (opt-in, you choose it like a real deposit):
+   - Start with the amount you'd really deposit ($100, $500), not $100,000.
+   - **No free top-ups or resets.** Blow it and it stays on your record ("Account 2, started after blowing Account 1 in 9 days"). One fresh start a month at most.
+   - Blowing the account costs what you earned: streak, Jaguar Score progress, Trading License days.
+2. **Your money in real life:** say once what the money means ("$500 is my rent"). Losses then show in your own terms ("This trade lost a week of transport money").
+3. **Say it before you click:** big trades ask you to type or hold to confirm "I accept losing $50" before Place. That moment of hesitation is the real-money feeling.
+4. **Feelings next to results:** the "How do you feel?" check-in, before and after trades, then the truth from your own record: "When you trade bored, you lose 7 times out of 10."
+5. **Cool-off after a loss:** optional pause after a loss or a rule break (lock or warn, your choice), like the urge to revenge-trade in a real account.
+6. **Someone is watching (after accounts):** share your record with a friend or mentor, a weekly report, a leaderboard of discipline (not profit).
+7. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
+
+**Still to decide:** whether Real-stakes mode becomes the default for new accounts or stays opt-in (trader freedom says opt-in, explained well).
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
