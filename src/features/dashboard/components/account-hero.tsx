@@ -24,20 +24,26 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 /** A dollar amount that rolls to its value: from 0 on first view, then from the last value. */
 function Rolling({ value, className }: { value: number; className?: string }) {
   const [shown, setShown] = useState(value);
-  const from = useRef<number | null>(null);
+  // What's on screen right now (null until the first animation frame).
+  const onScreen = useRef<number | null>(null);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      from.current = value;
-      return;
-    }
-    const start = from.current ?? 0;
-    from.current = value;
-    if (start === value) return;
-    const t0 = performance.now();
     let raf = 0;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = onScreen.current ?? 0;
+    if (still || start === value) {
+      // No roll: just show the value (it may have changed while the page loaded).
+      raf = requestAnimationFrame(() => {
+        onScreen.current = value;
+        setShown(value);
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+    const t0 = performance.now();
     const tick = (t: number) => {
       const p = Math.min(1, (t - t0) / 1100);
-      setShown(start + (value - start) * easeOut(p));
+      const v = p >= 1 ? value : start + (value - start) * easeOut(p);
+      onScreen.current = v;
+      setShown(v);
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
