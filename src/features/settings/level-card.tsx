@@ -6,7 +6,17 @@
  * where the locking happens (Wild: 3 taps; Apex: locked from the start).
  */
 import Link from "next/link";
-import { Cat, Lock, Mountain, PawPrint } from "lucide-react";
+import {
+  Cat,
+  GraduationCap,
+  History,
+  Lock,
+  MessageSquareText,
+  Mountain,
+  PawPrint,
+  RotateCcw,
+  Wallet,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/features/plan/use-now";
 import { APEX_WILD_DAYS, openApex } from "@/features/trade/apex";
@@ -19,7 +29,11 @@ const LEVELS = [
     name: "Cub",
     icon: Cat,
     tagline: "Learn the moves",
-    points: ["$10 to $100 practice money", "Reset any time", "Every trade explained"],
+    points: [
+      { icon: Wallet, text: "$10 to $100 practice money" },
+      { icon: RotateCcw, text: "Reset any time" },
+      { icon: MessageSquareText, text: "Every trade explained" },
+    ],
   },
   {
     id: "wild",
@@ -27,9 +41,9 @@ const LEVELS = [
     icon: PawPrint,
     tagline: "Make it count",
     points: [
-      "$10 to $5,000: what you'd really deposit",
-      "Resets go on your record",
-      "Lock it with 3 taps, for good",
+      { icon: Wallet, text: "$10 to $5,000: what you'd really deposit" },
+      { icon: History, text: "Resets go on your record" },
+      { icon: Lock, text: "Lock it with 3 taps, for good" },
     ],
   },
   {
@@ -38,9 +52,12 @@ const LEVELS = [
     icon: Mountain,
     tagline: "As real as it gets",
     points: [
-      `Earned: Wild alive ${APEX_WILD_DAYS} days, not below its start`,
-      "Your Wild money moves in. No free money",
-      "Locked from the first second, strict rules",
+      {
+        icon: GraduationCap,
+        text: `Earned: Wild alive ${APEX_WILD_DAYS} days, not below its start`,
+      },
+      { icon: Wallet, text: "Your Wild money moves in. No free money" },
+      { icon: Lock, text: "Locked from the first second, strict rules" },
     ],
   },
 ] as const;
@@ -110,9 +127,9 @@ export function LevelCard() {
               </div>
               <ul className="mt-2.5 flex-1 space-y-1 text-[11.5px] leading-snug">
                 {l.points.map((p) => (
-                  <li key={p} className="text-muted flex gap-1.5">
-                    <span className="bg-foreground/30 mt-[7px] size-1 shrink-0 rounded-full" />
-                    {p}
+                  <li key={p.text} className="text-muted flex gap-1.5">
+                    <p.icon className="text-foreground mt-px size-3.5 shrink-0" aria-hidden />
+                    {p.text}
                   </li>
                 ))}
               </ul>

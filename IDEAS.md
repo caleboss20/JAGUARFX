@@ -221,6 +221,12 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 8. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
 
 **Open question (the founder, 2026-12-04):** should Cub go up to $5,000 (or start at $100) and Wild start higher? The worry: $10 to $100 in Cub feels small. The other side: Wild is "what you'd really deposit", and most young traders won't have 50,000 cedis unless a prop firm gives it. Suggested answer: let **Cub** go from $10 up to $5,000 (practise any size, no pressure), keep **Wild** at $10 to $5,000 (your real deposit), so the levels differ by **rules, not money**. Waiting on the founder.
+  - **Founder, later the same day:** "we shouldn't restrict them by the amount", maybe $10 up to $100,000 for both. Ideas to make a big range still feel honest:
+    - **Cub, any size ($10 to $100,000):** with prop-firm sizes as quick picks ($5k, $10k, $25k, $50k, $100k), so someone practising for a challenge without doing one can still use real-looking sizes.
+    - **Wild, any size, one honest question:** "Where would this money come from?" (savings, salary, a gift, a prop firm) and "How long did it take you to save it?" Jaguar then shows it in life terms: "$5,000 is 20 months of your savings." Big is allowed; it just has to feel big.
+    - **Wild "funded" option:** "I'll trade a prop firm's money" unlocks big sizes but uses that firm-style rule set (daily and total loss limits), so big money comes with big rules.
+    - **Size grows with you:** start Wild at what you'd deposit; each month you survive, Jaguar offers a top-up like real savings would (you choose, it goes on the record).
+    - **Always in cedis too:** show GHS next to dollars, so $5,000 reads as about 50,000 cedis and the size feels real.
 
 **Guide (built 2026-12-04):** a /guide page in the sidebar explains everything for a complete beginner: the 3 levels, how you climb, each Apex rule with an example and its why, trading words, and "I'm confused about..." (including cent accounts). Linked from the Wild and Apex screens and Settings > Your level.
 

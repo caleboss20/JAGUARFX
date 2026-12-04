@@ -101,6 +101,8 @@ export type Rule = {
   /** A small story with real numbers. */
   example: string;
   why: string;
+  /** "broker": real brokers work like this too. "training": Jaguar's own rule, to build the habit. */
+  kind: "broker" | "training";
 };
 
 export const APEX_RULES_SIMPLE: Rule[] = [
@@ -109,18 +111,21 @@ export const APEX_RULES_SIMPLE: Rule[] = [
     simple: `One trade can never lose more than ${APEX_MAX_RISK_PERCENT}% of your money.`,
     example: `You have $100. ${APEX_MAX_RISK_PERCENT}% of $100 is $2. So if your stop loss would lose more than $2, Jaguar says no. You can fix it with a smaller size or a stop loss closer to your entry.`,
     why: "One bad trade should never hurt you badly. Even 10 losses in a row leave most of your money.",
+    kind: "training",
   },
   {
     title: `${APEX_DAILY_LOSS_PERCENT}% a day`,
     simple: `If you lose ${APEX_DAILY_LOSS_PERCENT}% in one day, you stop until tomorrow.`,
     example: `You start the day with $100. You lose $3, then $2. That's $5, which is ${APEX_DAILY_LOSS_PERCENT}%. Trading is closed until tomorrow.`,
     why: "Bad days happen to everyone. The danger is trying to fix a bad day by trading more. Stopping protects you from yourself.",
+    kind: "training",
   },
   {
     title: `${APEX_COOL_OFF_MIN} minutes off after a loss`,
     simple: `After a losing trade, you wait ${APEX_COOL_OFF_MIN} minutes before the next one.`,
     example: `Your trade hits its stop loss at 2:00. You feel angry and want to jump back in. You can't until 2:${APEX_COOL_OFF_MIN}.`,
     why: "After a loss, people want to \"win it back\" fast. That's called revenge trading, and it's the fastest way to lose an account.",
+    kind: "training",
   },
   {
     title: "Type what you could lose",
@@ -128,13 +133,15 @@ export const APEX_RULES_SIMPLE: Rule[] = [
     example:
       'The order screen says you could lose $1.84. You type "1.84". Only then can you press Place.',
     why: "Clicking is easy. Typing the number makes you feel it, like real money. That pause is where good decisions happen.",
+    kind: "training",
   },
   {
     title: "Stops only get tighter",
     simple: "You can move your stop loss closer to safety, but never further away.",
     example:
       'You bought at 100 with a stop at 95. Price falls to 96. You want to move the stop to 90 to "give it room". Apex says no. You can move it to 97 or 98, but not lower than 95.',
-    why: "People hold losing trades hoping they come back, and they lose far more than planned. A stop you can't move away stops that habit.",
+    why: "People hold losing trades hoping they come back, and they lose far more than planned. A stop you can't move away stops that habit. A real broker lets you move your stop anywhere, so the habit you build here is what protects you there.",
+    kind: "training",
   },
   {
     title: "Orders take a moment",
@@ -142,6 +149,7 @@ export const APEX_RULES_SIMPLE: Rule[] = [
     example:
       "You click Buy at 1.0820. One second later the price is 1.0821, so you buy at 1.0821. Sometimes it's better, sometimes worse.",
     why: "Real brokers work like this. Learning it here means no surprise later.",
+    kind: "broker",
   },
   {
     title: "News costs more",
@@ -149,6 +157,7 @@ export const APEX_RULES_SIMPLE: Rule[] = [
     example:
       "A big US report comes out at 1:30. Between 1:25 and 1:35, every market order costs 3 times more to open.",
     why: "When big news hits, real prices jump and brokers widen their prices. Many beginners lose money right there.",
+    kind: "broker",
   },
   {
     title: "Say what the money is",
@@ -156,12 +165,14 @@ export const APEX_RULES_SIMPLE: Rule[] = [
     example:
       'You write "my transport money for two months". When you lose $3, Jaguar says: "That\'s 5% of my transport money for two months."',
     why: '"$3" feels like nothing. "Part of my transport money" feels real. Your brain treats money differently when it has a name.',
+    kind: "training",
   },
   {
     title: "A statement every month",
     simple: "Every month you see one honest line: how you started, how you ended.",
     example: "December: started $65, deposits +$10, 12 trades, 7 won, ended $81.",
     why: "Looking at a whole month shows you the truth. One good day can hide a bad month.",
+    kind: "broker",
   },
 ];
 
@@ -244,8 +255,8 @@ export const CONFUSED: { q: string; a: string }[] = [
     a: "One of these is probably true: you reached your daily loss limit (wait until tomorrow), you're in the 15-minute cool-off after a loss (Apex), you reached your trades for today, or the account is blown. The Trade screen tells you which one.",
   },
   {
-    q: "Why won't Apex let me move my stop?",
-    a: "In Apex, stops only get tighter. You can move it toward safety, never further away. It stops you from holding a losing trade too long.",
+    q: "Why won't Apex let me move my stop? Is it the same at a real broker?",
+    a: 'No, a real broker lets you move your stop anywhere, even further away. That freedom is exactly how many traders lose big: the price comes near the stop, they move it "just a bit", then again, and a small loss becomes a big one. So Apex has a training rule: stops only get tighter, toward safety, never further away. Practise it here, and when you trade real money, you keep doing it by yourself, with no one forcing you.',
   },
   {
     q: "Why did my Apex order take a second?",

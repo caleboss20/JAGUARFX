@@ -7,6 +7,17 @@
  *
  * Server Component; the cards' hover is the shared <Rise> client part.
  */
+import {
+  CalendarDays,
+  Flame,
+  GraduationCap,
+  History,
+  Landmark,
+  MessageSquareText,
+  NotebookPen,
+  RotateCcw,
+  ShieldCheck,
+} from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Rise, SectionHeading } from "./parts";
 
@@ -18,9 +29,12 @@ const LEVELS = [
     tagline: "Learn the moves",
     money: "$10 to $100 practice money",
     points: [
-      "Every trade explained in plain words, even the ones that go wrong. Small accounts trade like a broker's cent account",
-      "Reset any time. Mistakes here are how you learn",
-      "Build your streak, your journal and your rules",
+      {
+        icon: MessageSquareText,
+        text: "Every trade explained in plain words, even the ones that go wrong. Small accounts trade like a broker's cent account",
+      },
+      { icon: RotateCcw, text: "Reset any time. Mistakes here are how you learn" },
+      { icon: NotebookPen, text: "Build your streak, your journal and your rules" },
     ],
     lock: "Never locks",
   },
@@ -31,9 +45,12 @@ const LEVELS = [
     tagline: "Make it count",
     money: "$10 to $5,000, what you'd really deposit",
     points: [
-      "One Wild account, grown for months, like a real broker account",
-      "Every reset and every blown account stays on your record",
-      "Blow it and your streak starts again",
+      {
+        icon: CalendarDays,
+        text: "One Wild account, grown for months, like a real broker account",
+      },
+      { icon: History, text: "Every reset and every blown account stays on your record" },
+      { icon: Flame, text: "Blow it and your streak starts again" },
     ],
     lock: "Lock it with 3 taps. No way back",
   },
@@ -44,9 +61,18 @@ const LEVELS = [
     tagline: "As real as it gets",
     money: "Exactly what you grew in Wild",
     points: [
-      "Graduate after 30 days alive in Wild, not below where you started. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
-      "Type what you could lose before every order. 2% a trade, 5% a day, 15 minutes off after a loss",
-      "Real-broker fills, wider spreads in the news, stops that only tighten, a monthly statement",
+      {
+        icon: GraduationCap,
+        text: "Graduate after 30 days alive in Wild, not below where you started. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
+      },
+      {
+        icon: ShieldCheck,
+        text: "Training rules: type what you could lose before every order, 2% a trade, 5% a day, 15 minutes off after a loss, stops that only tighten",
+      },
+      {
+        icon: Landmark,
+        text: "Like a real broker: orders take a second to fill, spreads widen around big news, a statement every month",
+      },
     ],
     lock: "Locked from the first second",
   },
@@ -76,9 +102,12 @@ export function LevelsShowcase() {
               <p className="mt-2 text-[15px] font-semibold">{l.money}</p>
               <ul className="mt-4 mb-6 space-y-2.5">
                 {l.points.map((p) => (
-                  <li key={p} className="text-muted flex gap-2.5 text-[14.5px] leading-relaxed">
-                    <span className="bg-brand mt-[9px] size-1.5 shrink-0 rounded-full" />
-                    {p}
+                  <li
+                    key={p.text}
+                    className="text-muted flex gap-2.5 text-[14.5px] leading-relaxed"
+                  >
+                    <p.icon className="text-foreground mt-[3px] size-[18px] shrink-0" aria-hidden />
+                    {p.text}
                   </li>
                 ))}
               </ul>

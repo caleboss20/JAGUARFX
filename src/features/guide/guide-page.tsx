@@ -13,7 +13,7 @@
  * Other screens link straight to a part: /guide#apex, /guide#confused, ...
  * The words live in guide-content.ts.
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Dumbbell, Landmark } from "lucide-react";
 import Image from "next/image";
 import { APEX_RULES_SIMPLE, CONFUSED, LEVELS, WORDS } from "./guide-content";
 
@@ -132,12 +132,22 @@ export function GuidePage() {
       <Section
         id="apex-rules"
         title="The Apex rules, one by one"
-        intro="Each rule copies something real money does to people. Here's what each one means, with an example, and why it's there."
+        intro="Some rules are how real brokers work, so nothing surprises you later. Others are Jaguar's training rules: a real broker won't force them on you, so Apex builds the habit while the money is still pretend. Each one says which it is."
       >
         <div className="grid gap-3 md:grid-cols-2">
           {APEX_RULES_SIMPLE.map((r) => (
             <article key={r.title} className="border-border bg-surface rounded-xl border p-4">
-              <h3 className="text-[15px] font-semibold">{r.title}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[15px] font-semibold">{r.title}</h3>
+                <span className="border-border text-muted inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium">
+                  {r.kind === "broker" ? (
+                    <Landmark className="text-foreground size-3.5" aria-hidden />
+                  ) : (
+                    <Dumbbell className="text-foreground size-3.5" aria-hidden />
+                  )}
+                  {r.kind === "broker" ? "Real brokers do this" : "Jaguar training rule"}
+                </span>
+              </div>
               <p className="mt-1 text-[13.5px] leading-relaxed">{r.simple}</p>
               <p className="bg-foreground/[0.04] mt-3 rounded-lg px-3 py-2 text-[13px] leading-relaxed">
                 <span className="font-semibold">Example: </span>
