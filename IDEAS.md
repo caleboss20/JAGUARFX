@@ -137,6 +137,13 @@ Last updated: 4 Dec 2026.
 
 ## 6. Prop-firm challenge practice (Later: the founder's own idea, build only when asked)
 - **Goal:** confidence. *"If I pass it here, I'm likely to pass the paid one."*
+- **Main selling point: the lost fee.** When you fail a paid challenge, the fee is gone (no account, no refund; firms often refund it only with the first payout after passing). Most buyers fail, often several times: 3 fails at $99 is about $300 gone. Jaguar: **fail here for free until you're ready.**
+- **Homepage section, speaking to the pain** (draft):
+  - Headline: *"Every failed challenge costs you the fee. Fail here for free."*
+  - Pain line: *"$99 gone. Then another $99. You knew the strategy. The rules broke you: one bad day over the daily loss limit, one trade too many."*
+  - Promise: *"Practise the exact rules of the challenge you're aiming for, as many times as you need. Jaguar tells you when you're ready, so the next fee you pay is the last one."*
+  - Proof block: the readiness meter filling up, plus "Passed 3 in a row".
+  - Honest: never promise a guaranteed pass. Promise practice and a readiness signal.
 - **Presets that copy each firm's published rules:** profit target, daily loss, max drawdown, minimum days, time limit, special rules.
   - The firm is named in plain text only (*"Matches FTMO's 2-Step rules"*), **no logos**.
   - "Not affiliated", with rules dated ("Rules as of Dec 2026").
