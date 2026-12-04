@@ -15,12 +15,15 @@ import { useState } from "react";
 import { platformNav, realNav } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
-import { usePaperAccount } from "@/features/trade/paper-engine";
+import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
 
 /** Closed trades whose review isn't finished yet (the Journal badge). */
 function useTradesToReview() {
   const { closed } = usePaperAccount();
   const reviews = useReviews();
+  const { list, active } = useAccounts();
+  // Practice only: imported broker trades have their own section.
+  if (list.find((a) => a.id === active)?.imported) return 0;
   return closed.filter((t) => {
     const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
     return done < total;

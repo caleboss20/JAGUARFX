@@ -7,6 +7,9 @@
  */
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
+  Bot,
+  Landmark,
   BookOpenCheck,
   CandlestickChart,
   Eye,
@@ -35,6 +38,13 @@ const TABS = [
     alt: "A backtest replaying a past Bitcoin chart with practice trades and the order panel",
   },
   {
+    icon: Bot,
+    title: "Auto backtest",
+    text: "Describe a strategy with simple rules, no code. Jaguar tests it on years of real candles in seconds, fees included, and shows you the full report.",
+    src: "/home/autotest.webp",
+    alt: "The automatic backtester: a Supertrend strategy on gold with its results, balance curve and key figures",
+  },
+  {
     icon: Eye,
     title: "Hunt",
     text: "Remember your setups with one right-click. Jaguar watches the chart and tells you when one plays out again, with your moment next to the chart right now.",
@@ -61,6 +71,20 @@ const TABS = [
     text: "Replay any trade on its chart and see how it played out, in R and in plain words.",
     src: "/home/review.webp",
     alt: "A trade review page with the trade replayed on its chart",
+  },
+  {
+    icon: BarChart3,
+    title: "Reports",
+    text: "Where your money comes from and where it goes: your best hours and markets, your habits, and what each mistake costs you.",
+    src: "/home/reports.webp",
+    alt: "The Reports page: your edge and your leak, win rate, profit factor, drawdown and the result curve",
+  },
+  {
+    icon: Landmark,
+    title: "Broker journal",
+    text: "Trade at a broker? Bring your MetaTrader, cTrader or TradingView history in. Every real trade journaled, replayed and analysed, apart from your practice.",
+    src: "/home/broker.webp",
+    alt: "The Broker journal overview: balance, curve, edge and leak, and the latest imported trades",
   },
   {
     icon: Newspaper,
@@ -95,7 +119,7 @@ export function ProductTour() {
         <div
           role="tablist"
           aria-label="Platform screens"
-          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-4 lg:grid-cols-7"
+          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-5"
         >
           {TABS.map((t, i) => {
             const on = i === active;

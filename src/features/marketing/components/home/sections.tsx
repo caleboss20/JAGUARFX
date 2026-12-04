@@ -211,10 +211,12 @@ export function ReadyPlans() {
 // ---------------------------------------------------------------------------
 
 const PAPER = [
-  "Start with the balance you'd really trade, from $10 to $1M",
+  "Start with the balance you'd really trade, from $10",
   "Live crypto, forex and gold prices",
   "Guardrails, plans and checklists",
-  "Automatic journal with trade replay",
+  "Automatic journal with trade replay, and full reports",
+  "Manual and automatic backtesting",
+  "Broker journal: import your MetaTrader history",
   "News, economic calendar and alerts",
 ];
 const LIVE = [

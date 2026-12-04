@@ -12,6 +12,7 @@
  * prerendered, except two parts streamed in behind <Suspense>: <LiveQuotesSeed />
  * (real prices for the footer ticker) and the live headlines in <LiveNewsSection />.
  */
+import { FreeVsPaid } from "@/features/marketing/components/home/free-vs-paid";
 import { Suspense } from "react";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
 import { HuntShowcase } from "@/features/marketing/components/home/hunt-showcase";
@@ -44,6 +45,7 @@ export default function HomePage() {
       <Steps />
       <WhyJaguar />
       <ReadyPlans />
+      <FreeVsPaid />
       <Pricing />
       <Faq />
       <FinalCta />
