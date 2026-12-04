@@ -16,7 +16,7 @@
  * accounts and on imported history.
  */
 import { ArrowRight, ChevronDown, TrendingDown, TrendingUp, Upload } from "lucide-react";
-import { TradeSourceTabs } from "@/features/journal/components/trade-source-tabs";
+import { RealAccountPicker, useScope } from "@/features/real/scope";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatMoney } from "@/lib/format";
@@ -288,7 +288,7 @@ export function ReportsPage() {
         <div className="border-border bg-surface mt-6 rounded-xl border p-6 text-center">
           <p className="text-[15px] font-semibold">No closed trades yet</p>
           <p className="text-muted mt-1 text-[13px]">
-            Your reports fill in as you close trades. Or bring years of history in at once.
+            Your reports fill in as you close practice trades.
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <Link
@@ -296,12 +296,6 @@ export function ReportsPage() {
               className="bg-brand flex h-9 items-center rounded-md px-4 text-[13px] font-semibold text-white"
             >
               Trade
-            </Link>
-            <Link
-              href="/import"
-              className="border-border hover:bg-foreground/5 flex h-9 items-center gap-1.5 rounded-md border px-4 text-[13px] font-medium"
-            >
-              <Upload className="size-3.5" aria-hidden /> Import history
             </Link>
           </div>
         </div>
@@ -622,21 +616,26 @@ const fmtDay = (key: string) =>
   });
 
 function Header({ name }: { name?: string }) {
+  const real = useScope().kind === "real";
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="text-[22px] font-semibold tracking-tight">Reports</h1>
+      <h1 className="text-[22px] font-semibold tracking-tight">
+        {real ? "Real trading reports" : "Reports"}
+      </h1>
       <p className="text-muted text-[13px]">
         Where your money comes from, and where it goes{name ? ` · ${name}` : ""}.
       </p>
-      <Link
-        href="/import"
-        className="border-border hover:bg-foreground/5 ml-auto flex h-8 items-center gap-1.5 self-center rounded-md border px-3 text-[12.5px] font-medium"
-      >
-        <Upload className="size-3.5" aria-hidden /> Import history
-      </Link>
-      <div className="w-full">
-        <TradeSourceTabs />
-      </div>
+      {real && (
+        <div className="ml-auto flex items-center gap-2 self-center">
+          <RealAccountPicker />
+          <Link
+            href="/real/import"
+            className="border-border hover:bg-foreground/5 flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium"
+          >
+            <Upload className="size-3.5" aria-hidden /> Update with a newer file
+          </Link>
+        </div>
+      )}
       <details
         className="group border-border bg-surface mt-3 w-full rounded-xl border px-4 py-3"
         open

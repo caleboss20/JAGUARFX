@@ -360,11 +360,12 @@ function reloadActive() {
 }
 
 /** Make another account the active one. */
-export function switchAccount(id: string) {
+export function switchAccount(id: string, opts: { quiet?: boolean } = {}) {
   const a = loadAccounts();
   if (id === a.active || !a.list.some((x) => x.id === id)) return;
   commitAccounts({ ...a, active: id });
   reloadActive();
+  if (opts.quiet) return; // moving between Practice and Real trading pages
   const name = a.list.find((x) => x.id === id)!.name;
   emit({ tone: "neutral", title: `Switched to ${name}`, detail: "This account is now trading." });
 }

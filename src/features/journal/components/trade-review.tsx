@@ -11,6 +11,7 @@
  * go (nothing is lost if you leave), and a Save button confirms it and takes
  * you to the next trade still waiting for a review.
  */
+import { useScope } from "@/features/real/scope";
 import { lotsText } from "@/features/trade/order-math";
 import {
   ArrowDown,
@@ -92,6 +93,7 @@ const timeLabel = (ms: number) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 export function TradeReview({ id }: { id: string }) {
+  const journalBase = useScope().journal;
   const account = usePaperAccount();
   const trades = account.closed; // newest first
   const index = trades.findIndex((t) => t.id === id);
@@ -109,7 +111,7 @@ export function TradeReview({ id }: { id: string }) {
       <div className="text-muted mx-auto max-w-md py-24 text-center text-sm">
         <p>This trade isn&apos;t in the current paper account.</p>
         <Link
-          href="/journal"
+          href={journalBase}
           className="text-brand-ink mt-3 inline-flex items-center gap-1.5 font-semibold"
         >
           <ArrowLeft className="size-4" /> Back to the journal
@@ -140,6 +142,7 @@ function TradeReviewBody({
   older?: string;
   nextToReview?: string;
 }) {
+  const journalBase = useScope().journal;
   const capture = useCapture(trade.id);
   const review = useReviews()[trade.id] ?? EMPTY_REVIEW;
   const [view, setView] = useState<ViewId>("entry");
@@ -413,6 +416,7 @@ function ReviewForm({
   review: Review;
   nextToReview?: string;
 }) {
+  const journalBase = useScope().journal;
   const router = useRouter();
   // "Saved" flashes after every change, so you can see nothing is lost.
   const [justSaved, setJustSaved] = useState(false);
@@ -425,7 +429,7 @@ function ReviewForm({
     updateReview(tradeId, patch);
     setJustSaved(true);
   };
-  const finish = () => router.push(nextToReview ? `/journal/${nextToReview}` : "/journal");
+  const finish = () => router.push(nextToReview ? `${journalBase}/${nextToReview}` : journalBase);
   const toggle = (list: string[], item: string) => {
     if (item === "None") return list.includes("None") ? [] : ["None"];
     const next = list.filter((x) => x !== "None");
@@ -555,6 +559,7 @@ function ReviewForm({
 // ---------------------------------------------------------------------------
 
 function NavLink({ id, label, icon }: { id?: string; label: string; icon: "left" | "right" }) {
+  const journalBase = useScope().journal;
   const cls =
     "border-border flex h-8 items-center gap-1 border px-3 text-[12px] first:rounded-l-md last:rounded-r-md";
   const content = (
@@ -565,7 +570,7 @@ function NavLink({ id, label, icon }: { id?: string; label: string; icon: "left"
     </>
   );
   return id ? (
-    <Link href={`/journal/${id}`} className={cn(cls, "hover:bg-foreground/5")}>
+    <Link href={`${journalBase}/${id}`} className={cn(cls, "hover:bg-foreground/5")}>
       {content}
     </Link>
   ) : (

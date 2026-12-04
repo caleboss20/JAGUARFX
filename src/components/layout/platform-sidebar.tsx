@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { JaguarMark } from "@/components/brand/jaguar-mark";
 import { Logo } from "@/components/layout/logo";
-import { SidebarNav } from "@/components/layout/platform-nav";
+import { RealTradingNav, SidebarNav } from "@/components/layout/platform-nav";
 import { toggleTheme, useIsDark } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { openWildMode } from "@/features/trade/wild";
@@ -96,6 +96,9 @@ export function PlatformSidebar() {
 
       {/* ---- Bottom: one account row; everything else lives in its menu ---- */}
       <div className="sidebar-hidden:hidden border-border shrink-0 border-t px-2.5 pt-2 pb-3">
+        <Suspense fallback={null}>
+          <RealTradingNav />
+        </Suspense>
         <AccountMenu state={state} />
       </div>
 

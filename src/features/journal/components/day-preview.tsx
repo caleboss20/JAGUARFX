@@ -11,6 +11,7 @@
  *
  * Close with ×, Esc, or a click outside.
  */
+import { useScope } from "@/features/real/scope";
 import { ArrowDown, ArrowUp, ChevronRight, NotebookPen, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
@@ -192,6 +193,7 @@ function TradeCard({
   value: number;
   unit: Unit;
 }) {
+  const journalBase = useScope().journal;
   const capture = useCapture(t.id);
   const buy = t.side === "buy";
   const r = resultR(t);
@@ -276,7 +278,7 @@ function TradeCard({
       )}
 
       <Link
-        href={`/journal/${t.id}`}
+        href={`${journalBase}/${t.id}`}
         className="text-brand-ink mt-3 inline-flex items-center gap-0.5 text-[12px] font-semibold hover:underline"
       >
         {done < total ? "Review this trade" : "Open full review"}

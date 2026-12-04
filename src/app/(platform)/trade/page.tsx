@@ -8,6 +8,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TradeScreen } from "@/features/trade/components/trade-screen";
+import { AccountScope } from "@/features/real/scope";
 
 export const metadata: Metadata = { title: "Trade" };
 
@@ -15,7 +16,9 @@ export default function TradePage() {
   // The market comes from the link (?symbol=...), only known at request time.
   return (
     <Suspense fallback={null}>
-      <TradeScreen />
+      <AccountScope kind="practice">
+        <TradeScreen />
+      </AccountScope>
     </Suspense>
   );
 }

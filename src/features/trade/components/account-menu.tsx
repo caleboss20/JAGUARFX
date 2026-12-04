@@ -123,58 +123,66 @@ export function AccountMenu() {
               <p className="text-muted px-2 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
                 Paper trading accounts
               </p>
-              {list.map((a) => {
-                const isActive = a.id === active;
-                return (
-                  <div
-                    key={a.id}
-                    className={cn(
-                      "group flex items-center gap-2 rounded-md px-2 py-1.5",
-                      isActive ? "bg-foreground/5" : "hover:bg-foreground/5",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        switchAccount(a.id);
-                        close();
-                      }}
-                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                    >
-                      <Check className={cn("size-3.5 shrink-0", !isActive && "invisible")} />
-                      <span className="truncate font-medium">{a.name}</span>
-                      {a.imported && (
-                        <History
-                          className="text-muted size-3 shrink-0"
-                          aria-label="Imported history"
-                        />
+              {list
+                .filter((a) => !a.imported)
+                .map((a) => {
+                  const isActive = a.id === active;
+                  return (
+                    <div
+                      key={a.id}
+                      className={cn(
+                        "group flex items-center gap-2 rounded-md px-2 py-1.5",
+                        isActive ? "bg-foreground/5" : "hover:bg-foreground/5",
                       )}
-                      {a.wild &&
-                        (a.wild.apex ? (
-                          <Mountain className="text-brand-ink size-3 shrink-0" aria-label="Apex" />
-                        ) : a.wild.lockedAt ? (
-                          <Lock className="text-brand-ink size-3 shrink-0" aria-label="Locked" />
-                        ) : (
-                          <PawPrint className="text-brand-ink size-3 shrink-0" aria-label="Wild" />
-                        ))}
-                      <span className="text-muted tabular ml-auto">
-                        {formatMoney(peekBalance(a.id))}
-                      </span>
-                    </button>
-                    {!isActive && !a.wild?.lockedAt && (
+                    >
                       <button
                         type="button"
-                        onClick={() => void remove(a.id, a.name)}
-                        aria-label={`Delete ${a.name}`}
-                        title="Delete this account"
-                        className="text-muted hover:text-loss grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        onClick={() => {
+                          switchAccount(a.id);
+                          close();
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
                       >
-                        <Trash2 className="size-3.5" />
+                        <Check className={cn("size-3.5 shrink-0", !isActive && "invisible")} />
+                        <span className="truncate font-medium">{a.name}</span>
+                        {a.imported && (
+                          <History
+                            className="text-muted size-3 shrink-0"
+                            aria-label="Imported history"
+                          />
+                        )}
+                        {a.wild &&
+                          (a.wild.apex ? (
+                            <Mountain
+                              className="text-brand-ink size-3 shrink-0"
+                              aria-label="Apex"
+                            />
+                          ) : a.wild.lockedAt ? (
+                            <Lock className="text-brand-ink size-3 shrink-0" aria-label="Locked" />
+                          ) : (
+                            <PawPrint
+                              className="text-brand-ink size-3 shrink-0"
+                              aria-label="Wild"
+                            />
+                          ))}
+                        <span className="text-muted tabular ml-auto">
+                          {formatMoney(peekBalance(a.id))}
+                        </span>
                       </button>
-                    )}
-                  </div>
-                );
-              })}
+                      {!isActive && !a.wild?.lockedAt && (
+                        <button
+                          type="button"
+                          onClick={() => void remove(a.id, a.name)}
+                          aria-label={`Delete ${a.name}`}
+                          title="Delete this account"
+                          className="text-muted hover:text-loss grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               <div className="border-border my-1.5 border-t" />
               <button
                 type="button"
@@ -183,13 +191,6 @@ export function AccountMenu() {
               >
                 <Plus className="size-3.5" /> Create account…
               </button>
-              <Link
-                href="/import"
-                onClick={close}
-                className="hover:bg-foreground/5 text-muted hover:text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5"
-              >
-                <Upload className="size-3.5" /> Import history from MT4, MT5…
-              </Link>
               {current.wild?.lockedAt ? (
                 <p className="text-muted flex items-center gap-2 px-2 py-1.5">
                   <Lock className="size-3.5" /> {current.name} is locked: no reset

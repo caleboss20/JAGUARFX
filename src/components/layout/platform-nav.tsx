@@ -8,10 +8,11 @@
  * Client Components because they read the current URL to highlight the active item.
  * Both read from the same `platformNav` config, so they can never get out of sync.
  */
-import { FlaskConical } from "lucide-react";
+import { ChevronRight, FlaskConical, Landmark } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { platformNav } from "@/config/site";
+import { useState } from "react";
+import { platformNav, realNav } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
 import { usePaperAccount } from "@/features/trade/paper-engine";
@@ -82,6 +83,82 @@ export function SidebarNav() {
         </span>
       ))}
     </nav>
+  );
+}
+
+/**
+ * Real trading (imported real-money history): one line just above your
+ * account at the bottom of the sidebar. The arrow folds out its pages; it's
+ * open while you're on one of them.
+ */
+export function RealTradingNav() {
+  const isActive = useIsActive();
+  const pathname = usePathname();
+  const onReal = pathname === "/real" || pathname.startsWith("/real/");
+  const [realOpen, setRealOpen] = useState<boolean | null>(null);
+  const realShown = realOpen ?? onReal;
+  return (
+    <div className="mb-1.5">
+      {/* Real trading: imported real-money history, its own section. Folded
+          to one line until you open it (or you're on one of its pages). */}
+      <div className="sidebar-collapsed:hidden">
+        <button
+          type="button"
+          onClick={() => setRealOpen(!realShown)}
+          aria-expanded={realShown}
+          className={cn(
+            "flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors",
+            onReal && !realShown
+              ? "bg-brand/15 text-brand-ink font-semibold"
+              : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
+          )}
+        >
+          <Landmark className="size-[15px] shrink-0" aria-hidden />
+          <span className="font-medium">Real trading</span>
+          <ChevronRight
+            className={cn("ml-auto size-3.5 transition-transform", realShown && "rotate-90")}
+            aria-hidden
+          />
+        </button>
+        {realShown && (
+          <div className="border-border mt-1 ml-[17px] flex flex-col gap-1 border-l pl-2">
+            {realNav.map((item) => {
+              const { label, href, icon: Icon } = item;
+              const active = "exact" in item ? pathname === href : isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors",
+                    active
+                      ? "bg-brand/15 text-brand-ink font-semibold"
+                      : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-[15px] shrink-0" />
+                  {label}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {/* Collapsed sidebar: one icon */}
+      <Link
+        href="/real"
+        title="Real trading"
+        aria-current={onReal ? "page" : undefined}
+        className={cn(
+          "sidebar-collapsed:flex hidden h-8 items-center justify-center rounded-md",
+          onReal ? "bg-brand/15 text-brand-ink" : "text-muted hover:bg-foreground/[0.04]",
+        )}
+      >
+        <Landmark className="size-[15px]" />
+        <span className="sr-only">Real trading</span>
+      </Link>
+    </div>
   );
 }
 

@@ -6,6 +6,7 @@
 import type { Metadata } from "next";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
 import { DashboardView } from "@/features/dashboard/components/dashboard-view";
+import { AccountScope } from "@/features/real/scope";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -17,7 +18,9 @@ export default function DashboardPage() {
         description="How you trade, not only what you made: your Jaguar Score, today's guardrails and your results."
       />
       <div className="mt-6">
-        <DashboardView />
+        <AccountScope kind="practice">
+          <DashboardView />
+        </AccountScope>
       </div>
     </PageBody>
   );

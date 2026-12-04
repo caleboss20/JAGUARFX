@@ -169,9 +169,9 @@ export function ImportPage() {
           </li>
         </ul>
         <p className="text-muted mt-2 text-[12.5px]">
-          Your real trades get their own place, called{" "}
-          <span className="text-foreground font-medium">Real trades</span> in the Journal and
-          Reports. They never mix with your practice.
+          Your real trades get their own section in the sidebar,{" "}
+          <span className="text-foreground font-medium">Real trading</span>, with its own Overview,
+          Journal and Reports. They never mix with your practice.
         </p>
       </div>
 
@@ -460,8 +460,8 @@ export function ImportPage() {
               )}
             </div>
             <p className="text-muted mt-2 text-[12px] leading-relaxed">
-              A history account is for studying, not trading: the Journal, Dashboard and trade
-              reviews all work on it. Keep practising on your Cub or Wild account.
+              These go to Real trading in the sidebar: their own Overview, Journal and Reports. Your
+              practice accounts stay exactly as they are.
             </p>
             <button
               type="button"
@@ -488,12 +488,13 @@ export function ImportPage() {
             </p>
           )}
           <p className="text-muted mt-1 text-[13px]">
-            You&apos;re now on that account. Here&apos;s where to study it:
+            They&apos;re in Real trading, in the sidebar. Here&apos;s where to study them:
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {[
-              { href: "/journal", label: "Journal: every trade, day by day" },
-              { href: "/dashboard", label: "Dashboard: your patterns and score" },
+              { href: "/real", label: "Overview: your real trading at a glance" },
+              { href: "/real/journal", label: "Journal: every trade, day by day" },
+              { href: "/real/reports", label: "Reports: your edge and your leaks" },
             ].map((l) => (
               <Link
                 key={l.href}

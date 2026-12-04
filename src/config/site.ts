@@ -15,6 +15,8 @@ import {
   Eye,
   LifeBuoy,
   ChartColumn,
+  Landmark,
+  Upload,
 } from "lucide-react";
 
 export const siteConfig = {
@@ -55,4 +57,16 @@ export const platformNav = [
   { label: "Notes", href: "/notes", icon: StickyNote },
   { label: "News", href: "/news", icon: Newspaper },
   { label: "Guide", href: "/guide", icon: LifeBuoy },
+] as const;
+
+/**
+ * Real trading: your real-money history imported from MetaTrader, cTrader or
+ * TradingView, in its own section so it never mixes with practice.
+ * `exact`: only this page lights up (not its sub-pages).
+ */
+export const realNav = [
+  { label: "Overview", href: "/real", icon: Landmark, exact: true },
+  { label: "Journal", href: "/real/journal", icon: NotebookPen },
+  { label: "Reports", href: "/real/reports", icon: ChartColumn },
+  { label: "Import", href: "/real/import", icon: Upload },
 ] as const;

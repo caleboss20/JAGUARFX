@@ -4,6 +4,7 @@
  * account, newest first. Each one is journaled automatically when it closes;
  * the "Review" column shows which ones still need your answers.
  */
+import { useScope } from "@/features/real/scope";
 import { ArrowDown, ArrowUp, NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";
@@ -17,6 +18,7 @@ import { dayKey } from "../journal-stats";
 
 /** `day` ("2026-12-01") shows only the trades that closed that day. */
 export function JournalList({ day = null }: { day?: string | null }) {
+  const journalBase = useScope().journal;
   const { closed: all } = usePaperAccount();
   const closed = day ? all.filter((t) => dayKey(t.closedAt) === day) : all;
   const reviews = useReviews();
@@ -69,7 +71,7 @@ export function JournalList({ day = null }: { day?: string | null }) {
             {closed.map((t) => {
               const r = resultR(t);
               const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
-              const href = `/journal/${t.id}`;
+              const href = `${journalBase}/${t.id}`;
               return (
                 <tr
                   key={t.id}

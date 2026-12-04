@@ -9,6 +9,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TradeReview } from "@/features/journal/components/trade-review";
+import { AccountScope } from "@/features/real/scope";
 
 export const metadata: Metadata = { title: "Trade review" };
 
@@ -22,5 +23,9 @@ export default function TradeReviewPage({ params }: PageProps<"/journal/[id]">) 
 
 async function TradeReviewForId({ params }: { params: PageProps<"/journal/[id]">["params"] }) {
   const { id } = await params;
-  return <TradeReview id={id} />;
+  return (
+    <AccountScope kind="practice">
+      <TradeReview id={id} />
+    </AccountScope>
+  );
 }
