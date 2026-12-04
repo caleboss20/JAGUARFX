@@ -22,7 +22,10 @@ import {
   StepForward,
   Tag,
   CalendarClock,
+  Check,
   Columns2,
+  PanelRightClose,
+  PanelRightOpen,
   X,
 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -132,6 +135,9 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
   const [showHelp, setShowHelp] = useLocalPref<boolean>("jaguar-backtest-help", true);
   const [showEvents, setShowEvents] = useLocalPref<boolean>("jaguar-backtest-events", true);
   const [split, setSplit] = useLocalPref<boolean>("jaguar-backtest-split", false);
+  const [orderOpen, setOrderOpen] = useLocalPref<boolean>("jaguar-backtest-order-open", true);
+  const [eventsOpen, setEventsOpen] = useState(false);
+  const [focus, setFocus] = useState<{ key: string; from: number; to: number }>();
   const barsRef = useRef(bars);
   useEffect(() => {
     barsRef.current = bars;
@@ -452,7 +458,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
   const firstBar = ready ? bars[0]?.time : undefined;
   const events = useMemo(
     () =>
-      firstBar !== undefined ? pastEvents(firstBar * 1000, until * 1000 + 3 * 86_400_000) : [],
+      firstBar !== undefined ? pastEvents(firstBar * 1000, until * 1000 + 45 * 86_400_000) : [],
     [firstBar, until],
   );
   const seenEvents = events.filter((e) => e.at < until * 1000);
@@ -569,7 +575,14 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
         </section>
       )}
 
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_330px]">
+      <div
+        className={cn(
+          "grid gap-4",
+          orderOpen
+            ? "md:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_330px]"
+            : "md:grid-cols-[minmax(0,1fr)_44px]",
+        )}
+      >
         {/* Chart + replay bar */}
         <section className="border-border bg-surface flex min-w-0 flex-col overflow-hidden rounded-2xl border">
           <div
@@ -592,6 +605,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                 onPlaceModeChange={setPlaceMode}
                 onPlace={onPlace}
                 riskAmount={riskUsd}
+                focusRange={focus}
               />
             </div>
             {split && ready && (
@@ -687,15 +701,22 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
             </button>
             <button
               type="button"
-              onClick={() => setShowEvents(!showEvents)}
-              aria-pressed={showEvents}
-              title="Mark big US news (Fed rate decisions, jobs reports) on the chart"
+              onClick={() => setEventsOpen(!eventsOpen)}
+              aria-expanded={eventsOpen}
+              title="Big US news (Fed rate decisions, jobs reports) in this replay"
               className={cn(
                 "flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium",
-                showEvents ? "border-brand bg-brand/10" : "border-border text-muted",
+                eventsOpen
+                  ? "border-brand bg-brand/10"
+                  : "border-border hover:bg-foreground/[0.04]",
               )}
             >
               <CalendarClock className="size-4" /> News events
+              {seenEvents.length > 0 && (
+                <span className="bg-brand rounded px-1 text-[10px] font-semibold text-white tabular-nums">
+                  {seenEvents.length}
+                </span>
+              )}
             </button>
             <p className="text-muted ml-auto text-right text-xs leading-snug">
               {last ? (
@@ -715,304 +736,403 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
               ) : null}
             </p>
           </div>
+          {eventsOpen && (
+            <div className="border-border border-t p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium">News events in this replay</p>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={showEvents}
+                  onClick={() => setShowEvents(!showEvents)}
+                  className="text-muted hover:text-foreground flex items-center gap-2 text-xs"
+                >
+                  <span
+                    className={cn(
+                      "grid size-4 place-items-center rounded border",
+                      showEvents ? "border-brand bg-brand" : "border-border",
+                    )}
+                  >
+                    {showEvents && <Check className="size-3 text-white" strokeWidth={3} />}
+                  </span>
+                  Show on the chart (small amber squares marked Fed / Jobs)
+                </button>
+              </div>
+              <p className="text-muted mt-0.5 text-xs">
+                Big scheduled US news moves every market here. Click one to jump the chart to it,
+                and watch how price reacted.
+              </p>
+              {nextEvent && (
+                <p className="text-brand-ink mt-2 text-xs font-medium">
+                  Next: {nextEvent.title}, {fmtDate(nextEvent.at / 1000)} (in{" "}
+                  {fmtIn(nextEvent.at - until * 1000)} of replay time)
+                </p>
+              )}
+              {seenEvents.length === 0 ? (
+                <p className="text-muted mt-2 text-xs">None in the candles shown so far.</p>
+              ) : (
+                <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {[...seenEvents]
+                    .reverse()
+                    .slice(0, 8)
+                    .map((e) => (
+                      <li key={e.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFocus({
+                              key: `${e.id}-${Date.now()}`,
+                              from: e.at - tf * 1000 * 20,
+                              to: e.at + tf * 1000 * 20,
+                            })
+                          }
+                          className="border-border hover:bg-foreground/[0.04] w-full rounded-lg border px-2.5 py-1.5 text-left"
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-medium">{e.title}</span>
+                            <span className="text-muted shrink-0 text-xs">
+                              {fmtDate(e.at / 1000)}
+                            </span>
+                          </span>
+                          <span className="text-muted block text-xs leading-snug">{e.explain}</span>
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          )}
         </section>
 
-        {/* Order panel (like the Trade screen's) */}
-        <section className="border-border bg-surface flex h-fit flex-col gap-3 rounded-2xl border p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Practice order</h2>
-            <InfoTip title="Practice orders">
-              Orders here never touch your paper account. Size is set from your stop: if the stop is
-              hit you lose exactly your risk. If one candle reaches both your stop and your target,
-              Jaguar counts the stop, because nobody can tell which came first inside a candle.
-            </InfoTip>
-          </div>
-          {/* Sell / Buy, like the Trade screen */}
-          <div className="grid grid-cols-2 gap-2">
-            {(["sell", "buy"] as const).map((x) => (
+        {/* Order panel (like the Trade screen's); folds away for a wider chart */}
+        {orderOpen ? (
+          <section className="border-border bg-surface flex h-fit flex-col gap-3 rounded-2xl border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="mr-auto font-semibold">Practice order</h2>
               <button
-                key={x}
                 type="button"
-                onClick={() => {
-                  if (x === side) return;
-                  // A stop or target for the other side would be on the wrong side now.
-                  setSide(x);
-                  setStopText("");
-                  setTpText("");
-                  setEntryText("");
-                }}
-                aria-pressed={side === x}
-                className={cn(
-                  "rounded-lg border-2 py-2 text-center transition-colors",
-                  side === x
-                    ? x === "buy"
-                      ? "border-profit bg-profit text-white"
-                      : "border-loss bg-loss text-white"
-                    : "border-border hover:bg-foreground/[0.04]",
-                )}
+                onClick={() => setOrderOpen(false)}
+                title="Fold the order panel away for a wider chart"
+                aria-label="Hide the order panel"
+                className="text-muted hover:text-foreground hover:bg-foreground/[0.05] grid size-7 place-items-center rounded-md"
               >
-                <span className="block text-sm font-semibold">{x === "buy" ? "Buy" : "Sell"}</span>
-                <span
-                  className={cn(
-                    "block text-xs tabular-nums",
-                    side === x ? "text-white/85" : "text-muted",
-                  )}
-                >
-                  {now !== undefined ? formatQuote(now) : "-"}
-                </span>
+                <PanelRightClose className="size-4" />
               </button>
-            ))}
-          </div>
-          <p className="text-muted -mt-1 text-xs leading-snug">
-            {side === "buy"
-              ? "Buy if you think price will go up."
-              : "Sell if you think price will go down."}
-          </p>
-
-          <div className="bg-surface-raised grid grid-cols-3 rounded-lg p-0.5">
-            {(["market", "limit", "stop"] as const).map((x) => (
-              <button
-                key={x}
-                type="button"
-                onClick={() => setType(x)}
-                aria-pressed={type === x}
-                className={cn(
-                  "rounded-md py-1.5 text-xs font-medium capitalize",
-                  type === x ? "bg-surface text-foreground" : "text-muted",
-                )}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-          <p className="text-muted -mt-1 text-xs leading-snug">
-            {type === "market"
-              ? "Enter now, at the last candle's close."
-              : type === "limit"
-                ? `Wait for a better price: ${side === "buy" ? "below" : "above"} the current one.`
-                : `Wait for a breakout: ${side === "buy" ? "above" : "below"} the current price.`}
-          </p>
-
-          {type !== "market" && (
-            <label className="block text-sm">
-              <span className="text-muted">Entry price</span>
-              <input
-                type="number"
-                step="any"
-                inputMode="decimal"
-                value={entryText}
-                onChange={(e) => setEntryText(e.target.value)}
-                placeholder="Type it, or press Entry"
-                className={cn(field, "mt-1")}
-              />
-              {entryProblem && <span className="text-loss mt-1 block text-xs">{entryProblem}</span>}
-            </label>
-          )}
-
-          <label className="block text-sm">
-            <span className="text-muted flex items-center gap-1">
-              Stop loss
-              <InfoTip title="Stop loss">
-                The price where you admit the idea was wrong and get out. Every practice trade needs
-                one, just like on the Trade screen. Tip: press SL above the chart, then click the
-                chart where it goes. You can drag the line afterwards.
+              <InfoTip title="Practice orders">
+                Orders here never touch your paper account. Size is set from your stop: if the stop
+                is hit you lose exactly your risk. If one candle reaches both your stop and your
+                target, Jaguar counts the stop, because nobody can tell which came first inside a
+                candle.
               </InfoTip>
-            </span>
-            <input
-              type="number"
-              step="any"
-              inputMode="decimal"
-              value={stopText}
-              onChange={(e) => setStopText(e.target.value)}
-              placeholder="Type it, or press SL"
-              className={cn(field, "mt-1")}
-            />
-            {stopProblem && <span className="text-loss mt-1 block text-xs">{stopProblem}</span>}
-          </label>
-
-          <div className="text-sm">
-            <span className="text-muted flex items-center gap-1">
-              Take profit
-              <InfoTip title="Take profit">
-                Where you bank the win. 1 : 2 means aiming to win twice what you risk. Choose a
-                ratio, a price of your own (or press TP above the chart), or none and close it
-                yourself.
-              </InfoTip>
-            </span>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {RRS.map((rr) => (
+            </div>
+            {/* Sell / Buy, like the Trade screen */}
+            <div className="grid grid-cols-2 gap-2">
+              {(["sell", "buy"] as const).map((x) => (
                 <button
-                  key={rr}
+                  key={x}
                   type="button"
                   onClick={() => {
-                    setTpMode("rr");
-                    setS((p) => ({ ...p, rr }));
+                    if (x === side) return;
+                    // A stop or target for the other side would be on the wrong side now.
+                    setSide(x);
+                    setStopText("");
+                    setTpText("");
+                    setEntryText("");
                   }}
-                  aria-pressed={tpMode === "rr" && s.rr === rr}
+                  aria-pressed={side === x}
                   className={cn(
-                    "rounded-md border px-2 py-1 text-xs",
-                    tpMode === "rr" && s.rr === rr
-                      ? "border-brand bg-brand/10 font-semibold"
+                    "rounded-lg border-2 py-2 text-center transition-colors",
+                    side === x
+                      ? x === "buy"
+                        ? "border-profit bg-profit text-white"
+                        : "border-loss bg-loss text-white"
                       : "border-border hover:bg-foreground/[0.04]",
                   )}
                 >
-                  1 : {rr}
+                  <span className="block text-sm font-semibold">
+                    {x === "buy" ? "Buy" : "Sell"}
+                  </span>
+                  <span
+                    className={cn(
+                      "block text-xs tabular-nums",
+                      side === x ? "text-white/85" : "text-muted",
+                    )}
+                  >
+                    {now !== undefined ? formatQuote(now) : "-"}
+                  </span>
                 </button>
               ))}
-              {(["price", "none"] as const).map((m) => (
+            </div>
+            <p className="text-muted -mt-1 text-xs leading-snug">
+              {side === "buy"
+                ? "Buy if you think price will go up."
+                : "Sell if you think price will go down."}
+            </p>
+
+            <div className="bg-surface-raised grid grid-cols-3 rounded-lg p-0.5">
+              {(["market", "limit", "stop"] as const).map((x) => (
                 <button
-                  key={m}
+                  key={x}
                   type="button"
-                  onClick={() => setTpMode(m)}
-                  aria-pressed={tpMode === m}
+                  onClick={() => setType(x)}
+                  aria-pressed={type === x}
                   className={cn(
-                    "rounded-md border px-2 py-1 text-xs",
-                    tpMode === m
-                      ? "border-brand bg-brand/10 font-semibold"
-                      : "border-border hover:bg-foreground/[0.04]",
+                    "rounded-md py-1.5 text-xs font-medium capitalize",
+                    type === x ? "bg-surface text-foreground" : "text-muted",
                   )}
                 >
-                  {m === "price" ? "My price" : "None"}
+                  {x}
                 </button>
               ))}
             </div>
-            {tpMode === "price" && (
-              <input
-                type="number"
-                step="any"
-                inputMode="decimal"
-                value={tpText}
-                onChange={(e) => setTpText(e.target.value)}
-                placeholder="Type it, or press TP"
-                className={cn(field, "mt-1.5")}
-              />
+            <p className="text-muted -mt-1 text-xs leading-snug">
+              {type === "market"
+                ? "Enter now, at the last candle's close."
+                : type === "limit"
+                  ? `Wait for a better price: ${side === "buy" ? "below" : "above"} the current one.`
+                  : `Wait for a breakout: ${side === "buy" ? "above" : "below"} the current price.`}
+            </p>
+
+            {type !== "market" && (
+              <label className="block text-sm">
+                <span className="text-muted">Entry price</span>
+                <input
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  value={entryText}
+                  onChange={(e) => setEntryText(e.target.value)}
+                  placeholder="Type it, or press Entry"
+                  className={cn(field, "mt-1")}
+                />
+                {entryProblem && (
+                  <span className="text-loss mt-1 block text-xs">{entryProblem}</span>
+                )}
+              </label>
             )}
-            {targetProblem && <span className="text-loss mt-1 block text-xs">{targetProblem}</span>}
-          </div>
 
-          <label className="block text-sm">
-            <span className="text-muted flex items-center gap-1">
-              Risk per trade
-              <InfoTip title="Risk per trade">
-                What you lose if the stop is hit: a % of the balance (it grows and shrinks with your
-                results) or a fixed dollar amount. Most traders keep it at 0.5% to 2%.
-              </InfoTip>
-            </span>
-            <div className="mt-1 flex items-center gap-2">
+            <label className="block text-sm">
+              <span className="text-muted flex items-center gap-1">
+                Stop loss
+                <InfoTip title="Stop loss">
+                  The price where you admit the idea was wrong and get out. Every practice trade
+                  needs one, just like on the Trade screen. Tip: press SL above the chart, then
+                  click the chart where it goes. You can drag the line afterwards.
+                </InfoTip>
+              </span>
               <input
                 type="number"
-                min={0}
                 step="any"
                 inputMode="decimal"
-                value={s.riskUsd ?? s.riskPct}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (!(v > 0)) return;
-                  setS((p) =>
-                    p.riskUsd !== undefined
-                      ? { ...p, riskUsd: v }
-                      : { ...p, riskPct: Math.min(100, v) },
-                  );
-                }}
-                className={cn(field, "w-24")}
-                aria-label="Risk per trade"
+                value={stopText}
+                onChange={(e) => setStopText(e.target.value)}
+                placeholder="Type it, or press SL"
+                className={cn(field, "mt-1")}
               />
-              <div
-                className="bg-surface-raised flex rounded-lg p-0.5"
-                role="group"
-                aria-label="Risk as"
-              >
-                {(["pct", "usd"] as const).map((m) => {
-                  const on = m === "usd" ? s.riskUsd !== undefined : s.riskUsd === undefined;
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() =>
-                        setS((p) =>
-                          m === "usd"
-                            ? { ...p, riskUsd: p.riskUsd ?? Math.round(riskUsd * 100) / 100 }
-                            : { ...p, riskUsd: undefined },
-                        )
-                      }
-                      className={cn(
-                        "rounded-md px-2 py-1 text-xs font-medium",
-                        on ? "bg-surface text-foreground" : "text-muted",
-                      )}
-                    >
-                      {m === "pct" ? "%" : "$"}
-                    </button>
-                  );
-                })}
-              </div>
-              <span className="text-muted tabular-nums">= {formatMoney(riskUsd)}</span>
-            </div>
-          </label>
+              {stopProblem && <span className="text-loss mt-1 block text-xs">{stopProblem}</span>}
+            </label>
 
-          <label className="block text-sm">
-            <span className="text-muted">Why this trade? (optional)</span>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Bounce off support"
-              className={cn(field, "mt-1")}
-            />
-          </label>
-
-          <div className="text-sm">
-            <button
-              type="button"
-              onClick={() => setTagsOpen(!tagsOpen)}
-              aria-expanded={tagsOpen}
-              className="text-muted hover:text-foreground flex items-center gap-1.5"
-            >
-              <Tag className="size-3.5" /> Tags (optional){tags.length > 0 && `: ${tags.length}`}
-            </button>
-            {tags.length > 0 && !tagsOpen && (
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {tags.map((t) => (
-                  <TagChip key={t} tag={t} onRemove={() => setTags(tags.filter((x) => x !== t))} />
+            <div className="text-sm">
+              <span className="text-muted flex items-center gap-1">
+                Take profit
+                <InfoTip title="Take profit">
+                  Where you bank the win. 1 : 2 means aiming to win twice what you risk. Choose a
+                  ratio, a price of your own (or press TP above the chart), or none and close it
+                  yourself.
+                </InfoTip>
+              </span>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {RRS.map((rr) => (
+                  <button
+                    key={rr}
+                    type="button"
+                    onClick={() => {
+                      setTpMode("rr");
+                      setS((p) => ({ ...p, rr }));
+                    }}
+                    aria-pressed={tpMode === "rr" && s.rr === rr}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs",
+                      tpMode === "rr" && s.rr === rr
+                        ? "border-brand bg-brand/10 font-semibold"
+                        : "border-border hover:bg-foreground/[0.04]",
+                    )}
+                  >
+                    1 : {rr}
+                  </button>
+                ))}
+                {(["price", "none"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTpMode(m)}
+                    aria-pressed={tpMode === m}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs",
+                      tpMode === m
+                        ? "border-brand bg-brand/10 font-semibold"
+                        : "border-border hover:bg-foreground/[0.04]",
+                    )}
+                  >
+                    {m === "price" ? "My price" : "None"}
+                  </button>
                 ))}
               </div>
-            )}
-            {tagsOpen && (
-              <div className="mt-2">
-                <TagPicker value={tags} onChange={setTags} extra={usedTags} />
-              </div>
-            )}
-          </div>
+              {tpMode === "price" && (
+                <input
+                  type="number"
+                  step="any"
+                  inputMode="decimal"
+                  value={tpText}
+                  onChange={(e) => setTpText(e.target.value)}
+                  placeholder="Type it, or press TP"
+                  className={cn(field, "mt-1.5")}
+                />
+              )}
+              {targetProblem && (
+                <span className="text-loss mt-1 block text-xs">{targetProblem}</span>
+              )}
+            </div>
 
-          <dl className="border-border space-y-1 border-t pt-3 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-muted">Entry</dt>
-              <dd className="tabular-nums">{entry !== undefined ? formatQuote(entry) : "-"}</dd>
+            <label className="block text-sm">
+              <span className="text-muted flex items-center gap-1">
+                Risk per trade
+                <InfoTip title="Risk per trade">
+                  What you lose if the stop is hit: a % of the balance (it grows and shrinks with
+                  your results) or a fixed dollar amount. Most traders keep it at 0.5% to 2%.
+                </InfoTip>
+              </span>
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  inputMode="decimal"
+                  value={s.riskUsd ?? s.riskPct}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!(v > 0)) return;
+                    setS((p) =>
+                      p.riskUsd !== undefined
+                        ? { ...p, riskUsd: v }
+                        : { ...p, riskPct: Math.min(100, v) },
+                    );
+                  }}
+                  className={cn(field, "w-24")}
+                  aria-label="Risk per trade"
+                />
+                <div
+                  className="bg-surface-raised flex rounded-lg p-0.5"
+                  role="group"
+                  aria-label="Risk as"
+                >
+                  {(["pct", "usd"] as const).map((m) => {
+                    const on = m === "usd" ? s.riskUsd !== undefined : s.riskUsd === undefined;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          setS((p) =>
+                            m === "usd"
+                              ? { ...p, riskUsd: p.riskUsd ?? Math.round(riskUsd * 100) / 100 }
+                              : { ...p, riskUsd: undefined },
+                          )
+                        }
+                        className={cn(
+                          "rounded-md px-2 py-1 text-xs font-medium",
+                          on ? "bg-surface text-foreground" : "text-muted",
+                        )}
+                      >
+                        {m === "pct" ? "%" : "$"}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-muted tabular-nums">= {formatMoney(riskUsd)}</span>
+              </div>
+            </label>
+
+            <label className="block text-sm">
+              <span className="text-muted">Why this trade? (optional)</span>
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Bounce off support"
+                className={cn(field, "mt-1")}
+              />
+            </label>
+
+            <div className="text-sm">
+              <button
+                type="button"
+                onClick={() => setTagsOpen(!tagsOpen)}
+                aria-expanded={tagsOpen}
+                className="text-muted hover:text-foreground flex items-center gap-1.5"
+              >
+                <Tag className="size-3.5" /> Tags (optional){tags.length > 0 && `: ${tags.length}`}
+              </button>
+              {tags.length > 0 && !tagsOpen && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {tags.map((t) => (
+                    <TagChip
+                      key={t}
+                      tag={t}
+                      onRemove={() => setTags(tags.filter((x) => x !== t))}
+                    />
+                  ))}
+                </div>
+              )}
+              {tagsOpen && (
+                <div className="mt-2">
+                  <TagPicker value={tags} onChange={setTags} extra={usedTags} />
+                </div>
+              )}
             </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Target</dt>
-              <dd className="tabular-nums">{target !== undefined ? formatQuote(target) : "-"}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Size</dt>
-              <dd className="tabular-nums">{stopOk ? round(size) : "-"}</dd>
-            </div>
-          </dl>
+
+            <dl className="border-border space-y-1 border-t pt-3 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted">Entry</dt>
+                <dd className="tabular-nums">{entry !== undefined ? formatQuote(entry) : "-"}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted">Target</dt>
+                <dd className="tabular-nums">{target !== undefined ? formatQuote(target) : "-"}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-muted">Size</dt>
+                <dd className="tabular-nums">{stopOk ? round(size) : "-"}</dd>
+              </div>
+            </dl>
+            <button
+              type="button"
+              onClick={place}
+              disabled={!canPlace}
+              className={cn(
+                "h-10 w-full rounded-lg text-sm font-semibold text-white disabled:opacity-40",
+                side === "buy" ? "bg-profit" : "bg-loss",
+              )}
+            >
+              {!stop
+                ? "Set a stop loss first"
+                : type === "market"
+                  ? `${side === "buy" ? "Buy" : "Sell"} now`
+                  : `Place ${side} ${type}`}
+            </button>
+          </section>
+        ) : (
           <button
             type="button"
-            onClick={place}
-            disabled={!canPlace}
-            className={cn(
-              "h-10 w-full rounded-lg text-sm font-semibold text-white disabled:opacity-40",
-              side === "buy" ? "bg-profit" : "bg-loss",
-            )}
+            onClick={() => setOrderOpen(true)}
+            title="Show the order panel"
+            aria-label="Show the order panel"
+            className="border-border bg-surface hover:bg-foreground/[0.03] text-muted hover:text-foreground flex flex-col items-center gap-3 rounded-2xl border py-4 text-xs font-medium max-md:flex-row max-md:justify-center max-md:py-3"
           >
-            {!stop
-              ? "Set a stop loss first"
-              : type === "market"
-                ? `${side === "buy" ? "Buy" : "Sell"} now`
-                : `Place ${side} ${type}`}
+            <PanelRightOpen className="size-4" />
+            <span className="md:[writing-mode:vertical-rl]">Practice order</span>
           </button>
-        </section>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
