@@ -7,6 +7,8 @@
 import {
   BellPlus,
   BellOff,
+  BookmarkPlus,
+  Eye,
   Camera,
   Check,
   Copy,
@@ -33,7 +35,9 @@ export type ChartMenuAction =
   | "picture"
   | "fullscreen"
   | "remove-alerts"
-  | "remove-drawings";
+  | "remove-drawings"
+  | "remember"
+  | "missed";
 
 export function ChartContextMenu({
   x,
@@ -42,6 +46,7 @@ export function ChartContextMenu({
   name,
   above,
   canPlace,
+  canRemember,
   alertCount,
   drawingCount,
   fullscreen,
@@ -57,6 +62,8 @@ export function ChartContextMenu({
   above: boolean | null;
   /** Live trading chart (not a backtest): entry / stop / target / alert shown. */
   canPlace: boolean;
+  /** A candle is under the pointer: Hunt can remember it. */
+  canRemember: boolean;
   alertCount: number;
   drawingCount: number;
   fullscreen: boolean;
@@ -135,6 +142,17 @@ export function ChartContextMenu({
         <span className="tabular text-foreground text-[13px] font-semibold">{price}</span>
       </div>
 
+      {canRemember && (
+        <Group>
+          <Item
+            icon={<Eye />}
+            label="Remember this setup"
+            hint="Hunt tells you when it happens again"
+            onClick={run("remember")}
+          />
+          <Item icon={<BookmarkPlus />} label="I missed this trade" onClick={run("missed")} />
+        </Group>
+      )}
       {canPlace && (
         <Group>
           <Item icon={<BellPlus />} label="Add price alert here" onClick={run("alert")} />

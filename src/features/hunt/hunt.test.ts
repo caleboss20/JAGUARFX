@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { makeSetup, matchSetup, shapeScore, sweepAt, type Bar } from "./hunt";
+
+/** Candles from a list of closes (small wicks). */
+function bars(closes: number[], start = 0): Bar[] {
+  return closes.map((c, i) => {
+    const o = i ? closes[i - 1] : c;
+    return { t: start + i * 60_000, o, h: Math.max(o, c) + 0.2, l: Math.min(o, c) - 0.2, c };
+  });
+}
+
+/** A climb to 110, then a candle that pokes to 115 and closes back at 108. */
+function sweepHigh(scale = 1, start = 0): Bar[] {
+  const up = Array.from({ length: 30 }, (_, i) => (100 + (i % 10)) * scale);
+  const list = bars(up, start);
+  const last = list.at(-1)!;
+  list.push({ t: last.t + 60_000, o: last.c, h: 115 * scale, l: 107 * scale, c: 108 * scale });
+  return list;
+}
+
+describe("sweepAt", () => {
+  it("spots a poke above the recent high that closes back below", () => {
+    const b = sweepHigh();
+    expect(sweepAt(b, b.length - 1)?.trigger).toBe("sweep-high");
+  });
+  it("is not a sweep when price closes above the high (a breakout)", () => {
+    const b = sweepHigh();
+    b[b.length - 1] = { ...b.at(-1)!, c: 114 };
+    expect(sweepAt(b, b.length - 1)).toBeNull();
+  });
+});
+
+describe("shapeScore", () => {
+  it("scores the same shape at another price level near 100", () => {
+    expect(shapeScore(sweepHigh(), sweepHigh(30))).toBeGreaterThan(95);
+  });
+  it("scores an opposite shape low", () => {
+    const up = bars(Array.from({ length: 30 }, (_, i) => 100 + i));
+    const down = bars(Array.from({ length: 30 }, (_, i) => 130 - i));
+    expect(shapeScore(up, down)).toBe(0);
+  });
+});
+
+describe("makeSetup + matchSetup", () => {
+  it("remembers a sweep of the high as a short and matches it again later", () => {
+    const past = sweepHigh();
+    const setup = makeSetup({
+      bars: past,
+      index: past.length - 1,
+      symbol: "BTCUSDT",
+      interval: "5m",
+      source: "missed",
+      now: 1,
+    })!;
+    expect(setup.trigger).toBe("sweep-high");
+    expect(setup.direction).toBe("short");
+    expect(setup.name).toBe("Sweep of the high, short");
+    // Same story at a different price, weeks later
+    const live = sweepHigh(2, 9_000_000);
+    expect(matchSetup(setup, live)?.score).toBeGreaterThan(90);
+    // No sweep on the live chart: no match, however alike the shape
+    const calm = live.slice(0, -1);
+    expect(matchSetup(setup, calm)).toBeNull();
+  });
+});

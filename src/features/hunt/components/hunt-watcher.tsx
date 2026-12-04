@@ -1,0 +1,195 @@
+"use client";
+/**
+ * Hunt's lookout, on every page of the app (it sits in the platform layout).
+ * For each market + timeframe you've remembered a setup on, it checks every
+ * freshly CLOSED candle. When the chart plays out one of your setups again:
+ * the alert sound, a desktop notification, and a card "There's prey out
+ * there." with your moment (Then) next to the chart right now (Now).
+ *
+ * A website can't watch charts once it's closed, so Hunt watches while
+ * Jaguar is open in a tab.
+ */
+import { Eye, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { bucketStart, intervalSpec, marketInfo } from "@/features/market/symbols";
+import { alertForPrice } from "@/features/trade/alerts";
+import { matchSetup, type Bar, type HuntMatch, type HuntSetup } from "../hunt";
+import { addMatches, getHunt, setMatchStatus, useHunt } from "../hunt-store";
+import { MiniCandles } from "./mini-candles";
+
+const TICK_MS = 15_000;
+const SHOW_MS = 120_000;
+
+/** Timeframes Hunt can watch: Binance's own candles, 1 minute or longer. */
+export const watchable = (interval: string) => {
+  const spec = intervalSpec(interval);
+  return !!spec && spec.factor === 1 && !spec.months && spec.ms >= 60_000;
+};
+
+export const matchHref = (m: HuntMatch) => `/hunt?match=${encodeURIComponent(m.id)}`;
+
+export function preyTitle(s: HuntSetup) {
+  const name = marketInfo(s.symbol)?.displayName ?? s.symbol;
+  return `${name} ${intervalSpec(s.interval)?.label ?? s.interval}`;
+}
+
+type Row = [number, string, string, string, string, string];
+
+async function closedBars(symbol: string, interval: string, ms: number): Promise<Bar[]> {
+  const spec = intervalSpec(interval)!;
+  const rows = await fetchKlines<Row>(klinesUrl(symbol, spec.api, { limit: 80 }));
+  const now = Date.now();
+  return rows
+    .filter((r) => r[0] + ms <= now) // only closed candles
+    .map(([t, o, h, l, c]) => ({ t, o: +o, h: +h, l: +l, c: +c }));
+}
+
+export function HuntWatcher() {
+  const { setups, on } = useHunt();
+  const keys = [
+    ...new Set(
+      setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`),
+    ),
+  ].join(",");
+  const [cards, setCards] = useState<{ match: HuntMatch; setup: HuntSetup }[]>([]);
+
+  useEffect(() => {
+    if (!on || !keys) return;
+    const checked = new Map<string, number>(); // key -> candle checked
+    let stopped = false;
+
+    const check = async () => {
+      for (const key of keys.split(",")) {
+        const [symbol, interval] = key.split("|");
+        const ms = intervalSpec(interval)!.ms;
+        const lastClosed = bucketStart(Date.now(), ms) - ms;
+        if (checked.get(key) === lastClosed) continue;
+        try {
+          const bars = await closedBars(symbol, interval, ms);
+          if (stopped || !bars.length) continue;
+          checked.set(key, bars.at(-1)!.t);
+          const found: HuntMatch[] = [];
+          for (const s of getHunt().setups) {
+            if (s.symbol !== symbol || s.interval !== interval) continue;
+            const m = matchSetup(s, bars);
+            if (!m) continue;
+            found.push({
+              id: `hm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+              setupId: s.id,
+              symbol,
+              interval,
+              time: bars.at(-1)!.t,
+              score: m.score,
+              level: m.level,
+              bars: bars.slice(-30),
+              firedAt: Date.now(),
+              status: "new",
+            });
+          }
+          const fresh = addMatches(found);
+          for (const match of fresh) {
+            const setup = getHunt().setups.find((s) => s.id === match.setupId)!;
+            alertForPrice(
+              "There's prey out there",
+              `${preyTitle(setup)} just played out your setup "${setup.name}".`,
+              match.id,
+              matchHref(match),
+            );
+            window.setTimeout(
+              () => setCards((c) => c.filter((x) => x.match.id !== match.id)),
+              SHOW_MS,
+            );
+            setCards((c) => [...c, { match, setup }].slice(-3));
+          }
+        } catch {
+          // Network hiccup: try again next tick.
+        }
+      }
+    };
+    void check();
+    const id = window.setInterval(check, TICK_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
+  }, [keys, on]);
+
+  if (!cards.length) return null;
+  const close = (id: string) => setCards((c) => c.filter((x) => x.match.id !== id));
+  return (
+    <div
+      aria-live="assertive"
+      className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[22rem] flex-col gap-2"
+    >
+      {cards.map(({ match, setup }) => (
+        <div
+          key={match.id}
+          role="alert"
+          className="border-border bg-surface animate-fade-up pointer-events-auto rounded-xl border p-3.5 shadow-lg"
+        >
+          <div className="flex items-start gap-2.5">
+            <span className="bg-brand grid size-8 shrink-0 place-items-center rounded-full">
+              <Eye className="size-4 text-white" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-semibold">There&apos;s prey out there.</p>
+              <p className="text-muted mt-0.5 text-[12px] leading-snug">
+                <span className="text-foreground font-medium">{preyTitle(setup)}</span> just played
+                out your setup &ldquo;{setup.name}&rdquo;.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => close(match.id)}
+              aria-label="Close"
+              className="text-muted hover:text-foreground -mt-0.5 -mr-0.5 grid size-6 place-items-center rounded"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Thumb label="Then" bars={setup.bars.slice(0, setup.at + 1)} level={setup.level} />
+            <Thumb label="Now" bars={match.bars} level={match.level} />
+          </div>
+          <p className="text-muted mt-2 text-[11.5px]">
+            {match.score}% alike.
+            {setup.movePct !== undefined &&
+              ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
+          </p>
+          <div className="mt-2.5 flex gap-2">
+            <Link
+              href={matchHref(match)}
+              onClick={() => close(match.id)}
+              className="bg-brand text-brand-foreground flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
+            >
+              View the hunt
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setMatchStatus(match.id, "let-go");
+                close(match.id);
+              }}
+              className="border-border hover:bg-foreground/5 h-8 rounded-md border px-3 text-xs font-medium"
+            >
+              Not now
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Thumb({ label, bars, level }: { label: string; bars: Bar[]; level?: number }) {
+  return (
+    <div className="border-border rounded-md border p-1.5">
+      <p className="text-muted px-0.5 text-[10px] font-semibold tracking-wide uppercase">{label}</p>
+      <div className="mt-1 h-14">
+        <MiniCandles bars={bars} at={bars.length - 1} level={level} />
+      </div>
+    </div>
+  );
+}

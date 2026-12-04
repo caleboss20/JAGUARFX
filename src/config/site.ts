@@ -12,6 +12,7 @@ import {
   StickyNote,
   Target,
   FlaskConical,
+  Eye,
 } from "lucide-react";
 
 export const siteConfig = {
@@ -45,6 +46,7 @@ export const platformNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Trade", href: "/trade", icon: ChartCandlestick },
   { label: "Backtesting", href: "/backtest", icon: FlaskConical },
+  { label: "Hunt", href: "/hunt", icon: Eye },
   { label: PLAN_SECTION, href: "/plan", icon: Target },
   { label: "Journal", href: "/journal", icon: NotebookPen },
   { label: "Notes", href: "/notes", icon: StickyNote },

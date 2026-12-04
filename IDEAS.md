@@ -96,11 +96,11 @@ Last updated: 4 Dec 2026.
 - A card **"Your hunt this week"**: setups spotted, trades taken, missed wins, good skips, and the setup you miss most (for example "shorts after a sweep of the high").
 
 ### Build order
-1. Remember this setup (right-click and journal)
-2. Matcher (the sweep event and shape similarity)
-3. "There's prey out there" alert
-4. View the hunt (Then and Now)
-5. Hunt it (prefilled ticket)
+1. Remember this setup: **Done** for right-click ("Remember this setup", "I missed this trade"). From the journal is still to do.
+2. Matcher (the sweep event and shape similarity): **Done** (sweep within 3 candles of a 20-candle high or low; shape score 60%+ with a sweep, 82%+ shape only).
+3. "There's prey out there" alert: **Done** (card, sound, desktop notification).
+4. View the hunt (Then and Now): **Done** on the Hunt page, with "Same setup" / "Not this time".
+5. Hunt it (prefilled ticket): next
 6. Missed prey (shadow trades and weekly summary), plus the Dashboard card
 7. The jaguar eye on the chart
 

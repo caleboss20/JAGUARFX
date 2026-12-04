@@ -58,6 +58,7 @@ import {
   ZoomIn,
   ZoomOut,
   WifiOff,
+  Eye,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -66,6 +67,8 @@ import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus
 import { useChartStudies } from "./use-chart-studies";
 import { ChartLoader } from "./chart-loader";
 import { ChartContextMenu, type ChartMenuAction } from "./chart-context-menu";
+import type { Bar } from "@/features/hunt/hunt";
+import { rememberMoment } from "@/features/hunt/hunt-store";
 import { ObjectTree } from "./object-tree";
 import { type ChartType } from "../chart-studies";
 import { readIndicators } from "../indicators";
@@ -389,9 +392,16 @@ export function TradeChart({
   const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
   const [treeOpen, setTreeOpen] = useState(false);
   /** Right-click menu: where it opened and the price under the pointer. */
-  const [menu, setMenu] = useState<{ x: number; y: number; price: number; drawings: number } | null>(
-    null,
-  );
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    price: number;
+    drawings: number;
+    /** Open time (ms) of the candle under the pointer, if any. */
+    time: number | null;
+  } | null>(null);
+  /** "Saved to Hunt" note after remembering a setup. */
+  const [huntSaved, setHuntSaved] = useState<string | null>(null);
 
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
@@ -1126,9 +1136,12 @@ export function TradeChart({
     const el = containerRef.current;
     if (!candles || !el || status !== "ready" || replay) return;
     e.preventDefault();
-    const price = candles.coordinateToPrice(e.clientY - el.getBoundingClientRect().top);
+    const rect = el.getBoundingClientRect();
+    const price = candles.coordinateToPrice(e.clientY - rect.top);
     if (price === null || price <= 0) return;
+    const t = chartRef.current?.timeScale().coordinateToTime(e.clientX - rect.left);
     setMenu({
+      time: typeof t === "number" ? t * 1000 : null,
       x: e.clientX,
       y: e.clientY,
       price: Number(price.toFixed(priceDecimals(price))),
@@ -1156,6 +1169,28 @@ export function TradeChart({
         return toggleFullscreen();
       case "remove-alerts":
         return removable.filter((l) => l.kind === "alert").forEach((l) => l.onRemove?.());
+      case "remember":
+      case "missed": {
+        if (menu.time === null) return;
+        const data = candlesRef.current?.data() ?? [];
+        const bars: Bar[] = [];
+        for (const d of data) {
+          if (!("open" in d)) continue;
+          bars.push({ t: (d.time as number) * 1000, o: d.open, h: d.high, l: d.low, c: d.close });
+        }
+        const setup = rememberMoment(
+          bars,
+          menu.time,
+          symbol,
+          interval,
+          a === "missed" ? "missed" : "chart",
+        );
+        setHuntSaved(
+          setup ? `Saved to Hunt: ${setup.name}` : "Pick a candle with some history before it.",
+        );
+        window.setTimeout(() => setHuntSaved(null), 3500);
+        return;
+      }
       case "remove-drawings":
         if (menu.drawings === 1) return saveDrawings(symbol, []);
         setSelectedDrawing(null);
@@ -1426,6 +1461,20 @@ export function TradeChart({
                 <X className="size-3" />
               </button>
             ))}
+          {huntSaved && (
+            <div
+              role="status"
+              className="bg-foreground text-background animate-fade-up absolute top-3 left-1/2 z-[8] flex -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium"
+            >
+              <Eye className="size-3.5" />
+              {huntSaved}
+              {huntSaved.startsWith("Saved") && (
+                <a href="/hunt" className="underline underline-offset-2">
+                  Open Hunt
+                </a>
+              )}
+            </div>
+          )}
           {menu && (
             <ChartContextMenu
               x={menu.x}
@@ -1434,6 +1483,7 @@ export function TradeChart({
               name={displayName}
               above={tick?.price ? menu.price > tick.price : null}
               canPlace={!!onPlace && !backtestMode}
+              canRemember={menu.time !== null}
               alertCount={removable.filter((l) => l.kind === "alert").length}
               drawingCount={menu.drawings}
               fullscreen={fullscreen}
