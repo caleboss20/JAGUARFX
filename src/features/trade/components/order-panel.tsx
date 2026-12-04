@@ -18,6 +18,7 @@
  * order, warnings only inform. Placing the order arrives with the
  * paper-trading engine (paper-engine.ts) via `onPlace`.
  */
+import { useLocalMoney } from "@/features/currency/use-local-money";
 import { NewsHeadsUp } from "@/features/news/components/news-heads-up";
 import { GuardrailSetup } from "@/features/plan/components/guardrail-setup";
 import { useRiskSet } from "@/features/plan/plan-store";
@@ -712,6 +713,7 @@ function NumberField({
 /** "1 : 2.0" with a bar split into risk (red) and reward (green), sized by $ amount. */
 function RiskRewardBar({ ticket }: { ticket: Ticket }) {
   const { lossAtStop, rewardAtTarget, riskReward } = ticket;
+  const local = useLocalMoney(); // your own currency too, when you have one
   const total = lossAtStop + (rewardAtTarget ?? 0);
   const riskShare = total > 0 && rewardAtTarget !== undefined ? (lossAtStop / total) * 100 : 50;
 
@@ -738,6 +740,12 @@ function RiskRewardBar({ ticket }: { ticket: Ticket }) {
           </span>
         </div>
       </div>
+      {local && lossAtStop > 0 && (
+        <p className="text-muted mt-1 flex justify-between text-[10.5px] tabular-nums">
+          <span>≈ −{local(lossAtStop)}</span>
+          {rewardAtTarget !== undefined && <span>≈ +{local(rewardAtTarget)}</span>}
+        </p>
+      )}
     </div>
   );
 }

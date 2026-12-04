@@ -10,6 +10,12 @@
  *   Help & tips     bring back the beginner explainers you closed
  *   Your data       where it lives
  */
+import { CURRENCIES } from "@/features/currency/currency";
+import {
+  useCurrencyPref,
+  useLocalCurrency,
+  useLocalMoney,
+} from "@/features/currency/use-local-money";
 import { ArrowRight, Check, Moon, ShieldCheck, Sun } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -85,6 +91,10 @@ export function SettingsPage() {
             ))}
           </div>
         </Row>
+      </Card>
+
+      <Card title="Your currency">
+        <CurrencyRow />
       </Card>
 
       <Card title="Trading">
@@ -211,5 +221,40 @@ function Row({
       </div>
       {children}
     </div>
+  );
+}
+
+/** Your own currency next to dollars: picked from your device, or one you choose. */
+function CurrencyRow() {
+  const [pref, setPref] = useCurrencyPref();
+  const shown = useLocalCurrency();
+  const fmt = useLocalMoney();
+  const guessed = CURRENCIES.find((c) => c.code === shown)?.name;
+  return (
+    <Row
+      label="Show amounts in your currency too"
+      hint={
+        shown && fmt
+          ? `Trading stays in US dollars, like real brokers. Next to them: ${guessed} ($500 ≈ ${fmt(500)}).`
+          : "Trading stays in US dollars, like real brokers. Pick your currency to see amounts in it too."
+      }
+    >
+      <select
+        value={pref}
+        onChange={(e) => setPref(e.target.value)}
+        aria-label="Your currency"
+        className="border-border bg-surface h-8 max-w-48 rounded-md border px-2 text-[12.5px]"
+      >
+        <option value="auto">
+          From my device{pref === "auto" && guessed ? ` (${guessed})` : ""}
+        </option>
+        <option value="off">Dollars only</option>
+        {CURRENCIES.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.name} ({c.code})
+          </option>
+        ))}
+      </select>
+    </Row>
   );
 }

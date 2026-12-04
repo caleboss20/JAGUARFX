@@ -5,6 +5,7 @@
  * your edge and your leak, the key numbers, and your latest trades. The
  * Journal and Reports in this section go deeper.
  */
+import { LocalMoney } from "@/features/currency/use-local-money";
 import { ArrowRight, BarChart3, NotebookPen, TrendingDown, TrendingUp, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -119,6 +120,10 @@ export function RealOverview() {
           <p className="mt-1 text-[34px] leading-none font-semibold tracking-tight tabular-nums">
             {formatMoney(account.balance)}
           </p>
+          <LocalMoney
+            usd={account.balance}
+            className="text-muted mt-1 block text-[13px] tabular-nums"
+          />
           <p
             className={cn(
               "mt-2 text-[14px] font-semibold tabular-nums",

@@ -7,6 +7,7 @@
  *   On a Wild account: its status (locked from the first second, like a real
  *   account: only blowing it or graduating to Apex ends it) and your record.
  */
+import { useLocalMoney } from "@/features/currency/use-local-money";
 import { Lock, PawPrint, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -54,6 +55,7 @@ export function WildModeDialog() {
   const [months, setMonths] = useState<number | null>(null);
   const ready = source === "A prop firm" || (source !== null && months !== null);
   const [understood, setUnderstood] = useState(false);
+  const local = useLocalMoney(); // your own currency too
 
   useEffect(() => {
     const d = ref.current;
@@ -290,7 +292,8 @@ export function WildModeDialog() {
               )}
               {ready && (
                 <p className="bg-foreground/[0.04] mt-3 rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
-                  {formatMoney(deposit).replace(".00", "")} is{" "}
+                  {formatMoney(deposit).replace(".00", "")}
+                  {local ? ` (≈ ${local(deposit)})` : ""} is{" "}
                   <span className="font-semibold">{moneyInLife(source!, months ?? 0)}</span>. Trade
                   it like that.
                 </p>

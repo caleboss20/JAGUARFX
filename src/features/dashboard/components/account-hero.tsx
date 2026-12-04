@@ -11,6 +11,7 @@
  *
  * Green and red only for profit and loss; everything else stays neutral.
  */
+import { LocalMoney } from "@/features/currency/use-local-money";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -127,6 +128,9 @@ export function AccountHero({
               value={balance}
               className="block text-5xl font-semibold tracking-tight tabular-nums md:text-6xl"
             />
+          )}
+          {!hide && (
+            <LocalMoney usd={balance} className="text-muted mt-1 block text-sm tabular-nums" />
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span
