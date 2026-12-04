@@ -11,6 +11,7 @@
  *                          you, and the final "no way back" step.
  */
 import { Check, Lock, Mountain, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -93,6 +94,13 @@ function ApexBody() {
             The level that feels real. You earn your way in, it&apos;s locked from the first second,
             and it trades like real money does.
           </p>
+          <Link
+            href="/guide#apex"
+            onClick={closeApex}
+            className="text-brand-ink mt-1 inline-block text-[12px] font-medium underline underline-offset-2"
+          >
+            Explain it simply
+          </Link>
         </div>
         <button
           type="button"

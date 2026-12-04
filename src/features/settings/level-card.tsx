@@ -5,6 +5,7 @@
  * one you're trading on is marked. Wild and Apex open their own screens,
  * where the locking happens (Wild: 3 taps; Apex: locked from the start).
  */
+import Link from "next/link";
 import { Cat, Lock, Mountain, PawPrint } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/features/plan/use-now";
@@ -66,7 +67,13 @@ export function LevelCard() {
       </h2>
       <p className="text-muted text-[12px] leading-relaxed">
         The jaguar grows up. Start as a Cub, prove yourself in Wild, earn Apex. Wild and Apex lock,
-        like a real account, so climb when you&apos;re ready. Cub is always there to practise.
+        like a real account, so climb when you&apos;re ready. Cub is always there to practise.{" "}
+        <Link
+          href="/guide#levels"
+          className="text-brand-ink font-medium underline underline-offset-2"
+        >
+          Explain it simply
+        </Link>
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2 pb-1">
         {LEVELS.map((l) => {

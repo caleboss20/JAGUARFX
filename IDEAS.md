@@ -220,7 +220,19 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 7. **"What happened in this trade" (built 2026-12-04):** click the result (e.g. "Stop loss") of any closed trade for a plain walkthrough: how you got in, your plan, what you changed, how it closed (with slippage explained), the maths, and one lesson.
 8. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
 
+**Open question (the founder, 2026-12-04):** should Cub go up to $5,000 (or start at $100) and Wild start higher? The worry: $10 to $100 in Cub feels small. The other side: Wild is "what you'd really deposit", and most young traders won't have 50,000 cedis unless a prop firm gives it. Suggested answer: let **Cub** go from $10 up to $5,000 (practise any size, no pressure), keep **Wild** at $10 to $5,000 (your real deposit), so the levels differ by **rules, not money**. Waiting on the founder.
+
+**Guide (built 2026-12-04):** a /guide page in the sidebar explains everything for a complete beginner: the 3 levels, how you climb, each Apex rule with an example and its why, trading words, and "I'm confused about..." (including cent accounts). Linked from the Wild and Apex screens and Settings > Your level.
+
 **Still to decide:** how Apex works exactly; whether new traders are offered Wild on day one or after their first week (trader freedom: always opt-in, explained well).
+
+## 9d. Mirror: trading is a reflection of you (Idea, the founder 2026-12-04; not built, ask first)
+"The market is a reflection of you." A feature that shows the trader *themself*, so the mindset is built before a real account.
+- **Your patterns, in your words:** from closed trades and journal feelings, Jaguar finds habits and says them plainly: "You close winners early: your average win is half your average loss." "After a loss you trade again within 5 minutes, and those trades lose 7 times out of 10." "You move your stop away in 1 trade out of 4."
+- **One mirror a week:** a short weekly page: what you did well, the one habit costing you most, and one small thing to try next week. No scores to chase, just the truth.
+- **Before you click:** when a new order looks like one of your bad habits (right after a loss, bigger than usual, no reason written), a quiet note: "This looks like the trades you usually lose. Still go?" Trader freedom: advise, never block.
+- **Who you are becoming:** a simple "trader profile" that changes as you change (patient, rushed, revenge-prone, rule-keeper), so the beginner can watch themself grow from Cub to Apex.
+- **Mindset lessons tied to your own trades:** short explanations (loss aversion, revenge trading, fear of missing out) shown only when your own record shows that habit.
 
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).

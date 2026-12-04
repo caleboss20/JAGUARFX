@@ -8,6 +8,7 @@
  *   up; the third locks it for good), and your record.
  */
 import { Check, Lock, LockOpen, PawPrint, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,13 @@ export function WildModeDialog() {
               <p className="text-muted mt-0.5 text-[12.5px] leading-snug">
                 Paper money, treated like real money. For when you want the discipline to count.
               </p>
+              <Link
+                href="/guide#wild"
+                onClick={closeWildMode}
+                className="text-brand-ink mt-1 inline-block text-[12px] font-medium underline underline-offset-2"
+              >
+                Explain it simply
+              </Link>
             </div>
             <button
               type="button"
