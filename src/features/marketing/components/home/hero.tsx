@@ -42,7 +42,7 @@ export function Hero() {
         </h1>
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
           Practise with live prices and real broker costs, using virtual money. Guardrails stop your
-          worst habits, so you build the discipline before a single real dollar is on the line.
+          worst habits, so every lesson costs you nothing.
         </p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
