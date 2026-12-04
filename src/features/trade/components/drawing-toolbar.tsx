@@ -11,7 +11,18 @@
  * name; picking one makes it the group's shown tool. Small 18px thin icons on
  * 32px buttons; the active group is tinted amber.
  */
-import { Eye, EyeOff, Lock, Magnet, Star, Trash2, Unlock, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Lock,
+  Magnet,
+  Star,
+  Trash2,
+  Unlock,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { DrawTool } from "./drawing-layer";
@@ -644,100 +655,150 @@ export function DrawingToolbar({
   favorites: string[];
   onToggleFavorite: (key: string) => void;
 }) {
+  // On a short chart the tools don't all fit: the column scrolls, and arrows
+  // at the top / bottom show there's more (like TradingView).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ up: false, down: false });
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () =>
+      setMore((m) => {
+        const up = el.scrollTop > 1;
+        const down = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+        return m.up === up && m.down === down ? m : { up, down };
+      });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, []);
+  const scrollBy = (dy: number) => scrollRef.current?.scrollBy({ top: dy, behavior: "smooth" });
+
   return (
     <div
       role="toolbar"
       aria-label="Drawing tools"
       aria-orientation="vertical"
-      className="border-border relative z-20 flex w-10 shrink-0 flex-col items-center gap-0.5 border-r py-1.5"
+      className="border-border relative z-20 flex w-10 shrink-0 flex-col border-r"
     >
-      {GROUPS.map((g) => (
+      {more.up && (
+        <button
+          type="button"
+          onClick={() => scrollBy(-160)}
+          aria-label="More tools above"
+          title="More tools above"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 border-border grid h-6 w-full shrink-0 place-items-center border-b"
+        >
+          <ChevronUp className="size-4" />
+        </button>
+      )}
+      <div
+        ref={scrollRef}
+        className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto overscroll-contain py-1.5 *:shrink-0"
+      >
+        {GROUPS.map((g) => (
+          <ToolGroup
+            key={g.id}
+            group={g}
+            tool={tool}
+            onToolChange={onToolChange}
+            cursorStyle={cursorStyle}
+            onCursorStyleChange={onCursorStyleChange}
+            favorites={favorites}
+            onToggleFavorite={onToggleFavorite}
+          />
+        ))}
+
+        <span className="bg-border my-1 h-px w-5" aria-hidden />
+
+        <ToolButton
+          label={
+            magnet
+              ? "Magnet on: snaps to candle prices"
+              : "Magnet: snap to candle open / high / low / close"
+          }
+          active={magnet}
+          onClick={() => onMagnetChange(!magnet)}
+        >
+          <Magnet className="size-[18px]" strokeWidth={1.4} />
+        </ToolButton>
+        <ToolButton
+          label={locked ? "Unlock drawings" : "Lock drawings (prevents moving them by accident)"}
+          active={locked}
+          onClick={() => onLockedChange(!locked)}
+        >
+          {locked ? (
+            <Lock className="size-[18px]" strokeWidth={1.4} />
+          ) : (
+            <Unlock className="size-[18px]" strokeWidth={1.4} />
+          )}
+        </ToolButton>
+        <ToolButton
+          label={hidden ? "Show drawings" : "Hide drawings"}
+          active={hidden}
+          onClick={() => onHiddenChange(!hidden)}
+        >
+          {hidden ? (
+            <EyeOff className="size-[18px]" strokeWidth={1.4} />
+          ) : (
+            <Eye className="size-[18px]" strokeWidth={1.4} />
+          )}
+        </ToolButton>
         <ToolGroup
-          key={g.id}
-          group={g}
+          group={{
+            ...TRASH_GROUP,
+            tools: [
+              {
+                ...TRASH_GROUP.tools[0],
+                hint: hasSelection
+                  ? "Delete the selected drawing (Delete key)"
+                  : "Delete all drawings",
+              },
+            ],
+          }}
           tool={tool}
           onToolChange={onToolChange}
           cursorStyle={cursorStyle}
           onCursorStyleChange={onCursorStyleChange}
           favorites={favorites}
           onToggleFavorite={onToggleFavorite}
+          onAction={onDelete}
         />
-      ))}
 
-      <span className="bg-border my-1 h-px w-5" aria-hidden />
-
-      <ToolButton
-        label={
-          magnet
-            ? "Magnet on: snaps to candle prices"
-            : "Magnet: snap to candle open / high / low / close"
-        }
-        active={magnet}
-        onClick={() => onMagnetChange(!magnet)}
-      >
-        <Magnet className="size-[18px]" strokeWidth={1.4} />
-      </ToolButton>
-      <ToolButton
-        label={locked ? "Unlock drawings" : "Lock drawings (prevents moving them by accident)"}
-        active={locked}
-        onClick={() => onLockedChange(!locked)}
-      >
-        {locked ? (
-          <Lock className="size-[18px]" strokeWidth={1.4} />
-        ) : (
-          <Unlock className="size-[18px]" strokeWidth={1.4} />
-        )}
-      </ToolButton>
-      <ToolButton
-        label={hidden ? "Show drawings" : "Hide drawings"}
-        active={hidden}
-        onClick={() => onHiddenChange(!hidden)}
-      >
-        {hidden ? (
-          <EyeOff className="size-[18px]" strokeWidth={1.4} />
-        ) : (
-          <Eye className="size-[18px]" strokeWidth={1.4} />
-        )}
-      </ToolButton>
-      <ToolGroup
-        group={{
-          ...TRASH_GROUP,
-          tools: [
-            {
-              ...TRASH_GROUP.tools[0],
-              hint: hasSelection
-                ? "Delete the selected drawing (Delete key)"
-                : "Delete all drawings",
-            },
-          ],
-        }}
-        tool={tool}
-        onToolChange={onToolChange}
-        cursorStyle={cursorStyle}
-        onCursorStyleChange={onCursorStyleChange}
-        favorites={favorites}
-        onToggleFavorite={onToggleFavorite}
-        onAction={onDelete}
-      />
-
-      <span className="bg-border my-1 h-px w-5" aria-hidden />
-      <ToolButton
-        label={
-          favorites.length === 0
-            ? "Favourites toolbar: star tools in the lists (the ☆ beside each one) to add them here"
-            : favoritesShown
-              ? "Hide favourites toolbar"
-              : "Show favourites toolbar"
-        }
-        active={favoritesShown && favorites.length > 0}
-        onClick={() => onFavoritesShownChange(!favoritesShown)}
-      >
-        <Star
-          className="size-[18px]"
-          strokeWidth={1.4}
-          fill={favoritesShown && favorites.length > 0 ? "currentColor" : "none"}
-        />
-      </ToolButton>
+        <span className="bg-border my-1 h-px w-5" aria-hidden />
+        <ToolButton
+          label={
+            favorites.length === 0
+              ? "Favourites toolbar: star tools in the lists (the ☆ beside each one) to add them here"
+              : favoritesShown
+                ? "Hide favourites toolbar"
+                : "Show favourites toolbar"
+          }
+          active={favoritesShown && favorites.length > 0}
+          onClick={() => onFavoritesShownChange(!favoritesShown)}
+        >
+          <Star
+            className="size-[18px]"
+            strokeWidth={1.4}
+            fill={favoritesShown && favorites.length > 0 ? "currentColor" : "none"}
+          />
+        </ToolButton>
+      </div>
+      {more.down && (
+        <button
+          type="button"
+          onClick={() => scrollBy(160)}
+          aria-label="More tools below"
+          title="More tools below"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 border-border grid h-6 w-full shrink-0 place-items-center border-t"
+        >
+          <ChevronDown className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -780,13 +841,22 @@ function ToolGroup({
       const topLimit = Math.max(margin, (card?.top ?? 0) + 4);
       const maxHeight = window.innerHeight - topLimit - margin;
       const height = Math.min(panel.scrollHeight, maxHeight);
-      const overflow = anchor.top + height - (window.innerHeight - margin);
+      // Fixed to the window (the tools column scrolls and would clip it otherwise).
+      const top = Math.max(topLimit, Math.min(anchor.top, window.innerHeight - margin - height));
       panel.style.maxHeight = `${maxHeight}px`;
-      panel.style.top = `${overflow > 0 ? -Math.min(overflow, anchor.top - topLimit) : 0}px`;
+      panel.style.top = `${top}px`;
+      panel.style.left = `${anchor.right + 8}px`;
     };
     place();
+    // Scrolling the tools column moves the button away: close the panel.
+    const scroller = ref.current?.parentElement;
+    const close = () => setOpen(false);
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    scroller?.addEventListener("scroll", close, { passive: true });
+    return () => {
+      window.removeEventListener("resize", place);
+      scroller?.removeEventListener("scroll", close);
+    };
   }, [open]);
   // The cursor group starts on the saved cursor style.
   const initial =
@@ -872,7 +942,7 @@ function ToolGroup({
           ref={panelRef}
           role="menu"
           aria-label={`${group.title} tools`}
-          className="border-border bg-surface animate-fade-up absolute top-0 left-full z-50 ml-2 w-[20rem] overflow-y-auto overscroll-contain rounded-xl border py-2 shadow-xl"
+          className="border-border bg-surface animate-fade-up fixed z-50 w-[20rem] overflow-y-auto overscroll-contain rounded-xl border py-2 shadow-xl"
         >
           {group.tools.map((t, i) => {
             const section = t.section ?? group.title;

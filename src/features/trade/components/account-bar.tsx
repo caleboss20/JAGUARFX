@@ -29,6 +29,7 @@ export function AccountBar({
   planOpen,
   onPlanChange,
   symbol,
+  priceAlerts,
   onSymbolChange,
   extra,
 }: {
@@ -42,6 +43,8 @@ export function AccountBar({
   /** The market on the (active) chart; picked from the top-left symbol box. */
   symbol: string;
   onSymbolChange: (symbol: string) => void;
+  /** For the bell's Price alerts tab: the chart's live price, and "click the chart" mode. */
+  priceAlerts?: { symbol: string; price: number | undefined; onPickOnChart: () => void };
 }) {
   const account = usePaperAccount();
   const openPnl = useOpenPnl();
@@ -118,7 +121,7 @@ export function AccountBar({
       </dl>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <AlertSettingsMenu />
+        <AlertSettingsMenu priceAlerts={priceAlerts} />
         <AccountMenu />
         <button
           type="button"

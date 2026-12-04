@@ -1,6 +1,6 @@
 "use client";
 /**
- * Bell in the top bar: what alerts you, and how. Sound on/off, volume, sound
+ * Bell in the top bar: your price alerts (first tab), and what alerts you and how (Sounds). Sound on/off, volume, sound
  * style, desktop notifications and a per-event list (entry hit, TP hit, SL
  * hit, ...). Every change is saved at once; "Test" plays the sound.
  */
@@ -17,6 +17,8 @@ import {
   type AlertSettings,
   type AlertStyle,
 } from "../alerts";
+import { usePriceAlerts } from "../price-alerts";
+import { PriceAlertsPanel } from "./price-alerts-menu";
 
 const STYLES: { id: AlertStyle; label: string }[] = [
   { id: "chime", label: "Chime" },
@@ -24,8 +26,15 @@ const STYLES: { id: AlertStyle; label: string }[] = [
   { id: "digital", label: "Digital" },
 ];
 
-export function AlertSettingsMenu() {
+export function AlertSettingsMenu({
+  priceAlerts,
+}: {
+  /** The chart's market and live price, for the Price alerts tab. */
+  priceAlerts?: { symbol: string; price: number | undefined; onPickOnChart: () => void };
+}) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"price" | "sounds">("price");
+  const waiting = usePriceAlerts().filter((a) => !a.triggeredAt).length;
   const [s, setS] = useState<AlertSettings | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -76,115 +85,155 @@ export function AlertSettingsMenu() {
           setOpen((o) => !o);
         }}
         aria-expanded={open}
-        aria-label="Alert settings"
-        title="Alerts: sounds and notifications"
-        className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-9 place-items-center rounded-md"
+        aria-label="Alerts"
+        title="Alerts: price alerts, sounds and notifications"
+        className="text-muted hover:text-foreground hover:bg-foreground/5 relative grid size-9 place-items-center rounded-md"
       >
         {muted ? <BellOff className="size-4" /> : <Bell className="size-4" />}
+        {waiting > 0 && (
+          <span
+            className="bg-brand absolute top-1 right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-[9px] leading-none font-bold text-white"
+            aria-label={`${waiting} price alert${waiting === 1 ? "" : "s"} waiting`}
+          >
+            {waiting}
+          </span>
+        )}
       </button>
       {open && s && (
-        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-2 w-72 rounded-lg border p-3 text-[12px] shadow-xl">
-          <p className="font-semibold">Trade alerts</p>
-          <p className="text-muted mt-1 text-[10.5px] leading-snug">
-            Hear a sound when your entry, take profit or stop loss is hit, even if you&apos;re
-            looking at another tab.
-          </p>
-
-          <Row label="Sound">
-            <Switch on={s.sound} onChange={(v) => save({ ...s, sound: v })} label="Sound" />
-          </Row>
-
-          <div className={cn("space-y-2.5", !s.sound && "pointer-events-none opacity-40")}>
-            <div className="flex items-center gap-2">
-              <span className="text-muted w-14 shrink-0">Volume</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(s.volume * 100)}
-                onChange={(e) => save({ ...s, volume: Number(e.target.value) / 100 })}
-                aria-label="Alert volume"
-                className="accent-brand h-1 flex-1"
-              />
-              <span className="tabular text-muted w-8 text-right">
-                {Math.round(s.volume * 100)}%
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-muted w-14 shrink-0">Sound</span>
-              <div className="border-border flex flex-1 rounded-md border p-0.5">
-                {STYLES.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => {
-                      const next = { ...s, style: st.id };
-                      save(next);
-                      playAlertSound("tp", next);
-                    }}
-                    className={cn(
-                      "h-6 flex-1 rounded text-[11px] font-medium",
-                      s.style === st.id
-                        ? "bg-brand text-brand-foreground"
-                        : "hover:bg-foreground/5",
-                    )}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex gap-1.5">
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-2 w-80 rounded-lg border p-3 text-[12px] shadow-xl">
+          {priceAlerts && (
+            <div role="tablist" className="bg-foreground/[0.05] mb-3 flex rounded-md p-0.5">
               {(
                 [
-                  ["entry", "Entry"],
-                  ["tp", "TP"],
-                  ["sl", "SL"],
+                  ["price", "Price alerts"],
+                  ["sounds", "Sounds"],
                 ] as const
-              ).map(([k, l]) => (
+              ).map(([id, label]) => (
                 <button
-                  key={k}
+                  key={id}
                   type="button"
-                  onClick={() => playAlertSound(k, s)}
-                  className="border-border hover:bg-foreground/5 flex h-7 flex-1 items-center justify-center gap-1 rounded-md border text-[11px] font-medium"
-                  title={`Test the ${ALERT_EVENT_LABELS[k].toLowerCase()} sound`}
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "h-7 flex-1 rounded text-[12px] font-medium",
+                    tab === id ? "bg-surface text-foreground" : "text-muted hover:text-foreground",
+                  )}
                 >
-                  <Play className="size-3" /> {l}
+                  {label}
                 </button>
               ))}
             </div>
-          </div>
-
-          {desktopSupported() && (
-            <Row
-              label="Desktop notifications"
-              hint="A pop-up from your computer, even when the browser is minimised."
-            >
-              <Switch
-                on={s.desktop}
-                onChange={(v) => void toggleDesktop(v)}
-                label="Desktop notifications"
-              />
-            </Row>
           )}
-          {note && <p className="text-loss mt-1.5 text-[10.5px] leading-snug">{note}</p>}
+          {priceAlerts && tab === "price" ? (
+            <PriceAlertsPanel {...priceAlerts} onClose={() => setOpen(false)} />
+          ) : (
+            <>
+              <p className="font-semibold">Trade alerts</p>
+              <p className="text-muted mt-1 text-[10.5px] leading-snug">
+                Hear a sound when your entry, take profit or stop loss is hit, even if you&apos;re
+                looking at another tab.
+              </p>
 
-          <p className="text-muted mt-3 mb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
-            Alert me when
-          </p>
-          <div className="space-y-1">
-            {(Object.keys(ALERT_EVENT_LABELS) as (keyof AlertSettings["events"])[]).map((k) => (
-              <label key={k} className="flex cursor-pointer items-center gap-2 py-0.5">
-                <input
-                  type="checkbox"
-                  checked={s.events[k]}
-                  onChange={(e) => save({ ...s, events: { ...s.events, [k]: e.target.checked } })}
-                  className="accent-brand size-3.5"
-                />
-                {ALERT_EVENT_LABELS[k]}
-              </label>
-            ))}
-          </div>
+              <Row label="Sound">
+                <Switch on={s.sound} onChange={(v) => save({ ...s, sound: v })} label="Sound" />
+              </Row>
+
+              <div className={cn("space-y-2.5", !s.sound && "pointer-events-none opacity-40")}>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted w-14 shrink-0">Volume</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(s.volume * 100)}
+                    onChange={(e) => save({ ...s, volume: Number(e.target.value) / 100 })}
+                    aria-label="Alert volume"
+                    className="accent-brand h-1 flex-1"
+                  />
+                  <span className="tabular text-muted w-8 text-right">
+                    {Math.round(s.volume * 100)}%
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted w-14 shrink-0">Sound</span>
+                  <div className="border-border flex flex-1 rounded-md border p-0.5">
+                    {STYLES.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          const next = { ...s, style: st.id };
+                          save(next);
+                          playAlertSound("tp", next);
+                        }}
+                        className={cn(
+                          "h-6 flex-1 rounded text-[11px] font-medium",
+                          s.style === st.id
+                            ? "bg-brand text-brand-foreground"
+                            : "hover:bg-foreground/5",
+                        )}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      ["entry", "Entry"],
+                      ["tp", "TP"],
+                      ["sl", "SL"],
+                    ] as const
+                  ).map(([k, l]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => playAlertSound(k, s)}
+                      className="border-border hover:bg-foreground/5 flex h-7 flex-1 items-center justify-center gap-1 rounded-md border text-[11px] font-medium"
+                      title={`Test the ${ALERT_EVENT_LABELS[k].toLowerCase()} sound`}
+                    >
+                      <Play className="size-3" /> {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {desktopSupported() && (
+                <Row
+                  label="Desktop notifications"
+                  hint="A pop-up from your computer, even when the browser is minimised."
+                >
+                  <Switch
+                    on={s.desktop}
+                    onChange={(v) => void toggleDesktop(v)}
+                    label="Desktop notifications"
+                  />
+                </Row>
+              )}
+              {note && <p className="text-loss mt-1.5 text-[10.5px] leading-snug">{note}</p>}
+
+              <p className="text-muted mt-3 mb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
+                Alert me when
+              </p>
+              <div className="space-y-1">
+                {(Object.keys(ALERT_EVENT_LABELS) as (keyof AlertSettings["events"])[]).map((k) => (
+                  <label key={k} className="flex cursor-pointer items-center gap-2 py-0.5">
+                    <input
+                      type="checkbox"
+                      checked={s.events[k]}
+                      onChange={(e) =>
+                        save({ ...s, events: { ...s.events, [k]: e.target.checked } })
+                      }
+                      className="accent-brand size-3.5"
+                    />
+                    {ALERT_EVENT_LABELS[k]}
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

@@ -62,7 +62,6 @@ import { RoutineBanner } from "./routine-banner";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { addPriceAlert, movePriceAlert, usePriceAlerts } from "../price-alerts";
-import { PriceAlertsMenu } from "./price-alerts-menu";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import {
   TimeframePicker,
@@ -660,6 +659,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
         onPlanChange={setPlanOpen}
         symbol={symbol}
         onSymbolChange={setSymbol}
+        priceAlerts={{ symbol, price: mid, onPickOnChart: () => setPlaceMode("alert") }}
         extra={
           chartBarHidden && (
             <>
@@ -755,11 +755,6 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
                           )}
                         </button>
                       )}
-                      <PriceAlertsMenu
-                        symbol={symbol}
-                        price={mid}
-                        onPickOnChart={() => setPlaceMode("alert")}
-                      />
                       <LayoutMenu count={count} onChange={changeLayout} />
                     </>
                   );
