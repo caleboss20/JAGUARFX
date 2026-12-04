@@ -171,7 +171,7 @@ function TradeReviewBody({
           <span className="text-muted font-medium">{dateLabel(trade.openedAt)}</span>
         </h1>
         <span className="bg-brand/15 text-brand-ink rounded-full px-2 py-0.5 text-[11px] font-semibold">
-          Journaled automatically
+          {trade.imported ? `Imported from ${trade.imported.from}` : "Journaled automatically"}
         </span>
         <div className="ml-auto flex">
           <NavLink id={newer} label="Newer trade" icon="left" />

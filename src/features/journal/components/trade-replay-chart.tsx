@@ -32,6 +32,7 @@ import { Camera, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { marketInfo, TRADE_INTERVALS } from "@/features/market/symbols";
 import type { Drawing } from "@/features/trade/drawings-store";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
 import { DrawingLayer } from "@/features/trade/components/drawing-layer";
@@ -99,7 +100,11 @@ export function TradeReplayChart({
   const [all, setAll] = useState<CandlestickData<UTCTimestamp>[]>([]);
   const [shown, setShown] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  // Markets Jaguar has no prices for (US30 from an imported history) can't be replayed.
+  const known = !!marketInfo(trade.symbol);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(known ? "loading" : "error");
+  /** Set when an older trade had to be shown on bigger candles than this view's. */
+  const [stepped, setStepped] = useState<string | null>(null);
   const [chartGen, setChartGen] = useState(0);
   const tf = timeframesFor(trade.closedAt - trade.openedAt)[view];
   const onCandlesRef = useRef(onCandles);
@@ -150,15 +155,29 @@ export function TradeReplayChart({
   }, []);
 
   // ---- Load the candles around the trade for this view's timeframe ----
+  // Small candles are only kept for recent weeks (forex 1m: 7 days, 15m: 59
+  // days), so an older trade (often an imported one) steps up to the next
+  // bigger timeframe that still has prices, up to daily candles.
   useEffect(() => {
-    if (!chartGen) return;
+    if (!chartGen || !known) return;
     const controller = new AbortController();
-    const start = trade.openedAt - BARS_BEFORE * tf.ms;
-    const end = Math.min(trade.closedAt + BARS_AFTER * tf.ms, Date.now());
-    // Binance for crypto, our /api/forex/candles (Yahoo Finance) for forex.
-    const url = klinesUrl(trade.symbol, tf.api, { limit: 1000, startTime: start, endTime: end });
-    fetchKlines<Row>(url, controller.signal)
-      .then((rows) => {
+    const ladder = TRADE_INTERVALS.filter(
+      (i) => i.group !== "Seconds" && i.ms >= tf.ms && i.ms <= 86_400_000,
+    );
+    if (!ladder.some((i) => i.value === tf.api))
+      ladder.unshift({ ...ladder[0], value: tf.api, ms: tf.ms } as (typeof ladder)[number]);
+    (async () => {
+      for (const step of ladder) {
+        const start = trade.openedAt - BARS_BEFORE * step.ms;
+        const end = Math.min(trade.closedAt + BARS_AFTER * step.ms, Date.now());
+        // Binance for crypto, our /api/forex/candles (Kraken, Yahoo) for forex.
+        const url = klinesUrl(trade.symbol, step.value, {
+          limit: 1000,
+          startTime: start,
+          endTime: end,
+        });
+        const rows = await fetchKlines<Row>(url, controller.signal);
+        if (!rows.length) continue;
         const bars = rows.map(([t, o, h, l, c]) => ({
           time: (t / 1000) as UTCTimestamp,
           open: Number(o),
@@ -174,17 +193,20 @@ export function TradeReplayChart({
         const entryIdx = bars.findLastIndex((b) => b.time * 1000 <= trade.openedAt);
         setShown(Math.max(1, entryIdx + 1));
         setPlaying(false);
-        setStatus(bars.length ? "ready" : "error");
+        setStepped(step.value === tf.api ? null : step.value);
+        setStatus("ready");
         onCandlesRef.current?.(
           bars.map((b) => ({ time: b.time * 1000, high: b.high, low: b.low })),
-          tf.ms,
+          step.ms,
         );
-      })
-      .catch((e: unknown) => {
-        if ((e as Error).name !== "AbortError") setStatus("error");
-      });
+        return;
+      }
+      setStatus("error");
+    })().catch((e: unknown) => {
+      if ((e as Error).name !== "AbortError") setStatus("error");
+    });
     return () => controller.abort();
-  }, [chartGen, trade.symbol, trade.openedAt, trade.closedAt, tf.api, tf.ms]);
+  }, [chartGen, known, trade.symbol, trade.openedAt, trade.closedAt, tf.api, tf.ms]);
 
   // ---- Show candles 1..shown, with the trade's lines and marks ----
   const shownRef = useRef(0);
@@ -327,11 +349,21 @@ export function TradeReplayChart({
         />
         {status !== "ready" && (
           <div className="bg-surface text-muted absolute inset-0 grid place-items-center text-[12px]">
-            {status === "loading" ? "Loading the chart…" : "Couldn't load this chart."}
+            {status === "loading"
+              ? "Loading the chart…"
+              : !known
+                ? `Jaguar has no price history for ${trade.symbol} yet, so this trade can't be replayed. Its numbers still count in your Journal and Reports.`
+                : "No prices go back this far for this market, so this trade can't be replayed."}
           </div>
         )}
       </div>
 
+      {stepped && status === "ready" && (
+        <p className="text-muted mt-1.5 text-[11.5px]">
+          An older trade: smaller candles aren&apos;t kept this far back, so it shows {stepped}{" "}
+          candles.
+        </p>
+      )}
       {/* Replay controls */}
       <div className="mt-2 flex items-center gap-1.5 text-[12px]">
         <button
@@ -369,7 +401,7 @@ export function TradeReplayChart({
         >
           {phase}
         </span>
-        <span className="text-muted ml-auto">{tf.label} candles</span>
+        <span className="text-muted ml-auto">{stepped ?? tf.label} candles</span>
         {!compact && (
           <IconButton label="Save chart image" onClick={saveImage}>
             <Camera className="size-3.5" />

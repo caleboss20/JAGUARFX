@@ -96,6 +96,9 @@ async function krakenCandles(
   ]);
   rows = trimSpikes(rows);
   if (size.merge) rows = mergeRows(rows, interval);
+  // Kraken keeps only its latest 720 candles: for an older window, let Yahoo
+  // (years of history) answer instead.
+  if (opts.from !== undefined && (!rows.length || rows[0][0] > opts.from)) return null;
   const to = opts.to ?? Infinity;
   const inside = rows.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
   return inside.slice(-opts.limit);
