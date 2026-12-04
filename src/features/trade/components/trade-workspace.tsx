@@ -26,7 +26,7 @@ import {
   isForex,
   marketInfo,
   TICKER_SYMBOLS,
-  TRADE_INTERVALS,
+  intervalSpec,
   type TradeInterval,
 } from "@/features/market/symbols";
 import { useBookTicker } from "@/features/market/use-book-ticker";
@@ -95,9 +95,13 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
   const [symbol, setSymbol] = useState<string>(initialSymbol ?? TICKER_SYMBOLS[0].symbol);
   // Your last timeframe comes back next visit (e.g. stay on 1m).
   const [savedInterval, setInterval] = useLocalPref<string>("jaguar-chart-interval", "5m");
-  const interval = (
-    TRADE_INTERVALS.some((i) => i.value === savedInterval) ? savedInterval : "5m"
-  ) as TradeInterval;
+  // Seconds charts are crypto only: forex falls back to 1 minute.
+  const savedSpec = intervalSpec(savedInterval);
+  const interval: TradeInterval = !savedSpec
+    ? "5m"
+    : savedSpec.cryptoOnly && isForex(symbol)
+      ? "1m"
+      : savedSpec.value;
   const [side, setSide] = useState<Side>("buy");
   const [orderType, setOrderType] = useState<OrderType>("market");
   const [fields, setFields] = useState<TicketFields>({
@@ -664,7 +668,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
           chartBarHidden && (
             <>
               <span className="bg-border mx-1 h-5 w-px" aria-hidden />
-              <TimeframePicker interval={interval} onChange={setInterval} />
+              <TimeframePicker interval={interval} onChange={setInterval} forex={isForex(symbol)} />
             </>
           )
         }

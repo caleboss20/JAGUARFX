@@ -197,6 +197,8 @@ export type ChartInterval = (typeof CHART_INTERVALS)[number]["value"];
  * (a month is approximate, so it shows no countdown).
  */
 export const TRADE_INTERVALS = [
+  // Crypto only: Binance has 1-second candles; forex feeds start at 1 minute.
+  { value: "1s", label: "1s", name: "1 second", group: "Seconds", ms: 1_000 },
   { value: "1m", label: "1m", name: "1 minute", group: "Minutes", ms: 60_000 },
   { value: "3m", label: "3m", name: "3 minutes", group: "Minutes", ms: 180_000 },
   { value: "5m", label: "5m", name: "5 minutes", group: "Minutes", ms: 300_000 },
@@ -218,7 +220,136 @@ export const TRADE_INTERVALS = [
   { value: "12M", label: "12M", name: "12 months", group: "Months", ms: 0, months: 12 },
 ] as const;
 
-export type TradeInterval = (typeof TRADE_INTERVALS)[number]["value"];
+/**
+ * A chart timeframe: one of TRADE_INTERVALS, or a custom one like "7m",
+ * "45m", "5s", "2d" (see intervalSpec).
+ */
+export type TradeInterval = string;
+
+/** Candle lengths Binance (and our forex route) serve directly, smallest first. */
+const NATIVE = [
+  "1s",
+  "1m",
+  "3m",
+  "5m",
+  "15m",
+  "30m",
+  "1h",
+  "2h",
+  "4h",
+  "6h",
+  "12h",
+  "1d",
+  "3d",
+  "1w",
+];
+const UNIT_MS = { s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 } as const;
+const UNIT_NAME = { s: "second", m: "minute", h: "hour", d: "day", w: "week" } as const;
+const DAY_MS = 86_400_000;
+
+export type IntervalSpec = {
+  value: string;
+  /** Chip text: "7m", "D", "2D". */
+  label: string;
+  /** Menu text: "7 minutes". */
+  name: string;
+  /** Candle length in ms (0 for months, which vary). */
+  ms: number;
+  /** The candles we fetch and stream. */
+  api: string;
+  /** How many fetched candles make one of ours (1 = no merging). */
+  factor: number;
+  /** 3M / 6M / 12M: merged from monthly candles. */
+  months?: number;
+  /** Seconds charts: crypto only. */
+  cryptoOnly: boolean;
+  custom: boolean;
+};
+
+/** Parse "7m", "45M"... into a number and unit; months ("M") are not custom-able. */
+function parseCustom(v: string): { n: number; unit: keyof typeof UNIT_MS } | null {
+  const m = /^(\d{1,4})([smhdw])$/.exec(
+    v.trim().replace(/D$/, "d").replace(/W$/, "w").replace(/H$/, "h").replace(/S$/, "s"),
+  );
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 ? { n, unit: m[2] as keyof typeof UNIT_MS } : null;
+}
+
+/** Everything the chart needs to know about a timeframe, or null if it isn't one. */
+export function intervalSpec(value: string): IntervalSpec | null {
+  const known = TRADE_INTERVALS.find((i) => i.value === value);
+  if (known) {
+    const months = "months" in known ? known.months : undefined;
+    return {
+      value,
+      label: known.label,
+      name: known.name,
+      ms: known.ms,
+      api: months ? "1M" : value,
+      factor: months ?? 1,
+      months,
+      cryptoOnly: known.group === "Seconds",
+      custom: false,
+    };
+  }
+  const c = parseCustom(value);
+  if (!c) return null;
+  const ms = c.n * UNIT_MS[c.unit];
+  if (ms > 52 * UNIT_MS.w) return null; // over a year: use the month timeframes
+  // The biggest ready-made candle that fits a whole number of times.
+  const base = [...NATIVE].reverse().find((b) => {
+    const bm = parseCustom(b)!;
+    const len = bm.n * UNIT_MS[bm.unit];
+    return len <= ms && ms % len === 0;
+  })!;
+  const baseMs = parseCustom(base)!.n * UNIT_MS[parseCustom(base)!.unit];
+  const unitLabel = c.unit === "d" ? "D" : c.unit === "w" ? "W" : c.unit;
+  return {
+    value: `${c.n}${c.unit}`,
+    label: `${c.n}${unitLabel}`,
+    name: `${c.n} ${UNIT_NAME[c.unit]}${c.n === 1 ? "" : "s"}`,
+    ms,
+    api: base,
+    factor: ms / baseMs,
+    cryptoOnly: base === "1s",
+    custom: true,
+  };
+}
+
+/** Tidy a typed custom timeframe ("45M" -> "45m"); null if it can't be one. */
+export function normalizeInterval(text: string): string | null {
+  return intervalSpec(text.trim())?.value ?? null;
+}
+
+/**
+ * When the candle holding time `t` (ms) starts. Shorter than a day: counted
+ * from midnight UTC, so a 7m chart starts fresh each day like TradingView's.
+ * A day or longer: counted from 1 Jan 1970.
+ */
+export function bucketStart(t: number, ms: number): number {
+  if (ms >= DAY_MS || DAY_MS % ms === 0) return Math.floor(t / ms) * ms;
+  const day = Math.floor(t / DAY_MS) * DAY_MS;
+  return day + Math.floor((t - day) / ms) * ms;
+}
+
+/** Merge candle rows [time, o, h, l, c, v, ...] into longer candles of `ms`. */
+export function mergeCandles<
+  R extends [number, string, string, string, string, string, ...unknown[]],
+>(rows: R[], ms: number): [number, string, string, string, string, string][] {
+  const out: [number, string, string, string, string, string][] = [];
+  for (const [t, o, h, l, c, v] of rows) {
+    const start = bucketStart(t, ms);
+    const last = out.at(-1);
+    if (last && last[0] === start) {
+      last[2] = String(Math.max(Number(last[2]), Number(h)));
+      last[3] = String(Math.min(Number(last[3]), Number(l)));
+      last[4] = c;
+      last[5] = String(Number(last[5]) + Number(v));
+    } else out.push([start, o, h, l, c, v]);
+  }
+  return out;
+}
 
 /**
  * US dollars per 1 unit of the market's price currency. 1 for crypto and

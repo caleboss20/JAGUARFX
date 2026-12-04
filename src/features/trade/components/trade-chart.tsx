@@ -87,6 +87,10 @@ import {
   forexOpen,
   isForex,
   TRADE_INTERVALS,
+  bucketStart,
+  intervalSpec,
+  mergeCandles,
+  normalizeInterval,
   type TradeInterval,
 } from "@/features/market/symbols";
 
@@ -103,14 +107,30 @@ type KlineMessage = {
 /** One trade from Binance's trade stream (every single trade): price and trade time (ms). */
 type AggTradeMessage = { p: string; T: number };
 
-/** Length of one candle in ms ("1m" -> 60000); 0 for months, which vary in length. */
-function intervalMs(interval: string): number {
-  const m = /^(\d+)([smhdw])$/.exec(interval);
-  if (!m) return 0;
-  const unit = { s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 }[
-    m[2] as "s" | "m" | "h" | "d" | "w"
-  ];
-  return Number(m[1]) * unit;
+/**
+ * `need` candles of history, newest last: one request, or several pages of
+ * 1,000 going back in time (custom timeframes are built from smaller candles).
+ */
+async function loadHistory(
+  symbol: string,
+  interval: string,
+  need: number,
+  signal: AbortSignal,
+): Promise<KlineRow[]> {
+  let rows: KlineRow[] = [];
+  let endTime: number | undefined;
+  while (rows.length < need) {
+    const limit = Math.min(1000, need - rows.length);
+    const page = await fetchKlines<KlineRow>(
+      klinesUrl(symbol, interval, { limit, ...(endTime !== undefined ? { endTime } : {}) }),
+      signal,
+    );
+    const older = endTime === undefined ? page : page.filter((r) => r[0] < rows[0][0]);
+    rows = [...older, ...rows];
+    if (page.length < limit || !older.length) break;
+    endTime = rows[0][0] - 1;
+  }
+  return rows;
 }
 
 /**
@@ -580,20 +600,30 @@ export function TradeChart({
       color: withAlpha(volumeBase(candleStyleRef.current, palette, Number(c) >= Number(o)), 0.35),
     });
 
-    // 3M / 6M / 12M: fetch monthly candles and merge them (Binance stops at 1M).
-    const def = TRADE_INTERVALS.find((i) => i.value === interval);
-    const months = def && "months" in def ? def.months : 1;
-    const apiInterval = months > 1 ? "1M" : interval;
-    let monthly: KlineRow[] = [];
+    // Timeframes Binance doesn't have are built here from smaller candles:
+    // 3M / 6M / 12M from monthly ones, custom ones (7m, 45m, 5s, 2D) from the
+    // biggest ready-made candle that fits (1m, 15m, 1s, 1d).
+    const spec = intervalSpec(interval) ?? intervalSpec("1h")!;
+    const months = spec.months ?? 1;
+    const apiInterval = spec.api;
+    const merge =
+      months > 1
+        ? (r: KlineRow[]) => mergeMonths(r, months)
+        : spec.factor > 1
+          ? (r: KlineRow[]) => mergeCandles(r, spec.ms) as KlineRow[]
+          : null;
+    let baseRows: KlineRow[] = [];
 
     // History: Binance for crypto, our /api/forex/candles (Yahoo Finance) for forex.
-    fetchKlines<KlineRow>(klinesUrl(symbol, apiInterval, { limit: HISTORY }), controller.signal)
+    // Custom timeframes need more of the smaller candles: up to 4 pages of 1,000.
+    const need = merge && months === 1 ? Math.min(4000, HISTORY * spec.factor) : HISTORY;
+    loadHistory(symbol, apiInterval, need, controller.signal)
       .then((raw) => {
         window.clearTimeout(timeout);
         if (cancelled) return;
         if (raw.length === 0) throw new Error("No candles");
-        monthly = raw;
-        const rows = months > 1 ? mergeMonths(raw, months) : raw;
+        baseRows = raw;
+        const rows = merge ? merge(raw) : raw;
         const decimals = priceDecimals(Number(rows.at(-1)![4]));
         candles.applyOptions({
           priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
@@ -622,7 +652,7 @@ export function TradeChart({
           low: Number(lastRow[3]),
           close: Number(lastRow[4]),
         };
-        const barMs = months > 1 ? 0 : intervalMs(apiInterval);
+        const barMs = months > 1 ? 0 : spec.ms;
         let tradeAt = 0; // time of the newest trade drawn
         let frame = 0; // at most one redraw per screen frame, however many trades arrive
         const paint = () => {
@@ -635,7 +665,7 @@ export function TradeChart({
           tradeAt = Math.max(tradeAt, at);
           if (barMs && at >= bar.time + barMs) {
             // A new candle has started: open it now, the candle stream catches up.
-            const start = Math.floor(at / barMs) * barMs;
+            const start = bucketStart(at, barMs);
             bar = { time: start, open: price, high: price, low: price, close: price };
             lastTime = start;
           } else if (at >= bar.time) {
@@ -680,13 +710,26 @@ export function TradeChart({
             return;
           }
           const { k } = msg.data;
-          if (months > 1) {
-            // Update the current month, then rebuild only the newest merged candle.
+          if (merge) {
+            // Update the newest small candle, then rebuild only the newest merged one.
             const row: KlineRow = [k.t, k.o, k.h, k.l, k.c, k.v];
-            if (monthly.at(-1)?.[0] === k.t) monthly = [...monthly.slice(0, -1), row];
-            else if (!monthly.length || k.t > monthly.at(-1)![0]) monthly = [...monthly, row];
-            const [t, o, h, l, c, v] = mergeMonths(monthly, months).at(-1)!;
-            candles.update(toBar(t, o, h, l, c));
+            if (baseRows.at(-1)?.[0] === k.t) baseRows = [...baseRows.slice(0, -1), row];
+            else if (!baseRows.length || k.t > baseRows.at(-1)![0]) baseRows = [...baseRows, row];
+            // Only the last few small candles can belong to the newest merged one.
+            const [t, o, h, l, c, v] = merge(baseRows.slice(-(spec.factor + 1))).at(-1)!;
+            const merged = toBar(t, o, h, l, c);
+            bar =
+              bar.time === t
+                ? {
+                    time: t,
+                    open: merged.open,
+                    high: Math.max(merged.high, bar.high),
+                    low: Math.min(merged.low, bar.low),
+                    close: msg.data.E >= tradeAt ? merged.close : bar.close,
+                  }
+                : { ...merged, time: t };
+            lastTime = Math.max(lastTime, t);
+            candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
             volume.update(toVolume(t, o, c, v));
             return;
           }
@@ -1027,12 +1070,12 @@ export function TradeChart({
     const plugin = markersRef.current;
     const el = containerRef.current;
     if (!plugin || !el || status !== "ready") return;
-    const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 0;
+    const ms = intervalSpec(interval)?.ms ?? 0;
     if (!ms) return plugin.setMarkers([]); // monthly candles: lengths vary, skip markers
     const p = readPalette(el);
     const list: SeriesMarker<Time>[] = (markers ?? [])
       .map((m) => {
-        const time = ((Math.floor(m.time / ms) * ms) / 1000) as Time;
+        const time = (bucketStart(m.time, ms) / 1000) as Time;
         const color = m.tone === "profit" ? p.profit : m.tone === "loss" ? p.loss : p.foreground;
         if (m.kind === "event")
           return {
@@ -1063,7 +1106,7 @@ export function TradeChart({
   useEffect(() => {
     const ts = chartRef.current?.timeScale();
     if (!ts || !focusRange || status !== "ready") return;
-    const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms || 3_600_000;
+    const ms = intervalSpec(interval)?.ms || 3_600_000;
     const pad = ms * 25; // some candles of context on each side
     try {
       ts.setVisibleRange({
@@ -1089,7 +1132,12 @@ export function TradeChart({
           toolbarHidden && "hidden",
         )}
       >
-        <TimeframePicker interval={interval} onChange={onIntervalChange} />
+        <TimeframePicker
+          interval={interval}
+          onChange={onIntervalChange}
+          forex={isForex(symbol)}
+          allowCustom={!backtestMode}
+        />
 
         {onPlace && (
           <>
@@ -1351,9 +1399,7 @@ export function TradeChart({
           {showLegend && (
             <div className="pointer-events-none absolute top-2 left-3 z-10 flex items-center gap-2 text-[12px]">
               <span className="font-semibold">{displayName}</span>
-              <span className="text-muted">
-                · {TRADE_INTERVALS.find((i) => i.value === interval)?.label}
-              </span>
+              <span className="text-muted">· {intervalSpec(interval)?.label ?? interval}</span>
               {backtestMode ? (
                 (() => {
                   // Replay: the last revealed candle, never today's live price.
@@ -1651,53 +1697,102 @@ const REPLAY_SPEEDS = [1, 3, 10, 0.5];
  * timeframe in the menu to pin it (like TradingView); saved on this device.
  */
 const DEFAULT_FAVORITES = "5m,15m,1h,4h,1d";
+/** Order on the bar: seconds, then minutes... (custom ones by their length). */
+const byLength = (a: string, b: string) =>
+  (intervalSpec(a)?.ms || 4e10 * (intervalSpec(a)?.factor ?? 1)) -
+  (intervalSpec(b)?.ms || 4e10 * (intervalSpec(b)?.factor ?? 1));
 function useFavoriteIntervals(): [TradeInterval[], (v: TradeInterval) => void] {
   const [raw, setRaw] = useLocalPref<string>("jaguar-timeframe-favorites", DEFAULT_FAVORITES);
-  const picked = raw.split(",");
-  // Kept in menu order (1m before 5m before 1h ...), unknown values dropped.
-  const favorites = TRADE_INTERVALS.map((i) => i.value).filter((v) => picked.includes(v));
+  // Unknown values dropped, shortest first (1m before 5m before 1h ...).
+  const favorites = [...new Set(raw.split(","))].filter((v) => intervalSpec(v)).sort(byLength);
   const toggle = (v: TradeInterval) =>
     setRaw(
       (favorites.includes(v) ? favorites.filter((f) => f !== v) : [...favorites, v]).join(","),
     );
   return [favorites, toggle];
 }
-const intervalLabel = (v: TradeInterval) => TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
+const intervalLabel = (v: TradeInterval) => intervalSpec(v)?.label ?? v;
+
+function IntervalChip({
+  value,
+  active,
+  onClick,
+}: {
+  value: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "h-7 min-w-8 shrink-0 rounded-md px-1.5 text-[12px] font-medium whitespace-nowrap transition-colors",
+        active
+          ? "bg-brand text-brand-foreground font-semibold"
+          : "text-muted hover:text-foreground hover:bg-foreground/5",
+      )}
+    >
+      {intervalLabel(value)}
+    </button>
+  );
+}
+
+/** Your own timeframes (7m, 45m, 2D...), saved on this device. */
+function useCustomIntervals(): [string[], (v: string) => void, (v: string) => void] {
+  const [raw, setRaw] = useLocalPref<string>("jaguar-custom-intervals", "");
+  const list = [...new Set(raw.split(","))].filter((v) => intervalSpec(v)?.custom).sort(byLength);
+  return [
+    list,
+    (v) => setRaw([...list.filter((x) => x !== v), v].join(",")),
+    (v) => setRaw(list.filter((x) => x !== v).join(",")),
+  ];
+}
 
 /** Quick timeframe chips + the "more timeframes" menu (chart bar, or the page header). */
 export function TimeframePicker({
   interval,
   onChange,
+  forex = false,
+  allowCustom = true,
 }: {
   interval: TradeInterval;
   onChange: (v: TradeInterval) => void;
+  /** Forex has no seconds charts. */
+  forex?: boolean;
+  /** Backtests load their own candles: only the standard timeframes there. */
+  allowCustom?: boolean;
 }) {
-  const [favorites, toggleFavorite] = useFavoriteIntervals();
+  const [allFavorites, toggleFavorite] = useFavoriteIntervals();
+  const usable = (v: string) => {
+    const sp = intervalSpec(v);
+    return !!sp && !(forex && sp.cryptoOnly) && (allowCustom || !sp.custom);
+  };
+  const favorites = allFavorites.filter(usable);
   return (
     <div role="group" aria-label="Chart timeframe" className="flex min-w-0 items-center gap-0.5">
       <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
-        {[...favorites, ...(favorites.includes(interval) ? [] : [interval])].map((value) => (
-          <button
+        {favorites.map((value) => (
+          <IntervalChip
             key={value}
-            type="button"
+            value={value}
+            active={value === interval}
             onClick={() => onChange(value)}
-            aria-pressed={value === interval}
-            className={cn(
-              "h-7 min-w-8 rounded-md px-1.5 text-[12px] font-medium transition-colors",
-              value === interval
-                ? "bg-brand text-brand-foreground font-semibold"
-                : "text-muted hover:text-foreground hover:bg-foreground/5",
-            )}
-          >
-            {intervalLabel(value)}
-          </button>
+          />
         ))}
       </div>
+      {/* The current timeframe when it isn't pinned (7m, 1s...): always visible. */}
+      {!favorites.includes(interval) && (
+        <IntervalChip value={interval} active onClick={() => onChange(interval)} />
+      )}
       <IntervalMenu
         interval={interval}
         onChange={onChange}
         favorites={favorites}
         onToggleFavorite={toggleFavorite}
+        forex={forex}
+        allowCustom={allowCustom}
       />
     </div>
   );
@@ -1742,14 +1837,22 @@ function IntervalMenu({
   onChange,
   favorites,
   onToggleFavorite,
+  forex,
+  allowCustom,
 }: {
   interval: TradeInterval;
   onChange: (v: TradeInterval) => void;
   favorites: TradeInterval[];
   onToggleFavorite: (v: TradeInterval) => void;
+  forex: boolean;
+  allowCustom: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const [customs, addCustom, removeCustom] = useCustomIntervals();
+  const [num, setNum] = useState("");
+  const [unit, setUnit] = useState<"s" | "m" | "h" | "d" | "w">("m");
+  const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
@@ -1766,6 +1869,46 @@ function IntervalMenu({
     };
   }, [open]);
 
+  function addTyped() {
+    const v = normalizeInterval(`${Number(num)}${unit}`);
+    const sp = v ? intervalSpec(v) : null;
+    if (!v || !sp) return setNote("That isn't a timeframe we can build. Try 7 minutes or 2 days.");
+    if (forex && sp.cryptoOnly) return setNote("Forex charts start at 1 minute.");
+    if (!sp.custom) {
+      // Already a standard one (e.g. 60 minutes = 1h): just switch to it.
+      onChange(sp.value);
+      setOpen(false);
+      return;
+    }
+    addCustom(sp.value);
+    onChange(sp.value);
+    setNum("");
+    setNote(null);
+    setOpen(false);
+  }
+
+  const groups: { title: string; items: { value: string; name: string; custom?: boolean }[] }[] = [
+    ...(["Seconds", "Minutes", "Hours", "Days", "Months"] as const)
+      .filter((g) => !(forex && g === "Seconds"))
+      .map((g) => ({
+        title: g,
+        items: TRADE_INTERVALS.filter((i) => i.group === g).map((i) => ({
+          value: i.value as string,
+          name: i.name as string,
+        })),
+      })),
+    ...(allowCustom
+      ? [
+          {
+            title: "Your timeframes",
+            items: customs
+              .filter((v) => !(forex && intervalSpec(v)?.cryptoOnly))
+              .map((v) => ({ value: v, name: intervalSpec(v)!.name, custom: true })),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div ref={ref} className="relative">
       <button
@@ -1779,57 +1922,124 @@ function IntervalMenu({
         <ChevronDown className="size-3.5" />
       </button>
       {open && (
-        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-52 overflow-y-auto rounded-lg border p-1 shadow-lg">
+        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-56 overflow-y-auto rounded-lg border p-1 shadow-lg">
           <p className="text-muted px-2.5 pt-1.5 pb-1 text-[10.5px] leading-snug">
             Tap <Star className="inline size-3 align-[-2px]" /> to pin a timeframe to the bar.
           </p>
-          {(["Minutes", "Hours", "Days", "Months"] as const).map((group) => (
-            <div key={group} className="py-1">
-              <p className="text-muted px-2.5 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase">
-                {group}
+          {allowCustom && (
+            <form
+              className="border-border mx-1 mt-1 mb-1 rounded-md border p-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addTyped();
+              }}
+            >
+              <p className="text-[11.5px] font-semibold">Make your own</p>
+              <p className="text-muted text-[10.5px] leading-snug">
+                Any length, like 7 minutes, 45 minutes or 2 days.
               </p>
-              <ul>
-                {TRADE_INTERVALS.filter((i) => i.group === group).map((i) => {
-                  const fav = favorites.includes(i.value);
-                  return (
-                    <li key={i.value} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onChange(i.value);
-                          setOpen(false);
-                        }}
-                        className={cn(
-                          "flex h-8 w-full items-center rounded-md px-2.5 text-[12px]",
-                          i.value === interval
-                            ? "bg-foreground text-background font-medium"
-                            : "hover:bg-foreground/5",
-                        )}
-                      >
-                        {i.name}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onToggleFavorite(i.value)}
-                        aria-pressed={fav}
-                        aria-label={fav ? `Unpin ${i.name}` : `Pin ${i.name} to the bar`}
-                        title={fav ? "Unpin from the bar" : "Pin to the bar"}
-                        className={cn(
-                          "absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded",
-                          i.value === interval
-                            ? "hover:bg-background/15"
-                            : "hover:bg-foreground/10",
-                          fav ? "text-brand" : "text-muted/60",
-                        )}
-                      >
-                        <Star className={cn("size-3.5", fav && "fill-current")} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+              <div className="mt-1.5 flex gap-1">
+                <input
+                  value={num}
+                  onChange={(e) => {
+                    setNum(e.target.value.replace(/[^0-9]/g, "").slice(0, 4));
+                    setNote(null);
+                  }}
+                  inputMode="numeric"
+                  placeholder="7"
+                  aria-label="Timeframe length"
+                  className="border-border bg-surface focus:border-brand tabular h-7 w-12 rounded-md border px-1.5 text-[12px] outline-none"
+                />
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value as typeof unit)}
+                  aria-label="Timeframe unit"
+                  className="border-border bg-surface h-7 min-w-0 flex-1 rounded-md border px-1 text-[12px]"
+                >
+                  {!forex && <option value="s">seconds</option>}
+                  <option value="m">minutes</option>
+                  <option value="h">hours</option>
+                  <option value="d">days</option>
+                  <option value="w">weeks</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={!Number(num)}
+                  className="bg-brand text-brand-foreground h-7 rounded-md px-2 text-[11.5px] font-semibold disabled:opacity-40"
+                >
+                  Add
+                </button>
+              </div>
+              {note && <p className="text-loss mt-1 text-[10.5px] leading-snug">{note}</p>}
+            </form>
+          )}
+          {groups.map(({ title, items }) =>
+            items.length ? (
+              <div key={title} className="py-1">
+                <p className="text-muted px-2.5 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-[0.12em] uppercase">
+                  {title}
+                </p>
+                <ul>
+                  {items.map((i) => {
+                    const fav = favorites.includes(i.value);
+                    return (
+                      <li key={i.value} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChange(i.value);
+                            setOpen(false);
+                          }}
+                          className={cn(
+                            "flex h-8 w-full items-center rounded-md px-2.5 text-[12px]",
+                            i.value === interval
+                              ? "bg-foreground text-background font-medium"
+                              : "hover:bg-foreground/5",
+                          )}
+                        >
+                          {i.name}
+                        </button>
+                        <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+                          {i.custom && (
+                            <button
+                              type="button"
+                              onClick={() => removeCustom(i.value)}
+                              aria-label={`Remove ${i.name}`}
+                              title="Remove this timeframe"
+                              className={cn(
+                                "grid size-6 place-items-center rounded",
+                                i.value === interval
+                                  ? "hover:bg-background/15"
+                                  : "text-muted/70 hover:bg-foreground/10",
+                              )}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onToggleFavorite(i.value)}
+                            aria-pressed={fav}
+                            aria-label={fav ? `Unpin ${i.name}` : `Pin ${i.name} to the bar`}
+                            title={fav ? "Unpin from the bar" : "Pin to the bar"}
+                            className={cn(
+                              "grid size-6 place-items-center rounded",
+                              i.value === interval
+                                ? "hover:bg-background/15"
+                                : "hover:bg-foreground/10",
+                              fav ? "text-brand" : "text-muted/60",
+                            )}
+                          >
+                            <Star className={cn("size-3.5", fav && "fill-current")} />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null,
+          )}
         </div>
       )}
     </div>
@@ -1882,13 +2092,13 @@ function ChartClock({ interval, ranges }: { interval: TradeInterval; ranges?: Re
     return () => window.clearInterval(id);
   }, []);
 
-  const ms = TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 0;
+  const ms = intervalSpec(interval)?.ms ?? 0;
   const pad = (n: number) => String(n).padStart(2, "0");
   let countdown: string | null = null;
   if (now !== null && ms > 0) {
-    // Binance candles start at multiples of their length since the Unix epoch (weeks start Monday).
+    // Candles start at multiples of their length (custom ones from midnight UTC); weeks start Monday.
     const offset = interval === "1w" ? 4 * 86_400_000 : 0;
-    const left = Math.ceil((ms - ((now - offset) % ms)) / 1000);
+    const left = Math.ceil((bucketStart(now - offset, ms) + ms - (now - offset)) / 1000);
     const d = Math.floor(left / 86_400);
     const h = Math.floor((left % 86_400) / 3600);
     const m = Math.floor((left % 3600) / 60);
