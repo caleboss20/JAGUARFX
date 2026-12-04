@@ -199,6 +199,9 @@ describe("dashboard stats", () => {
     expect(k.winRate).toBe(50);
     expect(k.avgR).toBeCloseTo(0.5);
     expect(k.profitFactor).toBe(2);
+    // Each test trade is open half an hour.
+    expect(k.timeTotal).toBe(H);
+    expect(k.timeAvg).toBe(H / 2);
   });
 
   it("starts the curve at the balance the period began with", () => {

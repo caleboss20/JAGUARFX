@@ -23,7 +23,7 @@ import {
   useCaptures,
   useReviews,
 } from "@/features/journal/journal-store";
-import { resultR } from "@/features/journal/trade-story";
+import { formatDuration, resultR } from "@/features/journal/trade-story";
 import { breakEndsAt, inSessions, lossStreak } from "@/features/plan/plan-rules";
 import { usePlans, type Plan } from "@/features/plan/plan-store";
 import { useNow } from "@/features/plan/use-now";
@@ -34,6 +34,7 @@ import {
   type ClosedTrade,
   type PaperState,
 } from "@/features/trade/paper-engine";
+import { marketInfo } from "@/features/market/symbols";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -191,7 +192,7 @@ export function DashboardView() {
 
         <div className="flex min-w-0 flex-col gap-4">
           {/* Key numbers */}
-          <div className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-2xl border sm:grid-cols-3 xl:grid-cols-5">
+          <div className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-2xl border sm:grid-cols-3 xl:grid-cols-6">
             <Figure label="Balance" value={formatMoney(account.balance)} />
             <Figure
               label="Net P&L"
@@ -223,6 +224,19 @@ export function DashboardView() {
                     : figures.profitFactor.toFixed(2)
               }
               tip="Money won divided by money lost. Above 1 means you made more than you lost; 2 means twice as much."
+            />
+            <Figure
+              label="Time in trade"
+              value={figures.trades ? formatDuration(figures.timeAvg) : "-"}
+              tip={
+                figures.trades
+                  ? `How long your trades stayed open, on average. All together: ${formatDuration(figures.timeTotal)} in this period.${
+                      figures.timeWinAvg && figures.timeLossAvg
+                        ? ` Winners ${formatDuration(figures.timeWinAvg)}, losers ${formatDuration(figures.timeLossAvg)}${figures.timeLossAvg > figures.timeWinAvg * 1.5 ? ": you hold losers longer than winners, a common habit worth watching." : "."}`
+                        : ""
+                    }`
+                  : "How long your trades stayed open, on average."
+              }
             />
           </div>
 
@@ -532,15 +546,16 @@ function RecentTrades({ trades }: { trades: ClosedTrade[] }) {
                   className="hover:bg-foreground/[0.04] flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm transition-colors"
                 >
                   <span className="min-w-0">
-                    <span className="font-medium">{t.symbol}</span>{" "}
+                    <span className="font-medium">
+                      {marketInfo(t.symbol)?.displayName ?? t.symbol}
+                    </span>{" "}
                     <span className="text-muted">
                       {t.side === "buy" ? "Buy" : "Sell"} ·{" "}
-                      {new Date(t.closedAt).toLocaleString(undefined, {
+                      {new Date(t.closedAt).toLocaleDateString(undefined, {
                         day: "numeric",
                         month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      })}{" "}
+                      · {formatDuration(t.closedAt - t.openedAt)}
                     </span>
                   </span>
                   <span className={cn("shrink-0 text-right tabular-nums", pnlClass(t.pnl))}>

@@ -38,6 +38,7 @@ import {
   type WeekStats,
   type Unit,
 } from "../journal-stats";
+import { formatDuration } from "../trade-story";
 import { DayPreview } from "./day-preview";
 import { RExplainer, Term } from "./journal-help";
 import { JournalList } from "./journal-list";
@@ -457,6 +458,10 @@ function MonthSummary(props: { summary: Summary; unit: Unit; curve: number[]; bu
     { label: "Best trade", value: formatIn(s.best, unit), cls: tone(s.best) },
     { label: "Worst trade", value: formatIn(s.worst, unit), cls: tone(s.worst) },
     { label: "Trades", value: `${s.trades} (${s.wins}W · ${s.losses}L)` },
+    { label: "Time in trades", value: s.trades ? formatDuration(s.timeTotal) : "-" },
+    { label: "Average time in a trade", value: s.trades ? formatDuration(s.timeAvg) : "-" },
+    { label: "Winners stayed open", value: s.wins ? formatDuration(s.timeWinAvg) : "-" },
+    { label: "Losers stayed open", value: s.losses ? formatDuration(s.timeLossAvg) : "-" },
   ];
 
   return (

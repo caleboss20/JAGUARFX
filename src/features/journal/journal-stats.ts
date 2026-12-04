@@ -91,6 +91,11 @@ export type Summary = {
   best: number;
   worst: number;
   total: number;
+  /** Time spent in trades (ms): all of them added up, the average, and winners vs losers. */
+  timeTotal: number;
+  timeAvg: number;
+  timeWinAvg: number;
+  timeLossAvg: number;
 };
 
 /** Headline numbers for a set of trades (money values in `unit`, expectancy always in R). */
@@ -110,6 +115,20 @@ export function summarize(trades: StatTrade[], unit: Unit, startingBalance: numb
     best: values.length ? Math.max(...values) : 0,
     worst: values.length ? Math.min(...values) : 0,
     total: values.reduce((a, b) => a + b, 0),
+    ...holdTimes(trades),
+  };
+}
+
+/** How long trades stayed open (ms): total, average, and winners vs losers on average. */
+export function holdTimes(trades: { openedAt: number; closedAt: number; pnl: number }[]) {
+  const held = (t: { openedAt: number; closedAt: number }) => Math.max(0, t.closedAt - t.openedAt);
+  const avg = (ts: typeof trades) =>
+    ts.length ? ts.reduce((a, t) => a + held(t), 0) / ts.length : 0;
+  return {
+    timeTotal: trades.reduce((a, t) => a + held(t), 0),
+    timeAvg: avg(trades),
+    timeWinAvg: avg(trades.filter((t) => t.pnl > 0)),
+    timeLossAvg: avg(trades.filter((t) => t.pnl <= 0)),
   };
 }
 

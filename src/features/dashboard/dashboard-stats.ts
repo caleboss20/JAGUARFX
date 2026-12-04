@@ -2,6 +2,7 @@
  * The dashboard's numbers: the period picker, key figures and the balance
  * curve. Pure functions, unit-tested in dashboard-stats.test.ts.
  */
+import { holdTimes } from "@/features/journal/journal-stats";
 import { resultR } from "@/features/journal/trade-story";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
 
@@ -29,10 +30,15 @@ export type KeyFigures = {
   avgR?: number;
   /** Gross wins / gross losses; Infinity when nothing was lost. */
   profitFactor?: number;
+  /** Time in trades (ms): total, average, winners vs losers on average. */
+  timeTotal: number;
+  timeAvg: number;
+  timeWinAvg: number;
+  timeLossAvg: number;
 };
 
 export function keyFigures(trades: ClosedTrade[]): KeyFigures {
-  if (trades.length === 0) return { trades: 0, netPnl: 0 };
+  if (trades.length === 0) return { trades: 0, netPnl: 0, ...holdTimes([]) };
   const netPnl = trades.reduce((s, t) => s + t.pnl, 0);
   const wins = trades.filter((t) => t.pnl > 0);
   const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
@@ -43,6 +49,7 @@ export function keyFigures(trades: ClosedTrade[]): KeyFigures {
     winRate: (wins.length / trades.length) * 100,
     avgR: trades.reduce((s, t) => s + resultR(t), 0) / trades.length,
     profitFactor: grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? Infinity : undefined,
+    ...holdTimes(trades),
   };
 }
 
