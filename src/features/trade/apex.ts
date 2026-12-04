@@ -55,7 +55,7 @@ export const APEX_RULES = [
   },
   {
     title: "Locked from the first second",
-    text: "No reset, no top-up, no delete, no way out. Ever. There's no 3 taps: opening Apex is the lock.",
+    text: "No reset, no top-up, no delete, no way out. Ever. Opening Apex is the lock, just like Wild.",
     why: "A real account can't be reset. Knowing there's no second chance changes every click.",
   },
   {

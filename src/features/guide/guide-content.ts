@@ -52,7 +52,7 @@ export const LEVELS: Level[] = [
     facts: [
       {
         q: "What's different from Cub?",
-        a: "Wild remembers. If you start again or lose the account, it's written on your record, and your daily streak goes back to zero.",
+        a: "Wild is like a real account. Cub lets you reset any time; Wild never does. No reset, no top-up, no delete, from the first second. If you blow it, it's written on your record, and your daily streak goes back to zero.",
       },
       {
         q: 'What is "blown"?',
@@ -63,8 +63,8 @@ export const LEVELS: Level[] = [
         a: "No. One at a time, like one real account you grow for a long time. A new one opens only if the current one is blown.",
       },
       {
-        q: "What is the lock?",
-        a: "If you tap the lock 3 times, the account can never be reset, topped up or deleted again. It's optional. Do it when you're sure.",
+        q: "Can I reset it or add money?",
+        a: "No. Wild is locked from the first second, like a real account: the money you start with is the money you have. Only two things end it: blowing it (on your record), or graduating to Apex after 30 days. Want to experiment freely? That's what Cub is for.",
       },
     ],
   },

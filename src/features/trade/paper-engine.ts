@@ -239,35 +239,11 @@ function patchAccount(id: string, patch: (x: PaperAccountInfo) => PaperAccountIn
   commitAccounts({ ...a, list: a.list.map((x) => (x.id === id ? patch(x) : x)) });
 }
 
-/** Lock a Wild account for good. There is no unlock. */
-export function lockWild(id: string) {
-  patchAccount(id, (x) =>
-    x.wild && !x.wild.lockedAt ? { ...x, wild: { ...x.wild, lockedAt: Date.now() } } : x,
-  );
-}
-
 /** Apex: the trader's choice for "stops only get tighter" (on = lock, off = warn). */
 export function setApexStopRule(id: string, tighterOnly: boolean) {
   patchAccount(id, (x) =>
     x.wild?.apex ? { ...x, wild: { ...x.wild, looseStops: !tighterOnly } } : x,
   );
-}
-
-/** Turn Wild mode off (only while it isn't locked). It goes on your record. */
-export function leaveWild(id: string) {
-  const info = loadAccounts().list.find((x) => x.id === id);
-  if (!info?.wild || info.wild.lockedAt) return;
-  if (!info.wild.blownAt)
-    addWildRecord({
-      name: info.name,
-      startingBalance: id === loadAccounts().active ? load().startingBalance : 0,
-      since: info.wild.since,
-      endedAt: Date.now(),
-      how: "left",
-      finalBalance: peekBalance(id),
-      locked: false,
-    });
-  patchAccount(id, (x) => ({ id: x.id, name: x.name }));
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +256,7 @@ export function leaveWild(id: string) {
 export type WildInfo = {
   /** When the account became a Wild account (ms). */
   since: number;
-  /** Locked for good (3 taps): no reset, no top-up, no delete, no switching off. */
+  /** Locked for good (from the first second): no reset, no top-up, no delete, no switching off. */
   lockedAt?: number;
   /** Lost 90% of its start (Apex: 30%): blown, on your record. */
   blownAt?: number;
@@ -315,7 +291,16 @@ function loadAccounts(): AccountsState {
     const parsed = raw ? (JSON.parse(raw) as AccountsState) : null;
     accounts =
       parsed && parsed.list?.length && parsed.list.some((a) => a.id === parsed.active)
-        ? parsed
+        ? {
+            ...parsed,
+            // Wild is locked from the first second, like a real account. Older
+            // Wild accounts that were never locked are locked from when they began.
+            list: parsed.list.map((a) =>
+              a.wild && !a.wild.lockedAt
+                ? { ...a, wild: { ...a.wild, lockedAt: a.wild.since } }
+                : a,
+            ),
+          }
         : DEFAULT_ACCOUNTS;
   } catch {
     accounts = DEFAULT_ACCOUNTS;
@@ -392,7 +377,9 @@ export function createAccount(
     });
     return;
   }
-  addAccount(name, startingBalance, wild ? { since: Date.now(), ...origin } : undefined);
+  // Locked from the first second: no reset, no top-up, no delete, no way out.
+  const now = Date.now();
+  addAccount(name, startingBalance, wild ? { since: now, lockedAt: now, ...origin } : undefined);
 }
 
 function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
@@ -1085,7 +1072,7 @@ export function resetAccount(startingBalance = load().startingBalance) {
       title: "Locked accounts can't be reset",
       detail: info.wild.apex
         ? "Apex is like a real account: no reset, no top-up, no fresh start. Only if it's blown does it close, and that stays on your record."
-        : "You locked this Wild account, so there's no way back. Make the next trade count.",
+        : "Wild is like a real account: no reset, no top-up. Only if it's blown does it end, and that stays on your record. Make the next trade count.",
     });
     return;
   }

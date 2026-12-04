@@ -4,9 +4,8 @@
  *
  *   - A Wild account starts with what you'd really deposit ($10 to $100,000),
  *     and says where that money would come from and how long it took to save.
- *   - Switched on, resets still work, but every one stays on your record.
- *   - Locked (3 taps on the lock), there's no way back: no reset, no top-up,
- *     no delete, no switching it off. Ever.
+ *   - Locked from the first second, like a real account: no reset, no
+ *     top-up, no delete, no switching it off. Ever. (Cub is for resets.)
  *   - Blown (lost 90%), it costs what you earned: your streak starts again.
  *
  * This file keeps the record (blown and reset Wild accounts) and the dialog's
@@ -36,8 +35,6 @@ export function moneyInLife(source: MoneySource, months: number) {
 }
 /** An account is blown when it has this share of its start left (and nothing open). */
 export const BLOWN_SHARE = 0.1;
-/** Taps on the lock before it locks for good. */
-export const LOCK_TAPS = 3;
 
 export type WildRecordEntry = {
   id: string;

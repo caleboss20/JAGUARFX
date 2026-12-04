@@ -49,10 +49,10 @@ const LEVELS = [
         icon: CalendarDays,
         text: "One Wild account, grown for months, like a real broker account",
       },
-      { icon: History, text: "Every reset and every blown account stays on your record" },
+      { icon: History, text: "No reset, no top-up. A blown account stays on your record" },
       { icon: Flame, text: "Blow it and your streak starts again" },
     ],
-    lock: "Lock it with 3 taps. No way back",
+    lock: "Locked from the first second",
   },
   {
     art: "levelApex",

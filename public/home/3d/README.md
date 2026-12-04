@@ -8,3 +8,4 @@ shield, book, accounts, candles, globe, bell, tileChart, tileClaw: "Why traders 
 paper, plan, license: "Trade for real in 3 easy steps" cards
 emblem: closing banner. coins: sign up / log in page.
 levelCub, levelWild, levelApex: "Cub, Wild, Apex" levels section (a soft paw, a claw-marked badge, a summit with a flag).
+- `forSprout`, `forComeback`, `forTrophy`: the "Wherever you are, you can get better" cards (starting out, blew an account, aiming for a funded account).

@@ -4,25 +4,17 @@
  *
  *   Not on a Wild account: what Wild mode is, in plain words, and "Start a
  *   Wild account" with the amount you'd really deposit.
- *   On a Wild account: its status, the lock (3 taps, each says what you give
- *   up; the third locks it for good), and your record.
+ *   On a Wild account: its status (locked from the first second, like a real
+ *   account: only blowing it or graduating to Apex ends it) and your record.
  */
-import { Check, Lock, LockOpen, PawPrint, X } from "lucide-react";
+import { Lock, PawPrint, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  createAccount,
-  leaveWild,
-  lockWild,
-  peekBalance,
-  switchAccount,
-  useAccounts,
-} from "../paper-engine";
+import { createAccount, peekBalance, switchAccount, useAccounts } from "../paper-engine";
 import {
   closeWildMode,
-  LOCK_TAPS,
   MONEY_SOURCES,
   type MoneySource,
   moneyInLife,
@@ -39,17 +31,14 @@ const RULES = [
     text: "$10, $500, $25,000: whatever you'd really put in a real account, and where it would come from. Not money you'd never have.",
   },
   {
-    title: "Every reset stays on your record",
-    text: "Blow it and it's written down. Your streak starts again too. Real accounts don't forget, and neither does this one.",
+    title: "Locked from the first second",
+    text: "Like a real account: no reset, no top-up, no delete, no switching it off. The money you start with is the money you have.",
   },
   {
-    title: "Lock it, and there's no way back",
-    text: "Tap the lock 3 times and the account can never be reset, topped up, deleted or switched back. Ever.",
+    title: "Only blowing it ends it",
+    text: "Lose 90% and it's blown: written on your record for good, and your streak starts again. Then you can open a new Wild account. Or grow it for 30 days and graduate to Apex.",
   },
 ] as const;
-
-/** What each tap on the lock says. */
-const TAP_LINES = ["No more resets.", "No more top-ups.", "You can't undo this. Ever."] as const;
 
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -64,8 +53,7 @@ export function WildModeDialog() {
   const [source, setSource] = useState<MoneySource | null>(null);
   const [months, setMonths] = useState<number | null>(null);
   const ready = source === "A prop firm" || (source !== null && months !== null);
-  const [taps, setTaps] = useState(0);
-  const [leaving, setLeaving] = useState(false);
+  const [understood, setUnderstood] = useState(false);
 
   useEffect(() => {
     const d = ref.current;
@@ -75,8 +63,7 @@ export function WildModeDialog() {
   }, [open]);
 
   const close = () => {
-    setTaps(0);
-    setLeaving(false);
+    setUnderstood(false);
     closeWildMode();
   };
 
@@ -167,23 +154,15 @@ export function WildModeDialog() {
                     </p>
                   )}
                 </div>
-                {wild.lockedAt ? (
-                  <span className="bg-brand flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-white">
-                    <Lock className="size-3" aria-hidden /> Locked since {day(wild.lockedAt)}
-                  </span>
-                ) : (
-                  <span className="bg-foreground/[0.06] text-muted flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium">
-                    <LockOpen className="size-3" aria-hidden /> Not locked
-                  </span>
-                )}
+                <span className="bg-brand flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold text-white">
+                  <Lock className="size-3" aria-hidden /> Locked forever
+                </span>
               </div>
 
               {wild.blownAt && (
                 <p className="bg-loss/10 text-loss mt-3 rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
-                  Blown on {day(wild.blownAt)}.{" "}
-                  {wild.lockedAt
-                    ? "It's locked, so it stays exactly like this. Start a new Wild account when you're ready."
-                    : "Reset it from the account menu to try again. That stays on your record."}
+                  Blown on {day(wild.blownAt)}. It stays exactly like this, on your record. Start a
+                  new Wild account below when you&apos;re ready.
                 </p>
               )}
 
@@ -194,109 +173,11 @@ export function WildModeDialog() {
                 </p>
               )}
 
-              {wild.blownAt || wild.graduatedAt ? null : wild.lockedAt ? (
+              {!wild.blownAt && !wild.graduatedAt && (
                 <p className="text-muted mt-3 text-[12.5px] leading-relaxed">
-                  No resets, no top-ups, no way back. Every trade here counts. Make it count.
+                  No resets, no top-ups, no way back, like a real account. Every trade here counts.
+                  Make it count.
                 </p>
-              ) : (
-                <div className="mt-4">
-                  <p className="text-[13px] font-semibold">Lock it for good</p>
-                  <p className="text-muted mt-0.5 text-[12px] leading-relaxed">
-                    Tap the lock {LOCK_TAPS} times. Read each line: after the last tap there is no
-                    unlock.
-                  </p>
-                  <div className="mt-3 flex items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = taps + 1;
-                        if (next >= LOCK_TAPS) {
-                          lockWild(info.id);
-                          setTaps(0);
-                        } else setTaps(next);
-                      }}
-                      aria-label={`Lock ${info.name}: tap ${taps + 1} of ${LOCK_TAPS}`}
-                      className={cn(
-                        "grid size-16 shrink-0 place-items-center rounded-full border-2 transition-colors",
-                        taps === 0
-                          ? "border-border hover:border-brand"
-                          : "border-brand bg-brand/10",
-                      )}
-                    >
-                      <Lock className={cn("size-6", taps ? "text-brand-ink" : "text-muted")} />
-                    </button>
-                    <div className="min-w-0">
-                      <div className="flex gap-1.5" aria-hidden>
-                        {Array.from({ length: LOCK_TAPS }, (_, i) => (
-                          <span
-                            key={i}
-                            className={cn(
-                              "h-1.5 w-8 rounded-full",
-                              i < taps ? "bg-brand" : "bg-foreground/10",
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <ul className="mt-2 space-y-0.5 text-[12.5px]" aria-live="polite">
-                        {TAP_LINES.map((line, i) => (
-                          <li
-                            key={line}
-                            className={cn(
-                              "flex items-center gap-1.5",
-                              i < taps ? "font-semibold" : "text-muted",
-                            )}
-                          >
-                            <Check
-                              className={cn("size-3.5", i < taps ? "text-brand-ink" : "invisible")}
-                            />
-                            {line}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-                  {taps > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setTaps(0)}
-                      className="text-muted hover:text-foreground mt-2 text-[12px] underline"
-                    >
-                      Not now
-                    </button>
-                  )}
-                  <div className="border-border mt-4 border-t pt-3">
-                    {leaving ? (
-                      <p className="text-[12px]">
-                        Turn Wild mode off for {info.name}? That goes on your record too.{" "}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            leaveWild(info.id);
-                            setLeaving(false);
-                          }}
-                          className="font-semibold underline"
-                        >
-                          Yes, turn it off
-                        </button>{" "}
-                        <button
-                          type="button"
-                          onClick={() => setLeaving(false)}
-                          className="text-muted underline"
-                        >
-                          Keep it
-                        </button>
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setLeaving(true)}
-                        className="text-muted hover:text-foreground text-[12px]"
-                      >
-                        Turn Wild mode off for this account
-                      </button>
-                    )}
-                  </div>
-                </div>
               )}
             </div>
           )}
@@ -414,9 +295,19 @@ export function WildModeDialog() {
                   it like that.
                 </p>
               )}
+              <label className="mt-4 flex cursor-pointer items-start gap-2 text-[12.5px] leading-relaxed">
+                <input
+                  type="checkbox"
+                  checked={understood}
+                  onChange={(e) => setUnderstood(e.target.checked)}
+                  className="accent-brand mt-1"
+                />
+                I understand: from the first second there&apos;s no reset, no top-up and no way out.
+                Only blowing it ends it, and that stays on my record.
+              </label>
               <button
                 type="button"
-                disabled={!ready}
+                disabled={!ready || !understood}
                 onClick={() => {
                   createAccount(name || "Wild", deposit, true, {
                     source: source!,
@@ -425,14 +316,12 @@ export function WildModeDialog() {
                   setName("");
                   setSource(null);
                   setMonths(null);
+                  setUnderstood(false);
                 }}
                 className="bg-brand mt-4 h-10 w-full rounded-md text-[13px] font-semibold text-white hover:opacity-90 disabled:opacity-40"
               >
-                Start with {formatMoney(deposit).replace(".00", "")}
+                Start with {formatMoney(deposit).replace(".00", "")}. Locked forever
               </button>
-              <p className="text-muted mt-2 text-center text-[11.5px]">
-                You can lock it later, once you&apos;re sure.
-              </p>
             </div>
           )}
 
@@ -459,9 +348,7 @@ export function WildModeDialog() {
                 ))}
               </ul>
             ) : (
-              <p className="text-muted mt-1 text-[12.5px]">
-                Clean so far. Nothing blown, nothing reset.
-              </p>
+              <p className="text-muted mt-1 text-[12.5px]">Clean so far. Nothing blown.</p>
             )}
           </div>
         </div>

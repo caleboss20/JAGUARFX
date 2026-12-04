@@ -8,34 +8,25 @@ import {
   createAccount,
   deleteAccount,
   getPaperState,
-  leaveWild,
-  lockWild,
   resetAccount,
   switchAccount,
 } from "./paper-engine";
 import { recordLine, type WildRecordEntry } from "./wild";
 
 describe("Wild mode", () => {
-  it("is a Wild account from the start, not locked yet", () => {
-    createAccount("Wild", 500, true);
+  it("is locked from the first second, like a real account", () => {
+    createAccount("Wild", 250, true, { source: "Savings", saveMonths: 6 });
     const info = activeAccountInfo();
     expect(info.wild?.since).toBeGreaterThan(0);
-    expect(info.wild?.lockedAt).toBeUndefined();
+    expect(info.wild?.lockedAt).toBe(info.wild?.since);
+    expect(info.wild?.source).toBe("Savings");
   });
 
-  it("can be reset while it isn't locked", () => {
-    resetAccount(250);
-    expect(getPaperState().balance).toBe(250);
-  });
-
-  it("once locked: no reset, no switching it off, no delete", () => {
+  it("can't be reset, topped up or deleted", () => {
     const id = activeAccountInfo().id;
-    lockWild(id);
-    expect(activeAccountInfo().wild?.lockedAt).toBeGreaterThan(0);
-    resetAccount(10_000);
-    expect(getPaperState().balance).toBe(250);
-    leaveWild(id);
-    expect(activeAccountInfo().wild?.lockedAt).toBeGreaterThan(0);
+    const before = getPaperState().balance;
+    resetAccount(before + 1_000);
+    expect(getPaperState().balance).toBe(before);
     switchAccount("main");
     deleteAccount(id);
     switchAccount(id);

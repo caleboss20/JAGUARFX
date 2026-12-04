@@ -128,6 +128,9 @@ const ART_SIZE: Record<string, [number, number]> = {
   levelCub: [520, 560],
   levelWild: [505, 560],
   levelApex: [560, 556],
+  forSprout: [413, 640],
+  forComeback: [572, 581],
+  forTrophy: [623, 628],
 };
 
 /** Dark rounded card with a soft amber glow along the bottom. */

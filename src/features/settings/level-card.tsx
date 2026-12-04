@@ -3,7 +3,7 @@
  * Settings > Your level: Cub, Wild and Apex side by side, the path a trader
  * climbs. Each says in plain words what it is and what it asks of you; the
  * one you're trading on is marked. Wild and Apex open their own screens,
- * where the locking happens (Wild: 3 taps; Apex: locked from the start).
+ * Wild and Apex are both locked from the first second, like real accounts.
  */
 import Link from "next/link";
 import {
@@ -42,8 +42,8 @@ const LEVELS = [
     tagline: "Make it count",
     points: [
       { icon: Wallet, text: "$10 to $100,000: what you'd really deposit" },
-      { icon: History, text: "Resets go on your record" },
-      { icon: Lock, text: "Lock it with 3 taps, for good" },
+      { icon: History, text: "No reset, no top-up. Blown stays on your record" },
+      { icon: Lock, text: "Locked from the first second" },
     ],
   },
   {

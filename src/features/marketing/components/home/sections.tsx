@@ -9,7 +9,6 @@
 import {
   ArrowRight,
   BadgeCheck,
-  RotateCcw,
   Sprout,
   Trophy,
   Check,
@@ -30,17 +29,17 @@ import { Card, Rise, SectionHeading, Screenshot } from "./parts";
 
 const FOR_WHO = [
   {
-    icon: Sprout,
+    art: "forSprout",
     title: "You're just starting out",
     text: "Learn on live prices without paying for every lesson with real money. Make your mistakes here, where they cost nothing.",
   },
   {
-    icon: RotateCcw,
+    art: "forComeback",
     title: "You blew an account",
     text: "It happens to most traders. Rebuild your discipline with guardrails that stop revenge trades and a journal that shows you why.",
   },
   {
-    icon: Trophy,
+    art: "forTrophy",
     title: "You're aiming for a funded account",
     text: "Practise with a daily loss limit and a trade limit, like a prop-firm challenge, before you pay for the real one.",
   },
@@ -53,17 +52,17 @@ export function ForWho() {
         <SectionHeading intro="Every good trader was once where you are now. The difference is practice, done right.">
           Wherever you are, <span className="dim">you can get better.</span>
         </SectionHeading>
-        <div className="mx-auto mt-12 grid max-w-6xl gap-4 md:grid-cols-3">
+        <div className="mx-auto mt-10 grid max-w-6xl gap-x-4 gap-y-6 md:grid-cols-3">
           {FOR_WHO.map((w) => (
-            <Card key={w.title} glow className="rise-in flex flex-col p-8 md:p-9">
-              <span className="bg-brand/10 text-brand grid size-11 place-items-center rounded-xl">
-                <w.icon className="size-5" aria-hidden />
-              </span>
-              <h3 className="mt-6 text-[22px] leading-tight font-semibold tracking-tight">
-                {w.title}
-              </h3>
+            <Rise
+              key={w.title}
+              art={w.art}
+              artClass="left-8 right-auto h-[140px] md:h-[150px]"
+              cardClass="h-auto min-h-[300px] flex-1 justify-start pt-28"
+            >
+              <h3 className="text-[22px] leading-tight font-semibold tracking-tight">{w.title}</h3>
               <p className="text-muted mt-3 text-[15px] leading-relaxed">{w.text}</p>
-            </Card>
+            </Rise>
           ))}
         </div>
       </Container>
