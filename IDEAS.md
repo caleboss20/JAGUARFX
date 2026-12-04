@@ -158,7 +158,13 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 
 ## 8. Homepage
 - **Done:** hero *"Become the trader you know you can be."* plus the section *"Wherever you are, you can get better."* (3 cards).
-- **Next (12:30):** give those 3 cards **3D icons** like the "3 steps" section.
+- **Next (12:30):** turn "Wherever you are" into **4 cards, each with its own 3D art** (like the "3 steps" section), so every visitor recognises their own problem and the promise that answers it:
+  1. **Just starting out:** *"I'm scared to lose real money while I learn."* Promise: learn on live prices, mistakes cost nothing.
+  2. **Blew an account:** *"I keep breaking my own rules."* Promise: guardrails, a journal that shows why, rebuilt discipline.
+  3. **Aiming for a funded account:** *"I'm afraid of failing another paid challenge."* Promise: practise the exact rules until Jaguar says you're ready.
+  4. **Experienced (5, 10, 12+ years):** *"My charts, journal and backtests are spread across 4 tools."* Promise: one desk for journal, backtest, alerts and Hunt, next to your broker.
+  - Only promise what works today. Parts still being built carry a "Coming soon" badge (for example trade import, challenges, Hunt) and lose it as each one ships.
+  - 3D art ideas: a seedling or first step · a comeback or rebuild · a trophy or funded certificate · a command desk or several screens in one.
 - **Later:** the challenge section (see 6), and a Hunt showcase once it's built.
 
 ## 9. Chart and platform backlog (Planned)
