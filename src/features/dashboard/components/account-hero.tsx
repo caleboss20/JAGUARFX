@@ -11,7 +11,7 @@
  *
  * Green and red only for profit and loss; everything else stays neutral.
  */
-import { LocalMoney } from "@/features/currency/use-local-money";
+import { LocalMoney, useLocalMoney } from "@/features/currency/use-local-money";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -96,6 +96,12 @@ export function AccountHero({
   const pct = before > 0 ? (periodPnl / before) * 100 : 0;
   const allTime = balance - startingBalance - netDeposits;
   const [hide, setHide] = useHideMoney();
+  // Your own currency too (cedis, euros...), when you have one and money isn't hidden.
+  const local = useLocalMoney();
+  const inLocal = (n: number, withSign = true) =>
+    local && !hide
+      ? `≈ ${withSign && n > 0 ? "+" : withSign && n < 0 ? "−" : ""}${local(Math.abs(n))}`
+      : undefined;
   const money = (text: string) => (hide ? HIDDEN_MONEY : text);
 
   return (
@@ -149,6 +155,11 @@ export function AccountHero({
                 {pct.toFixed(2)}%
               </span>
             </span>
+            {periodPnl !== 0 && inLocal(periodPnl) && (
+              <span className={cn("font-medium tabular-nums", pnlClass(periodPnl))}>
+                {inLocal(periodPnl)}
+              </span>
+            )}
             <span className="text-muted">
               {periodText} · {trades} closed trade{trades === 1 ? "" : "s"}
             </span>
@@ -157,6 +168,7 @@ export function AccountHero({
             All time:{" "}
             <span className={cn("font-medium tabular-nums", pnlClass(allTime))}>
               {money(signed(allTime))}
+              {allTime !== 0 && inLocal(allTime) && ` (${inLocal(allTime)})`}
             </span>{" "}
             since you started with {money(formatMoney(startingBalance))}
             {netDeposits !== 0 && (
@@ -173,17 +185,20 @@ export function AccountHero({
           <Stat
             label="Equity"
             value={money(formatMoney(equity))}
+            sub={inLocal(equity, false)}
             tip="Your balance plus the profit or loss of trades still open: what the account is worth right now."
           />
           <Stat
             label="Open P&L"
             value={money(signed(openPnl))}
+            sub={openPnl ? inLocal(openPnl) : undefined}
             className={pnlClass(openPnl)}
             tip="Profit or loss of the trades you have open, at live prices. It becomes real when you close them."
           />
           <Stat
             label="Today"
             value={money(signed(todayPnl))}
+            sub={todayPnl ? inLocal(todayPnl) : undefined}
             className={pnlClass(todayPnl)}
             tip="Profit or loss of the trades you closed today."
           />
@@ -198,11 +213,14 @@ function Stat({
   value,
   className,
   tip,
+  sub,
 }: {
   label: string;
   value: string;
   className?: string;
   tip: string;
+  /** The same amount in your own currency. */
+  sub?: string;
 }) {
   return (
     <div className="px-4 py-3 md:px-5">
@@ -218,6 +236,9 @@ function Stat({
       >
         {value}
       </dd>
+      {sub && (
+        <dd className="text-muted mt-0.5 text-[11.5px] whitespace-nowrap tabular-nums">{sub}</dd>
+      )}
     </div>
   );
 }

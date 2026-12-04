@@ -190,3 +190,13 @@ export const TV_BALANCE_SAMPLE = `Time,Balance Before,Balance After,Realized P&L
 export const PLAIN_CSV_SAMPLE = `Date In;Date Out;Pair;Dir;Lots;In;Out;Result
 2026-11-02 08:00;2026-11-02 11:00;EURUSD;long;0,50;1,0700;1,0740;200,00
 2026-11-03 09:00;2026-11-03 10:00;GBPUSD;short;0,20;1,2800;1,2830;-60,00`;
+
+/** NinjaTrader: Trade Performance > Trades > right-click > Export (CSV). US dates. */
+export const NINJA_SAMPLE = `Trade number,Instrument,Account,Strategy,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Entry name,Exit name,Profit,Cum. net profit,Commission,MAE,MFE,ETD,Bars
+1,ES 12-26,Sim101,,Long,1,6050.25,6058.50,12/3/2026 9:31:12 AM,12/3/2026 10:05:40 AM,Entry,Exit,$412.50,$412.50,$4.12,$50.00,$500.00,$87.50,7
+2,NQ 12-26,Sim101,,Short,2,21500.00,21520.00,12/3/2026 1:15:00 PM,12/3/2026 1:40:00 PM,Entry,Stop loss,($800.00),($387.50),$8.24,$800.00,$120.00,$920.00,5`;
+
+/** Tradovate: Account > Performance > Export (CSV). Each row is a buy fill and a sell fill. */
+export const TRADOVATE_SAMPLE = `symbol,_priceFormat,_priceFormatType,_tickSize,buyFillId,sellFillId,qty,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration
+MESZ6,-2,0,0.25,111,112,1,6050.25,6058.50,$41.25,12/03/2026 09:31:12,12/03/2026 10:05:40,34min 28sec
+MNQZ6,-2,0,0.25,114,113,2,21520.00,21500.00,$(80.00),12/03/2026 13:40:00,12/03/2026 13:15:00,25min`;

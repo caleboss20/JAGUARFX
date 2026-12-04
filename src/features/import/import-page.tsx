@@ -12,6 +12,7 @@
  *
  * The file never leaves this browser.
  */
+import { isXlsx, xlsxRows } from "./xlsx";
 import { AlertTriangle, ArrowRight, Check, FileUp, History, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
@@ -26,6 +27,7 @@ import {
   FIELDS,
   FORMAT_NAMES,
   parseImport,
+  parseRows,
   summarize,
   type ImportResult,
   type Mapping,
@@ -37,7 +39,7 @@ const HOW_TO = [
   {
     name: "MetaTrader 5",
     steps:
-      "Open the History tab (Toolbox). Right-click a trade > Report > HTML. Pick the whole period.",
+      "Open the History tab (Toolbox). Right-click a trade > Report > HTML or Excel. Pick the whole period.",
   },
   {
     name: "MetaTrader 4",
@@ -51,6 +53,14 @@ const HOW_TO = [
   {
     name: "TradingView",
     steps: "Paper Trading panel > History (or Balance history) > the export arrow (CSV).",
+  },
+  {
+    name: "NinjaTrader",
+    steps: "Trade Performance > Trades tab > right-click > Export (CSV).",
+  },
+  {
+    name: "Tradovate",
+    steps: "Account > Performance > Export (CSV).",
   },
   {
     name: "Anything else",
@@ -75,6 +85,9 @@ export function ImportPage() {
   const importedAccounts = accounts.list.filter((a) => a.imported);
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState<string | null>(null);
+  /** An Excel file arrives as rows, not text. */
+  const [sheet, setSheet] = useState<string[][] | null>(null);
+  const [readError, setReadError] = useState("");
   const [fileName, setFileName] = useState("");
   const [zone, setZone] = useState<string>("local");
   const [mapping, setMapping] = useState<Mapping | null>(null);
@@ -86,8 +99,8 @@ export function ImportPage() {
 
   const opts = useMemo(() => ({ tzOffsetMin: zone === "local" ? null : Number(zone) }), [zone]);
   const outcome: ParseOutcome | null = useMemo(
-    () => (text === null ? null : parseImport(text, opts)),
-    [text, opts],
+    () => (sheet ? parseRows(sheet, opts) : text === null ? null : parseImport(text, opts)),
+    [text, sheet, opts],
   );
   const result: ImportResult | null = useMemo(() => {
     if (!outcome) return null;
@@ -107,10 +120,23 @@ export function ImportPage() {
 
   async function readFile(f: File) {
     const bytes = new Uint8Array(await f.arrayBuffer());
+    if (isXlsx(bytes)) {
+      try {
+        const rows = await xlsxRows(bytes);
+        load("", f.name);
+        setSheet(rows);
+      } catch (e) {
+        load("", f.name);
+        setReadError((e as Error).message);
+      }
+      return;
+    }
     load(decodeBytes(bytes), f.name);
   }
   function load(t: string, n: string) {
     setText(t);
+    setSheet(null);
+    setReadError("");
     setFileName(n);
     setMapping(null);
     setStartEdit("");
@@ -198,7 +224,9 @@ export function ImportPage() {
           <p className="mt-3 text-[15px] font-semibold">
             {fileName ? fileName : "Drop your history file here"}
           </p>
-          <p className="text-muted mt-1 text-[12.5px]">HTML from MetaTrader, or a CSV file</p>
+          <p className="text-muted mt-1 text-[12.5px]">
+            HTML or Excel from MetaTrader, or a CSV file
+          </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button
               type="button"
@@ -218,7 +246,7 @@ export function ImportPage() {
           <input
             ref={fileRef}
             type="file"
-            accept=".htm,.html,.csv,.txt"
+            accept=".htm,.html,.csv,.txt,.xlsx"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -256,6 +284,9 @@ export function ImportPage() {
       </section>
 
       {/* ---- Problems ---- */}
+      {readError && (
+        <p className="bg-loss/10 text-loss mt-4 rounded-lg px-3 py-2.5 text-[13px]">{readError}</p>
+      )}
       {outcome?.kind === "error" && (
         <p className="bg-loss/10 text-loss mt-4 flex gap-2 rounded-lg px-3 py-2.5 text-[13px] leading-relaxed">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {outcome.message}

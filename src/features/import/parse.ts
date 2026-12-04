@@ -15,7 +15,8 @@
  */
 import { FOREX_SYMBOLS, TICKER_SYMBOLS } from "@/features/market/symbols";
 
-export type FormatId = "mt5" | "mt4" | "ctrader" | "tv-orders" | "tv-balance" | "csv";
+export type FormatId =
+  "mt5" | "mt4" | "ctrader" | "tv-orders" | "tv-balance" | "ninjatrader" | "tradovate" | "csv";
 
 export const FORMAT_NAMES: Record<FormatId, string> = {
   mt5: "MetaTrader 5 report",
@@ -23,6 +24,8 @@ export const FORMAT_NAMES: Record<FormatId, string> = {
   ctrader: "cTrader history",
   "tv-orders": "TradingView paper trading orders",
   "tv-balance": "TradingView balance history",
+  ninjatrader: "NinjaTrader trades",
+  tradovate: "Tradovate performance",
   csv: "CSV file",
 };
 
@@ -93,6 +96,8 @@ export type ParseOptions = {
    * MetaTrader servers run at UTC+2 in winter, UTC+3 in summer).
    */
   tzOffsetMin: number | null;
+  /** US-style dates (12/3/2026 = 3 December): NinjaTrader and Tradovate. */
+  monthFirst?: boolean;
 };
 
 export type ParseOutcome =
@@ -211,7 +216,8 @@ export function csvRows(text: string): string[][] {
 export function parseNum(raw: string | undefined): number {
   if (raw === undefined) return NaN;
   let s = raw.replace(/[\s ']/g, "");
-  const negParen = /^\(.*\)$/.test(s);
+  // Accounting style "(12.50)" or "$(12.50)" means negative.
+  const negParen = /^[^\d(]*\(.*\)$/.test(s);
   const m = /[-+−]?\d[\d.,]*/.exec(s.replace("−", "-"));
   if (!m) return NaN;
   s = m[0];
@@ -233,9 +239,27 @@ export function parseNum(raw: string | undefined): number {
  *   2024.03.05 10:15:23   2024-03-05 10:15:23.123   2024-03-05T10:15:23Z
  *   05/03/2024 10:15:23 (day first unless that's impossible)
  */
-export function parseTime(raw: string | undefined, tzOffsetMin: number | null): number {
+export function parseTime(
+  raw: string | undefined,
+  tzOffsetMin: number | null,
+  monthFirst = false,
+): number {
   if (!raw) return NaN;
   const s = raw.trim();
+  // An Excel date number (days since 1900): its wall-clock time, like a written date.
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const w = new Date(Math.round((Number(s) - 25569) * 86_400_000));
+    const parts = [
+      w.getUTCFullYear(),
+      w.getUTCMonth(),
+      w.getUTCDate(),
+      w.getUTCHours(),
+      w.getUTCMinutes(),
+      w.getUTCSeconds(),
+    ] as const;
+    if (tzOffsetMin === null) return new Date(...parts).getTime();
+    return Date.UTC(...parts) - tzOffsetMin * 60_000;
+  }
   if (/T\d.*(Z|[+-]\d\d:?\d\d)$/.test(s)) return Date.parse(s);
   let y: number, mo: number, d: number;
   let rest: string;
@@ -251,8 +275,10 @@ export function parseTime(raw: string | undefined, tzOffsetMin: number | null): 
     }
     const a = Number(m[1]);
     const b = Number(m[2]);
-    // Day first (most of the world, cTrader), unless the second number can't be a month.
-    [d, mo] = b > 12 ? [b, a] : [a, b];
+    // Day first (most of the world, cTrader), unless the second number can't be a
+    // month; month first for US exports (NinjaTrader, Tradovate) unless it can't be.
+    if (monthFirst) [mo, d] = a > 12 ? [b, a] : [a, b];
+    else [d, mo] = b > 12 ? [b, a] : [a, b];
     y = Number(m[3]);
     rest = m[4];
   }
@@ -439,8 +465,8 @@ function parseMt5(rows: string[][], text: string, opts: ParseOptions): ImportRes
       exit: parseNum(r[c.exit]),
       stopLoss: parseNum(r[c.sl]),
       takeProfit: parseNum(r[c.tp]),
-      openedAt: parseTime(r[c.open], opts.tzOffsetMin),
-      closedAt: parseTime(r[c.close], opts.tzOffsetMin),
+      openedAt: parseTime(r[c.open], opts.tzOffsetMin, opts.monthFirst),
+      closedAt: parseTime(r[c.close], opts.tzOffsetMin, opts.monthFirst),
       commission: parseNum(r[c.commission]) || 0,
       swap: parseNum(r[c.swap]) || 0,
       profit: parseNum(r[c.profit]),
@@ -473,7 +499,7 @@ function parseMt5(rows: string[][], text: string, opts: ParseOptions): ImportRes
         const amount = parseNum(r[col("profit")]);
         if (Number.isFinite(amount))
           balanceOps.push({
-            at: parseTime(r[col("time")], opts.tzOffsetMin),
+            at: parseTime(r[col("time")], opts.tzOffsetMin, opts.monthFirst),
             amount,
             note: r[col("comment")] || type,
           });
@@ -527,7 +553,11 @@ function parseMt4(rows: string[][], text: string, opts: ParseOptions): ImportRes
       const note =
         r.slice(c.type + 1).find((x) => x !== "" && !Number.isFinite(parseNum(x))) ?? type;
       if (amount !== undefined)
-        balanceOps.push({ at: parseTime(r[c.open], opts.tzOffsetMin), amount, note });
+        balanceOps.push({
+          at: parseTime(r[c.open], opts.tzOffsetMin, opts.monthFirst),
+          amount,
+          note,
+        });
       continue;
     }
     const side = sideOf(type);
@@ -542,8 +572,8 @@ function parseMt4(rows: string[][], text: string, opts: ParseOptions): ImportRes
       exit: parseNum(r[c.exit]),
       stopLoss: parseNum(r[c.sl]),
       takeProfit: parseNum(r[c.tp]),
-      openedAt: parseTime(r[c.open], opts.tzOffsetMin),
-      closedAt: parseTime(r[c.close], opts.tzOffsetMin),
+      openedAt: parseTime(r[c.open], opts.tzOffsetMin, opts.monthFirst),
+      closedAt: parseTime(r[c.close], opts.tzOffsetMin, opts.monthFirst),
       commission: parseNum(r[c.commission]) || 0,
       taxes: parseNum(r[c.taxes]) || 0,
       swap: parseNum(r[c.swap]) || 0,
@@ -565,9 +595,29 @@ function parseMt4(rows: string[][], text: string, opts: ParseOptions): ImportRes
 
 /** Header names each field is known by, across platforms (normalised: lowercase letters only). */
 const ALIASES: Record<FieldKey, string[]> = {
-  id: ["positionid", "position", "id", "ticket", "orderid", "tradeid", "deal", "trade"],
+  id: [
+    "positionid",
+    "tradenumber",
+    "position",
+    "id",
+    "ticket",
+    "orderid",
+    "tradeid",
+    "deal",
+    "trade",
+  ],
   symbol: ["symbol", "instrument", "market", "item", "pair", "asset", "ticker", "contract"],
-  side: ["openingdirection", "direction", "side", "type", "action", "buysell", "tradetype", "dir"],
+  side: [
+    "openingdirection",
+    "marketpos",
+    "direction",
+    "side",
+    "type",
+    "action",
+    "buysell",
+    "tradetype",
+    "dir",
+  ],
   openTime: [
     "openingtime",
     "opentime",
@@ -717,7 +767,8 @@ export function buildFromMapping(
     const inLots = /lot/i.test(sizeCell) || /lot|volume/.test(sizeHeader);
     let lots = inLots ? sizeNum : undefined;
     let size = inLots ? unitsFromLots(symbol, sizeNum) : sizeNum;
-    const commission = parseNum(get("commission")) || 0;
+    // Costs: some platforms write them negative (cTrader), some positive (NinjaTrader).
+    const commission = -Math.abs(parseNum(get("commission")) || 0);
     const swap = parseNum(get("swap")) || 0;
     const profitCell = get("profit");
     const profitHeader = map.profit !== undefined ? headers[map.profit] : "";
@@ -742,9 +793,11 @@ export function buildFromMapping(
       size = Math.abs(profit / (exit - entry)); // size from the money when it's missing
       lots = undefined;
     }
-    const closedAt = parseTime(get("closeTime"), opts.tzOffsetMin);
+    const closedAt = parseTime(get("closeTime"), opts.tzOffsetMin, opts.monthFirst);
     const openedAt =
-      map.openTime !== undefined ? parseTime(get("openTime"), opts.tzOffsetMin) : closedAt;
+      map.openTime !== undefined
+        ? parseTime(get("openTime"), opts.tzOffsetMin, opts.monthFirst)
+        : closedAt;
     const t: ImportedTrade = {
       ...finish({
         ticket: `${format}-${get("id") || `${rawSymbol}-${get("closeTime")}-${i}`}`,
@@ -801,7 +854,11 @@ function parseTvOrders(rows: string[][], hi: number, opts: ParseOptions): Import
     const side = sideOf(r[col("side")]);
     const qty = parseNum(r[col("qty")]);
     const price = parseNum(r[col("fillprice")]);
-    const at = parseTime(r[col("closingtime")] || r[col("placingtime")], opts.tzOffsetMin);
+    const at = parseTime(
+      r[col("closingtime")] || r[col("placingtime")],
+      opts.tzOffsetMin,
+      opts.monthFirst,
+    );
     if (!side || !(qty > 0) || !Number.isFinite(price) || !Number.isFinite(at)) continue;
     fills.push({
       side,
@@ -887,7 +944,7 @@ function parseTvBalance(rows: string[][], hi: number, opts: ParseOptions): Impor
   for (let i = hi + 1; i < rows.length; i++) {
     const r = rows[i];
     const action = r[col("action")] ?? "";
-    const at = parseTime(r[col("time")], opts.tzOffsetMin);
+    const at = parseTime(r[col("time")], opts.tzOffsetMin, opts.monthFirst);
     const pnl = parseNum(r[col("realizedpl")] ?? r[col("realized")]);
     const before = parseNum(r[col("balancebefore")]);
     const after = parseNum(r[col("balanceafter")]);
@@ -936,8 +993,59 @@ function parseTvBalance(rows: string[][], hi: number, opts: ParseOptions): Impor
   };
 }
 
+/**
+ * Tradovate's Performance export: one row per round trip, with the buy and
+ * the sell fill. Whichever came first was the entry (bought first = a long).
+ */
+function parseTradovate(rows: string[][], hi: number, opts: ParseOptions): ImportResult {
+  const h = rows[hi].map(norm);
+  const col = (k: string) => h.indexOf(k);
+  const o = { ...opts, monthFirst: true };
+  const trades: ImportedTrade[] = [];
+  let skipped = 0;
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i];
+    const bought = parseTime(r[col("boughttimestamp")], o.tzOffsetMin, true);
+    const sold = parseTime(r[col("soldtimestamp")], o.tzOffsetMin, true);
+    const buy = parseNum(r[col("buyprice")]);
+    const sell = parseNum(r[col("sellprice")]);
+    const qty = Math.abs(parseNum(r[col("qty")]));
+    const pnl = parseNum(r[col("pnl")]);
+    const long = bought <= sold;
+    const t = finish({
+      ticket: `tradovate-${r[col("buyfillid")] ?? i}-${r[col("sellfillid")] ?? ""}`,
+      rawSymbol: r[col("symbol")] ?? "",
+      side: long ? "buy" : "sell",
+      size: qty,
+      lots: qty,
+      entry: long ? buy : sell,
+      exit: long ? sell : buy,
+      openedAt: long ? bought : sold,
+      closedAt: long ? sold : bought,
+      commission: 0,
+      swap: 0,
+      profit: pnl,
+      pnl,
+    });
+    if (valid(t)) trades.push(t);
+    else skipped++;
+  }
+  return {
+    format: "tradovate",
+    trades,
+    balanceOps: [],
+    warnings: skipped
+      ? [`${skipped} row${skipped > 1 ? "s" : ""} couldn't be read and were skipped.`]
+      : [],
+  };
+}
+
 function parseCsvFile(text: string, opts: ParseOptions): ParseOutcome {
-  const rows = csvRows(text);
+  return parseTable(csvRows(text), opts);
+}
+
+/** Rows from a CSV or a spreadsheet: works out which platform made them. */
+function parseTable(rows: string[][], opts: ParseOptions): ParseOutcome {
   if (rows.length < 2) return { kind: "error", message: "This file has no rows to read." };
   // The header is the first row with several words in it (some exports start with a title).
   const hi = rows.findIndex(
@@ -947,6 +1055,16 @@ function parseCsvFile(text: string, opts: ParseOptions): ParseOutcome {
   const n = rows[hi].map(norm);
   if (n.includes("fillprice") && n.includes("status") && n.includes("side"))
     return { kind: "ok", result: parseTvOrders(rows, hi, opts) };
+  if (n.includes("buyprice") && n.includes("sellprice") && n.includes("boughttimestamp"))
+    return { kind: "ok", result: parseTradovate(rows, hi, opts) };
+  if (n.includes("marketpos") && n.includes("entryprice")) {
+    const guessNt = guessMapping(rows[hi]);
+    if (canBuild(guessNt))
+      return {
+        kind: "ok",
+        result: buildFromMapping(rows, hi, guessNt, { ...opts, monthFirst: true }, "ninjatrader"),
+      };
+  }
   if (n.some((x) => x.startsWith("balancebefore")) && n.includes("action")) {
     const res = parseTvBalance(rows, hi, opts);
     // Newest first in the file: the first row's balance is the final one.
@@ -962,6 +1080,24 @@ function parseCsvFile(text: string, opts: ParseOptions): ParseOutcome {
       result: buildFromMapping(rows, hi, guess, opts, ctrader ? "ctrader" : "csv"),
     };
   return { kind: "needs-mapping", headers: rows[hi], rows, headerIndex: hi, guess };
+}
+
+/**
+ * Rows from a spreadsheet (MetaTrader's Excel report, or any trade list):
+ * MetaTrader's layout goes through the same reader as its HTML report.
+ */
+export function parseRows(rows: string[][], opts: ParseOptions): ParseOutcome {
+  const text = rows.map((r) => r.join(" ")).join(" ");
+  const mt = parseMt5(rows, text, opts) ?? parseMt4(rows, text, opts);
+  if (mt) {
+    if (!mt.trades.length)
+      return { kind: "error", message: "We read the file but found no closed trades in it." };
+    return { kind: "ok", result: mt };
+  }
+  const out = parseTable(rows, opts);
+  if (out.kind === "ok" && !out.result.trades.length)
+    return { kind: "error", message: "We read the file but found no closed trades in it." };
+  return out;
 }
 
 /** Read a file's text: works out the format and returns the trades (or asks for a mapping). */

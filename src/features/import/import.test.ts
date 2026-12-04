@@ -17,7 +17,12 @@ import {
   unitsFromLots,
   type ImportResult,
 } from "./parse";
+import { deflateRawSync } from "node:zlib";
+import { htmlRows, parseRows } from "./parse";
+import { xlsxRows } from "./xlsx";
 import {
+  NINJA_SAMPLE,
+  TRADOVATE_SAMPLE,
   CTRADER_SAMPLE,
   MT4_SAMPLE,
   MT5_SAMPLE,
@@ -300,3 +305,101 @@ describe("the balance after an import", () => {
     expect(t[0].id).toBe("imp-mt5-41001");
   });
 });
+
+describe("more platforms", () => {
+  it("reads NinjaTrader trades, with US dates and positive commissions", () => {
+    const r = ok(NINJA_SAMPLE);
+    expect(r.format).toBe("ninjatrader");
+    expect(r.trades).toHaveLength(2);
+    expect(r.trades[0]).toMatchObject({
+      ticket: "ninjatrader-1",
+      symbol: "ES",
+      side: "buy",
+      size: 1,
+      commission: -4.12,
+    });
+    expect(round(r.trades[0].pnl)).toBe(408.38);
+    expect(r.trades[0].openedAt).toBe(Date.UTC(2026, 11, 3, 9, 31, 12)); // 3 December, not 12 March
+    expect(r.trades[1]).toMatchObject({ side: "sell", size: 2 });
+    expect(round(r.trades[1].pnl)).toBe(-808.24);
+  });
+
+  it("reads Tradovate round trips, long or short from which fill came first", () => {
+    const r = ok(TRADOVATE_SAMPLE);
+    expect(r.format).toBe("tradovate");
+    expect(r.trades[0]).toMatchObject({ side: "buy", entry: 6050.25, exit: 6058.5, pnl: 41.25 });
+    expect(r.trades[1]).toMatchObject({
+      side: "sell",
+      entry: 21500,
+      exit: 21520,
+      pnl: -80,
+      size: 2,
+    });
+    expect(r.trades[1].openedAt).toBe(Date.UTC(2026, 11, 3, 13, 15));
+  });
+
+  it("reads Excel date numbers", () => {
+    const serial = Date.UTC(2026, 11, 3, 9, 31, 12) / 86_400_000 + 25569;
+    expect(parseTime(serial.toFixed(6), 0)).toBeCloseTo(Date.UTC(2026, 11, 3, 9, 31, 12), -3);
+  });
+
+  it("reads MetaTrader's Excel report (an .xlsx built here, both packings)", async () => {
+    // The MT4 statement's rows, written into a real .xlsx: a zip of XML.
+    const rows = htmlRows(MT4_SAMPLE);
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const col = (i: number) => String.fromCharCode(65 + (i % 26)).padStart(i >= 26 ? 2 : 1, "A");
+    const sheet = `<?xml version="1.0"?><worksheet><sheetData>${rows
+      .map(
+        (r, ri) =>
+          `<row r="${ri + 1}">${r.map((c, ci) => (c ? `<c r="${col(ci)}${ri + 1}" t="inlineStr"><is><t>${esc(c)}</t></is></c>` : "")).join("")}</row>`,
+      )
+      .join("")}</sheetData></worksheet>`;
+    const xlsx = zip([
+      { name: "[Content_Types].xml", data: Buffer.from("<Types/>"), deflate: false },
+      { name: "xl/worksheets/sheet1.xml", data: Buffer.from(sheet), deflate: true },
+    ]);
+    const back = await xlsxRows(xlsx);
+    const out = parseRows(back, UTC);
+    if (out.kind !== "ok") throw new Error(out.kind);
+    expect(out.result.format).toBe("mt4");
+    expect(out.result.trades.map((t) => t.pnl)).toEqual([196.5, -201.4]);
+  });
+});
+
+/** A minimal zip writer for the test (CRCs left at 0: the reader doesn't check them). */
+function zip(files: { name: string; data: Buffer; deflate: boolean }[]): Uint8Array {
+  const parts: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const f of files) {
+    const body = f.deflate ? deflateRawSync(f.data) : f.data;
+    const name = Buffer.from(f.name);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(f.deflate ? 8 : 0, 8);
+    local.writeUInt32LE(body.length, 18);
+    local.writeUInt32LE(f.data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(f.deflate ? 8 : 0, 10);
+    cd.writeUInt32LE(body.length, 20);
+    cd.writeUInt32LE(f.data.length, 24);
+    cd.writeUInt16LE(name.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    parts.push(local, name, body);
+    central.push(cd, name);
+    offset += local.length + name.length + body.length;
+  }
+  const cdBuf = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cdBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...parts, cdBuf, end]));
+}

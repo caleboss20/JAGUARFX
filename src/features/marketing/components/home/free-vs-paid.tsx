@@ -51,6 +51,12 @@ const ROWS: { what: string; zella: string; tv: string; jaguar: string }[] = [
     jaguar: "Up to 30, free",
   },
   {
+    what: "Several charts in one window",
+    zella: "Not offered",
+    tv: "2 from about $15 a month, 8 on Premium",
+    jaguar: "Up to 5, free",
+  },
+  {
     what: "Practise on live prices, with guardrails that stop bad trades",
     zella: "Not offered",
     tv: "Paper trading, no guardrails",
