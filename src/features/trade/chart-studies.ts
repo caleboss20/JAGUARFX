@@ -179,8 +179,300 @@ export function stochastic(bars: Ohlc[], k: number, smooth: number, d: number) {
   return { k: kLine, d: smaSeries(kLine, d) };
 }
 
+/** Weighted moving average: the newest close counts n times, the oldest once. */
+export function wma(values: number[], n: number): Series {
+  const div = (n * (n + 1)) / 2;
+  return values.map((_, i) => {
+    if (i < n - 1) return null;
+    let sum = 0;
+    for (let j = 0; j < n; j++) sum += values[i - j] * (n - j);
+    return sum / div;
+  });
+}
+
+export type TimedBar = Ohlc & { time: number; volume?: number };
+
+/**
+ * VWAP, restarting every day (UTC), like TradingView's "Session" anchor:
+ * the average price paid today, weighted by how much traded at each price.
+ * With no volume (some forex feeds) every candle counts the same.
+ */
+export function vwap(bars: TimedBar[]): Series {
+  let day = -1;
+  let pv = 0;
+  let vol = 0;
+  return bars.map((b) => {
+    const d = Math.floor(b.time / 86400);
+    if (d !== day) {
+      day = d;
+      pv = 0;
+      vol = 0;
+    }
+    const w = b.volume && b.volume > 0 ? b.volume : 1;
+    pv += ((b.high + b.low + b.close) / 3) * w;
+    vol += w;
+    return pv / vol;
+  });
+}
+
+/** Highest high and lowest low of the last n candles (and the middle). */
+export function donchian(bars: Ohlc[], n: number) {
+  const upper: Series = [];
+  const lower: Series = [];
+  const mid: Series = [];
+  for (let i = 0; i < bars.length; i++) {
+    if (i < n - 1) {
+      upper.push(null);
+      lower.push(null);
+      mid.push(null);
+      continue;
+    }
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (let j = i - n + 1; j <= i; j++) {
+      hi = Math.max(hi, bars[j].high);
+      lo = Math.min(lo, bars[j].low);
+    }
+    upper.push(hi);
+    lower.push(lo);
+    mid.push((hi + lo) / 2);
+  }
+  return { upper, mid, lower };
+}
+
+/** Keltner Channels: an EMA with bands a multiple of ATR away. */
+export function keltner(bars: Ohlc[], n: number, mult: number, atrLen: number) {
+  const mid = ema(
+    bars.map((b) => b.close),
+    n,
+  );
+  const a = atr(bars, atrLen);
+  const off = (sign: 1 | -1): Series =>
+    mid.map((m, i) => (m === null || a[i] === null ? null : m + sign * mult * a[i]!));
+  return { upper: off(1), mid, lower: off(-1) };
+}
+
+/**
+ * Supertrend: a line under the price in an uptrend and above it in a
+ * downtrend, flipping when a close breaks through it. `up` says which.
+ */
+export function supertrend(bars: Ohlc[], n: number, mult: number) {
+  const a = atr(bars, n);
+  const line: Series = bars.map(() => null);
+  const up: (boolean | null)[] = bars.map(() => null);
+  let finalUpper = 0;
+  let finalLower = 0;
+  let trendUp = true;
+  let started = false;
+  for (let i = 0; i < bars.length; i++) {
+    const v = a[i];
+    if (v === null) continue;
+    const b = bars[i];
+    const hl2 = (b.high + b.low) / 2;
+    const basicUpper = hl2 + mult * v;
+    const basicLower = hl2 - mult * v;
+    const prevClose = i > 0 ? bars[i - 1].close : b.close;
+    if (!started) {
+      finalUpper = basicUpper;
+      finalLower = basicLower;
+      trendUp = b.close >= hl2;
+      started = true;
+    } else {
+      finalUpper = basicUpper < finalUpper || prevClose > finalUpper ? basicUpper : finalUpper;
+      finalLower = basicLower > finalLower || prevClose < finalLower ? basicLower : finalLower;
+      if (trendUp && b.close < finalLower) trendUp = false;
+      else if (!trendUp && b.close > finalUpper) trendUp = true;
+    }
+    line[i] = trendUp ? finalLower : finalUpper;
+    up[i] = trendUp;
+  }
+  return { line, up };
+}
+
+/** Ichimoku Cloud's five lines (the two spans are shifted forward by `shift`). */
+export function ichimoku(bars: Ohlc[], conv: number, base: number, spanB: number, shift: number) {
+  const mid = (n: number) => donchian(bars, n).mid;
+  const tenkan = mid(conv);
+  const kijun = mid(base);
+  const a: Series = tenkan.map((t, i) =>
+    t === null || kijun[i] === null ? null : (t + kijun[i]!) / 2,
+  );
+  const b = mid(spanB);
+  const ahead = (s: Series): Series => [...Array(shift).fill(null), ...s].slice(0, s.length);
+  const behind = (s: Series): Series => [...s.slice(shift), ...Array(shift).fill(null)];
+  return {
+    tenkan,
+    kijun,
+    spanA: ahead(a),
+    spanB: ahead(b),
+    lagging: behind(bars.map((x) => x.close)),
+  };
+}
+
+/** Parabolic SAR: dots that trail the price and flip sides when it reverses. */
+export function psar(bars: Ohlc[], step: number, max: number): Series {
+  const out: Series = bars.map(() => null);
+  if (bars.length < 2) return out;
+  let up = bars[1].close >= bars[0].close;
+  let sar = up ? bars[0].low : bars[0].high;
+  let ep = up ? bars[0].high : bars[0].low;
+  let af = step;
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i];
+    sar = sar + af * (ep - sar);
+    // Never inside the last two candles.
+    if (up) sar = Math.min(sar, bars[i - 1].low, bars[Math.max(0, i - 2)].low);
+    else sar = Math.max(sar, bars[i - 1].high, bars[Math.max(0, i - 2)].high);
+    if (up ? b.low < sar : b.high > sar) {
+      up = !up;
+      sar = ep;
+      ep = up ? b.high : b.low;
+      af = step;
+    } else if (up ? b.high > ep : b.low < ep) {
+      ep = up ? b.high : b.low;
+      af = Math.min(max, af + step);
+    }
+    out[i] = sar;
+  }
+  return out;
+}
+
+/** CCI: how far the typical price is from its average, in "mean deviations". */
+export function cci(bars: Ohlc[], n: number): Series {
+  const tp = bars.map((b) => (b.high + b.low + b.close) / 3);
+  const avg = sma(tp, n);
+  return tp.map((v, i) => {
+    const m = avg[i];
+    if (m === null) return null;
+    let dev = 0;
+    for (let j = i - n + 1; j <= i; j++) dev += Math.abs(tp[j] - m);
+    dev /= n;
+    return dev === 0 ? 0 : (v - m) / (0.015 * dev);
+  });
+}
+
+/** ADX with +DI and −DI (Wilder): trend STRENGTH, not direction. */
+export function adx(bars: Ohlc[], n: number) {
+  const len = bars.length;
+  const plus: Series = Array(len).fill(null);
+  const minus: Series = Array(len).fill(null);
+  const adxOut: Series = Array(len).fill(null);
+  if (len <= n * 2) return { adx: adxOut, plus, minus };
+  let tr = 0;
+  let pdm = 0;
+  let mdm = 0;
+  const dx: number[] = [];
+  for (let i = 1; i < len; i++) {
+    const b = bars[i];
+    const p = bars[i - 1];
+    const upMove = b.high - p.high;
+    const downMove = p.low - b.low;
+    const t = Math.max(b.high - b.low, Math.abs(b.high - p.close), Math.abs(b.low - p.close));
+    const pd = upMove > downMove && upMove > 0 ? upMove : 0;
+    const md = downMove > upMove && downMove > 0 ? downMove : 0;
+    if (i <= n) {
+      tr += t;
+      pdm += pd;
+      mdm += md;
+      if (i < n) continue;
+    } else {
+      tr = tr - tr / n + t;
+      pdm = pdm - pdm / n + pd;
+      mdm = mdm - mdm / n + md;
+    }
+    const pdi = tr === 0 ? 0 : (100 * pdm) / tr;
+    const mdi = tr === 0 ? 0 : (100 * mdm) / tr;
+    plus[i] = pdi;
+    minus[i] = mdi;
+    dx.push(pdi + mdi === 0 ? 0 : (100 * Math.abs(pdi - mdi)) / (pdi + mdi));
+    if (dx.length === n) adxOut[i] = dx.reduce((x, y) => x + y, 0) / n;
+    else if (dx.length > n) adxOut[i] = (adxOut[i - 1]! * (n - 1) + dx[dx.length - 1]) / n;
+  }
+  return { adx: adxOut, plus, minus };
+}
+
+/** Williams %R: like Stochastic, but from 0 (top of the range) to −100 (bottom). */
+export function williamsR(bars: Ohlc[], n: number): Series {
+  const { upper, lower } = donchian(bars, n);
+  return bars.map((b, i) => {
+    const hi = upper[i];
+    const lo = lower[i];
+    if (hi === null || lo === null) return null;
+    return hi === lo ? -50 : ((hi - b.close) / (hi - lo)) * -100;
+  });
+}
+
+/** On-balance volume: adds the volume on up candles, subtracts it on down candles. */
+export function obv(bars: TimedBar[]): Series {
+  let total = 0;
+  return bars.map((b, i) => {
+    if (i > 0) {
+      const v = b.volume ?? 0;
+      if (b.close > bars[i - 1].close) total += v;
+      else if (b.close < bars[i - 1].close) total -= v;
+    }
+    return total;
+  });
+}
+
+/** Rate of change: how much the price moved over the last n candles, in %. */
+export function roc(values: number[], n: number): Series {
+  return values.map((v, i) =>
+    i < n || values[i - n] === 0 ? null : ((v - values[i - n]) / values[i - n]) * 100,
+  );
+}
+
+/**
+ * Classic pivot points from the PREVIOUS period's high, low and close:
+ * daily pivots on intraday charts, weekly on daily, monthly on weekly.
+ * Returns stepped lines (constant within each period).
+ */
+export function pivots(bars: TimedBar[], period: "day" | "week" | "month") {
+  const key = (t: number) => {
+    const d = new Date(t * 1000);
+    if (period === "day") return Math.floor(t / 86400);
+    if (period === "month") return d.getUTCFullYear() * 12 + d.getUTCMonth();
+    return Math.floor((t / 86400 + 3) / 7); // weeks start on Monday
+  };
+  const names = ["p", "r1", "r2", "r3", "s1", "s2", "s3"] as const;
+  const out = Object.fromEntries(
+    names.map((n) => [n, bars.map(() => null as number | null)]),
+  ) as Record<(typeof names)[number], Series>;
+  let cur = -1;
+  let hi = 0;
+  let lo = 0;
+  let close = 0;
+  let levels: Record<(typeof names)[number], number> | null = null;
+  bars.forEach((b, i) => {
+    const k = key(b.time);
+    if (k !== cur) {
+      if (cur !== -1) {
+        const p = (hi + lo + close) / 3;
+        levels = {
+          p,
+          r1: 2 * p - lo,
+          s1: 2 * p - hi,
+          r2: p + (hi - lo),
+          s2: p - (hi - lo),
+          r3: hi + 2 * (p - lo),
+          s3: lo - 2 * (hi - p),
+        };
+      }
+      cur = k;
+      hi = b.high;
+      lo = b.low;
+    } else {
+      hi = Math.max(hi, b.high);
+      lo = Math.min(lo, b.low);
+    }
+    close = b.close;
+    if (levels) for (const n of names) out[n][i] = levels[n];
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------------------
-// Settings: which chart type and indicators are on (saved per browser)
+// Chart types (the indicator list and settings live in indicators.ts)
 // ---------------------------------------------------------------------------
 
 export type ChartType = "candles" | "hollow" | "heikin" | "bars" | "line" | "area";
@@ -201,109 +493,3 @@ export const CHART_TYPES: { id: ChartType; label: string; hint: string }[] = [
   { id: "line", label: "Line", hint: "Just the closing prices joined up. The calmest view." },
   { id: "area", label: "Area", hint: "A line with the space under it shaded." },
 ];
-
-export type IndicatorId = "sma" | "ema" | "bb" | "rsi" | "macd" | "atr" | "stoch";
-
-export type IndicatorSettings = {
-  sma: { on: boolean; period: number };
-  ema: { on: boolean; period: number };
-  bb: { on: boolean; period: number; mult: number };
-  rsi: { on: boolean; period: number };
-  macd: { on: boolean; fast: number; slow: number; signal: number };
-  atr: { on: boolean; period: number };
-  stoch: { on: boolean; k: number; smooth: number; d: number };
-};
-
-export const DEFAULT_INDICATORS: IndicatorSettings = {
-  sma: { on: false, period: 20 },
-  ema: { on: false, period: 50 },
-  bb: { on: false, period: 20, mult: 2 },
-  rsi: { on: false, period: 14 },
-  macd: { on: false, fast: 12, slow: 26, signal: 9 },
-  atr: { on: false, period: 14 },
-  stoch: { on: false, k: 14, smooth: 3, d: 3 },
-};
-
-/** Saved settings, filled in with defaults for anything missing or broken. */
-export function readIndicators(raw: string): IndicatorSettings {
-  let saved: Partial<Record<IndicatorId, Record<string, unknown>>> = {};
-  try {
-    saved = raw ? JSON.parse(raw) : {};
-  } catch {
-    saved = {};
-  }
-  const out = structuredClone(DEFAULT_INDICATORS);
-  for (const id of Object.keys(out) as IndicatorId[]) {
-    const s = saved?.[id];
-    if (!s || typeof s !== "object") continue;
-    const target = out[id] as Record<string, number | boolean>;
-    for (const key of Object.keys(target)) {
-      const v = s[key];
-      if (key === "on" && typeof v === "boolean") target.on = v;
-      else if (key !== "on" && typeof v === "number" && Number.isFinite(v))
-        target[key] = clampSetting(key, v);
-    }
-  }
-  return out;
-}
-
-/** Keep numbers sensible: periods 1-500, Bollinger width 0.5-5. */
-export function clampSetting(key: string, v: number): number {
-  if (key === "mult") return Math.min(5, Math.max(0.5, Math.round(v * 10) / 10));
-  return Math.min(500, Math.max(1, Math.round(v)));
-}
-
-export const INDICATOR_INFO: Record<
-  IndicatorId,
-  { name: string; short: string; what: string; how: string; pane: "price" | "own" }
-> = {
-  sma: {
-    name: "Moving average (MA)",
-    short: "The average price of the last few candles, drawn as a line.",
-    what: "Adds up the closing prices of the last 20 candles (or however many you choose) and divides by 20. As each new candle closes, the oldest drops off, so the line 'moves' with the price.",
-    how: "Price above a rising MA suggests an uptrend; below a falling MA, a downtrend. Many traders only buy above the MA and only sell below it.",
-    pane: "price",
-  },
-  ema: {
-    name: "Exponential moving average (EMA)",
-    short: "A moving average that reacts faster to the latest prices.",
-    what: "Like the MA, but recent candles count more than older ones, so it turns sooner when the price changes direction. The 50 EMA and 200 EMA are watched by many traders.",
-    how: "Use it like an MA: a quick way to see the trend. A fast EMA crossing above a slow one is a common sign a new uptrend may be starting.",
-    pane: "price",
-  },
-  bb: {
-    name: "Bollinger Bands",
-    short: "A band around the price that widens when markets get jumpy.",
-    what: "A 20-candle moving average with a line above and below it, two 'standard deviations' away. About 95% of closes land inside the band.",
-    how: "A narrow band means a quiet market (often before a big move). Touching the top band isn't a sell signal by itself: in strong trends price can ride the band.",
-    pane: "price",
-  },
-  rsi: {
-    name: "Relative Strength Index (RSI)",
-    short: "A 0-100 gauge of how strongly price has been rising or falling.",
-    what: "Compares the size of recent up-moves with recent down-moves over the last 14 candles. Above 70 is called 'overbought', below 30 'oversold'.",
-    how: "Overbought doesn't mean 'sell now': strong trends stay overbought for a long time. It's most useful for spotting moves that are running out of steam.",
-    pane: "own",
-  },
-  macd: {
-    name: "MACD",
-    short: "Shows when momentum is building or fading.",
-    what: "The gap between a fast (12) and slow (26) EMA, plus a 'signal' line (a 9 EMA of that gap). The bars show the difference between the two lines.",
-    how: "Bars growing above zero: upward momentum is building. MACD crossing above its signal line is a common buy signal; below, a sell signal. It lags price, so it confirms rather than predicts.",
-    pane: "own",
-  },
-  atr: {
-    name: "Average True Range (ATR)",
-    short: "How far price usually moves in one candle.",
-    what: "The average size of the last 14 candles, counting any gap from the previous close. It says nothing about direction, only how lively the market is.",
-    how: "Use it to place your stop: a stop closer than about 1 ATR is often hit by normal wiggles. A rising ATR means bigger moves, so a smaller size keeps your risk the same.",
-    pane: "own",
-  },
-  stoch: {
-    name: "Stochastic",
-    short: "Where the price closed within its recent range, 0 to 100.",
-    what: "100 means the close was at the highest price of the last 14 candles, 0 at the lowest. %K is that reading smoothed; %D is the average of %K. Above 80 is 'overbought', below 20 'oversold'.",
-    how: "Like RSI, it works best in sideways markets: %K crossing above %D below 20 can mark a turn up. In strong trends it stays high (or low) for a long time, so don't fight the trend with it.",
-    pane: "own",
-  },
-};

@@ -1,7 +1,8 @@
 "use client";
 /**
- * Toolbar menus for how the chart looks (chart type) and which indicators are
- * on, plus the small legend chips that name each indicator on the chart.
+ * Toolbar menus for how the chart looks (chart type) and the indicators on it
+ * (any number, the same one several times, templates), plus the small legend
+ * chips that name each indicator on the chart.
  * Every indicator has a plain-English "What is this?" so beginners know what
  * they're looking at before they rely on it.
  */
@@ -12,19 +13,36 @@ import {
   ChartNoAxesColumn,
   ChartSpline,
   ChevronDown,
+  Copy,
+  Eye,
+  EyeOff,
+  Plus,
+  Save,
+  Search,
+  Settings2,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CHART_TYPES, type ChartType } from "../chart-studies";
 import {
-  CHART_TYPES,
-  DEFAULT_INDICATORS,
-  INDICATOR_INFO,
-  clampSetting,
-  type ChartType,
-  type IndicatorId,
-  type IndicatorSettings,
-} from "../chart-studies";
-import { STUDY_COLORS } from "./use-chart-studies";
+  EXTRA_COLORS,
+  GROUPS,
+  INDICATORS,
+  INDICATOR_TYPES,
+  MAX_INDICATORS,
+  STARTER_TEMPLATES,
+  clampParam,
+  defaultParams,
+  fromTemplate,
+  indicatorLabel,
+  newIndicator,
+  readTemplates,
+  type Indicator,
+  type IndicatorTemplate,
+  type IndicatorType,
+  withoutId,
+} from "../indicators";
+import { useLocalPref } from "../use-local-pref";
 import { cn } from "@/lib/utils";
 
 /** Closes a dropdown on a click outside it or on Esc. */
@@ -149,47 +167,15 @@ export function ChartTypeMenu({
   );
 }
 
-const ORDER: IndicatorId[] = ["sma", "ema", "bb", "rsi", "macd", "stoch", "atr"];
-
-const FIELDS: Record<IndicatorId, { key: string; label: string }[]> = {
-  sma: [{ key: "period", label: "Candles" }],
-  ema: [{ key: "period", label: "Candles" }],
-  bb: [
-    { key: "period", label: "Candles" },
-    { key: "mult", label: "Width" },
-  ],
-  rsi: [{ key: "period", label: "Candles" }],
-  macd: [
-    { key: "fast", label: "Fast" },
-    { key: "slow", label: "Slow" },
-    { key: "signal", label: "Signal" },
-  ],
-  atr: [{ key: "period", label: "Candles" }],
-  stoch: [
-    { key: "k", label: "%K" },
-    { key: "smooth", label: "Smooth" },
-    { key: "d", label: "%D" },
-  ],
-};
-
-/** The short name shown on the chart, e.g. "MA 20" or "MACD 12 26 9". */
-export function studyLabel(id: IndicatorId, s: IndicatorSettings): string {
-  if (id === "sma") return `MA ${s.sma.period}`;
-  if (id === "ema") return `EMA ${s.ema.period}`;
-  if (id === "bb") return `BB ${s.bb.period} ${s.bb.mult}`;
-  if (id === "rsi") return `RSI ${s.rsi.period}`;
-  if (id === "atr") return `ATR ${s.atr.period}`;
-  if (id === "stoch") return `Stoch ${s.stoch.k} ${s.stoch.smooth} ${s.stoch.d}`;
-  return `MACD ${s.macd.fast} ${s.macd.slow} ${s.macd.signal}`;
-}
-
 function NumberField({
   label,
+  hint,
   value,
   step,
   onChange,
 }: {
   label: string;
+  hint?: string;
   value: number;
   step: number;
   onChange: (v: number) => void;
@@ -203,7 +189,7 @@ function NumberField({
     setText(null);
   };
   return (
-    <label className="flex items-center gap-1.5 text-[11.5px]">
+    <label className="flex items-center gap-1.5 text-[11.5px]" title={hint}>
       <span className="text-muted">{label}</span>
       <input
         type="number"
@@ -219,18 +205,54 @@ function NumberField({
   );
 }
 
+/**
+ * The Indicators menu:
+ *   On your chart   every indicator added, each with its own settings and colour
+ *   Templates       ready-made sets for beginners + your own saved sets
+ *   Add indicator   the library, searchable, grouped; add the same one many times
+ */
 export function IndicatorsMenu({
   value,
   onChange,
 }: {
-  value: IndicatorSettings;
-  onChange: (s: IndicatorSettings) => void;
+  value: Indicator[];
+  onChange: (list: Indicator[]) => void;
 }) {
   const { open, setOpen, ref } = useDropdown();
-  const [explain, setExplain] = useState<IndicatorId | null>(null);
-  const count = ORDER.filter((id) => value[id].on).length;
-  const set = (id: IndicatorId, patch: Record<string, number | boolean>) =>
-    onChange({ ...value, [id]: { ...value[id], ...patch } });
+  const [editing, setEditing] = useState<string | null>(null);
+  const [explain, setExplain] = useState<IndicatorType | null>(null);
+  const [query, setQuery] = useState("");
+  const [templatesRaw, setTemplatesRaw] = useLocalPref<string>("jaguar-indicator-templates", "");
+  const saved = readTemplates(templatesRaw);
+  const [naming, setNaming] = useState<string | null>(null);
+  const count = value.length;
+  const full = count >= MAX_INDICATORS;
+
+  const update = (id: string, patch: Partial<Indicator>) =>
+    onChange(value.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+  const add = (type: IndicatorType) => {
+    if (full) return;
+    const ind = newIndicator(type, value);
+    onChange([...value, ind]);
+    setEditing(ind.id);
+  };
+  const saveTemplate = (name: string) => {
+    const clean = name.trim().slice(0, 40);
+    if (!clean || !value.length) return;
+    const tpl: IndicatorTemplate = {
+      name: clean,
+      indicators: value.map((i) => withoutId(i)),
+    };
+    setTemplatesRaw(JSON.stringify([...saved.filter((t) => t.name !== clean), tpl]));
+    setNaming(null);
+  };
+
+  const q = query.trim().toLowerCase();
+  const matches = INDICATOR_TYPES.filter((t) => {
+    if (!q) return true;
+    const d = INDICATORS[t];
+    return `${d.name} ${d.short} ${d.group} ${t}`.toLowerCase().includes(q);
+  });
 
   return (
     <div ref={ref} className="relative">
@@ -238,7 +260,7 @@ export function IndicatorsMenu({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title="Indicators: moving averages, Bollinger Bands, RSI, MACD, Stochastic, ATR"
+        title="Indicators: add as many as you like, the same one several times, and save sets as templates"
         className={cn(
           "flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium",
           count
@@ -252,153 +274,412 @@ export function IndicatorsMenu({
         <ChevronDown className="size-3 opacity-60" />
       </button>
       {open && (
-        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 max-h-[75vh] w-[22rem] overflow-y-auto rounded-xl border p-2 shadow-xl">
-          <div className="flex items-center px-2 pt-1 pb-2">
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 max-h-[78vh] w-[24rem] overflow-y-auto overscroll-contain rounded-xl border p-2 shadow-xl">
+          <div className="flex items-center px-2 pt-1 pb-1">
             <p className="text-[13px] font-semibold">Indicators</p>
             {count > 0 && (
               <button
                 type="button"
-                onClick={() =>
-                  onChange(
-                    Object.fromEntries(
-                      ORDER.map((id) => [id, { ...value[id], on: false }]),
-                    ) as IndicatorSettings,
-                  )
-                }
+                onClick={() => onChange([])}
                 className="text-muted hover:text-foreground ml-auto text-[11.5px] font-medium"
               >
-                Turn all off
+                Remove all
               </button>
             )}
           </div>
           <p className="text-muted px-2 pb-2 text-[11.5px] leading-snug">
             Tools that turn past prices into lines to help you read the chart. They describe what
-            already happened; none of them can tell you what happens next.
+            already happened; none of them can tell you what happens next. Add as many as you like,
+            even the same one twice (say EMA 9 and EMA 21).
           </p>
-          <ul className="space-y-1">
-            {ORDER.map((id) => {
-              const info = INDICATOR_INFO[id];
-              const on = value[id].on;
-              const settings = value[id] as Record<string, number | boolean>;
-              return (
-                <li
-                  key={id}
-                  className={cn("rounded-lg px-2 py-2", on ? "bg-foreground/[0.035]" : "")}
+
+          {/* ---- On your chart ---- */}
+          {count > 0 && (
+            <Section title={`On your chart (${count})`}>
+              <ul className="space-y-0.5">
+                {value.map((ind) => (
+                  <ActiveRow
+                    key={ind.id}
+                    ind={ind}
+                    editing={editing === ind.id}
+                    onEdit={() => setEditing(editing === ind.id ? null : ind.id)}
+                    onUpdate={(patch) => update(ind.id, patch)}
+                    onRemove={() => onChange(value.filter((i) => i.id !== ind.id))}
+                    onDuplicate={() =>
+                      !full &&
+                      onChange([
+                        ...value,
+                        { ...newIndicator(ind.type, value), params: { ...ind.params } },
+                      ])
+                    }
+                  />
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {/* ---- Templates ---- */}
+          <Section title="Templates">
+            <div className="flex flex-wrap gap-1.5 px-2">
+              {[...STARTER_TEMPLATES, ...saved].map((tpl) => (
+                <span
+                  key={(tpl.builtIn ? "b:" : "s:") + tpl.name}
+                  className="border-border group/tpl flex h-7 items-center rounded-md border text-[11.5px]"
                 >
-                  <div className="flex items-start gap-2.5">
-                    <span
-                      className="mt-1.5 size-2 shrink-0 rounded-full"
-                      style={{ background: STUDY_COLORS[id] }}
-                      aria-hidden
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12.5px] font-semibold">{info.name}</p>
-                      <p className="text-muted text-[11.5px] leading-snug">{info.short}</p>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => onChange(fromTemplate(tpl))}
+                    title={`Use: ${tpl.indicators
+                      .map((i) => INDICATORS[i.type].label(i.params))
+                      .join(", ")} (replaces what's on the chart)`}
+                    className="hover:bg-foreground/5 h-full rounded-md px-2 font-medium"
+                  >
+                    {tpl.name}
+                  </button>
+                  {!tpl.builtIn && (
                     <button
                       type="button"
-                      role="switch"
-                      aria-checked={on}
-                      aria-label={`Show ${info.name}`}
-                      onClick={() => set(id, { on: !on })}
-                      className={cn(
-                        "relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors",
-                        on ? "bg-brand" : "bg-foreground/20",
-                      )}
+                      onClick={() =>
+                        setTemplatesRaw(JSON.stringify(saved.filter((t) => t.name !== tpl.name)))
+                      }
+                      aria-label={`Delete template ${tpl.name}`}
+                      className="text-muted hover:text-foreground grid h-full w-5 place-items-center"
                     >
-                      <span
-                        className={cn(
-                          "absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]",
-                          on ? "left-[18px]" : "left-0.5",
-                        )}
-                      />
+                      <X className="size-3" />
                     </button>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-[18px]">
-                    {on &&
-                      FIELDS[id].map((f) => (
-                        <NumberField
-                          key={f.key}
-                          label={f.label}
-                          step={f.key === "mult" ? 0.1 : 1}
-                          value={settings[f.key] as number}
-                          onChange={(v) => set(id, { [f.key]: clampSetting(f.key, v) })}
-                        />
-                      ))}
-                    {on &&
-                      FIELDS[id].some(
-                        (f) =>
-                          settings[f.key] !==
-                          (DEFAULT_INDICATORS[id] as Record<string, number | boolean>)[f.key],
-                      ) && (
-                        <button
-                          type="button"
-                          onClick={() => set(id, { ...DEFAULT_INDICATORS[id], on: true })}
-                          className="text-muted hover:text-foreground text-[11.5px] underline-offset-2 hover:underline"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    <button
-                      type="button"
-                      aria-expanded={explain === id}
-                      onClick={() => setExplain(explain === id ? null : id)}
-                      className="text-brand-ink text-[11.5px] font-medium underline-offset-2 hover:underline"
-                    >
-                      {explain === id ? "Hide explanation" : "What is this?"}
-                    </button>
-                  </div>
-                  {explain === id && (
-                    <div className="border-border mt-2 ml-[18px] space-y-2 rounded-lg border p-2.5 text-[12px] leading-relaxed">
-                      <p>
-                        <b className="font-semibold">What it shows. </b>
-                        {info.what}
-                      </p>
-                      <p>
-                        <b className="font-semibold">How traders use it. </b>
-                        {info.how}
-                      </p>
-                      <p className="text-muted text-[11.5px]">
-                        {info.pane === "own"
-                          ? "Shown in its own panel under the price."
-                          : "Drawn on top of the price."}
-                      </p>
-                    </div>
                   )}
-                </li>
+                </span>
+              ))}
+            </div>
+            <div className="mt-2 px-2">
+              {naming === null ? (
+                <button
+                  type="button"
+                  disabled={!count}
+                  onClick={() => setNaming("")}
+                  className="text-brand-ink inline-flex items-center gap-1 text-[11.5px] font-semibold hover:underline disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <Save className="size-3.5" /> Save what&apos;s on the chart as a template
+                </button>
+              ) : (
+                <form
+                  className="flex gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveTemplate(naming);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={naming}
+                    onChange={(e) => setNaming(e.target.value)}
+                    placeholder="Name, e.g. My scalping set"
+                    aria-label="Template name"
+                    className="border-border bg-surface focus:border-brand h-7 min-w-0 flex-1 rounded-md border px-2 text-[12px] outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!naming.trim()}
+                    className="bg-brand text-brand-foreground h-7 rounded-md px-2.5 text-[11.5px] font-semibold disabled:opacity-40"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNaming(null)}
+                    className="text-muted hover:text-foreground px-1 text-[11.5px]"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
+            </div>
+          </Section>
+
+          {/* ---- Library ---- */}
+          <Section title="Add an indicator">
+            <div className="relative mx-2 mb-1.5">
+              <Search className="text-muted pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search: RSI, trend, volume..."
+                aria-label="Search indicators"
+                className="border-border bg-surface focus:border-brand h-8 w-full rounded-md border pr-2 pl-7 text-[12px] outline-none"
+              />
+            </div>
+            {full && (
+              <p className="text-muted px-2 pb-1 text-[11px]">
+                {MAX_INDICATORS} on one chart is the most. Remove one to add another.
+              </p>
+            )}
+            {GROUPS.map((g) => {
+              const types = matches.filter((t) => INDICATORS[t].group === g);
+              if (!types.length) return null;
+              return (
+                <div key={g} className="mb-1">
+                  <p className="text-muted px-2 pt-1.5 pb-0.5 text-[10.5px] font-semibold tracking-wide uppercase">
+                    {g}
+                  </p>
+                  {types.map((t) => {
+                    const d = INDICATORS[t];
+                    const n = value.filter((i) => i.type === t).length;
+                    return (
+                      <div key={t} className="hover:bg-foreground/[0.035] rounded-lg px-2 py-1.5">
+                        <div className="flex items-start gap-2">
+                          <span
+                            className="mt-1.5 size-2 shrink-0 rounded-full"
+                            style={{ background: d.color }}
+                            aria-hidden
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[12.5px] font-semibold">
+                              {d.name}
+                              {n > 0 && (
+                                <span className="text-muted ml-1.5 text-[11px] font-medium">
+                                  {n} on chart
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-muted text-[11.5px] leading-snug">{d.short}</p>
+                            <button
+                              type="button"
+                              aria-expanded={explain === t}
+                              onClick={() => setExplain(explain === t ? null : t)}
+                              className="text-brand-ink text-[11px] font-medium underline-offset-2 hover:underline"
+                            >
+                              {explain === t ? "Hide explanation" : "What is this?"}
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => add(t)}
+                            disabled={full}
+                            aria-label={`Add ${d.name}`}
+                            className="border-border hover:bg-foreground/5 flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-semibold disabled:opacity-40"
+                          >
+                            <Plus className="size-3.5" /> Add
+                          </button>
+                        </div>
+                        {explain === t && <Explain type={t} />}
+                      </div>
+                    );
+                  })}
+                </div>
               );
             })}
-          </ul>
+            {!matches.length && (
+              <p className="text-muted px-2 py-2 text-[12px]">Nothing matches that search.</p>
+            )}
+          </Section>
         </div>
       )}
     </div>
   );
 }
 
-/** "MA 20  EMA 50 ×" chips beside the chart's legend; × turns one off. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="border-border border-t pt-2 pb-2">
+      <p className="text-muted px-2 pb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Explain({ type }: { type: IndicatorType }) {
+  const d = INDICATORS[type];
+  return (
+    <div className="border-border mt-2 ml-4 space-y-2 rounded-lg border p-2.5 text-[12px] leading-relaxed">
+      <p>
+        <b className="font-semibold">What it shows. </b>
+        {d.what}
+      </p>
+      <p>
+        <b className="font-semibold">How traders use it. </b>
+        {d.how}
+      </p>
+      <p className="text-muted text-[11.5px]">
+        {d.pane === "own"
+          ? "Shown in its own panel under the price."
+          : "Drawn on top of the price."}
+      </p>
+    </div>
+  );
+}
+
+/** One indicator on the chart: colour, name, show / hide, settings, copy, remove. */
+function ActiveRow({
+  ind,
+  editing,
+  onEdit,
+  onUpdate,
+  onRemove,
+  onDuplicate,
+}: {
+  ind: Indicator;
+  editing: boolean;
+  onEdit: () => void;
+  onUpdate: (patch: Partial<Indicator>) => void;
+  onRemove: () => void;
+  onDuplicate: () => void;
+}) {
+  const d = INDICATORS[ind.type];
+  const changed = d.params.some((p) => ind.params[p.key] !== p.def);
+  return (
+    <li className={cn("rounded-lg px-2 py-1", editing && "bg-foreground/[0.035]")}>
+      <div className="flex items-center gap-2">
+        <span className="size-2.5 shrink-0 rounded-full" style={{ background: ind.color }} />
+        <button
+          type="button"
+          onClick={onEdit}
+          className={cn(
+            "min-w-0 flex-1 truncate text-left text-[12.5px] font-medium",
+            ind.hidden && "text-muted line-through",
+          )}
+          title={`${d.name}: click for its settings`}
+        >
+          {indicatorLabel(ind)}
+        </button>
+        <IconBtn
+          label={ind.hidden ? "Show on chart" : "Hide from chart"}
+          onClick={() => onUpdate({ hidden: !ind.hidden })}
+        >
+          {ind.hidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+        </IconBtn>
+        <IconBtn label="Settings" onClick={onEdit} active={editing}>
+          <Settings2 className="size-3.5" />
+        </IconBtn>
+        <IconBtn label="Add a copy (same settings, new colour)" onClick={onDuplicate}>
+          <Copy className="size-3.5" />
+        </IconBtn>
+        <IconBtn label="Remove" onClick={onRemove}>
+          <X className="size-3.5" />
+        </IconBtn>
+      </div>
+      {editing && (
+        <div className="mt-1.5 mb-1 space-y-2 pl-[18px]">
+          {d.params.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {d.params.map((p) => (
+                <NumberField
+                  key={p.key}
+                  label={p.label}
+                  hint={p.hint}
+                  step={p.step}
+                  value={ind.params[p.key]}
+                  onChange={(v) =>
+                    onUpdate({ params: { ...ind.params, [p.key]: clampParam(ind.type, p.key, v) } })
+                  }
+                />
+              ))}
+              {changed && (
+                <button
+                  type="button"
+                  onClick={() => onUpdate({ params: defaultParams(ind.type) })}
+                  className="text-muted hover:text-foreground text-[11.5px] underline-offset-2 hover:underline"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted text-[11.5px]">No settings needed.</p>
+          )}
+          <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Colour">
+            <span className="text-muted mr-1 text-[11.5px]">Colour</span>
+            {[d.color, ...EXTRA_COLORS.filter((c) => c !== d.color)].slice(0, 8).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={ind.color === c}
+                aria-label={`Colour ${c}`}
+                onClick={() => onUpdate({ color: c })}
+                className={cn(
+                  "size-4 rounded-full",
+                  ind.color === c &&
+                    "ring-foreground ring-2 ring-offset-1 ring-offset-[var(--color-surface)]",
+                )}
+                style={{ background: c }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function IconBtn({
+  label,
+  onClick,
+  active,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "grid size-6 shrink-0 place-items-center rounded",
+        active
+          ? "bg-foreground/10 text-foreground"
+          : "text-muted hover:text-foreground hover:bg-foreground/5",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** "MA 20  EMA 50 ×" chips beside the chart's legend: hide / show or remove one. */
 export function StudyChips({
   value,
   onChange,
 }: {
-  value: IndicatorSettings;
-  onChange: (s: IndicatorSettings) => void;
+  value: Indicator[];
+  onChange: (list: Indicator[]) => void;
 }) {
-  const on = ORDER.filter((id) => value[id].on);
-  if (!on.length) return null;
+  if (!value.length) return null;
   return (
     <>
-      {on.map((id) => (
+      {value.map((ind) => (
         <span
-          key={id}
+          key={ind.id}
           className="group/chip bg-surface/80 pointer-events-auto flex items-center gap-1 rounded px-1 text-[11px] font-medium"
-          title={INDICATOR_INFO[id].short}
+          title={INDICATORS[ind.type].short}
         >
-          <span className="size-1.5 rounded-full" style={{ background: STUDY_COLORS[id] }} />
-          <span style={{ color: STUDY_COLORS[id] }}>{studyLabel(id, value)}</span>
+          <span className="size-1.5 rounded-full" style={{ background: ind.color }} />
+          <span
+            style={{ color: ind.color }}
+            className={cn(ind.hidden && "line-through opacity-50")}
+          >
+            {indicatorLabel(ind)}
+          </span>
           <button
             type="button"
-            aria-label={`Remove ${INDICATOR_INFO[id].name}`}
-            onClick={() => onChange({ ...value, [id]: { ...value[id], on: false } })}
+            aria-label={ind.hidden ? `Show ${indicatorLabel(ind)}` : `Hide ${indicatorLabel(ind)}`}
+            onClick={() =>
+              onChange(value.map((i) => (i.id === ind.id ? { ...i, hidden: !i.hidden } : i)))
+            }
+            className="text-muted hover:text-foreground grid size-4 place-items-center rounded opacity-0 group-hover/chip:opacity-100 focus-visible:opacity-100"
+          >
+            {ind.hidden ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${indicatorLabel(ind)}`}
+            onClick={() => onChange(value.filter((i) => i.id !== ind.id))}
             className="text-muted hover:text-foreground grid size-4 place-items-center rounded opacity-60 group-hover/chip:opacity-100"
           >
             <X className="size-3" />

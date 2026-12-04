@@ -1,17 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  bollinger,
-  clampSetting,
-  DEFAULT_INDICATORS,
-  ema,
-  heikinAshi,
-  macd,
-  readIndicators,
-  rsi,
-  sma,
-  atr,
-  stochastic,
-} from "./chart-studies";
+import { bollinger, ema, heikinAshi, macd, rsi, sma, atr, stochastic } from "./chart-studies";
 
 describe("moving averages", () => {
   it("SMA averages the last n closes", () => {
@@ -89,24 +77,6 @@ describe("Heikin Ashi", () => {
   });
 });
 
-describe("saved settings", () => {
-  it("fills in defaults and ignores broken values", () => {
-    expect(readIndicators("")).toEqual(DEFAULT_INDICATORS);
-    expect(readIndicators("{bad json")).toEqual(DEFAULT_INDICATORS);
-    const s = readIndicators(
-      JSON.stringify({ rsi: { on: true, period: 9000 }, sma: { on: "yes" } }),
-    );
-    expect(s.rsi).toEqual({ on: true, period: 500 });
-    expect(s.sma).toEqual(DEFAULT_INDICATORS.sma);
-  });
-  it("keeps numbers sensible", () => {
-    expect(clampSetting("period", 0)).toBe(1);
-    expect(clampSetting("period", 20.6)).toBe(21);
-    expect(clampSetting("mult", 9)).toBe(5);
-    expect(clampSetting("mult", 2.25)).toBe(2.3);
-  });
-});
-
 describe("ATR and Stochastic", () => {
   const bar = (high: number, low: number, close: number) => ({ open: close, high, low, close });
 
@@ -127,15 +97,5 @@ describe("ATR and Stochastic", () => {
     const s = stochastic(bars, 3, 1, 2);
     const i = bars.length - 1;
     expect(s.d[i]).toBeCloseTo(((s.k[i] ?? 0) + (s.k[i - 1] ?? 0)) / 2);
-  });
-
-  it("new indicators start off", () => {
-    expect(DEFAULT_INDICATORS.atr.on).toBe(false);
-    expect(readIndicators('{"stoch":{"on":true,"k":5}}').stoch).toEqual({
-      on: true,
-      k: 5,
-      smooth: 3,
-      d: 3,
-    });
   });
 });

@@ -64,7 +64,8 @@ import { CandleStyleMenu, volumeBase } from "./candle-style";
 import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
 import { useChartStudies } from "./use-chart-studies";
 import { ObjectTree } from "./object-tree";
-import { readIndicators, type ChartType } from "../chart-studies";
+import { type ChartType } from "../chart-studies";
+import { readIndicators } from "../indicators";
 import {
   getDrawings,
   redoDrawings,
@@ -466,6 +467,7 @@ export function TradeChart({
   useChartStudies({
     chartRef,
     candlesRef,
+    volumeRef,
     containerRef,
     chartGen,
     chartType: chartType as ChartType,
