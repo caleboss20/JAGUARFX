@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { bucketStart, intervalSpec, marketInfo } from "@/features/market/symbols";
-import { alertForPrice } from "@/features/trade/alerts";
+import { alertForPrice, stopAlarm, unlockSoundOnFirstTouch } from "@/features/trade/alerts";
 import { matchSetup, type Bar, type HuntMatch, type HuntSetup } from "../hunt";
 import { addMatches, getHunt, setMatchStatus, useHunt } from "../hunt-store";
 import { MiniCandles } from "./mini-candles";
@@ -54,6 +54,7 @@ export function HuntWatcher() {
     ),
   ].join(",");
   const [cards, setCards] = useState<{ match: HuntMatch; setup: HuntSetup }[]>([]);
+  useEffect(() => unlockSoundOnFirstTouch(), []);
 
   useEffect(() => {
     if (!on || !keys) return;
@@ -117,7 +118,10 @@ export function HuntWatcher() {
   }, [keys, on]);
 
   if (!cards.length) return null;
-  const close = (id: string) => setCards((c) => c.filter((x) => x.match.id !== id));
+  const close = (id: string) => {
+    stopAlarm(id);
+    setCards((c) => c.filter((x) => x.match.id !== id));
+  };
   return (
     <div
       aria-live="assertive"

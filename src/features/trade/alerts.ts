@@ -219,6 +219,57 @@ export function playPriceAlertSound(settings: AlertSettings) {
   for (const [f, offset, len] of PRICE_PHRASE) note(c, master, f, t0 + offset, len, settings.style);
 }
 
+// ---------------------------------------------------------------------------
+// Alarm: a price alert keeps ringing until you close its card
+// ---------------------------------------------------------------------------
+
+/** Rings this many times, ALARM_GAP_MS apart, unless stopped sooner. */
+const ALARM_RINGS = 10;
+const ALARM_GAP_MS = 3_000;
+const alarms = new Map<string, number>();
+
+/** Plays the price alert sound now and again every 3 s (about 30 s in all), until stopAlarm. */
+export function startAlarm(tag: string, settings: AlertSettings) {
+  stopAlarm(tag);
+  let rung = 1;
+  playPriceAlertSound(settings);
+  const id = window.setInterval(() => {
+    if (++rung > ALARM_RINGS) return stopAlarm(tag);
+    playPriceAlertSound(settings);
+  }, ALARM_GAP_MS);
+  alarms.set(tag, id);
+}
+
+export function stopAlarm(tag: string) {
+  const id = alarms.get(tag);
+  if (id !== undefined) window.clearInterval(id);
+  alarms.delete(tag);
+}
+
+/**
+ * Browsers only allow sound after you click or press a key on the page.
+ * Called once by the alert watchers: the first click anywhere in Jaguar
+ * switches sound on for the whole visit, so alerts can ring later even
+ * if you've walked away.
+ */
+export function unlockSoundOnFirstTouch() {
+  if (typeof window === "undefined") return;
+  const unlock = () => {
+    const c = audio();
+    if (c?.state === "running") {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+    }
+  };
+  window.addEventListener("pointerdown", unlock, true);
+  window.addEventListener("keydown", unlock, true);
+}
+
+/** True when the browser is still blocking sound (no click on the page yet). */
+export function soundBlocked() {
+  return !ctx || ctx.state !== "running";
+}
+
 /**
  * Sound + desktop notification for a price alert, per the alert settings
  * (sound on/off, volume, style, desktop). Clicking the notification brings
@@ -226,7 +277,7 @@ export function playPriceAlertSound(settings: AlertSettings) {
  */
 export function alertForPrice(title: string, body: string, tag: string, href: string) {
   const s = readAlertSettings();
-  if (s.sound) playPriceAlertSound(s);
+  if (s.sound) startAlarm(tag, s);
   if (s.desktop && desktopSupported() && Notification.permission === "granted") {
     try {
       const n = new Notification(`Jaguar · ${title}`, { body, icon: "/icon.svg", tag });

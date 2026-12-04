@@ -7,13 +7,13 @@
  *
  * It only listens to prices while at least one alert is waiting.
  */
-import { ArrowRight, BellRing, X } from "lucide-react";
+import { ArrowRight, BellRing, Volume2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getLiveTick, onLiveTicks } from "@/features/market/live-store";
 import { marketInfo } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
-import { alertForPrice } from "../alerts";
+import { alertForPrice, soundBlocked, stopAlarm, unlockSoundOnFirstTouch } from "../alerts";
 import { ringDueAlerts, usePriceAlerts, type PriceAlert } from "../price-alerts";
 
 /** Cards stay until closed, or this long (an alert matters more than a fill toast). */
@@ -30,6 +30,20 @@ export function PriceAlertWatcher() {
   const alerts = usePriceAlerts();
   const waiting = alerts.some((a) => !a.triggeredAt);
   const [cards, setCards] = useState<PriceAlert[]>([]);
+  // Browsers mute pages until you click them once: say so while alerts wait.
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    unlockSoundOnFirstTouch();
+    const check = () => setMuted(soundBlocked());
+    const id = window.setTimeout(check, 1500);
+    window.addEventListener("pointerdown", () => window.setTimeout(check, 50), true);
+    window.addEventListener("keydown", () => window.setTimeout(check, 50), true);
+    return () => window.clearTimeout(id);
+  }, []);
+  const close = (id: string) => {
+    stopAlarm(id);
+    setCards((c) => c.filter((x) => x.id !== id));
+  };
 
   useEffect(() => {
     if (!waiting) return;
@@ -43,13 +57,22 @@ export function PriceAlertWatcher() {
           a.id,
           alertHref(a.symbol),
         );
-        setTimeout(() => setCards((c) => c.filter((x) => x.id !== a.id)), SHOW_MS);
+        setTimeout(() => close(a.id), SHOW_MS);
       }
       setCards((c) => [...c, ...rang].slice(-4));
     });
   }, [waiting]);
 
-  if (!cards.length) return null;
+  if (!cards.length)
+    return waiting && muted ? (
+      <div
+        role="status"
+        className="border-border bg-surface text-muted fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12px]"
+      >
+        <Volume2 className="text-brand-ink size-3.5" />
+        Your price alerts are on. Click anywhere once so they can make a sound.
+      </div>
+    ) : null;
   return (
     <div
       aria-live="assertive"
@@ -72,7 +95,7 @@ export function PriceAlertWatcher() {
             </div>
             <button
               type="button"
-              onClick={() => setCards((c) => c.filter((x) => x.id !== a.id))}
+              onClick={() => close(a.id)}
               aria-label="Close"
               className="text-muted hover:text-foreground -mt-0.5 -mr-0.5 grid size-6 place-items-center rounded"
             >
@@ -81,7 +104,7 @@ export function PriceAlertWatcher() {
           </div>
           <Link
             href={alertHref(a.symbol)}
-            onClick={() => setCards((c) => c.filter((x) => x.id !== a.id))}
+            onClick={() => close(a.id)}
             className="bg-brand text-brand-foreground mt-2.5 flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-semibold hover:opacity-90"
           >
             Trade now <ArrowRight className="size-3.5" />
