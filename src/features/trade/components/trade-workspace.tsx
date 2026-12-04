@@ -65,6 +65,8 @@ import { addPriceAlert, movePriceAlert,
   removePriceAlert, usePriceAlerts } from "../price-alerts";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
+import { huntLevels } from "@/features/hunt/hunt";
+import { getHunt, setMatchStatus } from "@/features/hunt/hunt-store";
 import {
   TimeframePicker,
   TradeChart,
@@ -93,7 +95,14 @@ const toField = (n: number) => n.toFixed(priceDecimals(n));
 const parse = (s: string) =>
   s.trim() === "" || !Number.isFinite(Number(s)) ? undefined : Number(s);
 
-export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
+export function TradeWorkspace({
+  initialSymbol,
+  huntMatchId,
+}: {
+  initialSymbol?: string;
+  /** "Hunt it": pre-fill the order from this Hunt match. */
+  huntMatchId?: string;
+}) {
   const [symbol, setSymbol] = useState<string>(initialSymbol ?? TICKER_SYMBOLS[0].symbol);
   // Your last timeframe comes back next visit (e.g. stay on 1m).
   const [savedInterval, setInterval] = useLocalPref<string>("jaguar-chart-interval", "5m");
@@ -285,6 +294,37 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
   // and that must not wipe the levels the trader just placed.)
   const seedKey = `${symbol}|${side}`;
   const [seededKey, setSeededKey] = useState<string | null>(null);
+
+  // ---- "Hunt it": direction, stop and target from the Hunt match, once ----
+  const [huntDone, setHuntDone] = useState(!huntMatchId);
+  if (!huntDone && quote) {
+    setHuntDone(true);
+    const m = getHunt().matches.find((x) => x.id === huntMatchId);
+    const setup = m && getHunt().setups.find((x) => x.id === m.setupId);
+    if (m && setup && m.symbol === symbol) {
+      const s: Side = setup.direction === "long" ? "buy" : "sell";
+      const price = s === "buy" ? quote.ask : quote.bid;
+      const lv = huntLevels(setup, m.bars, price);
+      setSide(s);
+      setOrderType("market");
+      setOrderPanelOpen(true);
+      setSeededKey(`${symbol}|${s}`);
+      setFields((f) => ({
+        ...f,
+        entryPrice: "",
+        stopLoss: toField(lv.stop),
+        takeProfit: toField(lv.target),
+      }));
+      if (intervalSpec(m.interval)) setInterval(m.interval);
+      setPreview(s);
+      setMatchStatus(m.id, "taken");
+      notify({
+        tone: "neutral",
+        title: `Hunt filled your ${s === "buy" ? "buy" : "sell"}: ${setup.name}`,
+        detail: `Stop just beyond the last candles, target about ${lv.rr}x your risk. Check them, move them if you like, then place it. Nothing is sent yet.`,
+      });
+    }
+  }
   if (marketPrice !== undefined && seededKey !== seedKey) {
     setSeededKey(seedKey);
     const { stopLoss, takeProfit } = defaultLevels(side, marketPrice);

@@ -39,7 +39,11 @@ export type HuntSetup = {
   createdAt: number;
 };
 
-export type MatchStatus = "new" | "same" | "not" | "let-go";
+/** "taken": you pressed Hunt it. "same" / "not": your feedback. "let-go": Not now. */
+export type MatchStatus = "new" | "same" | "not" | "let-go" | "taken";
+
+/** How the trade Hunt pointed out would have ended (a "shadow trade"). */
+export type Outcome = "win" | "loss" | "none";
 
 export type HuntMatch = {
   id: string;
@@ -54,6 +58,13 @@ export type HuntMatch = {
   level?: number;
   firedAt: number;
   status: MatchStatus;
+  /** The shadow trade: entry at the close of the match candle. */
+  entry?: number;
+  stop?: number;
+  target?: number;
+  outcome?: Outcome;
+  /** Result in R (target = +reward/risk, stop = -1). */
+  r?: number;
 };
 
 /** Candles compared (ending at the setup's candle). */
@@ -185,6 +196,8 @@ export function makeSetup(input: {
   interval: string;
   source: HuntSetup["source"];
   now: number;
+  /** Known direction (a journal trade); otherwise worked out from the candles. */
+  direction?: Direction;
 }): HuntSetup | null {
   const { bars, index, symbol, interval, source, now } = input;
   if (index < 10 || index >= bars.length) return null;
@@ -193,7 +206,7 @@ export function makeSetup(input: {
   const at = index - from;
   const sweep = sweepAt(bars, index);
   const trigger: Trigger = sweep?.trigger ?? "shape";
-  const direction = guessDirection(window, at, trigger);
+  const direction = input.direction ?? guessDirection(window, at, trigger);
   return {
     id: `hs-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     name: NAMES[trigger][direction],
@@ -234,6 +247,60 @@ export function matchSetup(
   const score = shapeScore(setup.bars.slice(0, setup.at + 1), bars);
   const min = setup.trigger === "shape" ? MIN_SCORE_SHAPE : MIN_SCORE_SWEEP;
   return score >= min ? { score, level } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Levels for "Hunt it", and the shadow trade
+// ---------------------------------------------------------------------------
+
+/** Candles a shadow trade is followed for before it counts as "none". */
+export const SHADOW_BARS = 48;
+
+/**
+ * Stop and target for trading a match at `price`:
+ *   stop: just beyond the extreme of the last 3 candles (above them for a
+ *         short, below for a long): where the setup is proven wrong;
+ *   target: as far as price went last time, but at least 2x the risk.
+ */
+export function huntLevels(setup: HuntSetup, bars: Bar[], price: number) {
+  const recent = bars.slice(-3);
+  const buffer = price * 0.0005;
+  const short = setup.direction === "short";
+  let stop = short
+    ? Math.max(...recent.map((b) => b.h)) + buffer
+    : Math.min(...recent.map((b) => b.l)) - buffer;
+  if (short ? stop <= price : stop >= price) stop = short ? price * 1.005 : price * 0.995;
+  const risk = Math.abs(price - stop);
+  const lastMove = setup.movePct ? (price * setup.movePct) / 100 : 0;
+  const reward = Math.max(lastMove, risk * 2);
+  const target = short ? price - reward : price + reward;
+  return {
+    side: short ? ("sell" as const) : ("buy" as const),
+    stop,
+    target,
+    rr: Math.round((reward / risk) * 10) / 10,
+  };
+}
+
+/**
+ * How the shadow trade ended, from the candles after the match (oldest
+ * first). The stop is checked first within a candle (the careful reading).
+ * Null while it's still running.
+ */
+export function resolveShadow(
+  m: Pick<HuntMatch, "entry" | "stop" | "target">,
+  direction: Direction,
+  after: Bar[],
+): { outcome: Outcome; r: number } | null {
+  const { entry, stop, target } = m;
+  if (entry === undefined || stop === undefined || target === undefined) return null;
+  const risk = Math.abs(entry - stop) || 1;
+  const reward = Math.round((Math.abs(target - entry) / risk) * 10) / 10;
+  for (const b of after.slice(0, SHADOW_BARS)) {
+    if (direction === "short" ? b.h >= stop : b.l <= stop) return { outcome: "loss", r: -1 };
+    if (direction === "short" ? b.l <= target : b.h >= target) return { outcome: "win", r: reward };
+  }
+  return after.length >= SHADOW_BARS ? { outcome: "none", r: 0 } : null;
 }
 
 export const directionLabel = (d: Direction) => (d === "long" ? "Long" : "Short");

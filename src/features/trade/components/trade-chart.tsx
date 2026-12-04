@@ -69,6 +69,7 @@ import { ChartLoader } from "./chart-loader";
 import { ChartContextMenu, type ChartMenuAction } from "./chart-context-menu";
 import type { Bar } from "@/features/hunt/hunt";
 import { rememberMoment } from "@/features/hunt/hunt-store";
+import { HuntEye } from "@/features/hunt/components/hunt-eye";
 import { ObjectTree } from "./object-tree";
 import { type ChartType } from "../chart-studies";
 import { readIndicators } from "../indicators";
@@ -1131,6 +1132,16 @@ export function TradeChart({
     return () => cancelAnimationFrame(frame);
   }, [removableKey]);
 
+  /** The chart's candles as plain bars, oldest first (for Hunt). */
+  const getChartBars = useCallback((): Bar[] => {
+    const out: Bar[] = [];
+    for (const d of candlesRef.current?.data() ?? []) {
+      if (!("open" in d)) continue;
+      out.push({ t: (d.time as number) * 1000, o: d.open, h: d.high, l: d.low, c: d.close });
+    }
+    return out;
+  }, []);
+
   function openMenu(e: React.MouseEvent) {
     const candles = candlesRef.current;
     const el = containerRef.current;
@@ -1172,12 +1183,7 @@ export function TradeChart({
       case "remember":
       case "missed": {
         if (menu.time === null) return;
-        const data = candlesRef.current?.data() ?? [];
-        const bars: Bar[] = [];
-        for (const d of data) {
-          if (!("open" in d)) continue;
-          bars.push({ t: (d.time as number) * 1000, o: d.open, h: d.high, l: d.low, c: d.close });
-        }
+        const bars = getChartBars();
         const setup = rememberMoment(
           bars,
           menu.time,
@@ -1461,6 +1467,9 @@ export function TradeChart({
                 <X className="size-3" />
               </button>
             ))}
+          {status === "ready" && !backtestMode && !replay && (
+            <HuntEye symbol={symbol} interval={interval} getBars={getChartBars} />
+          )}
           {huntSaved && (
             <div
               role="status"

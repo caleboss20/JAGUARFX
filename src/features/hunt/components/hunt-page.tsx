@@ -4,12 +4,14 @@
  * (My setups), as a list on the left and the chosen one large on the right:
  * your moment (Then) next to the chart when Hunt spotted it (Now).
  */
-import { ArrowRight, Eye, MousePointerClick, Trash2 } from "lucide-react";
+import { useNow } from "@/features/plan/use-now";
+import { ArrowRight, ChevronDown, Crosshair, Eye, MousePointerClick, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { intervalSpec, marketInfo } from "@/features/market/symbols";
 import { confirmAction } from "@/features/trade/components/confirm-dialog";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
 import { directionLabel, type HuntMatch, type HuntSetup } from "../hunt";
 import {
@@ -20,9 +22,9 @@ import {
   useHunt,
 } from "../hunt-store";
 import { preyTitle, watchable } from "./hunt-watcher";
-import { MiniCandles } from "./mini-candles";
+import { HuntChart } from "./hunt-chart";
 
-type Tab = "prey" | "setups";
+type Tab = "prey" | "missed" | "setups";
 const WEEK = 7 * 86_400_000;
 
 function ago(t: number) {
@@ -35,6 +37,9 @@ function ago(t: number) {
 }
 
 const tradeHref = (symbol: string) => `/trade?symbol=${encodeURIComponent(symbol)}`;
+export const huntItHref = (m: HuntMatch) =>
+  `/trade?symbol=${encodeURIComponent(m.symbol)}&hunt=${encodeURIComponent(m.id)}`;
+const fmtR = (r: number) => `${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}R`;
 
 export function HuntPage() {
   const { setups, matches, on } = useHunt();
@@ -45,18 +50,27 @@ export function HuntPage() {
   const [pick, setPick] = useState<string | null>(linked);
   const tab: Tab = tabRaw ?? (matches.length || !setups.length ? "prey" : "setups");
 
-  const [now] = useState(Date.now);
+  const now = useNow();
   const weekMatches = matches.filter((m) => now - m.firedAt < WEEK);
   const setupOf = (m: HuntMatch) => setups.find((s) => s.id === m.setupId);
   const watched = setups.filter((s) => watchable(s.interval));
 
+  // Missed prey: shadow trades that finished, on matches you didn't hunt.
+  const missed = matches.filter(
+    (m) => m.status !== "taken" && (m.outcome === "win" || m.outcome === "loss"),
+  );
+  const weekMissed = missed.filter((m) => now - m.firedAt < WEEK);
+  const missedWins = weekMissed.filter((m) => m.outcome === "win");
+  const goodSkips = weekMissed.filter((m) => m.outcome === "loss");
+  const tabList = tab === "missed" ? missed : matches;
   const selectedMatch =
-    tab === "prey" ? (matches.find((m) => m.id === pick) ?? matches[0]) : undefined;
+    tab !== "setups" ? (tabList.find((m) => m.id === pick) ?? tabList[0]) : undefined;
   const selectedSetup =
     tab === "setups" ? (setups.find((s) => s.id === pick) ?? setups[0]) : undefined;
 
   return (
     <div className="space-y-4">
+      <HuntGuide />
       {/* Watching */}
       <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
         <span
@@ -101,13 +115,26 @@ export function HuntPage() {
 
       {/* This week */}
       <dl className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-xl border md:grid-cols-4">
-        <Stat label="Setups remembered" value={setups.length} />
-        <Stat label="Spotted this week" value={weekMatches.length} />
+        <Stat label="Spotted this week" value={String(weekMatches.length)} />
         <Stat
-          label="You said: same setup"
-          value={weekMatches.filter((m) => m.status === "same").length}
+          label="You hunted"
+          value={String(weekMatches.filter((m) => m.status === "taken").length)}
         />
-        <Stat label="Missed trades saved" value={setups.filter((s) => s.source === "missed").length} />
+        <Stat
+          label="Missed wins"
+          value={String(missedWins.length)}
+          note={
+            missedWins.length
+              ? fmtR(missedWins.reduce((a, m) => a + (m.r ?? 0), 0)) + " left on the table"
+              : "None this week"
+          }
+          tone={missedWins.length ? "profit" : undefined}
+        />
+        <Stat
+          label="Good skips"
+          value={String(goodSkips.length)}
+          note={goodSkips.length ? "Losses you avoided" : "None this week"}
+        />
       </dl>
 
       {/* Tabs */}
@@ -115,6 +142,7 @@ export function HuntPage() {
         {(
           [
             ["prey", `Prey (${matches.length})`],
+            ["missed", `Missed prey (${missed.length})`],
             ["setups", `My setups (${setups.length})`],
           ] as const
         ).map(([id, label]) => (
@@ -140,15 +168,16 @@ export function HuntPage() {
 
       {setups.length === 0 ? (
         <EmptyHunt />
-      ) : tab === "prey" ? (
-        matches.length === 0 ? (
+      ) : tab !== "setups" ? (
+        tabList.length === 0 ? (
           <p className="border-border text-muted rounded-xl border border-dashed p-8 text-center text-[13px]">
-            Nothing spotted yet. When the chart plays out one of your setups again, it shows up
-            here and you get an alert, on any page.
+            {tab === "prey"
+              ? "Nothing spotted yet. When the chart plays out one of your setups again, it shows up here and you get an alert, on any page."
+              : "No missed prey yet. When Hunt spots a setup and you don't hunt it, Jaguar follows the trade it would have been, and shows here whether you missed a win or skipped a loss."}
           </p>
         ) : (
           <Split
-            list={matches.map((m) => {
+            list={tabList.map((m) => {
               const s = setupOf(m);
               return (
                 <Row
@@ -159,7 +188,11 @@ export function HuntPage() {
                   sub={s?.name ?? "Deleted setup"}
                   right={
                     <>
-                      <span className="tabular text-[12px] font-semibold">{m.score}%</span>
+                      {m.outcome === "win" || m.outcome === "loss" ? (
+                        <OutcomeTag m={m} />
+                      ) : (
+                        <span className="tabular text-[12px] font-semibold">{m.score}%</span>
+                      )}
                       <span className="text-muted block text-[10.5px]">{ago(m.firedAt)}</span>
                     </>
                   }
@@ -205,12 +238,43 @@ export function HuntPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({
+  label,
+  value,
+  note,
+  tone,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  tone?: "profit";
+}) {
   return (
     <div className="bg-surface px-4 py-3">
       <dt className="text-muted text-[11.5px]">{label}</dt>
-      <dd className="tabular mt-0.5 text-[20px] font-semibold tracking-tight">{value}</dd>
+      <dd
+        className={cn(
+          "tabular mt-0.5 text-[20px] font-semibold tracking-tight",
+          tone === "profit" && "text-profit",
+        )}
+      >
+        {value}
+      </dd>
+      {note && <p className="text-muted text-[11px]">{note}</p>}
     </div>
+  );
+}
+
+/** Missed win (+R, green) or good skip (a loss avoided). */
+function OutcomeTag({ m }: { m: HuntMatch }) {
+  if (m.status === "taken")
+    return <span className="text-[11.5px] font-semibold">You hunted it</span>;
+  return m.outcome === "win" ? (
+    <span className="text-profit tabular text-[12px] font-semibold">
+      Missed win {fmtR(m.r ?? 0)}
+    </span>
+  ) : (
+    <span className="text-muted text-[11.5px] font-semibold">Good skip</span>
   );
 }
 
@@ -276,13 +340,12 @@ function Panel({
         <p className="text-[11px] font-semibold tracking-wide uppercase">{label}</p>
         <p className="text-muted truncate text-[11px]">{note}</p>
       </div>
-      <div className="mt-2 h-44">{children}</div>
+      <div className="mt-2 h-80">{children}</div>
     </div>
   );
 }
 
 function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) {
-  const [reveal, setReveal] = useState(false);
   if (!setup)
     return <p className="text-muted text-[13px]">The setup behind this was deleted.</p>;
   const name = marketInfo(match.symbol)?.displayName ?? match.symbol;
@@ -309,10 +372,29 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
             minute: "2-digit",
           })}
         >
-          <MiniCandles bars={setup.bars} at={setup.at} level={setup.level} showAfter={reveal} />
+          <HuntChart
+            key={setup.id}
+            symbol={setup.symbol}
+            interval={setup.interval}
+            time={setup.time}
+            fallback={setup.bars}
+            direction={setup.direction}
+            level={setup.level}
+            className="h-full"
+          />
         </Panel>
         <Panel label="Now: when Hunt spotted it" note={name}>
-          <MiniCandles bars={match.bars} at={match.bars.length - 1} level={match.level} />
+          <HuntChart
+            key={match.id}
+            symbol={match.symbol}
+            interval={match.interval}
+            time={match.time}
+            fallback={match.bars}
+            direction={setup.direction}
+            level={match.level}
+            levels={{ entry: match.entry, stop: match.stop, target: match.target }}
+            className="h-full"
+          />
         </Panel>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
@@ -325,20 +407,40 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
             next candles.
           </span>
         )}
-        {setup.bars.length > setup.at + 1 && (
-          <button
-            type="button"
-            onClick={() => setReveal((r) => !r)}
-            className="text-foreground font-medium underline underline-offset-2"
-          >
-            {reveal ? "Hide what happened next" : "Show what happened next"}
-          </button>
-        )}
+
       </div>
+      {(match.outcome === "win" || match.outcome === "loss") && (
+        <p className="border-border mt-3 rounded-lg border px-3 py-2 text-[12.5px]">
+          {match.status === "taken" ? (
+            <>
+              You hunted this one. The plan Hunt filled in would have{" "}
+              {match.outcome === "win" ? "reached its target" : "hit its stop"}.
+            </>
+          ) : match.outcome === "win" ? (
+            <>
+              <b className="text-profit">Missed win {fmtR(match.r ?? 0)}.</b> You didn&apos;t take
+              it, and price went on to reach the target Hunt would have set. Next time this
+              setup appears, look closely.
+            </>
+          ) : (
+            <>
+              <b>Good skip.</b> You didn&apos;t take it, and price would have hit the stop first: a
+              loss you avoided.
+            </>
+          )}
+        </p>
+      )}
       <div className="border-border mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
         <Link
-          href={tradeHref(match.symbol)}
+          href={huntItHref(match)}
+          title="Opens the chart with the order ready: direction, stop and target. You still press Place."
           className="bg-brand text-brand-foreground inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold hover:opacity-90"
+        >
+          <Crosshair className="size-4" /> Hunt it
+        </Link>
+        <Link
+          href={tradeHref(match.symbol)}
+          className="border-border hover:bg-foreground/5 inline-flex h-9 items-center gap-1.5 rounded-md border px-3.5 text-[13px] font-medium"
         >
           Open the chart <ArrowRight className="size-4" />
         </Link>
@@ -366,7 +468,8 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
         ))}
       </div>
       <p className="text-muted mt-2 text-[11.5px]">
-        Hunt only points it out. Whether to trade is always your call.
+        Hunt it fills in the order for you; nothing is sent until you press Place. Whether to trade
+        is always your call.
       </p>
     </div>
   );
@@ -374,7 +477,6 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
 
 function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) {
   const [name, setName] = useState(setup.name);
-  const [reveal, setReveal] = useState(true);
   const trigger =
     setup.trigger === "sweep-high"
       ? "A sweep of the high: price poked above a recent high and closed back below."
@@ -396,8 +498,16 @@ function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) 
         {directionLabel(setup.direction)}
       </p>
       <div className="mt-4">
-        <Panel label="Your moment" note={reveal ? "With what happened next" : ""}>
-          <MiniCandles bars={setup.bars} at={setup.at} level={setup.level} showAfter={reveal} />
+        <Panel label="Your moment" note="Press Play to watch what happened next">
+          <HuntChart
+            symbol={setup.symbol}
+            interval={setup.interval}
+            time={setup.time}
+            fallback={setup.bars}
+            direction={setup.direction}
+            level={setup.level}
+            className="h-full"
+          />
         </Panel>
       </div>
       <dl className="mt-4 grid gap-3 text-[12.5px] sm:grid-cols-3">
@@ -433,13 +543,6 @@ function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) 
         >
           Open the chart
         </Link>
-        <button
-          type="button"
-          onClick={() => setReveal((r) => !r)}
-          className="border-border hover:bg-foreground/5 h-9 rounded-md border px-3.5 text-[13px] font-medium"
-        >
-          {reveal ? "Hide what happened next" : "Show what happened next"}
-        </button>
         <button
           type="button"
           onClick={async () => {
@@ -507,5 +610,89 @@ function EmptyHunt() {
         </Link>
       </div>
     </div>
+  );
+}
+
+/** "How Hunt works": the whole flow in plain words, for traders new to it. */
+function HuntGuide() {
+  const [open, setOpen] = useLocalPref<boolean>("jaguar-hunt-guide-open", true);
+  const steps: [string, string, string][] = [
+    [
+      "1",
+      "Show Hunt a setup",
+      "On the Trade chart, right-click the candle where your setup happened and pick \u201cRemember this setup\u201d. Missed one? Pick \u201cI missed this trade\u201d. From the Journal, any trade has \u201cRemember this setup\u201d too. No screenshots, no forms.",
+    ],
+    [
+      "2",
+      "Hunt watches for you",
+      "While Jaguar is open (any page), Hunt checks every closed candle on that market and timeframe. Turn it off any time with the switch below.",
+    ],
+    [
+      "3",
+      "There\u2019s prey out there",
+      "When the chart plays your setup out again, you hear an alarm and see your moment (Then) next to the chart right now (Now). Click anywhere in Jaguar once after opening it, so the browser lets the sound play.",
+    ],
+    [
+      "4",
+      "Hunt it, or let it go",
+      "Hunt it opens the chart with the order ready: your direction, a stop just beyond the last candles, and a target at least 2x the risk. Check it and press Place, or change anything. Not this time? Let it go.",
+    ],
+    [
+      "5",
+      "Learn from what you missed",
+      "Every setup you don\u2019t take is followed quietly. Missed prey shows the wins you left and the losses you dodged, so you learn which of your setups to trust.",
+    ],
+  ];
+  return (
+    <section className="border-border bg-surface rounded-xl border">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left"
+      >
+        <span className="text-[13.5px] font-semibold">How Hunt works</span>
+        <span className="text-muted text-[12px]">5 steps, 1 minute to read</span>
+        <ChevronDown
+          className={cn("text-muted ml-auto size-4 transition-transform", open && "rotate-180")}
+        />
+      </button>
+      {open && (
+        <div className="border-border border-t px-4 pt-3 pb-4">
+          <ol className="grid gap-3 md:grid-cols-5">
+            {steps.map(([n, t, d]) => (
+              <li key={n}>
+                <span className="bg-brand grid size-6 place-items-center rounded-full text-[11.5px] font-semibold text-white">
+                  {n}
+                </span>
+                <p className="mt-2 text-[13px] font-semibold">{t}</p>
+                <p className="text-muted mt-1 text-[12px] leading-snug">{d}</p>
+              </li>
+            ))}
+          </ol>
+          <dl className="border-border mt-4 grid gap-x-6 gap-y-2 border-t pt-3 text-[12px] md:grid-cols-3">
+            <div>
+              <dt className="font-semibold">Liquidity sweep</dt>
+              <dd className="text-muted">
+                Price pokes past a recent high or low, then closes back inside: stops were taken,
+                and price often turns.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">% alike</dt>
+              <dd className="text-muted">
+                How closely the last 30 candles match your moment, whatever the price level.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold">R</dt>
+              <dd className="text-muted">
+                Your risk on a trade. +2R means it made twice what you risked; a stop is −1R.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      )}
+    </section>
   );
 }

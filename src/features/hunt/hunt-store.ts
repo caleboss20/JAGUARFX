@@ -5,7 +5,19 @@
  * and the Hunt page (useSyncExternalStore, synced across tabs too).
  */
 import { useSyncExternalStore } from "react";
-import { makeSetup, type Bar, type HuntMatch, type HuntSetup, type MatchStatus } from "./hunt";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { bucketStart, intervalSpec } from "@/features/market/symbols";
+import {
+  AFTER,
+  makeSetup,
+  WINDOW,
+  type Bar,
+  type Direction,
+  type HuntMatch,
+  type HuntSetup,
+  type MatchStatus,
+  type Outcome,
+} from "./hunt";
 
 const SETUPS_KEY = "jaguar-hunt-setups";
 const MATCHES_KEY = "jaguar-hunt-matches";
@@ -125,6 +137,46 @@ export function addMatches(found: HuntMatch[]): HuntMatch[] {
 export function setMatchStatus(id: string, status: MatchStatus) {
   const h = getHunt();
   save({ ...h, matches: h.matches.map((m) => (m.id === id ? { ...m, status } : m)) });
+}
+
+export function setMatchOutcome(id: string, outcome: Outcome, r: number) {
+  const h = getHunt();
+  save({ ...h, matches: h.matches.map((m) => (m.id === id ? { ...m, outcome, r } : m)) });
+}
+
+/**
+ * Remembers a journal trade's entry as a setup: fetches the candles around
+ * the moment you entered (on `interval`) and saves them with your direction.
+ */
+export async function rememberTrade(trade: {
+  symbol: string;
+  side: "buy" | "sell";
+  openedAt: number;
+  interval: string;
+}): Promise<HuntSetup | null> {
+  const spec = intervalSpec(trade.interval);
+  if (!spec) return null;
+  const start = bucketStart(trade.openedAt, spec.ms);
+  type Row = [number, string, string, string, string, string];
+  const rows = await fetchKlines<Row>(
+    klinesUrl(trade.symbol, spec.api, {
+      limit: WINDOW + AFTER + 5,
+      endTime: Math.min(Date.now(), start + AFTER * spec.ms),
+    }),
+  );
+  const bars: Bar[] = rows.map(([t, o, h, l, c]) => ({ t, o: +o, h: +h, l: +l, c: +c }));
+  const direction: Direction = trade.side === "buy" ? "long" : "short";
+  const setup = makeSetup({
+    bars,
+    index: bars.findIndex((b) => b.t === start),
+    symbol: trade.symbol,
+    interval: trade.interval,
+    source: "chart",
+    now: Date.now(),
+    direction,
+  });
+  if (setup) addSetup(setup);
+  return setup;
 }
 
 export function setHuntOn(on: boolean) {

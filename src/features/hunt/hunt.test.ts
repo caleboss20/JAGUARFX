@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { makeSetup, matchSetup, shapeScore, sweepAt, type Bar } from "./hunt";
+import {
+  huntLevels,
+  makeSetup,
+  matchSetup,
+  resolveShadow,
+  shapeScore,
+  sweepAt,
+  type Bar,
+} from "./hunt";
 
 /** Candles from a list of closes (small wicks). */
 function bars(closes: number[], start = 0): Bar[] {
@@ -61,5 +69,31 @@ describe("makeSetup + matchSetup", () => {
     // No sweep on the live chart: no match, however alike the shape
     const calm = live.slice(0, -1);
     expect(matchSetup(setup, calm)).toBeNull();
+  });
+});
+
+describe("huntLevels + resolveShadow", () => {
+  const setup = makeSetup({
+    bars: sweepHigh(),
+    index: 30,
+    symbol: "BTCUSDT",
+    interval: "5m",
+    source: "chart",
+    now: 1,
+  })!;
+  it("puts a short's stop above the sweep and its target at least 2R below", () => {
+    const live = sweepHigh();
+    const l = huntLevels(setup, live, 108);
+    expect(l.side).toBe("sell");
+    expect(l.stop).toBeGreaterThan(115);
+    expect(l.target).toBeLessThan(108 - 2 * (l.stop - 108) + 0.001);
+  });
+  it("scores a missed win when price reaches the target first, a good skip on the stop", () => {
+    const m = { entry: 100, stop: 102, target: 96 };
+    const down = bars([99, 98, 97, 95.5]);
+    expect(resolveShadow(m, "short", down)).toEqual({ outcome: "win", r: 2 });
+    const up = bars([101, 103]);
+    expect(resolveShadow(m, "short", up)?.outcome).toBe("loss");
+    expect(resolveShadow(m, "short", bars([100, 100.5]))).toBeNull();
   });
 });

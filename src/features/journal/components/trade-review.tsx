@@ -54,7 +54,8 @@ import {
   type Candle,
 } from "../trade-story";
 import { Term } from "./journal-help";
-import { TradeReplayChart, VIEWS, type ViewId } from "./trade-replay-chart";
+import { TradeReplayChart, VIEWS, timeframesFor, type ViewId } from "./trade-replay-chart";
+import { RememberTradeButton } from "@/features/hunt/components/remember-trade-button";
 
 const REASONS = [
   "Trend",
@@ -282,7 +283,15 @@ function TradeReviewBody({
                   . Press play to relive it.
                 </p>
               </div>
-              <div role="tablist" className="bg-foreground/5 ml-auto flex rounded-lg p-0.5">
+              <RememberTradeButton
+                trade={{
+                  symbol: trade.symbol,
+                  side: trade.side,
+                  openedAt: trade.openedAt,
+                  interval: timeframesFor(trade.closedAt - trade.openedAt).setup.api,
+                }}
+              />
+              <div role="tablist" className="bg-foreground/5 flex rounded-lg p-0.5">
                 {VIEWS.map((v) => (
                   <button
                     key={v.id}

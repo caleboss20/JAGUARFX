@@ -29,7 +29,12 @@ export function TradeScreen() {
     () => window.matchMedia(QUERY).matches,
     () => true,
   );
-  const linked = useSearchParams().get("symbol") ?? undefined;
+  const params = useSearchParams();
+  const linked = params.get("symbol") ?? undefined;
   const symbol = linked && marketInfo(linked) ? linked : undefined;
-  return isDesktop ? <TradeWorkspace key={symbol} initialSymbol={symbol} /> : null;
+  // ?hunt=<match id>: "Hunt it" from a Hunt alert, the order ticket comes pre-filled.
+  const hunt = params.get("hunt") ?? undefined;
+  return isDesktop ? (
+    <TradeWorkspace key={`${symbol}|${hunt}`} initialSymbol={symbol} huntMatchId={hunt} />
+  ) : null;
 }

@@ -15,8 +15,15 @@ import { useEffect, useState } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { bucketStart, intervalSpec, marketInfo } from "@/features/market/symbols";
 import { alertForPrice, stopAlarm, unlockSoundOnFirstTouch } from "@/features/trade/alerts";
-import { matchSetup, type Bar, type HuntMatch, type HuntSetup } from "../hunt";
-import { addMatches, getHunt, setMatchStatus, useHunt } from "../hunt-store";
+import {
+  huntLevels,
+  matchSetup,
+  resolveShadow,
+  type Bar,
+  type HuntMatch,
+  type HuntSetup,
+} from "../hunt";
+import { addMatches, getHunt, setMatchOutcome, setMatchStatus, useHunt } from "../hunt-store";
 import { MiniCandles } from "./mini-candles";
 
 const TICK_MS = 15_000;
@@ -71,12 +78,26 @@ export function HuntWatcher() {
           const bars = await closedBars(symbol, interval, ms);
           if (stopped || !bars.length) continue;
           checked.set(key, bars.at(-1)!.t);
+          // Shadow trades still running on this chart: did they reach target or stop?
+          for (const m of getHunt().matches) {
+            if (m.symbol !== symbol || m.interval !== interval || m.outcome) continue;
+            const setup = getHunt().setups.find((s) => s.id === m.setupId);
+            if (!setup) continue;
+            const after = bars.filter((b) => b.t > m.time);
+            const res = m.time < bars[0].t ? { outcome: "none" as const, r: 0 } : resolveShadow(m, setup.direction, after);
+            if (res) setMatchOutcome(m.id, res.outcome, res.r);
+          }
           const found: HuntMatch[] = [];
           for (const s of getHunt().setups) {
             if (s.symbol !== symbol || s.interval !== interval) continue;
             const m = matchSetup(s, bars);
             if (!m) continue;
+            const entry = bars.at(-1)!.c;
+            const lv = huntLevels(s, bars, entry);
             found.push({
+              entry,
+              stop: lv.stop,
+              target: lv.target,
               id: `hm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
               setupId: s.id,
               symbol,
@@ -164,11 +185,19 @@ export function HuntWatcher() {
           </p>
           <div className="mt-2.5 flex gap-2">
             <Link
-              href={matchHref(match)}
+              href={`/trade?symbol=${encodeURIComponent(match.symbol)}&hunt=${encodeURIComponent(match.id)}`}
               onClick={() => close(match.id)}
+              title="Opens the chart with the order ready. You still press Place."
               className="bg-brand text-brand-foreground flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
             >
-              View the hunt
+              Hunt it
+            </Link>
+            <Link
+              href={matchHref(match)}
+              onClick={() => close(match.id)}
+              className="border-border hover:bg-foreground/5 flex h-8 items-center rounded-md border px-3 text-xs font-medium"
+            >
+              View
             </Link>
             <button
               type="button"
