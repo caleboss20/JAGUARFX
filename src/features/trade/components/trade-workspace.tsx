@@ -33,6 +33,7 @@ import { useBookTicker } from "@/features/market/use-book-ticker";
 import { computeTicket, defaultLevels, type OrderType, type Side } from "../order-math";
 import {
   useDailyLimits,
+  activeAccountInfo,
   freeMargin,
   lockReason,
   notify,
@@ -61,8 +62,7 @@ import {
 import { RoutineBanner } from "./routine-banner";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
-import { addPriceAlert, movePriceAlert,
-  removePriceAlert, usePriceAlerts } from "../price-alerts";
+import { addPriceAlert, movePriceAlert, removePriceAlert, usePriceAlerts } from "../price-alerts";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import { huntLevels } from "@/features/hunt/hunt";
@@ -658,7 +658,9 @@ export function TradeWorkspace({
 
   async function place() {
     if (!ticket.ok || entry === undefined) return;
-    if (!skipOrderConfirm) {
+    // Apex always asks, and you type what you could lose (see apex.ts).
+    const apex = !!activeAccountInfo().wild?.apex;
+    if (!skipOrderConfirm || apex) {
       const asset = market.displayName.split("/")[0];
       const ok = await confirmAction({
         title: `${side === "buy" ? "Buy" : "Sell"} ${ticket.size.toFixed(ticket.sizeDecimals)} ${asset}?`,
@@ -690,7 +692,14 @@ export function TradeWorkspace({
         ),
         confirmLabel: `Place ${side} ${orderType === "market" ? "" : `${orderType} `}order`,
         tone: side === "buy" ? "profit" : "loss",
-        dontAskAgain: (checked) => checked && setSkipOrderConfirm(true),
+        ...(apex
+          ? {
+              typeToConfirm: {
+                text: ticket.lossAtStop.toFixed(2),
+                label: `Apex: type what you could lose at your stop, ${ticket.lossAtStop.toFixed(2)}`,
+              },
+            }
+          : { dontAskAgain: (checked: boolean) => checked && setSkipOrderConfirm(true) }),
       });
       if (!ok) return;
     }

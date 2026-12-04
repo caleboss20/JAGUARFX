@@ -75,9 +75,11 @@ export function WildModeDialog() {
   const info = open
     ? (accounts.list.find((x) => x.id === accounts.active) ?? accounts.list[0])
     : null;
-  const wild = info?.wild;
+  const wild = info?.wild?.apex ? undefined : info?.wild; // Apex has its own screen
   /** Your one Wild account still in play (not blown), if it isn't the one trading now. */
-  const otherWild = accounts.list.find((x) => x.wild && !x.wild.blownAt && x.id !== info?.id);
+  const otherWild = accounts.list.find(
+    (x) => x.wild && !x.wild.apex && !x.wild.blownAt && x.id !== info?.id,
+  );
 
   return (
     <dialog

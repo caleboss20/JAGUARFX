@@ -25,6 +25,8 @@ export type ConfirmRequest = {
   tone?: "loss" | "profit" | "neutral";
   /** Optional "Don't ask me again" checkbox; called with its value when confirmed. */
   dontAskAgain?: (checked: boolean) => void;
+  /** Apex: the confirm button stays off until the trader types this (e.g. "12.50"). */
+  typeToConfirm?: { text: string; label: string };
 };
 
 type Pending = ConfirmRequest & { resolve: (ok: boolean) => void };
@@ -52,12 +54,14 @@ Press OK to ${req.confirmLabel.toLowerCase()}.`),
 export function ConfirmHost() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [skipNext, setSkipNext] = useState(false);
+  const [typed, setTyped] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     show = (req) => {
       setSkipNext(false);
+      setTyped("");
       setPending(req);
     };
     return () => {
@@ -71,8 +75,13 @@ export function ConfirmHost() {
     cancelRef.current?.focus();
   }, [pending]);
 
+  /** Typed what was asked (spaces, "$" and a trailing ".00" don't matter). */
+  const norm = (x: string) => x.replace(/[\s$,]/g, "").replace(/\.0+$/, "");
+  const typedOk = !pending?.typeToConfirm || norm(typed) === norm(pending.typeToConfirm.text);
+
   function finish(ok: boolean) {
     if (!pending) return;
+    if (ok && !typedOk) return;
     if (ok && pending.dontAskAgain) pending.dontAskAgain(skipNext);
     pending.resolve(ok);
     dialogRef.current?.close();
@@ -117,6 +126,21 @@ export function ConfirmHost() {
             </div>
           </div>
 
+          {pending.typeToConfirm && (
+            <label className="mt-4 block pl-12 text-[12px]">
+              <span className="text-muted">{pending.typeToConfirm.label}</span>
+              <input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={pending.typeToConfirm.text}
+                aria-label={pending.typeToConfirm.label}
+                className="border-border focus:border-brand mt-1.5 h-9 w-full rounded-md border bg-transparent px-2.5 text-[13px] font-semibold tabular-nums outline-none"
+              />
+            </label>
+          )}
+
           {pending.dontAskAgain && (
             <label className="text-muted mt-4 flex items-center gap-2 pl-12 text-[12px]">
               <input
@@ -141,8 +165,9 @@ export function ConfirmHost() {
             <button
               type="button"
               onClick={() => finish(true)}
+              disabled={!typedOk}
               className={cn(
-                "h-9 rounded-md px-4 text-[12px] font-semibold text-white hover:opacity-90",
+                "h-9 rounded-md px-4 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-40",
                 pending.tone === "loss"
                   ? "bg-loss"
                   : pending.tone === "profit"

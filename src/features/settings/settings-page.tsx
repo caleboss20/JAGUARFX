@@ -3,6 +3,7 @@
  * Settings (/settings): the preferences Jaguar remembers, in one place, in
  * plain words. Everything saves instantly in this browser.
  *
+ *   Your level      Cub, Wild, Apex (see level-card.tsx)
  *   Appearance      light / dark
  *   Trading         ask before every order, default leverage, volume bars
  *   Risk            a pointer to your guardrails in Strategy
@@ -20,6 +21,7 @@ import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-accou
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
+import { LevelCard } from "./level-card";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
 const TIP_KEYS = ["jaguar-journal-r-explained"];
@@ -56,6 +58,8 @@ export function SettingsPage() {
         <h1 className="text-[20px] font-semibold tracking-tight">Settings</h1>
         <p className="text-muted text-[13px]">Changes save straight away, in this browser.</p>
       </div>
+
+      <LevelCard />
 
       <Card title="Appearance">
         <Row label="Theme" hint="Light is easier in daylight, dark is easier at night.">

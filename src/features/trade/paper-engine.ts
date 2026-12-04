@@ -25,11 +25,25 @@ import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
-import { addWildRecord, BLOWN_SHARE } from "./wild";
+import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
+import {
+  apexAccess,
+  apexOrderBlock,
+  APEX_BLOWN_SHARE,
+  APEX_FILL_DELAY_MS,
+  APEX_NEWS_SPREAD,
+  APEX_NEWS_WINDOW_MIN,
+  lossInLife,
+  stopMoveAllowed,
+  type ApexAccess,
+} from "./apex";
+import { getCalendarEvents } from "@/features/news/use-news";
+import { bigEventsSoon, currenciesFor } from "@/features/news/calendar";
 import { exitFill, FEE_RATE_PER_SIDE, pendingFill, positionPnl, type Side } from "./order-math";
 import {
   brokerQuote,
   DEFAULT_GUARDRAILS,
+  spreadFor,
   exitPrice,
   maxDailyLoss,
   PAPER_ACCOUNT,
@@ -171,7 +185,9 @@ function checkBlown(s: PaperState) {
   const a = loadAccounts();
   const info = a.list.find((x) => x.id === a.active);
   if (!info?.wild || info.wild.blownAt) return;
-  if (s.positions.length || s.balance > s.startingBalance * BLOWN_SHARE) return;
+  const apex = !!info.wild.apex;
+  const share = apex ? APEX_BLOWN_SHARE : BLOWN_SHARE;
+  if (s.positions.length || s.balance > s.startingBalance * share) return;
   const now = Date.now();
   commitAccounts({
     ...a,
@@ -187,8 +203,20 @@ function checkBlown(s: PaperState) {
     how: "blown",
     finalBalance: s.balance,
     locked: !!info.wild.lockedAt,
+    ...(apex ? { level: "apex" as const } : {}),
   });
   resetStreak(now);
+  if (apex) {
+    emit({
+      tone: "loss",
+      title: `${info.name} is blown`,
+      detail:
+        "You lost 30% of your Apex deposit. It's on your record for good, your streak starts again, and Apex opens again in 30 days. Back to Wild: grow it.",
+    });
+    const wild = a.list.find((x) => x.wild && !x.wild.apex && !x.wild.blownAt);
+    if (wild) setTimeout(() => switchAccount(wild.id), 0);
+    return;
+  }
   emit({
     tone: "loss",
     title: `${info.name} is blown`,
@@ -245,8 +273,12 @@ export type WildInfo = {
   since: number;
   /** Locked for good (3 taps): no reset, no top-up, no delete, no switching off. */
   lockedAt?: number;
-  /** Lost 90% of its start: blown, on your record. */
+  /** Lost 90% of its start (Apex: 30%): blown, on your record. */
   blownAt?: number;
+  /** An Apex account (see apex.ts): locked from the start, with stricter rules. */
+  apex?: boolean;
+  /** Apex: what this money would be in your life, e.g. "my rent for a year". */
+  meaning?: string;
 };
 export type PaperAccountInfo = { id: string; name: string; wild?: WildInfo };
 export type AccountsState = { active: string; list: PaperAccountInfo[] };
@@ -316,19 +348,48 @@ export function switchAccount(id: string) {
 }
 
 /** Create a new account with its own balance, and switch to it. */
-export function createAccount(name: string, startingBalance: number, wild = false) {
+export function createAccount(
+  name: string,
+  startingBalance: number,
+  wild = false,
+  apex?: { meaning?: string },
+) {
   const a = loadAccounts();
-  // One Wild account at a time, like one real broker account you grow: a new
-  // one only once the current one is blown.
-  const live = wild && a.list.find((x) => x.wild && !x.wild.blownAt);
+  if (apex) {
+    const access = apexAccessNow();
+    if (!access.ok || startingBalance > access.maxDeposit) {
+      emit({
+        tone: "loss",
+        title: "Apex isn't open to you yet",
+        detail: access.ok
+          ? `Your deposit can be at most $${access.maxDeposit.toLocaleString("en-US")} (10× your Wild balance).`
+          : access.reason,
+      });
+      return;
+    }
+  }
+  // One Wild account at a time (and one Apex), like one real broker account
+  // you grow: a new one only once the current one is blown.
+  const live = wild && a.list.find((x) => x.wild && !x.wild.blownAt && !x.wild.apex === !apex);
   if (live) {
     emit({
       tone: "loss",
-      title: "You already have a Wild account",
-      detail: `${live.name} is your Wild account. Grow that one: a new one opens only if it's blown.`,
+      title: `You already have ${apex ? "an Apex" : "a Wild"} account`,
+      detail: `${live.name} is your ${apex ? "Apex" : "Wild"} account. Grow that one: a new one opens only if it's blown.`,
     });
     return;
   }
+  const now = Date.now();
+  const flags: WildInfo | undefined = apex
+    ? {
+        since: now,
+        lockedAt: now,
+        apex: true,
+        meaning: apex.meaning?.trim().slice(0, 60) || undefined,
+      }
+    : wild
+      ? { since: now }
+      : undefined;
   const id = uid();
   const clean = name.trim().slice(0, 24) || `Account ${a.list.length + 1}`;
   try {
@@ -339,7 +400,7 @@ export function createAccount(name: string, startingBalance: number, wild = fals
   } catch {}
   commitAccounts({
     active: id,
-    list: [...a.list, { id, name: clean, ...(wild ? { wild: { since: Date.now() } } : {}) }],
+    list: [...a.list, { id, name: clean, ...(flags ? { wild: flags } : {}) }],
   });
   reloadActive();
   emit({
@@ -347,6 +408,34 @@ export function createAccount(name: string, startingBalance: number, wild = fals
     title: `${clean} created`,
     detail: `Starting balance $${startingBalance.toLocaleString("en-US")}.`,
   });
+}
+
+/** Can you open an Apex account now? (Reads your accounts and record.) */
+export function apexAccessNow(now = Date.now()): ApexAccess {
+  const list = loadAccounts().list;
+  const wild = list.find((x) => x.wild && !x.wild.apex && !x.wild.blownAt);
+  return apexAccess({
+    wild: wild?.wild,
+    wildBalance: wild ? peekBalance(wild.id) : 0,
+    lastApexBlownAt: getWildRecord().find((e) => e.level === "apex" && e.how === "blown")?.endedAt,
+    hasLiveApex: list.some((x) => x.wild?.apex && !x.wild.blownAt),
+    now,
+  });
+}
+
+/** Apex: today's net result and when the last loss closed. */
+function apexToday(s: PaperState) {
+  const todayPnl = s.closed.filter((t) => isToday(t.closedAt)).reduce((x, t) => x + t.pnl, 0);
+  const lastLossAt = s.closed.find((t) => t.pnl < 0)?.closedAt;
+  return { todayPnl, lastLossAt };
+}
+
+/** Is a big report for this market due or just out? Apex market orders then cost more. */
+export function newsNow(symbol: string, now = Date.now()) {
+  const window = APEX_NEWS_WINDOW_MIN * 60_000;
+  return bigEventsSoon(getCalendarEvents(), now, currenciesFor(symbol), window).some(
+    (e) => e.at >= now - window,
+  );
 }
 
 export function renameAccount(id: string, name: string) {
@@ -549,6 +638,15 @@ export function lockReason(s: PaperState): string | null {
     return activeAccountInfo().wild?.lockedAt
       ? "This Wild account is blown and locked: it stays on your record as it is. Start a new account to keep trading."
       : "This Wild account is blown. Reset it (it goes on your record) to trade again.";
+  if (activeAccountInfo().wild?.apex) {
+    const block = apexOrderBlock({
+      balance: s.balance,
+      ...apexToday(s),
+      lossAtStop: 0,
+      now: Date.now(),
+    });
+    if (block) return block;
+  }
   if (!dailyLimits(s.startingBalance).locks) return null; // "just warn me" (shown on the Trade screen)
   const t = todayStats(s);
   if (t.lossUsed >= t.lossLimit)
@@ -576,6 +674,82 @@ export type OrderRequest = {
   leverage: number;
 };
 
+/** Open a market position now, at req.price. */
+function openMarket(req: OrderRequest) {
+  const s = load();
+  const label = `${req.size} ${req.displayName.split("/")[0]}`;
+  const fee = valueUsd(req.symbol, req.size, req.price) * FEE_RATE_PER_SIDE;
+  const id = uid();
+  captureEntry(id, req.symbol); // journal: remember the chart (your drawings) + plan at entry
+  clearTicks(); // the next trade starts with a fresh checklist
+  commit({
+    ...s,
+    balance: s.balance - fee,
+    positions: [
+      ...s.positions,
+      {
+        id,
+        symbol: req.symbol,
+        side: req.side,
+        size: req.size,
+        entry: req.price,
+        stopLoss: req.stopLoss,
+        initialStopLoss: req.stopLoss,
+        takeProfit: req.takeProfit,
+        leverage: req.leverage,
+        openedAt: Date.now(),
+      },
+    ],
+  });
+  emit({
+    tone: "neutral",
+    kind: "filled",
+    title: `${req.side === "buy" ? "Bought" : "Sold"} ${label}`,
+    detail: `${req.displayName} filled at ${req.price.toLocaleString("en-US")}`,
+  });
+}
+
+/**
+ * Apex market orders: like a real broker, the order takes a moment and fills
+ * at the price when it arrives, with a wider spread around big news.
+ */
+function apexMarketFill(req: OrderRequest) {
+  emit({
+    tone: "neutral",
+    title: "Order sent",
+    detail: "Apex fills like a real broker: about a second, at the price when it arrives.",
+  });
+  const accountId = activeAccountInfo().id;
+  setTimeout(() => {
+    if (activeAccountInfo().id !== accountId) return;
+    const tick = getLiveTick(req.symbol);
+    let price = req.price;
+    if (tick) {
+      const q = brokerQuote(tick.price, req.symbol);
+      price = req.side === "buy" ? q.ask : q.bid;
+    }
+    if (newsNow(req.symbol)) {
+      const extra = ((APEX_NEWS_SPREAD - 1) * spreadFor(price, req.symbol)) / 2;
+      price += req.side === "buy" ? extra : -extra;
+      emit({
+        tone: "loss",
+        title: "News spread",
+        detail: `A big report is due or just out, so the spread is ${APEX_NEWS_SPREAD}× wider, like at a real broker.`,
+      });
+    }
+    // The stop must still be on the losing side of the real fill.
+    if (req.side === "buy" ? req.stopLoss >= price : req.stopLoss <= price) {
+      emit({
+        tone: "loss",
+        title: "Order not filled",
+        detail: "Price moved past your stop while the order was on its way. Nothing was opened.",
+      });
+      return;
+    }
+    openMarket({ ...req, price });
+  }, APEX_FILL_DELAY_MS);
+}
+
 /** Returns an error message, or null when the order was accepted. */
 export function placeOrder(req: OrderRequest): string | null {
   const s = load();
@@ -583,38 +757,29 @@ export function placeOrder(req: OrderRequest): string | null {
   if (locked) return locked;
   if (valueUsd(req.symbol, req.size, req.price) / req.leverage > freeMargin(s))
     return "Not enough free margin for this position.";
+  if (activeAccountInfo().wild?.apex) {
+    const lossAtStop = Math.abs(
+      positionPnl(
+        { side: req.side, entry: req.price, size: req.size, symbol: req.symbol },
+        req.stopLoss,
+      ),
+    );
+    const block = apexOrderBlock({
+      balance: s.balance,
+      ...apexToday(s),
+      lossAtStop,
+      now: Date.now(),
+    });
+    if (block) return block;
+    if (req.type === "market") {
+      apexMarketFill(req);
+      return null;
+    }
+  }
 
   const label = `${req.size} ${req.displayName.split("/")[0]}`;
   if (req.type === "market") {
-    const fee = valueUsd(req.symbol, req.size, req.price) * FEE_RATE_PER_SIDE;
-    const id = uid();
-    captureEntry(id, req.symbol); // journal: remember the chart (your drawings) + plan at entry
-    clearTicks(); // the next trade starts with a fresh checklist
-    commit({
-      ...s,
-      balance: s.balance - fee,
-      positions: [
-        ...s.positions,
-        {
-          id,
-          symbol: req.symbol,
-          side: req.side,
-          size: req.size,
-          entry: req.price,
-          stopLoss: req.stopLoss,
-          initialStopLoss: req.stopLoss,
-          takeProfit: req.takeProfit,
-          leverage: req.leverage,
-          openedAt: Date.now(),
-        },
-      ],
-    });
-    emit({
-      tone: "neutral",
-      kind: "filled",
-      title: `${req.side === "buy" ? "Bought" : "Sold"} ${label}`,
-      detail: `${req.displayName} filled at ${req.price.toLocaleString("en-US")}`,
-    });
+    openMarket(req);
   } else {
     commit({
       ...s,
@@ -646,6 +811,14 @@ export function placeOrder(req: OrderRequest): string | null {
   return null;
 }
 
+/** Apex: ". That's 4% of my rent for a year." after a loss, if you said what the money is. */
+function apexMeaning(pnl: number, deposit: number) {
+  const w = activeAccountInfo().wild;
+  if (!w?.apex || pnl >= 0) return "";
+  const line = lossInLife(-pnl, deposit, w.meaning);
+  return line ? `. ${line}` : "";
+}
+
 function closeIn(s: PaperState, id: string, price: number, reason: CloseReason): PaperState {
   const p = s.positions.find((x) => x.id === id);
   if (!p) return s;
@@ -675,7 +848,9 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
     tone: trade.pnl >= 0 ? "profit" : "loss",
     kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
     title: word,
-    detail: `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · took ${formatDuration(trade.closedAt - p.openedAt)} · saved to your journal`,
+    detail:
+      `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${trade.pnl >= 0 ? "+" : "−"}$${Math.abs(trade.pnl).toFixed(2)} · took ${formatDuration(trade.closedAt - p.openedAt)} · saved to your journal` +
+      apexMeaning(trade.pnl, s.startingBalance),
     // Every closed trade is journaled automatically (charts included); this invites the review.
     link: { href: `/journal/${trade.id}`, label: "Review it" },
     tradeId: trade.id,
@@ -721,7 +896,17 @@ export function updatePosition(
   if (!p) return "That position is already closed.";
   const buy = p.side === "buy";
   let error: string | null = null;
-  if (patch.stopLoss !== undefined && (buy ? patch.stopLoss >= price : patch.stopLoss <= price))
+  if (
+    patch.stopLoss !== undefined &&
+    activeAccountInfo().wild?.apex &&
+    !stopMoveAllowed(p.side, p.stopLoss, patch.stopLoss)
+  )
+    error =
+      "Apex: stops only get tighter. You can move it closer to safety, never further away. That's the habit that saves real accounts.";
+  else if (
+    patch.stopLoss !== undefined &&
+    (buy ? patch.stopLoss >= price : patch.stopLoss <= price)
+  )
     error = `Stop loss must stay ${buy ? "below" : "above"} the current price.`;
   if (
     patch.takeProfit !== undefined &&

@@ -21,6 +21,7 @@ import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
 import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
 import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
+import { ApexDialog } from "@/features/trade/components/apex-dialog";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -41,6 +42,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <HuntWatcher />
         {/* Wild mode: opened from the account menus. */}
         <WildModeDialog />
+        {/* Apex: opened from Settings > Your level and the menus. */}
+        <ApexDialog />
       </div>
     </>
   );

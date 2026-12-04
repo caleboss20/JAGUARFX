@@ -4,7 +4,17 @@
  * create a new one with its own balance, reset or delete one. Every
  * destructive step asks first.
  */
-import { ArrowLeft, Check, ChevronDown, Lock, PawPrint, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Lock,
+  Mountain,
+  PawPrint,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -19,6 +29,7 @@ import {
   usePaperAccount,
 } from "../paper-engine";
 import { openWildMode } from "../wild";
+import { openApex } from "../apex";
 import { confirmAction } from "./confirm-dialog";
 
 const short = (a: number) => (a >= 1_000_000 ? "$1M" : a >= 1_000 ? `$${a / 1_000}k` : `$${a}`);
@@ -88,7 +99,9 @@ export function AccountMenu() {
         className="border-border hover:bg-foreground/5 flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-semibold"
       >
         {current.wild &&
-          (current.wild.lockedAt ? (
+          (current.wild.apex ? (
+            <Mountain className="text-brand-ink size-3.5" aria-label="Apex account" />
+          ) : current.wild.lockedAt ? (
             <Lock className="text-brand-ink size-3.5" aria-label="Locked Wild account" />
           ) : (
             <PawPrint className="text-brand-ink size-3.5" aria-label="Wild account" />
@@ -128,7 +141,9 @@ export function AccountMenu() {
                       <Check className={cn("size-3.5 shrink-0", !isActive && "invisible")} />
                       <span className="truncate font-medium">{a.name}</span>
                       {a.wild &&
-                        (a.wild.lockedAt ? (
+                        (a.wild.apex ? (
+                          <Mountain className="text-brand-ink size-3 shrink-0" aria-label="Apex" />
+                        ) : a.wild.lockedAt ? (
                           <Lock className="text-brand-ink size-3 shrink-0" aria-label="Locked" />
                         ) : (
                           <PawPrint className="text-brand-ink size-3 shrink-0" aria-label="Wild" />
@@ -170,7 +185,9 @@ export function AccountMenu() {
                   className="hover:bg-foreground/5 text-muted hover:text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5"
                 >
                   <RotateCcw className="size-3.5" /> Reset {current.name}…
-                  {current.wild && <span className="ml-auto text-[10.5px]">goes on your record</span>}
+                  {current.wild && (
+                    <span className="ml-auto text-[10.5px]">goes on your record</span>
+                  )}
                 </button>
               )}
               <button
@@ -182,6 +199,16 @@ export function AccountMenu() {
                 className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 font-medium"
               >
                 <PawPrint className="text-brand-ink size-3.5" /> Wild mode…
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  openApex();
+                }}
+                className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 font-medium"
+              >
+                <Mountain className="text-brand-ink size-3.5" /> Apex…
               </button>
               <p className="text-muted px-2 pt-1.5 pb-1 text-[10.5px] leading-snug">
                 Only the ticked account trades live. Open trades in other accounts wait until you

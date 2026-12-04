@@ -33,6 +33,8 @@ export type WildRecordEntry = {
   how: "blown" | "reset" | "left";
   finalBalance: number;
   locked: boolean;
+  /** Set for Apex accounts (otherwise Wild). */
+  level?: "apex";
 };
 
 const KEY = "jaguar-wild-record";
@@ -85,12 +87,14 @@ export const daysBetween = (from: number, to: number) =>
   Math.max(1, Math.round((to - from) / 86_400_000));
 
 /** One plain line for the record, e.g. "Main: blown in 9 days ($500 down to $41)". */
-export function recordLine(e: WildRecordEntry) {
+export function recordLine(entry: WildRecordEntry) {
+  const e = entry.level === "apex" ? { ...entry, name: `${entry.name} (Apex)` } : entry;
   const days = daysBetween(e.since, e.endedAt);
   const span = `${days} day${days === 1 ? "" : "s"}`;
   if (e.how === "blown")
     return `${e.name}: blown in ${span} (${money(e.startingBalance)} down to ${money(e.finalBalance)})`;
-  if (e.how === "left") return `${e.name}: left Wild mode after ${span}, at ${money(e.finalBalance)}`;
+  if (e.how === "left")
+    return `${e.name}: left Wild mode after ${span}, at ${money(e.finalBalance)}`;
   return `${e.name}: started again after ${span} (${money(e.startingBalance)} at ${money(e.finalBalance)})`;
 }
 

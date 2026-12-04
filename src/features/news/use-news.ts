@@ -53,6 +53,9 @@ const calendar = feedStore<CalendarEvent>("/api/news/calendar", 15 * 60_000);
 const headlines = feedStore<Headline>("/api/news/headlines", 5 * 60_000);
 const quotes = feedStore<Quote>("/api/news/quotes", 60_000);
 
+/** The calendar as loaded so far (empty until a screen has asked for it). */
+export const getCalendarEvents = () => calendar.get().data;
+
 /** This week's economic calendar, oldest first. */
 export function useCalendar() {
   return useSyncExternalStore(calendar.subscribe, calendar.get, calendar.server);
