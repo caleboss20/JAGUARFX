@@ -253,7 +253,8 @@ export function DashboardView() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      {/* Three across on wide screens; on tablet-width screens two, with recent trades below. */}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <TodayPanel account={account} plan={activePlan} ticked={ticked} limits={limits} now={now} />
         <RuleBreaks data={periodBreaks} trades={inPeriod.length} streak={streak} />
         <RecentTrades trades={inPeriod} />
@@ -424,7 +425,7 @@ function Meter({
 }) {
   return (
     <div className="mt-4">
-      <div className="flex items-baseline justify-between text-sm">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-muted">{label}</span>
         <span className="font-medium tabular-nums">{value}</span>
       </div>
@@ -523,7 +524,7 @@ function RuleBreaks({
 function RecentTrades({ trades }: { trades: ClosedTrade[] }) {
   const recent = [...trades].sort((a, b) => b.closedAt - a.closedAt).slice(0, 6);
   return (
-    <section className="border-border bg-surface rounded-2xl border p-5">
+    <section className="border-border bg-surface rounded-2xl border p-5 md:col-span-2 xl:col-span-1">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">Recent trades</h2>
         <Link
