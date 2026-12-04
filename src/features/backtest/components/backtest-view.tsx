@@ -7,7 +7,8 @@
 import { Dices, Eye, FlaskConical, Play, ShieldCheck, Target, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNow } from "@/features/plan/use-now";
-import { confirmAction } from "@/features/trade/components/confirm-dialog";
+import { usePaperAccount } from "@/features/trade/paper-engine";
+import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-dialog";
 import { MARKETS, marketInfo, TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function BacktestView() {
 
   return (
     <div className="space-y-4">
+      <ConfirmHost />
       <Explainer />
       <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
         <NewBacktest onStart={(s) => (saveSession(s), setActive(s.id))} />
@@ -93,7 +95,10 @@ export function BacktestView() {
                       onClick={async () => {
                         const ok = await confirmAction({
                           title: `Delete "${s.name}"?`,
-                          body: <>Its {s.trades.length} practice trades are removed too.</>,
+                          body:
+                            s.trades.length === 0
+                              ? "It has no trades yet. This can't be undone."
+                              : `Its ${s.trades.length} practice trade${s.trades.length === 1 ? " is" : "s are"} removed too. This can't be undone.`,
                           confirmLabel: "Delete",
                           tone: "loss",
                         });
@@ -162,8 +167,15 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
   const [interval, setInterval] = useState("1h");
   // The default start: three months back (read on the client when the form is used).
   const [date, setDate] = useState("");
-  const [balance, setBalance] = useState(10_000);
-  const [riskPct, setRiskPct] = useState(1);
+  const [balanceText, setBalanceText] = useState("10000");
+  const [riskMode, setRiskMode] = useState<"pct" | "usd">("pct");
+  const [riskText, setRiskText] = useState("1");
+  const paper = usePaperAccount();
+  const balance = Number(balanceText) > 0 ? Number(balanceText) : 0;
+  const riskNum = Number(riskText) > 0 ? Number(riskText) : 0;
+  const riskOk =
+    balance > 0 && riskNum > 0 && (riskMode === "usd" ? riskNum <= balance : riskNum <= 100);
+  const riskShare = riskMode === "pct" ? riskNum : balance ? (riskNum / balance) * 100 : 0;
   const [name, setName] = useState("");
   const now = useNow();
 
@@ -174,6 +186,7 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
       className="border-border bg-surface rounded-2xl border p-5"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!riskOk) return;
         const startAt = date ? new Date(`${date}T00:00:00`).getTime() : Date.now() - 90 * DAY;
         const m = marketInfo(symbol)?.displayName ?? symbol;
         const tf = TRADE_INTERVALS.find((i) => i.value === interval)?.label ?? interval;
@@ -187,7 +200,8 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
           startAt,
           cursor: 0,
           balance,
-          riskPct,
+          riskPct: riskMode === "pct" ? riskNum : riskShare,
+          riskUsd: riskMode === "usd" ? riskNum : undefined,
           rr: 2,
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -262,30 +276,89 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
             </button>
           </span>
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="text-muted">Practice balance ($)</span>
+        <div>
+          <span className="text-muted">Starting balance ($)</span>
+          <input
+            type="number"
+            min={1}
+            step="any"
+            inputMode="decimal"
+            value={balanceText}
+            onChange={(e) => setBalanceText(e.target.value)}
+            className={cn(field, "mt-1 tabular-nums")}
+            aria-label="Starting balance"
+          />
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {[
+              ["$1,000", 1000],
+              ["$10,000", 10_000],
+              ["$100,000", 100_000],
+              ["Same as my paper account", Math.round(paper.balance * 100) / 100],
+            ].map(([label, v]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setBalanceText(String(v))}
+                aria-pressed={balance === v}
+                className={cn(
+                  "rounded-md border px-2 py-1 text-xs",
+                  balance === v
+                    ? "border-brand bg-brand/10 font-semibold"
+                    : "border-border hover:bg-foreground/[0.04]",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="text-muted mt-1 block text-xs">
+            Any amount you like, ideally what you would really trade with. You can change it later.
+          </span>
+        </div>
+        <div>
+          <span className="text-muted">Risk per trade</span>
+          <div className="mt-1 flex gap-2">
             <input
               type="number"
-              min={100}
-              step={100}
-              value={balance}
-              onChange={(e) => setBalance(Math.max(100, Number(e.target.value) || 0))}
-              className={cn(field, "mt-1 tabular-nums")}
+              min={0}
+              step="any"
+              inputMode="decimal"
+              value={riskText}
+              onChange={(e) => setRiskText(e.target.value)}
+              className={cn(field, "tabular-nums")}
+              aria-label="Risk per trade"
             />
-          </label>
-          <label className="block">
-            <span className="text-muted">Risk per trade (%)</span>
-            <input
-              type="number"
-              min={0.1}
-              max={10}
-              step={0.1}
-              value={riskPct}
-              onChange={(e) => setRiskPct(Math.min(10, Math.max(0.1, Number(e.target.value) || 1)))}
-              className={cn(field, "mt-1 tabular-nums")}
-            />
-          </label>
+            <div
+              className="bg-surface-raised flex shrink-0 rounded-lg p-0.5"
+              role="group"
+              aria-label="Risk as"
+            >
+              {(["pct", "usd"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setRiskMode(m)}
+                  aria-pressed={riskMode === m}
+                  className={cn(
+                    "rounded-md px-3 text-xs font-medium",
+                    riskMode === m ? "bg-surface text-foreground" : "text-muted",
+                  )}
+                >
+                  {m === "pct" ? "% of balance" : "Fixed $"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <span className="text-muted mt-1 block text-xs">
+            {!riskOk
+              ? "Enter an amount above 0 and no more than your balance."
+              : riskMode === "pct"
+                ? `${formatMoney((balance * riskNum) / 100)} a trade, growing and shrinking with the balance.`
+                : `${formatMoney(riskNum)} every trade, ${riskShare.toFixed(2)}% of the starting balance.`}
+            {riskOk &&
+              riskShare > 2 &&
+              " Most traders risk 2% or less, so one bad run doesn't wipe them out."}
+          </span>
         </div>
         <label className="block">
           <span className="text-muted">Name (optional)</span>
@@ -299,7 +372,8 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
       </div>
       <button
         type="submit"
-        className="bg-brand mt-5 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-white"
+        disabled={!riskOk}
+        className="bg-brand mt-5 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-40"
       >
         <Play className="size-4" /> Start backtest
       </button>

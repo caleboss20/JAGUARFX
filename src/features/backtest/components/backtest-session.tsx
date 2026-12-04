@@ -237,7 +237,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
 
   // ---- The order being set up ----
   const stats = useMemo(() => statsOf(s.trades, s.balance), [s.trades, s.balance]);
-  const riskUsd = (stats.balance * s.riskPct) / 100;
+  const riskUsd = s.riskUsd ?? (stats.balance * s.riskPct) / 100;
   const now = last?.close;
   const entry = type === "market" ? now : Number(entryText) || undefined;
   const stop = Number(stopText) || undefined;
@@ -448,7 +448,12 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
           <div className="min-w-0">
             <p className="truncate font-semibold">{s.name}</p>
             <p className="text-muted text-sm">
-              {name} · practice balance {formatMoney(s.balance)} · saved automatically
+              {name} · starting balance{" "}
+              <BalanceEdit
+                value={s.balance}
+                onChange={(balance) => setS((p) => ({ ...p, balance }))}
+              />{" "}
+              · saved automatically
             </p>
           </div>
         </div>
@@ -508,7 +513,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
         </section>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_330px]">
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_330px]">
         {/* Chart + replay bar */}
         <section className="border-border bg-surface flex min-w-0 flex-col overflow-hidden rounded-2xl border">
           <div className="relative flex min-h-[560px] flex-1 flex-col">
@@ -606,7 +611,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
         </section>
 
         {/* Order panel (like the Trade screen's) */}
-        <section className="border-border bg-surface flex flex-col gap-3 rounded-2xl border p-4">
+        <section className="border-border bg-surface flex h-fit flex-col gap-3 rounded-2xl border p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Practice order</h2>
             <InfoTip title="Practice orders">
@@ -690,7 +695,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                 inputMode="decimal"
                 value={entryText}
                 onChange={(e) => setEntryText(e.target.value)}
-                placeholder="Type it, or press Entry above the chart"
+                placeholder="Type it, or press Entry"
                 className={cn(field, "mt-1")}
               />
               {entryProblem && <span className="text-loss mt-1 block text-xs">{entryProblem}</span>}
@@ -712,7 +717,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
               inputMode="decimal"
               value={stopText}
               onChange={(e) => setStopText(e.target.value)}
-              placeholder="Type it, or press SL above the chart"
+              placeholder="Type it, or press SL"
               className={cn(field, "mt-1")}
             />
             {stopProblem && <span className="text-loss mt-1 block text-xs">{stopProblem}</span>}
@@ -771,7 +776,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                 inputMode="decimal"
                 value={tpText}
                 onChange={(e) => setTpText(e.target.value)}
-                placeholder="Type it, or press TP above the chart"
+                placeholder="Type it, or press TP"
                 className={cn(field, "mt-1.5")}
               />
             )}
@@ -782,26 +787,59 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
             <span className="text-muted flex items-center gap-1">
               Risk per trade
               <InfoTip title="Risk per trade">
-                The share of your practice balance you lose if the stop is hit. Most traders keep it
-                at 0.5% to 2%.
+                What you lose if the stop is hit: a % of the balance (it grows and shrinks with your
+                results) or a fixed dollar amount. Most traders keep it at 0.5% to 2%.
               </InfoTip>
             </span>
             <div className="mt-1 flex items-center gap-2">
               <input
                 type="number"
-                min={0.1}
-                max={10}
-                step={0.1}
-                value={s.riskPct}
-                onChange={(e) =>
-                  setS((p) => ({
-                    ...p,
-                    riskPct: Math.min(10, Math.max(0.1, Number(e.target.value) || 1)),
-                  }))
-                }
-                className={cn(field, "w-20")}
+                min={0}
+                step="any"
+                inputMode="decimal"
+                value={s.riskUsd ?? s.riskPct}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (!(v > 0)) return;
+                  setS((p) =>
+                    p.riskUsd !== undefined
+                      ? { ...p, riskUsd: v }
+                      : { ...p, riskPct: Math.min(100, v) },
+                  );
+                }}
+                className={cn(field, "w-24")}
+                aria-label="Risk per trade"
               />
-              <span className="text-muted">% = {formatMoney(riskUsd)}</span>
+              <div
+                className="bg-surface-raised flex rounded-lg p-0.5"
+                role="group"
+                aria-label="Risk as"
+              >
+                {(["pct", "usd"] as const).map((m) => {
+                  const on = m === "usd" ? s.riskUsd !== undefined : s.riskUsd === undefined;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setS((p) =>
+                          m === "usd"
+                            ? { ...p, riskUsd: p.riskUsd ?? Math.round(riskUsd * 100) / 100 }
+                            : { ...p, riskUsd: undefined },
+                        )
+                      }
+                      className={cn(
+                        "rounded-md px-2 py-1 text-xs font-medium",
+                        on ? "bg-surface text-foreground" : "text-muted",
+                      )}
+                    >
+                      {m === "pct" ? "%" : "$"}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-muted tabular-nums">= {formatMoney(riskUsd)}</span>
             </div>
           </label>
 
@@ -847,7 +885,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
         </section>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_2fr]">
+      <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <OpenTrades
           session={s}
           lastClose={last?.close}
@@ -1134,5 +1172,43 @@ function Curve({ values }: { values: number[] }) {
         className="stroke-brand"
       />
     </svg>
+  );
+}
+
+/** The starting balance, changeable at any time: the scorecard recalculates from it. */
+function BalanceEdit({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null)
+    return (
+      <button
+        type="button"
+        onClick={() => setText(String(value))}
+        title="Change the starting balance"
+        className="text-foreground decoration-border font-medium underline decoration-dashed underline-offset-4"
+      >
+        {formatMoney(value)}
+      </button>
+    );
+  const save = () => {
+    const v = Number(text);
+    if (v > 0) onChange(v);
+    setText(null);
+  };
+  return (
+    <input
+      autoFocus
+      type="number"
+      min={1}
+      step="any"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") save();
+        if (e.key === "Escape") setText(null);
+      }}
+      aria-label="Starting balance"
+      className="border-brand bg-surface h-6 w-28 rounded border px-1.5 tabular-nums outline-none"
+    />
   );
 }

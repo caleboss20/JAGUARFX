@@ -24,6 +24,8 @@ export type Session = {
   until?: number;
   balance: number;
   riskPct: number;
+  /** A fixed dollar risk per trade instead of riskPct, if set. */
+  riskUsd?: number;
   /** Default target, as reward : risk (2 = 1:2). 0 = no target. */
   rr: number;
   createdAt: number;
