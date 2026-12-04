@@ -7,7 +7,11 @@ import {
   insights,
   maxDrawdown,
   overview,
+  afterWhat,
+  plannedRrBucket,
+  riskBuckets,
   streaks,
+  tradeNumberOfDay,
   weekdayOf,
   type ReportTrade,
 } from "./report-stats";
@@ -147,6 +151,36 @@ describe("big histories", () => {
     overview(big, 10_000);
     groupBy(big, (t) => String(hourOf(t.openedAt)));
     heatmap(big);
+    afterWhat(big);
+    tradeNumberOfDay(big);
     expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe("habit slices", () => {
+  it("numbers trades within their day", () => {
+    const m = tradeNumberOfDay(T);
+    expect(m.get("a")).toBe("1");
+    expect(m.get("b")).toBe("2");
+    expect(m.get("c")).toBe("1");
+  });
+  it("knows what came before each trade, including the revenge trade", () => {
+    const fast = trade("f", -10, at(3, 9) + 15 * 60_000, at(3, 11)); // 5 min after c (a loss) closed
+    const m = afterWhat([...T, fast]);
+    expect(m.get("a")).toBe("first");
+    expect(m.get("b")).toBe("win");
+    expect(m.get("c")).toBe("loss");
+    expect(m.get("f")).toBe("fast-loss");
+  });
+  it("buckets the risk taken against the balance at the time", () => {
+    const m = riskBuckets(T, 1000, () => 15); // 1.5% of 1000, then of 1100...
+    expect(m.get("a")).toBe("c");
+    expect(riskBuckets(T, 1000, () => 40).get("a")).toBe("e");
+  });
+  it("buckets the planned reward : risk", () => {
+    // Entry 100, stop 95 (risk 5): a target at 115 is 1:3, at 107 it is 1:1.4
+    expect(plannedRrBucket({ ...T[0], takeProfit: 115 })).toBe("d");
+    expect(plannedRrBucket({ ...T[0], takeProfit: 107 })).toBe("b");
+    expect(plannedRrBucket(T[0])).toBeNull();
   });
 });

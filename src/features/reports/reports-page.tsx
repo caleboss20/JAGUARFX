@@ -26,11 +26,19 @@ import { useNow } from "@/features/plan/use-now";
 import { usePlans } from "@/features/plan/plan-store";
 import { useCaptures, useReviews } from "@/features/journal/journal-store";
 import { R_BUCKETS, rDistribution } from "@/features/journal/journal-stats";
+import { riskUsd, sessionAt } from "@/features/journal/trade-story";
 import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
 import { BalanceChart } from "@/features/dashboard/components/balance-chart";
 import {
+  AFTER_LABELS,
+  afterWhat,
   groupBy,
   heatmap,
+  plannedRrBucket,
+  RISK_LABELS,
+  riskBuckets,
+  RR_LABELS,
+  tradeNumberOfDay,
   holdBucket,
   hourLabel,
   hourOf,
@@ -110,7 +118,47 @@ export function ReportsPage() {
       if (r?.planId) return plans.find((p) => p.id === r.planId)?.name ?? "A deleted plan";
       return captures[t.id]?.plan?.name ?? null;
     };
+    const nth = tradeNumberOfDay(trades);
+    const after = afterWhat(trades);
+    const risked = riskBuckets(trades, account.startingBalance, riskUsd);
     const slices = {
+      session: groupBy(trades, (t) => sessionAt(t.openedAt), undefined, [
+        "Asia",
+        "London",
+        "London + New York",
+        "New York",
+        "After New York",
+      ]),
+      nth: groupBy(
+        trades,
+        (t) => nth.get(t.id),
+        (k) =>
+          k === "4+" ? "4th or later" : `${k}${k === "1" ? "st" : k === "2" ? "nd" : "rd"} trade`,
+        ["1", "2", "3", "4+"],
+      ),
+      after: groupBy(
+        trades,
+        (t) => after.get(t.id),
+        (k) => AFTER_LABELS[k],
+        ["first", "win", "loss", "fast-loss"],
+      ),
+      risk: groupBy(
+        trades,
+        (t) => risked.get(t.id),
+        (k) => RISK_LABELS[k],
+        ["a", "b", "c", "d", "e"],
+      ),
+      rr: groupBy(trades, plannedRrBucket, (k) => RR_LABELS[k], ["a", "b", "c", "d"]),
+      execution: groupBy(
+        trades,
+        (t) => reviews[t.id]?.execution,
+        (k) => `${k} execution`,
+        ["Great", "Good", "Okay", "Poor"],
+      ),
+      reason: groupBy(trades, (t) => reviews[t.id]?.reasons),
+      year: groupBy(trades, (t) => String(new Date(t.closedAt).getFullYear())).sort((a, b) =>
+        b.key.localeCompare(a.key),
+      ),
       weekday: groupBy(
         trades,
         (t) => String(weekdayOf(t.openedAt)),
@@ -189,6 +237,26 @@ export function ReportsPage() {
         },
         { name: "with", groups: slices.setup.map((g) => ({ ...g, label: `setup ${g.key}` })) },
         { name: "feeling", groups: slices.feeling },
+        {
+          name: "in the",
+          groups: slices.session.map((g) => ({ ...g, label: `${g.label} session` })),
+        },
+        {
+          name: "on your",
+          groups: slices.nth
+            .filter((g) => g.key !== "1")
+            .map((g) => ({ ...g, label: `${g.label} of the day` })),
+        },
+        {
+          name: "trading",
+          groups: slices.after
+            .filter((g) => g.key !== "first")
+            .map((g) => ({ ...g, label: g.label.toLowerCase() })),
+        },
+        {
+          name: "risking",
+          groups: slices.risk.map((g) => ({ ...g, label: g.label.toLowerCase() })),
+        },
         {
           name: "after the mistake",
           groups: slices.mistake.map((g) => ({ ...g, label: `"${g.label}"` })),
@@ -423,6 +491,7 @@ export function ReportsPage() {
             <div className="mt-3 grid gap-3 lg:grid-cols-2">
               <GroupTable title="By weekday" rows={data.slices.weekday} />
               <GroupTable title="By hour" rows={data.slices.hour} />
+              <GroupTable title="By session (London, New York...)" rows={data.slices.session} />
             </div>
           </Section>
 
@@ -444,6 +513,27 @@ export function ReportsPage() {
               <GroupTable title="How trades ended" rows={data.slices.exit} />
             </div>
             <RChart counts={data.rDist} withR={ov.withR} total={ov.trades} />
+          </Section>
+
+          {/* ---- Habits ---- */}
+          <Section
+            title="Your habits"
+            note="The patterns behind most blown accounts: too many trades, revenge trades, and risk that jumps around."
+          >
+            <div className="grid gap-3 lg:grid-cols-2">
+              <GroupTable title="Trade number of the day" rows={data.slices.nth} />
+              <GroupTable title="What came just before" rows={data.slices.after} />
+              <GroupTable
+                title="Risk taken (% of the account)"
+                rows={data.slices.risk}
+                empty="Trades without a stop loss have no risk to measure."
+              />
+              <GroupTable
+                title="Planned reward : risk"
+                rows={data.slices.rr}
+                empty="Set a take profit to see this."
+              />
+            </div>
           </Section>
 
           {/* ---- Journal ---- */}
@@ -478,6 +568,16 @@ export function ReportsPage() {
                   rows={data.slices.followed}
                   empty='Answer "Did you follow your plan?" in your reviews.'
                 />
+                <GroupTable
+                  title="By execution"
+                  rows={data.slices.execution}
+                  empty="Grade how well you executed in your reviews."
+                />
+                <GroupTable
+                  title="By reason for the trade"
+                  rows={data.slices.reason}
+                  empty="Pick your reasons in your reviews."
+                />
               </div>
             ) : (
               <div className="border-border bg-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
@@ -497,6 +597,11 @@ export function ReportsPage() {
 
           {/* ---- Months ---- */}
           <Section title="Month by month" note="Newest first.">
+            {data.slices.year.length > 1 && (
+              <div className="mb-3">
+                <GroupTable title="Year by year" rows={data.slices.year} />
+              </div>
+            )}
             <GroupTable rows={data.slices.month} />
           </Section>
         </>

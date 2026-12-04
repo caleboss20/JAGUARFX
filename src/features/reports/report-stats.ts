@@ -264,3 +264,94 @@ export function insights(slices: { name: string; groups: Group[] }[], total: num
     });
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Habit slices: overtrading, revenge trading, sizing
+// ---------------------------------------------------------------------------
+
+/**
+ * Each trade's number within its day (by open time, your local day):
+ * "1", "2", "3", "4+". Losses piling up on the 4th trade is overtrading.
+ */
+export function tradeNumberOfDay(trades: ReportTrade[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const count = new Map<string, number>();
+  for (const t of [...trades].sort((a, b) => a.openedAt - b.openedAt)) {
+    const day = dayKey(t.openedAt);
+    const n = (count.get(day) ?? 0) + 1;
+    count.set(day, n);
+    out.set(t.id, n >= 4 ? "4+" : String(n));
+  }
+  return out;
+}
+
+/**
+ * What came just before each trade: "first" (first trade ever), "win",
+ * "loss", or "fast-loss" (opened within 15 minutes of closing a loss:
+ * the revenge trade).
+ */
+export function afterWhat(trades: ReportTrade[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const closedSorted = [...trades].sort(byClose);
+  const openSorted = [...trades].sort((x, y) => x.openedAt - y.openedAt);
+  // Walk both lists once: as open times rise, more trades have closed before.
+  let i = 0;
+  let prev: ReportTrade | undefined;
+  for (const t of openSorted) {
+    while (i < closedSorted.length && closedSorted[i].closedAt <= t.openedAt)
+      prev = closedSorted[i++];
+    if (!prev) out.set(t.id, "first");
+    else if (prev.pnl > 0) out.set(t.id, "win");
+    else out.set(t.id, t.openedAt - prev.closedAt <= 15 * 60_000 ? "fast-loss" : "loss");
+  }
+  return out;
+}
+
+export const AFTER_LABELS: Record<string, string> = {
+  first: "First trade",
+  win: "After a win",
+  loss: "After a loss",
+  "fast-loss": "Within 15 min of a loss",
+};
+
+/** Risk taken as % of the balance at the time: "< 0.5%", "0.5–1%", "1–2%", "2–3%", "> 3%". */
+export function riskBuckets(
+  trades: ReportTrade[],
+  startingBalance: number,
+  riskUsd: (t: ReportTrade) => number,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  let balance = startingBalance;
+  for (const t of [...trades].sort(byClose)) {
+    const r = riskUsd(t);
+    if (r > 0 && balance > 0 && hasR(t)) {
+      const pct = (r / balance) * 100;
+      out.set(t.id, pct < 0.5 ? "a" : pct < 1 ? "b" : pct < 2 ? "c" : pct <= 3 ? "d" : "e");
+    }
+    balance += t.pnl;
+  }
+  return out;
+}
+
+export const RISK_LABELS: Record<string, string> = {
+  a: "Under 0.5%",
+  b: "0.5% to 1%",
+  c: "1% to 2%",
+  d: "2% to 3%",
+  e: "Over 3%",
+};
+
+/** Planned reward : risk when a target was set: "Under 1:1", "1:1 to 1:2", "1:2 to 1:3", "1:3 or more". */
+export function plannedRrBucket(t: ReportTrade): string | null {
+  const risk = Math.abs(t.entry - (t.initialStopLoss ?? t.stopLoss));
+  if (t.takeProfit === undefined || !(risk > 0)) return null;
+  const rr = Math.abs(t.takeProfit - t.entry) / risk;
+  return rr < 1 ? "a" : rr < 2 ? "b" : rr < 3 ? "c" : "d";
+}
+
+export const RR_LABELS: Record<string, string> = {
+  a: "Under 1:1",
+  b: "1:1 to 1:2",
+  c: "1:2 to 1:3",
+  d: "1:3 or more",
+};
