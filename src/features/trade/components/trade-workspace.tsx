@@ -61,6 +61,8 @@ import {
 import { RoutineBanner } from "./routine-banner";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
+import { addPriceAlert, movePriceAlert, usePriceAlerts } from "../price-alerts";
+import { PriceAlertsMenu } from "./price-alerts-menu";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import {
   TimeframePicker,
@@ -145,6 +147,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
     setPanesRaw(JSON.stringify(next));
   }
   const [placeMode, setPlaceMode] = useState<PlaceKind | null>(null);
+  const priceAlerts = usePriceAlerts();
   /** Trade picked in the positions table, shown on the chart. */
   const [selection, setSelection] = useState<TradeSelection | null>(null);
 
@@ -293,6 +296,19 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
   const livePrice = () => getLiveTick(symbol)?.price ?? marketPrice ?? 0;
   const short = (n: number) => String(Number(n.toPrecision(4)));
   const chartLines: ChartLine[] = [];
+  // Price alerts on this market: amber dashed lines; drag one to move the alert.
+  for (const a of priceAlerts) {
+    if (a.symbol !== symbol || a.triggeredAt) continue;
+    chartLines.push({
+      id: `alert-${a.id}`,
+      price: a.price,
+      kind: "alert",
+      style: "ticket",
+      title: "Alert",
+      priority: 0,
+      onMove: (price) => movePriceAlert(a.id, price, livePrice() || price),
+    });
+  }
   for (const p of account.positions) {
     if (p.symbol !== symbol) continue;
     chartLines.push({
@@ -484,6 +500,10 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
    * STOP (buy the breakout); mirrored for sells.
    */
   function placeOnChart(kind: PlaceKind, price: number) {
+    if (kind === "alert") {
+      addPriceAlert(symbol, price, livePrice() || price);
+      return;
+    }
     setOrderPanelOpen(true);
     if (kind === "sl") return setFields((f) => ({ ...f, stopLoss: toField(price) }));
     if (kind === "tp") return setFields((f) => ({ ...f, takeProfit: toField(price) }));
@@ -735,6 +755,11 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
                           )}
                         </button>
                       )}
+                      <PriceAlertsMenu
+                        symbol={symbol}
+                        price={mid}
+                        onPickOnChart={() => setPlaceMode("alert")}
+                      />
                       <LayoutMenu count={count} onChange={changeLayout} />
                     </>
                   );

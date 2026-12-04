@@ -18,6 +18,7 @@
  */
 import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
+import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -32,6 +33,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <PlatformSidebar />
         {/* min-w-0 stops wide content (tables, charts) from stretching the page sideways. */}
         <main className="min-w-0 flex-1">{children}</main>
+        {/* Rings your price alerts on whichever page you're on. */}
+        <PriceAlertWatcher />
       </div>
     </>
   );

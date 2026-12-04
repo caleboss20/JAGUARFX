@@ -121,7 +121,7 @@ function intervalMs(interval: string): number {
 export type ChartLine = {
   id: string;
   price: number;
-  kind: "entry" | "sl" | "tp";
+  kind: "entry" | "sl" | "tp" | "alert";
   style: "ticket" | "position";
   title: string;
   onMove?: (price: number) => void;
@@ -860,7 +860,7 @@ export function TradeChart({
             ? p.loss
             : spec.kind === "tp"
               ? TP_BLUE
-              : spec.style === "position"
+              : spec.kind === "alert" || spec.style === "position"
                 ? p.brand
                 : p.foreground;
         const line = candles.createPriceLine({
@@ -1589,7 +1589,7 @@ export type ChartMarker = {
 /** Take-profit lines are blue (TradingView style), so they never blend in with green candles. */
 const TP_BLUE = "#2962ff";
 
-export type PlaceKind = "entry" | "sl" | "tp";
+export type PlaceKind = "entry" | "sl" | "tp" | "alert";
 
 const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: string }[] = [
   {
@@ -1609,6 +1609,12 @@ const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: strin
     label: "TP",
     hint: "Click the chart where your take profit should be",
     active: "border-[#2962ff] bg-[#2962ff] text-white",
+  },
+  {
+    kind: "alert",
+    label: "Alert",
+    hint: "Click the chart at a price: you get a sound and a pop-up when the price gets there",
+    active: "border-brand bg-brand text-white",
   },
 ];
 

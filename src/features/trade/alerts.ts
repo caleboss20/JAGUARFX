@@ -194,3 +194,48 @@ export function alertFor(e: EngineEvent) {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Price alerts ("tell me when BTC gets to 80,000")
+// ---------------------------------------------------------------------------
+
+/** A rising "ding-ding-DING", played twice so it's hard to miss. */
+const PRICE_PHRASE: [number, number, number][] = [
+  [988, 0, 0.14], // B5
+  [1319, 0.12, 0.14], // E6
+  [1568, 0.24, 0.3], // G6
+  [988, 0.7, 0.14],
+  [1319, 0.82, 0.14],
+  [1568, 0.94, 0.4],
+];
+
+export function playPriceAlertSound(settings: AlertSettings) {
+  const c = audio();
+  if (!c) return;
+  const master = c.createGain();
+  master.gain.value = Math.max(0, Math.min(1, settings.volume));
+  master.connect(c.destination);
+  const t0 = c.currentTime + 0.02;
+  for (const [f, offset, len] of PRICE_PHRASE) note(c, master, f, t0 + offset, len, settings.style);
+}
+
+/**
+ * Sound + desktop notification for a price alert, per the alert settings
+ * (sound on/off, volume, style, desktop). Clicking the notification brings
+ * Jaguar back to the front and opens that market.
+ */
+export function alertForPrice(title: string, body: string, tag: string, href: string) {
+  const s = readAlertSettings();
+  if (s.sound) playPriceAlertSound(s);
+  if (s.desktop && desktopSupported() && Notification.permission === "granted") {
+    try {
+      const n = new Notification(`Jaguar · ${title}`, { body, icon: "/icon.svg", tag });
+      n.onclick = () => {
+        window.focus();
+        window.location.assign(href);
+      };
+    } catch {
+      // Some browsers only allow notifications from a service worker: ignore.
+    }
+  }
+}
