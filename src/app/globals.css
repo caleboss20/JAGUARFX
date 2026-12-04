@@ -845,3 +845,39 @@ body {
   transform: none;
   filter: none;
 }
+
+/* Chart loader: little candles form one by one, hold, fade, and start over. */
+@keyframes loader-candle {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  12%,
+  70% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+.loader-candle {
+  animation: loader-candle 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite both;
+}
+@keyframes loader-tip {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.loader-tip {
+  animation: loader-tip 0.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader-candle,
+  .loader-tip {
+    animation: none;
+  }
+}

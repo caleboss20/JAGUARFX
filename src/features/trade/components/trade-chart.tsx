@@ -57,12 +57,14 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  WifiOff,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CandleStyleMenu, volumeBase } from "./candle-style";
 import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
 import { useChartStudies } from "./use-chart-studies";
+import { ChartLoader } from "./chart-loader";
 import { ObjectTree } from "./object-tree";
 import { type ChartType } from "../chart-studies";
 import { readIndicators } from "../indicators";
@@ -96,6 +98,33 @@ import {
 
 /** Candles of history to load. Plenty to scroll back through, still one request. */
 const HISTORY = 500;
+
+/**
+ * The last candles each chart showed, kept on this device so a chart you've
+ * opened before appears at once (then quietly catches up) instead of making
+ * you wait on the network. A handful of charts only, newest first.
+ */
+const CACHE_KEY = "jaguar-candle-cache";
+const CACHE_CHARTS = 8;
+type CachedCandles = { key: string; rows: KlineRow[] };
+function readCandleCache(key: string): KlineRow[] | null {
+  try {
+    const all = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]") as CachedCandles[];
+    const hit = all.find((c) => c.key === key);
+    return hit && hit.rows.length ? hit.rows : null;
+  } catch {
+    return null;
+  }
+}
+function writeCandleCache(key: string, rows: KlineRow[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]") as CachedCandles[];
+    const next = [{ key, rows: rows.slice(-HISTORY) }, ...all.filter((c) => c.key !== key)];
+    localStorage.setItem(CACHE_KEY, JSON.stringify(next.slice(0, CACHE_CHARTS)));
+  } catch {
+    // Storage full or blocked: the chart just loads from the network next time.
+  }
+}
 /** Candles visible when a chart (re)loads; the rest is a scroll away. */
 const VISIBLE = 120;
 
@@ -284,6 +313,10 @@ export function TradeChart({
   const status = backtestMode ? (backtest.bars.length ? "ready" : "loading") : liveStatus;
   /** Why the chart couldn't load, when we know (e.g. forex not connected yet). */
   const [problem, setProblem] = useState<string | null>(null);
+  /** Showing saved candles while fresh ones load. */
+  const [refreshing, setRefreshing] = useState(false);
+  /** Fresh candles didn't come: the saved ones on screen may be out of date. */
+  const [stale, setStale] = useState(false);
   // Forex trades Sunday 22:00 UTC to Friday 22:00 UTC; say so at the weekend.
   const now = useNow();
   const forexClosed = isForex(symbol) && now > 0 && !forexOpen(now);
@@ -575,13 +608,18 @@ export function TradeChart({
     let socket: WebSocket | null = null;
     let stopForex: (() => void) | null = null;
     const controller = new AbortController();
-    setStatus("loading");
     setProblem(null);
-    // No answer in 15 s: stop waiting and offer "Try again" instead of a blank chart.
+    setStale(false);
+    const cacheKey = `${symbol}|${interval}`;
+    // Seen this chart before? Show those candles straight away; fresh ones replace them.
+    const cached = readCandleCache(cacheKey);
+    // No answer in 15 s: stop waiting and offer "Try again" instead of a blank chart
+    // (or keep the saved candles up and say they may be out of date).
     const timeout = window.setTimeout(() => {
       if (!cancelled) {
         controller.abort();
-        setStatus("error");
+        if (cached) setStale(true);
+        else setStatus("error");
       }
     }, 15_000);
 
@@ -614,6 +652,30 @@ export function TradeChart({
           : null;
     let baseRows: KlineRow[] = [];
 
+    const range = rangeRef.current;
+    rangeRef.current = null;
+    /** Puts candles on the chart; the view is set the first time only. */
+    let placed = false;
+    const draw = (rows: KlineRow[]) => {
+      const decimals = priceDecimals(Number(rows.at(-1)![4]));
+      candles.applyOptions({
+        priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
+      });
+      candles.setData(rows.map(([t, o, h, l, c]) => toBar(t, o, h, l, c)));
+      volume.setData(rows.map(([t, o, , , c, v]) => toVolume(t, o, c, v)));
+      if (!placed) {
+        if (range) showRange(chart, range);
+        else
+          chart
+            .timeScale()
+            .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + 4 });
+      }
+      placed = true;
+    };
+    if (cached) draw(cached);
+    setStatus(cached ? "ready" : "loading");
+    setRefreshing(!!cached);
+
     // History: Binance for crypto, our /api/forex/candles (Yahoo Finance) for forex.
     // Custom timeframes need more of the smaller candles: up to 4 pages of 1,000.
     const need = merge && months === 1 ? Math.min(4000, HISTORY * spec.factor) : HISTORY;
@@ -624,21 +686,11 @@ export function TradeChart({
         if (raw.length === 0) throw new Error("No candles");
         baseRows = raw;
         const rows = merge ? merge(raw) : raw;
-        const decimals = priceDecimals(Number(rows.at(-1)![4]));
-        candles.applyOptions({
-          priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
-        });
-        candles.setData(rows.map(([t, o, h, l, c]) => toBar(t, o, h, l, c)));
-        volume.setData(rows.map(([t, o, , , c, v]) => toVolume(t, o, c, v)));
+        draw(rows);
+        writeCandleCache(cacheKey, rows);
         lastTime = rows.at(-1)![0];
-        const range = rangeRef.current;
-        rangeRef.current = null;
-        if (range) showRange(chart, range);
-        else
-          chart
-            .timeScale()
-            .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + 4 });
         setStatus("ready");
+        setRefreshing(false);
 
         // Live updates start once history is on the chart. Two streams on one
         // socket: the candle stream (exact OHLC + volume, but only every ~2 s)
@@ -756,7 +808,9 @@ export function TradeChart({
         if (!cancelled && (error as Error).name !== "AbortError") {
           const message = (error as Error).message;
           setProblem(message.startsWith("Forex") ? message : null);
-          setStatus("error");
+          setRefreshing(false);
+          if (cached) setStale(true);
+          else setStatus("error");
         }
       });
 
@@ -1454,7 +1508,34 @@ export function TradeChart({
             </div>
           )}
 
-          {/* Covers the chart until the candles are in (no half-drawn or stale chart). */}
+          {/* Saved candles on screen: say so quietly while fresh ones arrive. */}
+          {status === "ready" && !backtestMode && (refreshing || stale) && (
+            <div
+              role="status"
+              className="border-border bg-surface/95 text-muted absolute bottom-9 left-1/2 z-[6] flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px]"
+            >
+              {stale ? (
+                <>
+                  <WifiOff className="size-3.5" />
+                  Showing saved candles, they may be out of date.
+                  <button
+                    type="button"
+                    onClick={() => setReloadKey((k) => k + 1)}
+                    className="text-foreground font-semibold underline underline-offset-2"
+                  >
+                    Try again
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="bg-brand size-1.5 animate-pulse rounded-full" />
+                  Catching up to the latest prices
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Covers the chart until the candles are in (no half-drawn chart). */}
           {status !== "ready" && (
             <div
               role="status"
@@ -1462,13 +1543,10 @@ export function TradeChart({
               className="bg-surface text-muted absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-[12px]"
             >
               {status === "loading" ? (
-                <>
-                  <span
-                    className="border-foreground/15 border-t-brand size-7 animate-spin rounded-full border-[3px]"
-                    aria-hidden
-                  />
-                  Loading {displayName} chart…
-                </>
+                <ChartLoader
+                  name={displayName}
+                  price={quote ? formatQuote((quote.bid + quote.ask) / 2) : undefined}
+                />
               ) : (
                 <>
                   <span className="max-w-sm">
