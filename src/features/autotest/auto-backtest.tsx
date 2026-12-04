@@ -97,6 +97,43 @@ const REASONS: Record<string, string> = {
   manual: "Closed",
 };
 
+type Run = { result: AutoResult; bars: Bar[]; symbol: string; tf: string; s: Strategy };
+
+/** A run's headline figures and its balance curve in % (for comparing two runs fairly). */
+function summarizeRun(run: Run) {
+  const trades: ReportTrade[] = run.result.trades.map((t) => ({
+    id: t.id,
+    symbol: run.symbol,
+    side: t.side,
+    entry: t.entry,
+    exit: t.exit,
+    stopLoss: t.stop,
+    initialStopLoss: t.stop,
+    size: t.size,
+    pnl: t.pnl,
+    openedAt: t.openedAt,
+    closedAt: t.closedAt,
+    reason: "manual",
+    riskUsd: t.risk,
+    fees: t.fees,
+  }));
+  const ov = overview(trades, run.s.startBalance);
+  const curve = [{ time: run.result.from, pct: 0 }];
+  let bal = run.s.startBalance;
+  for (const t of trades) {
+    bal += t.pnl;
+    curve.push({ time: t.closedAt, pct: (bal / run.s.startBalance - 1) * 100 });
+  }
+  curve.push({ time: run.result.to, pct: (run.result.endBalance / run.s.startBalance - 1) * 100 });
+  const market = MARKETS.find((m) => m.symbol === run.symbol)?.displayName ?? run.symbol;
+  return {
+    ov,
+    curve,
+    pct: (run.result.endBalance / run.s.startBalance - 1) * 100,
+    label: `${run.s.name} · ${market} · ${TIMEFRAMES.find((t) => t.value === run.tf)?.label ?? run.tf}`,
+  };
+}
+
 export function AutoBacktest() {
   const [s, setS] = useState<Strategy>({ ...PRESETS[0], feePct: feeFor("BTCUSDT") });
   const [symbol, setSymbol] = useState("BTCUSDT");
@@ -105,6 +142,7 @@ export function AutoBacktest() {
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [got, setGot] = useState(0);
+  const [pinned, setPinned] = useState<Run | null>(null);
   const [run, setRun] = useState<{
     result: AutoResult;
     bars: Bar[];
@@ -376,6 +414,26 @@ export function AutoBacktest() {
                 candle&apos;s open, never with hindsight, and counts the fees.
               </p>
             </div>
+          </div>
+        )}
+        {pinned && run && pinned !== run && (
+          <Compare a={pinned} b={run} onClear={() => setPinned(null)} />
+        )}
+        {run && (
+          <div className="mb-3 flex items-center justify-end gap-2">
+            {pinned === run ? (
+              <p className="text-muted text-[12.5px]">
+                Kept as A. Change the rules, market or timeframe, then run again to compare.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPinned(run)}
+                className="border-border hover:bg-foreground/5 h-8 rounded-md border px-3 text-[12.5px] font-medium"
+              >
+                {pinned ? "Keep this one as A instead" : "Keep to compare with another strategy"}
+              </button>
+            )}
           </div>
         )}
         {run && <Results run={run} />}
@@ -710,6 +768,191 @@ function Params({ c, onChange }: { c: Condition; onChange: (c: Condition) => voi
           />
         ),
       )}
+    </div>
+  );
+}
+
+/** A vs B: the headline figures side by side, the better one marked, and both curves in %. */
+function Compare({ a, b, onClear }: { a: Run; b: Run; onClear: () => void }) {
+  const A = summarizeRun(a);
+  const B = summarizeRun(b);
+  const pf = (x: number) => (x === Infinity ? 99 : x);
+  const rows: {
+    label: string;
+    a: number;
+    b: number;
+    show: (x: number) => string;
+    higher: boolean;
+  }[] = [
+    {
+      label: "Result",
+      a: A.pct,
+      b: B.pct,
+      show: (x) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}%`,
+      higher: true,
+    },
+    { label: "Trades", a: A.ov.trades, b: B.ov.trades, show: (x) => String(x), higher: true },
+    {
+      label: "Win rate",
+      a: A.ov.winRate,
+      b: B.ov.winRate,
+      show: (x) => `${x.toFixed(1)}%`,
+      higher: true,
+    },
+    {
+      label: "Profit factor",
+      a: pf(A.ov.profitFactor),
+      b: pf(B.ov.profitFactor),
+      show: (x) => (x === 99 ? "No losses" : x.toFixed(2)),
+      higher: true,
+    },
+    {
+      label: "Expectancy",
+      a: A.ov.expectancyR,
+      b: B.ov.expectancyR,
+      show: (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`,
+      higher: true,
+    },
+    {
+      label: "Biggest drawdown",
+      a: A.ov.maxDrawdownPct,
+      b: B.ov.maxDrawdownPct,
+      show: (x) => `${x.toFixed(1)}%`,
+      higher: false,
+    },
+    {
+      label: "Longest losing streak",
+      a: A.ov.maxLossStreak,
+      b: B.ov.maxLossStreak,
+      show: (x) => String(x),
+      higher: false,
+    },
+  ];
+  const sameData = a.symbol === b.symbol && a.tf === b.tf && a.result.from === b.result.from;
+  return (
+    <div className="border-border bg-surface mb-4 rounded-xl border p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[15px] font-semibold">A vs B</p>
+          {!sameData && (
+            <p className="text-muted mt-0.5 text-[12px]">
+              Different market, timeframe or period: compare with care.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-muted hover:text-foreground text-[12.5px]"
+        >
+          Stop comparing
+        </button>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-[13px] tabular-nums">
+          <thead className="text-muted text-left">
+            <tr>
+              <th className="py-1.5 pr-3 font-medium" />
+              <th className="px-3 py-1.5 font-medium">
+                <span className="text-foreground font-semibold">A</span> {A.label}
+              </th>
+              <th className="px-3 py-1.5 font-medium">
+                <span className="text-foreground font-semibold">B</span> {B.label}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-border divide-y">
+            {rows.map((r) => {
+              const winner = r.a === r.b ? null : (r.higher ? r.a > r.b : r.a < r.b) ? "a" : "b";
+              return (
+                <tr key={r.label}>
+                  <td className="text-muted py-1.5 pr-3">{r.label}</td>
+                  {(["a", "b"] as const).map((k) => (
+                    <td key={k} className={cn("px-3 py-1.5", winner === k && "font-semibold")}>
+                      {r.show(r[k])}
+                      {winner === k && r.label !== "Trades" && (
+                        <span className="bg-foreground/[0.06] text-muted ml-2 rounded px-1.5 py-0.5 text-[10.5px] font-medium">
+                          better
+                        </span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <TwoCurves a={A.curve} b={B.curve} />
+    </div>
+  );
+}
+
+/** Both balance curves in %, on one chart: A solid, B dashed. */
+function TwoCurves({
+  a,
+  b,
+}: {
+  a: { time: number; pct: number }[];
+  b: { time: number; pct: number }[];
+}) {
+  const W = 800;
+  const H = 180;
+  const all = [...a, ...b];
+  const t0 = Math.min(...all.map((p) => p.time));
+  const t1 = Math.max(...all.map((p) => p.time));
+  let lo = Math.min(0, ...all.map((p) => p.pct));
+  let hi = Math.max(0, ...all.map((p) => p.pct));
+  const pad = (hi - lo) * 0.1 || 1;
+  lo -= pad;
+  hi += pad;
+  const x = (t: number) => ((t - t0) / Math.max(1, t1 - t0)) * W;
+  const y = (v: number) => (1 - (v - lo) / (hi - lo)) * H;
+  const path = (pts: { time: number; pct: number }[]) =>
+    pts.map((p, i) => `${i ? "L" : "M"}${x(p.time).toFixed(1)} ${y(p.pct).toFixed(1)}`).join(" ");
+  return (
+    <div className="mt-3">
+      <div className="text-muted flex gap-4 text-[11.5px]">
+        <span className="flex items-center gap-1.5">
+          <span className="bg-brand h-0.5 w-5" /> A
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="border-foreground/60 w-5 border-t-2 border-dashed" /> B
+        </span>
+        <span className="ml-auto">Balance change, %</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="mt-1 h-44 w-full"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="A and B balance curves"
+      >
+        <line
+          x1={0}
+          x2={W}
+          y1={y(0)}
+          y2={y(0)}
+          className="stroke-border"
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={path(a)}
+          fill="none"
+          className="stroke-brand"
+          strokeWidth={2}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={path(b)}
+          fill="none"
+          className="stroke-foreground/60"
+          strokeWidth={2}
+          strokeDasharray="6 4"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
     </div>
   );
 }
