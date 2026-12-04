@@ -9,6 +9,9 @@
 import {
   ArrowRight,
   BadgeCheck,
+  RotateCcw,
+  Sprout,
+  Trophy,
   Check,
   Droplets,
   Plus,
@@ -20,6 +23,53 @@ import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
 import { Card, Rise, SectionHeading, Screenshot } from "./parts";
+
+// ---------------------------------------------------------------------------
+// 0. Who Jaguar is for: hope for the three kinds of traders who practise
+// ---------------------------------------------------------------------------
+
+const FOR_WHO = [
+  {
+    icon: Sprout,
+    title: "You're just starting out",
+    text: "Learn on live prices without paying for every lesson with real money. Make your mistakes here, where they cost nothing.",
+  },
+  {
+    icon: RotateCcw,
+    title: "You blew an account",
+    text: "It happens to most traders. Rebuild your discipline with guardrails that stop revenge trades and a journal that shows you why.",
+  },
+  {
+    icon: Trophy,
+    title: "You're aiming for a funded account",
+    text: "Practise with a daily loss limit and a trade limit, like a prop-firm challenge, before you pay for the real one.",
+  },
+] as const;
+
+export function ForWho() {
+  return (
+    <section id="for-you" className="scroll-mt-24 py-24 md:py-32">
+      <Container>
+        <SectionHeading intro="Every good trader was once where you are now. The difference is practice, done right.">
+          Wherever you are, <span className="dim">you can get better.</span>
+        </SectionHeading>
+        <div className="mx-auto mt-12 grid max-w-6xl gap-4 md:grid-cols-3">
+          {FOR_WHO.map((w) => (
+            <Card key={w.title} glow className="rise-in flex flex-col p-8 md:p-9">
+              <span className="bg-brand/10 text-brand grid size-11 place-items-center rounded-xl">
+                <w.icon className="size-5" aria-hidden />
+              </span>
+              <h3 className="mt-6 text-[22px] leading-tight font-semibold tracking-tight">
+                {w.title}
+              </h3>
+              <p className="text-muted mt-3 text-[15px] leading-relaxed">{w.text}</p>
+            </Card>
+          ))}
+        </div>
+      </Container>
+    </section>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // 1. Three steps

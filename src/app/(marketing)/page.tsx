@@ -21,6 +21,7 @@ import { WhyJaguar } from "@/features/marketing/components/home/why-jaguar";
 import {
   Faq,
   FinalCta,
+  ForWho,
   Pricing,
   ReadyPlans,
   Steps,
@@ -33,6 +34,7 @@ export default function HomePage() {
         <LiveQuotesSeed />
       </Suspense>
       <Hero />
+      <ForWho />
       <ProductTour />
       <LiveNewsSection />
       <Steps />
