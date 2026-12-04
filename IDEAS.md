@@ -152,7 +152,8 @@ Last updated: 4 Dec 2026.
   - Costs like the firm's broker: spreads, commission, swaps, slippage.
   - Fail exactly when the firm would, at the same moment, and say which rule.
   - Get rules from the firm's official FAQ and terms. Show the date checked. Re-check regularly.
-- **First user: the founder.** Pass the Equity Edge-style preset here first, then buy the real one.
+- **First user: the founder.** Pass the Equity Edge-style preset here first, then buy the real one. The founder plans to take Equity Edge and other prop-firm challenges in about 6 months.
+- **Target:** someone who passes the practice challenge here should feel **60 to 80% confident** they'll pass the real one, because they've practised the same rules over and over. The confidence comes from repetition plus tracking their habits (which rule they break, when, after what), shown back to them. Never advertised as a guarantee.
 - **Presets that copy each firm's published rules:** profit target, daily loss, max drawdown, minimum days, time limit, special rules.
   - The firm is named in plain text only (*"Matches FTMO's 2-Step rules"*), **no logos**.
   - "Not affiliated", with rules dated ("Rules as of Dec 2026").
