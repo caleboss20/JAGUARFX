@@ -828,23 +828,7 @@ body {
   background: #26272b;
 }
 
-/* Homepage: sections stalk, then pounce into place (see components/layout/pounce-reveal.tsx). */
-.site-public .pounce {
-  opacity: 0;
-  transform: translate3d(-36px, 70px, 0) scale(0.95, 0.92);
-  transform-origin: 50% 100%;
-  filter: brightness(0.35) blur(3px);
-  transition:
-    opacity 0.55s ease-out 0.12s,
-    transform 0.85s cubic-bezier(0.22, 1.35, 0.36, 1) 0.12s,
-    filter 0.7s ease-out 0.12s;
-  will-change: opacity, transform, filter;
-}
-.site-public .pounce.pounce-in {
-  opacity: 1;
-  transform: none;
-  filter: none;
-}
+/* Homepage sections pounce into place: the rules live in components/layout/pounce-reveal.tsx. */
 
 /* Chart loader: little candles form one by one, hold, fade, and start over. */
 @keyframes loader-candle {
