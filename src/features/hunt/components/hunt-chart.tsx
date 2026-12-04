@@ -3,7 +3,8 @@
  * A real chart of a Hunt moment: zoom and scroll like the Trade chart, with
  * the candles around your moment (fetched fresh, 200+ of them), your candle
  * marked, the swept level drawn, and a replay: Play reveals what happened
- * next candle by candle, like the journal's trade replay.
+ * next candle by candle, like the journal's trade replay. Your drawings on
+ * that market show too (hide them with one click).
  */
 import {
   CandlestickSeries,
@@ -16,11 +17,13 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { Pause, Play, RotateCcw, SkipForward, StepForward } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Eye, EyeOff, Pause, Play, RotateCcw, SkipForward, StepForward } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { intervalSpec } from "@/features/market/symbols";
+import { DrawingLayer } from "@/features/trade/components/drawing-layer";
 import { readPalette, withAlpha } from "@/features/trade/components/trade-chart";
+import type { Drawing } from "@/features/trade/drawings-store";
 import { cn } from "@/lib/utils";
 import type { Bar, Direction } from "../hunt";
 
@@ -40,6 +43,7 @@ export function HuntChart({
   level,
   levels,
   startRevealed = false,
+  drawings,
   className,
 }: {
   symbol: string;
@@ -55,6 +59,8 @@ export function HuntChart({
   levels?: { entry?: number; stop?: number; target?: number };
   /** Show the candles after the moment straight away. */
   startRevealed?: boolean;
+  /** Your drawings to show on the chart (read-only). */
+  drawings?: Drawing[];
   className?: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -68,6 +74,12 @@ export function HuntChart({
   const [playing, setPlaying] = useState(false);
   const last = bars ? bars.length - 1 : 0;
   const cut = shown ?? (startRevealed ? last : at);
+  const [hideDrawings, setHideDrawings] = useState(false);
+  const getApis = useCallback(() => {
+    const chart = chartRef.current;
+    const series = seriesRef.current;
+    return chart && series ? { chart, series } : null;
+  }, []);
 
   // ---- Fetch the candles around the moment ----
   const fallbackRef = useRef(fallback);
@@ -218,6 +230,22 @@ export function HuntChart({
     <div className={cn("flex flex-col", className)}>
       <div className="relative min-h-0 flex-1">
         <div ref={boxRef} className="absolute inset-0" />
+        {drawings && drawings.length > 0 && (
+          <DrawingLayer
+            getApis={getApis}
+            ready={bars !== null}
+            symbol={symbol}
+            snapshot={drawings}
+            interval={interval}
+            tool="cursor"
+            onToolChange={() => {}}
+            magnet={false}
+            locked
+            hidden={hideDrawings}
+            selectedId={null}
+            onSelect={() => {}}
+          />
+        )}
         {!bars && (
           <div className="bg-surface text-muted absolute inset-0 grid place-items-center text-[12px]">
             Loading the chart...
@@ -253,10 +281,18 @@ export function HuntChart({
         >
           <RotateCcw className="size-3.5" />
         </Btn>
+        {drawings && drawings.length > 0 && (
+          <Btn
+            onClick={() => setHideDrawings((h) => !h)}
+            label={hideDrawings ? "Show drawings" : "Hide drawings"}
+            text
+          >
+            {hideDrawings ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+          </Btn>
+        )}
         <span className="text-muted ml-auto text-[11.5px]">
-          {after > 0
-            ? `${after} candle${after === 1 ? "" : "s"} after your moment`
-            : "Scroll to zoom, drag to move"}
+          {after > 0 ? `${after} candle${after === 1 ? "" : "s"} after your moment · ` : ""}
+          Drag left or right to move, scroll to zoom
         </span>
       </div>
     </div>
@@ -267,11 +303,14 @@ function Btn({
   onClick,
   label,
   disabled,
+  text,
   children,
 }: {
   onClick: () => void;
   label: string;
   disabled?: boolean;
+  /** Show the label next to the icon. */
+  text?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -284,7 +323,9 @@ function Btn({
       className="border-border hover:bg-foreground/5 flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium disabled:opacity-40"
     >
       {children}
-      {label.startsWith("Play") || label === "Pause" || label.startsWith("Replay") ? (
+      {text ? (
+        <span>{label}</span>
+      ) : label.startsWith("Play") || label === "Pause" || label.startsWith("Replay") ? (
         <span>{label === "Pause" ? "Pause" : "Play"}</span>
       ) : null}
     </button>

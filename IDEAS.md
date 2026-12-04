@@ -104,6 +104,8 @@ Last updated: 4 Dec 2026.
 6. Missed prey (shadow trades: missed wins, good skips) and the Dashboard card: **Done**.
 7. The jaguar eye on the chart: **Done** (resting, watching, "Setup forming N%", prey).
 8. "How Hunt works" guide for beginners on the Hunt page: **Done**.
+9. Your drawings on Hunt's charts (saved with the setup, the market's current ones on "Now"), with Hide drawings: **Done**.
+10. Homepage: "Never miss your setup twice." with a real screenshot of the right-click menu, and a Hunt tab in "Explore the platform": **Done**.
 
 **Still to decide:**
 - How to define a sweep (how many candles to close back inside).
@@ -194,6 +196,7 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 ## 9b. Habit and privacy (Done 2026-12-04)
 - **Daily streak** on the Dashboard, like a language app: every day you place a trade (or a trade in a backtest) adds one; miss a whole day and it resets. Shows the last 7 days and your best run.
 - **Hide my money**: an eye button by "Total balance" hides every dollar amount on the Dashboard and in the trade account bar, like a banking app.
+- **Undo breakeven**: after Breakeven, the button becomes "Undo breakeven" and puts the old stop back. The confirm explains slippage (a stop can fill a few cents past its level).
 - Later: a "streak freeze" (one missed day forgiven per week), streak milestones.
 
 ## 10. Business

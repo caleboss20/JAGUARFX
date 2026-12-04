@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import {
   BookOpenCheck,
   CandlestickChart,
+  Eye,
   FlaskConical,
   Newspaper,
   NotebookPen,
@@ -32,6 +33,13 @@ const TABS = [
     text: "Replay months of past charts candle by candle, practise your strategy, and see if it really works before you trust it.",
     src: "/home/backtest.webp",
     alt: "A backtest replaying a past Bitcoin chart with practice trades and the order panel",
+  },
+  {
+    icon: Eye,
+    title: "Hunt",
+    text: "Remember your setups with one right-click. Jaguar watches the chart and tells you when one plays out again, with your moment next to the chart right now.",
+    src: "/home/hunt.webp",
+    alt: "The Hunt page: a setup spotted again, with the past moment and the chart now side by side, and a missed win of +2R",
   },
   {
     icon: Target,
@@ -87,7 +95,7 @@ export function ProductTour() {
         <div
           role="tablist"
           aria-label="Platform screens"
-          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-3 lg:grid-cols-6"
+          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-4 lg:grid-cols-7"
         >
           {TABS.map((t, i) => {
             const on = i === active;

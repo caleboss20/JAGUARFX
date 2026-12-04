@@ -12,6 +12,8 @@
  * because the event already says a lot.
  */
 
+import type { Drawing } from "@/features/trade/drawings-store";
+
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 
 export type Direction = "long" | "short";
@@ -37,6 +39,8 @@ export type HuntSetup = {
   /** "chart": you remembered it. "missed": a trade you didn't take. */
   source: "chart" | "missed";
   createdAt: number;
+  /** Your drawings on that market when you remembered it (shown on Hunt's chart). */
+  drawings?: Drawing[];
 };
 
 /** "taken": you pressed Hunt it. "same" / "not": your feedback. "let-go": Not now. */

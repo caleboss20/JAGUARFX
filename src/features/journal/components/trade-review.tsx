@@ -289,6 +289,7 @@ function TradeReviewBody({
                   side: trade.side,
                   openedAt: trade.openedAt,
                   interval: timeframesFor(trade.closedAt - trade.openedAt).setup.api,
+                  drawings: tradeDrawings(capture),
                 }}
               />
               <div role="tablist" className="bg-foreground/5 flex rounded-lg p-0.5">

@@ -22,6 +22,7 @@ import {
   useHunt,
 } from "../hunt-store";
 import { preyTitle, watchable } from "./hunt-watcher";
+import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
 
 type Tab = "prey" | "missed" | "setups";
@@ -346,6 +347,7 @@ function Panel({
 }
 
 function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) {
+  const [liveDrawings] = useDrawings(match.symbol);
   if (!setup)
     return <p className="text-muted text-[13px]">The setup behind this was deleted.</p>;
   const name = marketInfo(match.symbol)?.displayName ?? match.symbol;
@@ -380,6 +382,7 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
             fallback={setup.bars}
             direction={setup.direction}
             level={setup.level}
+            drawings={setup.drawings ?? liveDrawings}
             className="h-full"
           />
         </Panel>
@@ -393,6 +396,7 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
             direction={setup.direction}
             level={match.level}
             levels={{ entry: match.entry, stop: match.stop, target: match.target }}
+            drawings={liveDrawings}
             className="h-full"
           />
         </Panel>
@@ -476,6 +480,7 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
 }
 
 function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) {
+  const [liveDrawings] = useDrawings(setup.symbol);
   const [name, setName] = useState(setup.name);
   const trigger =
     setup.trigger === "sweep-high"
@@ -506,6 +511,7 @@ function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) 
             fallback={setup.bars}
             direction={setup.direction}
             level={setup.level}
+            drawings={setup.drawings ?? liveDrawings}
             className="h-full"
           />
         </Panel>

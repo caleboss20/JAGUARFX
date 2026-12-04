@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { bucketStart, intervalSpec } from "@/features/market/symbols";
+import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
 import {
   AFTER,
   makeSetup,
@@ -104,7 +105,7 @@ export function rememberMoment(
     source,
     now: Date.now(),
   });
-  if (setup) addSetup(setup);
+  if (setup) addSetup({ ...setup, drawings: getDrawings(symbol) });
   return setup;
 }
 
@@ -153,6 +154,8 @@ export async function rememberTrade(trade: {
   side: "buy" | "sell";
   openedAt: number;
   interval: string;
+  /** What you drew for this trade (journal capture). */
+  drawings?: Drawing[];
 }): Promise<HuntSetup | null> {
   const spec = intervalSpec(trade.interval);
   if (!spec) return null;
@@ -175,7 +178,7 @@ export async function rememberTrade(trade: {
     now: Date.now(),
     direction,
   });
-  if (setup) addSetup(setup);
+  if (setup) addSetup({ ...setup, drawings: trade.drawings });
   return setup;
 }
 

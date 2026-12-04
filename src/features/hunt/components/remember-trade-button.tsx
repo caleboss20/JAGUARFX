@@ -7,12 +7,19 @@ import { Check, Eye } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { intervalSpec } from "@/features/market/symbols";
+import type { Drawing } from "@/features/trade/drawings-store";
 import { rememberTrade } from "../hunt-store";
 
 export function RememberTradeButton({
   trade,
 }: {
-  trade: { symbol: string; side: "buy" | "sell"; openedAt: number; interval: string };
+  trade: {
+    symbol: string;
+    side: "buy" | "sell";
+    openedAt: number;
+    interval: string;
+    drawings?: Drawing[];
+  };
 }) {
   const [state, setState] = useState<"idle" | "busy" | "done" | "fail">("idle");
   if (state === "done")

@@ -13,7 +13,8 @@
  *   closePosition / closeAll / cancelOrder / resetAccount
  *
  * Simplifications (paper v1, documented on purpose):
- *   - Stops and targets fill exactly at their level (no slippage).
+ *   - Targets fill exactly at their level. Stops fill at their level, or at the
+ *     next price if price jumped past it between two updates (slippage).
  *   - Background checks use the last traded price from the live ticker.
  *   - Costs like a broker Standard account: no commission, a spread around the
  *     market price (buy at the ask, sell / close at the bid; see paper-account.ts).
@@ -53,6 +54,8 @@ export type Position = {
   stopLoss: number;
   /** The stop when the trade opened (the stop may be moved later). Sets what 1R is. */
   initialStopLoss?: number;
+  /** The stop before you pressed Breakeven, so "Undo breakeven" can put it back. */
+  stopBeforeBreakeven?: number;
   takeProfit?: number;
   /** e.g. 10 for 10:1 (older saved trades without it count as 1:1). */
   leverage?: number;
@@ -609,7 +612,7 @@ export function closeAll(priceFor: (symbol: string) => number | undefined) {
  */
 export function updatePosition(
   id: string,
-  patch: { stopLoss?: number; takeProfit?: number },
+  patch: { stopLoss?: number; takeProfit?: number; stopBeforeBreakeven?: number },
   price: number,
 ): string | null {
   const s = load();

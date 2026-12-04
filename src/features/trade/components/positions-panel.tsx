@@ -471,37 +471,69 @@ function PositionRow({
         >
           Modify
         </button>
-        {/* Breakeven: move the stop to the entry once the trade is in profit (risk-free trade) */}
-        <button
-          type="button"
-          disabled={!tick || pnl <= 0 || p.stopLoss === p.entry}
-          onClick={async (e) => {
-            e.stopPropagation(); // the row itself shows the trade on the chart
-            if (!tick) return;
-            const ok = await confirmAction({
-              title: "Move stop loss to breakeven?",
-              body: (
-                <>
-                  Your stop moves from <b>{formatQuote(p.stopLoss)}</b> to your entry at{" "}
-                  <b>{formatQuote(p.entry)}</b>. If price comes back there, the trade closes at
-                  about $0 (minus fees) instead of a loss.
-                </>
-              ),
-              confirmLabel: "Move to breakeven",
-              tone: "neutral",
-            });
-            if (ok)
+        {/* Breakeven: move the stop to the entry once the trade is in profit
+            (risk-free trade). Once moved, the same button puts the old stop back. */}
+        {p.stopLoss === p.entry && p.stopBeforeBreakeven !== undefined ? (
+          <button
+            type="button"
+            disabled={!tick}
+            onClick={(e) => {
+              e.stopPropagation(); // the row itself shows the trade on the chart
+              if (!tick || p.stopBeforeBreakeven === undefined) return;
               updatePosition(
                 p.id,
-                { stopLoss: p.entry },
+                { stopLoss: p.stopBeforeBreakeven, stopBeforeBreakeven: undefined },
                 getLiveTick(p.symbol)?.price ?? tick.price,
               );
-          }}
-          title="Move stop loss to entry (only when in profit)"
-          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
-        >
-          Breakeven
-        </button>
+            }}
+            title={`Put your stop back at ${formatQuote(p.stopBeforeBreakeven)}`}
+            className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
+          >
+            Undo breakeven
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!tick || pnl <= 0 || p.stopLoss === p.entry}
+            onClick={async (e) => {
+              e.stopPropagation(); // the row itself shows the trade on the chart
+              if (!tick) return;
+              const ok = await confirmAction({
+                title: "Move stop loss to breakeven?",
+                body: (
+                  <>
+                    <p>
+                      Your stop moves from <b>{formatQuote(p.stopLoss)}</b> to your entry at{" "}
+                      <b>{formatQuote(p.entry)}</b>. If price comes back there, the trade closes at
+                      about $0 instead of a loss.
+                    </p>
+                    <p className="mt-2">
+                      &ldquo;About&rdquo; because price can jump a little past your stop between
+                      two price updates, so it can close a few cents worse (this is called
+                      slippage, and real brokers have it too). You can undo this any time.
+                    </p>
+                  </>
+                ),
+                confirmLabel: "Move to breakeven",
+                tone: "neutral",
+              });
+              if (ok)
+                updatePosition(
+                  p.id,
+                  { stopLoss: p.entry, stopBeforeBreakeven: p.stopLoss },
+                  getLiveTick(p.symbol)?.price ?? tick.price,
+                );
+            }}
+            title={
+              pnl <= 0
+                ? "Breakeven works once the trade is in profit"
+                : "Move stop loss to entry, so this trade can't lose"
+            }
+            className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
+          >
+            Breakeven
+          </button>
+        )}
         <button
           type="button"
           disabled={!tick}
