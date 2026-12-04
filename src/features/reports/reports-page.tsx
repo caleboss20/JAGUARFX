@@ -694,7 +694,7 @@ function Section({
   );
 }
 
-function Kpi({
+export function Kpi({
   label,
   value,
   sub,
@@ -726,7 +726,15 @@ function Kpi({
 }
 
 /** A slice as a table, each row with a bar for its result (green made money, red lost it). */
-function GroupTable({ title, rows, empty }: { title?: string; rows: Group[]; empty?: string }) {
+export function GroupTable({
+  title,
+  rows,
+  empty,
+}: {
+  title?: string;
+  rows: Group[];
+  empty?: string;
+}) {
   const max = Math.max(0, ...rows.map((r) => Math.abs(r.net)));
   return (
     <div className="border-border bg-surface overflow-hidden rounded-xl border">
@@ -848,7 +856,15 @@ function Heatmap({ heat }: { heat: ReturnType<typeof heatmap> }) {
 }
 
 /** How many trades ended in each R band. */
-function RChart({ counts, withR, total }: { counts: number[]; withR: number; total: number }) {
+export function RChart({
+  counts,
+  withR,
+  total,
+}: {
+  counts: number[];
+  withR: number;
+  total: number;
+}) {
   const max = Math.max(1, ...counts);
   return (
     <div className="border-border bg-surface mt-3 rounded-xl border p-4">

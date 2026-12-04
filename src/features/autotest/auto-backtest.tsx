@@ -1,0 +1,715 @@
+"use client";
+/**
+ * Automatic backtest (/backtest/auto). Left: build the strategy from plain
+ * blocks (or start from a preset). Right: run it on real past candles and
+ * read the full report: the result in one sentence, the key figures, the
+ * curve, when it wins and loses, and every trade.
+ */
+import { Play, Plus, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { isForex, MARKETS } from "@/features/market/symbols";
+import { rDistribution } from "@/features/journal/journal-stats";
+import { sessionAt } from "@/features/journal/trade-story";
+import type { Bar } from "@/features/backtest/backtest-engine";
+import { BalanceChart } from "@/features/dashboard/components/balance-chart";
+import { GroupTable, Kpi, RChart } from "@/features/reports/reports-page";
+import {
+  groupBy,
+  hourLabel,
+  hourOf,
+  overview,
+  weekdayOf,
+  WEEKDAYS,
+  type ReportTrade,
+} from "@/features/reports/report-stats";
+import {
+  BLOCKS,
+  describe,
+  describeShort,
+  PRESETS,
+  runStrategy,
+  type AutoResult,
+  type Condition,
+  type Strategy,
+} from "./auto-engine";
+
+const TIMEFRAMES = [
+  { value: "15m", label: "15 minutes", ms: 900_000 },
+  { value: "1h", label: "1 hour", ms: 3_600_000 },
+  { value: "4h", label: "4 hours", ms: 14_400_000 },
+  { value: "1d", label: "1 day", ms: 86_400_000 },
+] as const;
+const LENGTHS = [1000, 3000, 5000] as const;
+
+type Row = [number, string, string, string, string, string];
+
+/** Past candles, newest last. Crypto pages back through Binance 1,000 at a time. */
+async function loadBars(
+  symbol: string,
+  interval: string,
+  ms: number,
+  count: number,
+  onProgress: (got: number) => void,
+): Promise<Bar[]> {
+  const toBar = (r: Row): Bar => ({
+    time: r[0] / 1000,
+    open: +r[1],
+    high: +r[2],
+    low: +r[3],
+    close: +r[4],
+  });
+  // Forex pairs: one call (Kraken / Yahoo answer the newest candles in the window).
+  // Gold comes from Binance like crypto, so it pages back from today the same way.
+  if (isForex(symbol) && symbol !== "XAU_USD") {
+    const start = Date.now() - count * ms * 1.5;
+    const rows = await fetchKlines<Row>(
+      klinesUrl(symbol, interval, { limit: 5000, startTime: start }),
+    );
+    return rows.map(toBar).slice(-count);
+  }
+  let end = Date.now();
+  const out: Bar[] = [];
+  while (out.length < count) {
+    const rows = await fetchKlines<Row>(klinesUrl(symbol, interval, { limit: 1000, endTime: end }));
+    if (!rows.length) break;
+    out.unshift(...rows.map(toBar));
+    onProgress(Math.min(out.length, count));
+    end = rows[0][0] - 1;
+    if (rows.length < 1000) break;
+  }
+  return out.slice(-count);
+}
+
+/** A typical cost a side: crypto exchange fee, forex and gold spread (about a pip). */
+const feeFor = (symbol: string) => (symbol === "XAU_USD" ? 0.01 : isForex(symbol) ? 0.005 : 0.05);
+
+const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
+const day = (ms: number) =>
+  new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const REASONS: Record<string, string> = {
+  target: "Hit the target",
+  stop: "Hit the stop",
+  signal: "Opposite signal",
+  time: "Time limit / end of data",
+  manual: "Closed",
+};
+
+export function AutoBacktest() {
+  const [s, setS] = useState<Strategy>({ ...PRESETS[0], feePct: feeFor("BTCUSDT") });
+  const [symbol, setSymbol] = useState("BTCUSDT");
+  const [tf, setTf] = useState<(typeof TIMEFRAMES)[number]["value"]>("1h");
+  const [length, setLength] = useState<number>(3000);
+  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [error, setError] = useState("");
+  const [got, setGot] = useState(0);
+  const [run, setRun] = useState<{
+    result: AutoResult;
+    bars: Bar[];
+    symbol: string;
+    tf: string;
+    s: Strategy;
+  } | null>(null);
+
+  const set = (patch: Partial<Strategy>) => setS({ ...s, ...patch });
+  const setCond = (i: number, c: Condition) =>
+    set({ conditions: s.conditions.map((x, j) => (j === i ? c : x)) });
+
+  async function go() {
+    setStatus("loading");
+    setError("");
+    setGot(0);
+    setRun(null);
+    try {
+      const t = TIMEFRAMES.find((x) => x.value === tf)!;
+      const bars = await loadBars(symbol, tf, t.ms, length, setGot);
+      if (bars.length < 300)
+        throw new Error(
+          "Not enough past candles for this market and timeframe. Try a bigger timeframe.",
+        );
+      setRun({ result: runStrategy(symbol, bars, s), bars, symbol, tf, s });
+      setStatus("done");
+    } catch (e) {
+      setError((e as Error).message || "Couldn't load past prices.");
+      setStatus("error");
+    }
+  }
+
+  return (
+    <div className="mt-5 grid gap-4 lg:grid-cols-[22rem_1fr]">
+      {/* ---- Builder ---- */}
+      <section className="border-border bg-surface h-fit rounded-xl border p-4">
+        <p className="text-[13px] font-semibold">Start from an idea</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {PRESETS.map((p) => (
+            <button
+              key={p.name}
+              type="button"
+              title={p.about}
+              onClick={() => setS({ ...p, feePct: feeFor(symbol) })}
+              className={cn(
+                "rounded-full border px-2.5 py-1 text-[12px] font-medium",
+                s.name === p.name
+                  ? "border-brand bg-brand/10"
+                  : "border-border hover:bg-foreground/5",
+              )}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+        {PRESETS.find((p) => p.name === s.name) && (
+          <p className="text-muted mt-1.5 text-[12px] leading-relaxed">
+            {PRESETS.find((p) => p.name === s.name)!.about}
+          </p>
+        )}
+
+        <Divider title="Market and data" />
+        <div className="grid grid-cols-3 gap-1.5">
+          <Select
+            label="Market"
+            value={symbol}
+            onChange={(v) => {
+              setSymbol(v);
+              set({ feePct: feeFor(v) });
+            }}
+            options={MARKETS.map((m) => [m.symbol, m.displayName])}
+          />
+          <Select
+            label="Candles"
+            value={tf}
+            onChange={(v) => setTf(v as typeof tf)}
+            options={TIMEFRAMES.map((t) => [t.value, t.label])}
+          />
+          <Select
+            label="How many"
+            value={String(length)}
+            onChange={(v) => setLength(Number(v))}
+            options={LENGTHS.map((n) => [String(n), n.toLocaleString("en-US")])}
+          />
+        </div>
+
+        <Divider title="Enter when ALL of these are true" />
+        <div className="flex gap-1">
+          {(["long", "short", "both"] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => set({ direction: d })}
+              className={cn(
+                "h-7 flex-1 rounded-md border text-[12px] font-medium",
+                s.direction === d
+                  ? "border-brand bg-brand/10"
+                  : "border-border hover:bg-foreground/5",
+              )}
+            >
+              {d === "long" ? "Buys" : d === "short" ? "Sells" : "Both"}
+            </button>
+          ))}
+        </div>
+        <ul className="mt-2 space-y-1.5">
+          {s.conditions.map((c, i) => (
+            <li key={i} className="border-border rounded-lg border p-2">
+              <div className="flex items-start gap-2">
+                <p className="flex-1 text-[12.5px] leading-snug font-medium">{describe(c)}</p>
+                <button
+                  type="button"
+                  aria-label="Remove this rule"
+                  onClick={() => set({ conditions: s.conditions.filter((_, j) => j !== i) })}
+                  className="text-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+              {s.direction !== "long" && c.kind !== "hours" && (
+                <p className="text-muted text-[11px]">Sells: {describeShort(c).toLowerCase()}</p>
+              )}
+              <Params c={c} onChange={(x) => setCond(i, x)} />
+            </li>
+          ))}
+        </ul>
+        <label className="mt-2 flex items-center gap-1.5">
+          <Plus className="text-muted size-3.5" aria-hidden />
+          <select
+            value=""
+            onChange={(e) => {
+              const b = BLOCKS[Number(e.target.value)];
+              if (b) set({ conditions: [...s.conditions, b.make()], name: "My strategy" });
+            }}
+            aria-label="Add a rule"
+            className="border-border bg-surface h-8 flex-1 rounded-md border px-2 text-[12.5px]"
+          >
+            <option value="">Add a rule…</option>
+            {BLOCKS.map((b, i) => (
+              <option key={b.label} value={i}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <Divider title="Get out" />
+        <div className="grid grid-cols-2 gap-1.5">
+          <Select
+            label="Stop loss"
+            value={s.stop.kind}
+            onChange={(v) =>
+              set({
+                stop:
+                  v === "atr"
+                    ? { kind: "atr", length: 14, mult: 1.5 }
+                    : v === "percent"
+                      ? { kind: "percent", pct: 1 }
+                      : { kind: "swing", length: 10 },
+              })
+            }
+            options={[
+              ["atr", "ATR multiple"],
+              ["percent", "% of price"],
+              ["swing", "Recent swing"],
+            ]}
+          />
+          {s.stop.kind === "atr" && (
+            <Num
+              label="× ATR"
+              value={s.stop.mult}
+              step={0.25}
+              onChange={(v) => set({ stop: { kind: "atr", length: 14, mult: v } })}
+            />
+          )}
+          {s.stop.kind === "percent" && (
+            <Num
+              label="% away"
+              value={s.stop.pct}
+              step={0.25}
+              onChange={(v) => set({ stop: { kind: "percent", pct: v } })}
+            />
+          )}
+          {s.stop.kind === "swing" && (
+            <Num
+              label="Candles back"
+              value={s.stop.length}
+              onChange={(v) => set({ stop: { kind: "swing", length: Math.max(2, v) } })}
+            />
+          )}
+          <Num
+            label="Target (reward : risk, 0 = none)"
+            value={s.rr}
+            step={0.5}
+            onChange={(v) => set({ rr: Math.max(0, v) })}
+          />
+          <Num
+            label="Close after N candles (0 = never)"
+            value={s.maxBars}
+            onChange={(v) => set({ maxBars: Math.max(0, v) })}
+          />
+        </div>
+        <label className="mt-2 flex items-center gap-2 text-[12.5px]">
+          <input
+            type="checkbox"
+            checked={s.exitOnOpposite}
+            onChange={(e) => set({ exitOnOpposite: e.target.checked })}
+            className="accent-brand"
+          />
+          Also close on the opposite signal
+        </label>
+
+        <Divider title="Money" />
+        <div className="grid grid-cols-3 gap-1.5">
+          <Num
+            label="Start $"
+            value={s.startBalance}
+            step={100}
+            onChange={(v) => set({ startBalance: Math.max(10, v) })}
+          />
+          <Num
+            label="Risk % a trade"
+            value={s.riskPct}
+            step={0.25}
+            onChange={(v) => set({ riskPct: Math.min(10, Math.max(0.1, v)) })}
+          />
+          <Num
+            label="Fees % a side"
+            value={s.feePct}
+            step={0.005}
+            onChange={(v) => set({ feePct: Math.max(0, v) })}
+          />
+        </div>
+        <p className="text-muted mt-1.5 text-[11.5px] leading-relaxed">
+          Costs are paid on entry and exit. Set for the market you picked: crypto exchanges charge
+          about 0.05%, a forex spread of about 1 pip is 0.005%, gold about 0.01%.
+        </p>
+
+        <button
+          type="button"
+          onClick={go}
+          disabled={!s.conditions.length || status === "loading"}
+          className="bg-brand mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-md text-[13.5px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        >
+          <Play className="size-4" aria-hidden />{" "}
+          {status === "loading"
+            ? got
+              ? `Loading past prices: ${got.toLocaleString("en-US")} of ${length.toLocaleString("en-US")}`
+              : "Loading past prices…"
+            : "Run the backtest"}
+        </button>
+        {!s.conditions.length && (
+          <p className="text-muted mt-1.5 text-center text-[12px]">Add at least one rule.</p>
+        )}
+      </section>
+
+      {/* ---- Results ---- */}
+      <section className="min-w-0">
+        {status === "error" && (
+          <p className="bg-loss/10 text-loss rounded-lg px-3 py-2.5 text-[13px]">{error}</p>
+        )}
+        {!run && status !== "error" && (
+          <div className="border-border bg-surface text-muted grid min-h-80 place-items-center rounded-xl border p-6 text-center text-[13px] leading-relaxed">
+            <div>
+              <p className="text-foreground text-[15px] font-semibold">
+                See how a strategy would have done
+              </p>
+              <p className="mx-auto mt-1 max-w-md">
+                Pick an idea on the left (or build your own), then run it. Jaguar enters at the next
+                candle&apos;s open, never with hindsight, and counts the fees.
+              </p>
+            </div>
+          </div>
+        )}
+        {run && <Results run={run} />}
+      </section>
+    </div>
+  );
+}
+
+function Results({
+  run,
+}: {
+  run: { result: AutoResult; bars: Bar[]; symbol: string; tf: string; s: Strategy };
+}) {
+  const { result, bars, symbol, s } = run;
+  const data = useMemo(() => {
+    const trades: ReportTrade[] = result.trades.map((t) => ({
+      id: t.id,
+      symbol,
+      side: t.side,
+      entry: t.entry,
+      exit: t.exit,
+      stopLoss: t.stop,
+      initialStopLoss: t.stop,
+      takeProfit: t.target,
+      size: t.size,
+      pnl: t.pnl,
+      openedAt: t.openedAt,
+      closedAt: t.closedAt,
+      reason: t.reason === "target" ? "take-profit" : t.reason === "stop" ? "stop-loss" : "manual",
+      riskUsd: t.risk,
+      fees: t.fees,
+    }));
+    const ov = overview(trades, s.startBalance);
+    let bal = s.startBalance;
+    const curve = [{ time: result.from, balance: bal }];
+    for (const t of trades) curve.push({ time: t.closedAt, balance: (bal += t.pnl) });
+    curve.push({ time: result.to, balance: bal });
+    const hold = bars.length
+      ? ((bars[bars.length - 1].close - bars[0].close) / bars[0].close) * 100
+      : 0;
+    const exitRows = groupBy(
+      result.trades.map((t) => ({
+        ...trades.find((x) => x.id === t.id)!,
+        why: t.reason,
+      })) as (ReportTrade & { why: string })[],
+      (t) => (t as ReportTrade & { why: string }).why,
+      (k) => REASONS[k] ?? k,
+    );
+    return {
+      trades,
+      ov,
+      curve,
+      hold,
+      rDist: rDistribution(trades),
+      weekday: groupBy(
+        trades,
+        (t) => String(weekdayOf(t.openedAt)),
+        (k) => WEEKDAYS[Number(k)],
+        ["0", "1", "2", "3", "4", "5", "6"],
+      ),
+      hour: groupBy(
+        trades,
+        (t) => String(hourOf(t.openedAt)),
+        (k) => hourLabel(Number(k)),
+        Array.from({ length: 24 }, (_, i) => String(i)),
+      ),
+      session: groupBy(trades, (t) => sessionAt(t.openedAt), undefined, [
+        "Asia",
+        "London",
+        "London + New York",
+        "New York",
+        "After New York",
+      ]),
+      side: groupBy(
+        trades,
+        (t) => t.side,
+        (k) => (k === "buy" ? "Buys" : "Sells"),
+        ["buy", "sell"],
+      ),
+      exits: exitRows,
+    };
+  }, [result, bars, symbol, s]);
+  const { ov } = data;
+  const pct = (result.endBalance / s.startBalance - 1) * 100;
+  const market = MARKETS.find((m) => m.symbol === symbol)?.displayName ?? symbol;
+
+  return (
+    <div>
+      <div className="border-border bg-surface rounded-xl border p-4">
+        <p className="text-[15px] leading-relaxed">
+          From {day(result.from)} to {day(result.to)} on {market} (
+          {result.bars.toLocaleString("en-US")} candles), this strategy took{" "}
+          <b>{ov.trades} trades</b> and{" "}
+          <b className={ov.net >= 0 ? "text-profit" : "text-loss"}>
+            {ov.net >= 0 ? "made" : "lost"} {formatMoney(Math.abs(ov.net))} ({pct >= 0 ? "+" : ""}
+            {pct.toFixed(1)}%)
+          </b>
+          , after {formatMoney(Math.abs(ov.costs))} of fees.
+        </p>
+        <p className="text-muted mt-1 text-[12.5px]">
+          Simply buying and holding {market} over the same time: {data.hold >= 0 ? "+" : ""}
+          {data.hold.toFixed(1)}%. Past results never promise future ones: test it again on another
+          market or period before you trust it.
+        </p>
+        {ov.trades < 30 && ov.trades > 0 && (
+          <p className="text-muted mt-1 text-[12.5px]">
+            Only {ov.trades} trades: too few to be sure. Load more candles or use a smaller
+            timeframe.
+          </p>
+        )}
+      </div>
+
+      {ov.trades > 0 && (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+            <Kpi
+              label="Win rate"
+              value={`${ov.winRate.toFixed(1)}%`}
+              sub={`${ov.wins} won, ${ov.losses} lost`}
+            />
+            <Kpi
+              label="Profit factor"
+              value={ov.profitFactor === Infinity ? "No losses" : ov.profitFactor.toFixed(2)}
+              sub="Won for each $1 lost. Above 1.5 is strong"
+            />
+            <Kpi
+              label="Expectancy"
+              value={`${ov.expectancyR >= 0 ? "+" : ""}${ov.expectancyR.toFixed(2)}R`}
+              tone={ov.expectancyR}
+              sub={`${signed(ov.expectancy)} a trade on average`}
+            />
+            <Kpi
+              label="Biggest drawdown"
+              value={`${ov.maxDrawdownPct.toFixed(1)}%`}
+              tone={-ov.maxDrawdown}
+              sub={`${formatMoney(ov.maxDrawdown)} from a high`}
+            />
+            <Kpi
+              label="Longest streaks"
+              value={`${ov.maxWinStreak} won / ${ov.maxLossStreak} lost`}
+            />
+            <Kpi
+              label="Average win / loss"
+              value={`${formatMoney(ov.avgWin)} / ${formatMoney(Math.abs(ov.avgLoss))}`}
+            />
+            <Kpi label="Best / worst trade" value={`${signed(ov.best)} / ${signed(ov.worst)}`} />
+            <Kpi
+              label="End balance"
+              value={formatMoney(result.endBalance)}
+              tone={result.endBalance - s.startBalance}
+            />
+          </div>
+
+          <div className="border-border bg-surface mt-3 rounded-xl border p-4">
+            <p className="mb-2 text-[13px] font-semibold">Balance over time</p>
+            <BalanceChart points={data.curve} />
+          </div>
+
+          <RChart counts={data.rDist} withR={ov.trades} total={ov.trades} />
+
+          <div className="mt-3 grid gap-3 xl:grid-cols-2">
+            <GroupTable title="How trades ended" rows={data.exits} />
+            <GroupTable title="Buys and sells" rows={data.side} />
+            <GroupTable title="By weekday" rows={data.weekday} />
+            <GroupTable title="By session" rows={data.session} />
+            <GroupTable title="By hour (your time)" rows={data.hour} />
+          </div>
+
+          <div className="border-border bg-surface mt-3 overflow-hidden rounded-xl border">
+            <p className="border-border border-b px-4 py-2.5 text-[13px] font-semibold">
+              Latest trades
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[12.5px] tabular-nums">
+                <thead className="text-muted">
+                  <tr className="text-left">
+                    {["Opened", "Side", "Entry", "Exit", "Why it ended", "R", "Result"].map((h) => (
+                      <th
+                        key={h}
+                        className={cn(
+                          "px-3 py-1.5 font-medium",
+                          (h === "R" || h === "Result") && "text-right",
+                        )}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-border divide-y">
+                  {[...result.trades]
+                    .reverse()
+                    .slice(0, 30)
+                    .map((t) => (
+                      <tr key={t.id}>
+                        <td className="px-3 py-1.5 whitespace-nowrap">{day(t.openedAt)}</td>
+                        <td className="px-3 py-1.5">{t.side === "buy" ? "Buy" : "Sell"}</td>
+                        <td className="px-3 py-1.5">{+t.entry.toPrecision(6)}</td>
+                        <td className="px-3 py-1.5">{+t.exit.toPrecision(6)}</td>
+                        <td className="text-muted px-3 py-1.5">{REASONS[t.reason]}</td>
+                        <td className="px-3 py-1.5 text-right">
+                          {t.r >= 0 ? "+" : ""}
+                          {t.r.toFixed(2)}
+                        </td>
+                        <td
+                          className={cn(
+                            "px-3 py-1.5 text-right font-medium",
+                            t.pnl >= 0 ? "text-profit" : "text-loss",
+                          )}
+                        >
+                          {signed(t.pnl)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Divider({ title }: { title: string }) {
+  return (
+    <p className="text-muted mt-4 mb-1.5 text-[10.5px] font-semibold tracking-[0.08em] uppercase">
+      {title}
+    </p>
+  );
+}
+
+function Select({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: [string, string][];
+}) {
+  return (
+    <label className="min-w-0">
+      <span className="text-muted block text-[11px]">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="border-border bg-surface mt-0.5 h-8 w-full rounded-md border px-1.5 text-[12.5px]"
+      >
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Num({
+  label,
+  value,
+  onChange,
+  step = 1,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  step?: number;
+}) {
+  return (
+    <label className="min-w-0">
+      <span className="text-muted block text-[11px] leading-tight">{label}</span>
+      <input
+        type="number"
+        value={value}
+        step={step}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isFinite(n)) onChange(n);
+        }}
+        className="border-border focus:border-brand mt-0.5 h-8 w-full rounded-md border bg-transparent px-2 text-[12.5px] outline-none"
+      />
+    </label>
+  );
+}
+
+/** The numbers of one rule (lengths, levels, hours), edited in place. */
+function Params({ c, onChange }: { c: Condition; onChange: (c: Condition) => void }) {
+  const LABELS: Record<string, string> = {
+    fast: "Fast",
+    slow: "Slow",
+    length: "Length",
+    level: "Level",
+    signal: "Signal",
+    mult: "Multiplier",
+    from: "From (UTC)",
+    to: "To (UTC)",
+  };
+  const entries = Object.entries(c).filter(([k]) => k !== "kind");
+  return (
+    <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+      {entries.map(([k, v]) =>
+        k === "ma" ? (
+          <Select
+            key={k}
+            label="Average"
+            value={String(v)}
+            onChange={(x) => onChange({ ...c, ma: x } as Condition)}
+            options={[
+              ["ema", "EMA"],
+              ["sma", "SMA"],
+            ]}
+          />
+        ) : (
+          <Num
+            key={k}
+            label={LABELS[k] ?? k}
+            value={Number(v)}
+            step={k === "mult" ? 0.5 : 1}
+            onChange={(x) =>
+              onChange({
+                ...c,
+                [k]:
+                  k === "from" || k === "to"
+                    ? Math.min(23, Math.max(0, x))
+                    : Math.max(k === "mult" ? 0.1 : 1, x),
+              } as Condition)
+            }
+          />
+        ),
+      )}
+    </div>
+  );
+}

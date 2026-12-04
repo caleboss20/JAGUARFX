@@ -4,6 +4,7 @@
  * Backtesting home: start a new backtest (market, timeframe, start date,
  * practice balance, risk) or carry on with a saved one.
  */
+import { BacktestTabs } from "@/features/autotest/backtest-tabs";
 import { Dices, Eye, FlaskConical, Play, ShieldCheck, Target, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -30,10 +31,13 @@ export function BacktestView() {
 
   const [compact, setCompact] = useLocalPref<boolean>("jaguar-backtest-compact", false);
   const header = (
-    <PageHeader
-      title="Backtesting"
-      description="Replay past charts candle by candle and see how your strategy would have done, before you risk anything on it."
-    />
+    <>
+      <PageHeader
+        title="Backtesting"
+        description="Replay past charts candle by candle and see how your strategy would have done, before you risk anything on it."
+      />
+      <BacktestTabs />
+    </>
   );
 
   if (current)
