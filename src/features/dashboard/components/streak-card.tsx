@@ -11,7 +11,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { useNow } from "@/features/plan/use-now";
 import type { PaperState } from "@/features/trade/paper-engine";
 import { cn } from "@/lib/utils";
-import { computeStreak, readPracticeDays } from "../streak";
+import { computeStreak, readPracticeDays, readStreakSince } from "../streak";
 
 const DAY_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -19,11 +19,12 @@ export function StreakCard({ account }: { account: PaperState }) {
   const now = useNow();
   const streak = useMemo(() => {
     if (!now) return null;
+    const since = readStreakSince();
     const times = [
       ...account.positions.map((p) => p.openedAt),
       ...account.closed.map((t) => t.openedAt),
       ...readPracticeDays(),
-    ];
+    ].filter((t) => t >= since);
     return computeStreak(times, now);
   }, [account, now]);
 

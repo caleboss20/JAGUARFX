@@ -20,6 +20,7 @@ import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
 import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
+import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -38,6 +39,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <PriceAlertWatcher />
         {/* Tells you when the chart plays out one of your remembered setups. */}
         <HuntWatcher />
+        {/* Wild mode: opened from the account menus. */}
+        <WildModeDialog />
       </div>
     </>
   );

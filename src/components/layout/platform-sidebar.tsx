@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   Settings,
   Sun,
+  PawPrint,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ import { Logo } from "@/components/layout/logo";
 import { SidebarNav } from "@/components/layout/platform-nav";
 import { toggleTheme, useIsDark } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
+import { openWildMode } from "@/features/trade/wild";
 
 import { SIDEBAR_STORAGE_KEY as STORAGE_KEY } from "@/components/theme/prefs-script";
 
@@ -178,6 +180,10 @@ function AccountMenu({ state }: { state: SidebarState }) {
           <Suspense fallback={null}>
             <SettingsItem onPick={() => setOpen(false)} />
           </Suspense>
+          <button type="button" role="menuitem" onClick={then(openWildMode)} className={ITEM}>
+            <PawPrint className="size-[15px]" />
+            Wild mode
+          </button>
           <button type="button" role="menuitem" onClick={toggleTheme} className={ITEM}>
             {dark ? <Sun className="size-[15px]" /> : <Moon className="size-[15px]" />}
             {dark ? "Light mode" : "Dark mode"}

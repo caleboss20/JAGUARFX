@@ -74,3 +74,27 @@ export function markPracticeDay(now = Date.now()) {
     // Storage blocked: the streak just won't count it.
   }
 }
+
+// ---------------------------------------------------------------------------
+// Streak reset (a blown Wild account costs your streak)
+// ---------------------------------------------------------------------------
+
+const SINCE_KEY = "jaguar-streak-since";
+
+/** Days before this time no longer count toward the streak (0 = all count). */
+export function readStreakSince(): number {
+  try {
+    return Number(localStorage.getItem(SINCE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Starts your streak again from zero (today won't count either). */
+export function resetStreak(now = Date.now()) {
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0); // from tomorrow: the day you blew it doesn't count
+  try {
+    localStorage.setItem(SINCE_KEY, String(d.getTime()));
+  } catch {}
+}

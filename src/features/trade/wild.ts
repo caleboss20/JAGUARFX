@@ -1,0 +1,121 @@
+"use client";
+/**
+ * Wild mode: paper money treated like real money.
+ *
+ *   - A Wild account starts with what you'd really deposit ($50 to $5,000).
+ *   - Switched on, resets still work, but every one stays on your record.
+ *   - Locked (3 taps on the lock), there's no way back: no reset, no top-up,
+ *     no delete, no switching it off. Ever.
+ *   - Blown (lost 90%), it costs what you earned: your streak starts again.
+ *
+ * This file keeps the record (blown and reset Wild accounts) and the dialog's
+ * open / closed state. The account flags live with the accounts in
+ * paper-engine.ts.
+ */
+import { useSyncExternalStore } from "react";
+
+/** Deposits a real beginner might make. */
+export const REAL_DEPOSITS = [50, 100, 250, 500, 1_000, 5_000] as const;
+/** An account is blown when it has this share of its start left (and nothing open). */
+export const BLOWN_SHARE = 0.1;
+/** Taps on the lock before it locks for good. */
+export const LOCK_TAPS = 3;
+
+export type WildRecordEntry = {
+  id: string;
+  name: string;
+  startingBalance: number;
+  /** When it became a Wild account (ms). */
+  since: number;
+  /** When it was blown or reset (ms). */
+  endedAt: number;
+  how: "blown" | "reset";
+  finalBalance: number;
+  locked: boolean;
+};
+
+const KEY = "jaguar-wild-record";
+const EMPTY: WildRecordEntry[] = [];
+let cache: { raw: string | null; list: WildRecordEntry[] } = { raw: null, list: EMPTY };
+const listeners = new Set<() => void>();
+
+function readRaw() {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getWildRecord(): WildRecordEntry[] {
+  const raw = readRaw();
+  if (raw !== cache.raw) {
+    let list: WildRecordEntry[] = [];
+    try {
+      const v = raw ? JSON.parse(raw) : [];
+      list = Array.isArray(v) ? v : [];
+    } catch {}
+    cache = { raw, list };
+  }
+  return cache.list;
+}
+
+export function addWildRecord(e: Omit<WildRecordEntry, "id">) {
+  const next = [{ ...e, id: Math.random().toString(36).slice(2, 10) }, ...getWildRecord()];
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next.slice(0, 50)));
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function useWildRecord(): WildRecordEntry[] {
+  return useSyncExternalStore(subscribe, getWildRecord, () => EMPTY);
+}
+
+const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+/** Whole days between two times, at least 1. */
+export const daysBetween = (from: number, to: number) =>
+  Math.max(1, Math.round((to - from) / 86_400_000));
+
+/** One plain line for the record, e.g. "Main: blown in 9 days ($500 down to $41)". */
+export function recordLine(e: WildRecordEntry) {
+  const days = daysBetween(e.since, e.endedAt);
+  const span = `${days} day${days === 1 ? "" : "s"}`;
+  return e.how === "blown"
+    ? `${e.name}: blown in ${span} (${money(e.startingBalance)} down to ${money(e.finalBalance)})`
+    : `${e.name}: started again after ${span} (${money(e.startingBalance)} at ${money(e.finalBalance)})`;
+}
+
+// ---------------------------------------------------------------------------
+// The Wild mode dialog (opened from the account menus)
+// ---------------------------------------------------------------------------
+
+let dialogOpen = false;
+const dialogListeners = new Set<() => void>();
+
+export function openWildMode() {
+  dialogOpen = true;
+  dialogListeners.forEach((l) => l());
+}
+
+export function closeWildMode() {
+  dialogOpen = false;
+  dialogListeners.forEach((l) => l());
+}
+
+export function useWildModeOpen(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      dialogListeners.add(l);
+      return () => dialogListeners.delete(l);
+    },
+    () => dialogOpen,
+    () => false,
+  );
+}

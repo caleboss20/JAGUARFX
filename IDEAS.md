@@ -205,12 +205,11 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 **The insight:** people don't only fear losing money. They fear losing things they *earned* and *can't get back*: a streak, a rank, a record, their word. Jaguar puts those on the line.
 
 **Ideas, best first:**
-1. **Wild mode** (the founder's design, 2026-12-04; working name, "Hunter mode" was the first idea but sounds too close to Hunt). Two steps:
-   - **Switched on (flexible):** start with the amount you'd really deposit ($100, $500), not $100,000. Resets and top-ups still work, but every one stays on your record ("Account 2, started after blowing Account 1 in 9 days").
-   - **Locked (no way back):** tap the lock **3 times** to lock it for good. Each tap says one thing out loud: 1) "No more resets." 2) "No more top-ups." 3) "You can't undo this. Ever." After the third tap the account can't be unlocked, reset or topped up.
-   - Blowing a locked account costs what you earned: streak, Jaguar Score progress, Trading License days. The account and its record stay forever.
-   - **Freedom stays:** you can always open a separate normal account to practise freely; the locked one never disappears. A badge shows "Locked since 4 Dec", something to be proud of.
-   - Explained first, in plain words, before anyone can turn it on.
+1. **Three levels, Cub, Wild and Apex** (the founder, 2026-12-04; the jaguar grows up):
+   - **Cub** (beginner): today's normal accounts. Any balance, reset any time.
+   - **Wild** (intermediate): **Built 2026-12-04.** A Wild account starts with what you'd really deposit ($50 to $5,000). Resets still work but stay on your record. Tap the lock **3 times** (1 "No more resets." 2 "No more top-ups." 3 "You can't undo this. Ever.") and it can never be reset, deleted or switched off. Lose 90% with nothing open and it's **blown**: written on your record ("Wild: blown in 9 days ($500 down to $41)"), your streak starts again, and trading on it stops. You can always start a new Wild account; the old one never disappears. Opened from "Wild mode" in the sidebar menu and the Trade account menu.
+   - **Apex** (the "feels completely real" level): **To design.** Research idea: the *house money effect* (Thaler and Johnson, 1990) says people take wild risks with money they didn't earn, which is exactly why paper trading feels fake. So in Apex nothing is free: you **earn your deposit** through disciplined days in Wild, every trade is a market order with real delays, slippage and wider spreads in news, someone you chose sees every loss, and (later, with legal care) a small real commitment.
+   - **Homepage (suggested by Gemini, agreed):** show Cub, Wild and Apex as the path on the homepage, so visitors see where they'll grow.
 2. **Your money in real life:** say once what the money means ("$500 is my rent"). Losses then show in your own terms ("This trade lost a week of transport money").
 3. **Say it before you click:** big trades ask you to type or hold to confirm "I accept losing $50" before Place. That moment of hesitation is the real-money feeling.
 4. **Feelings next to results:** the "How do you feel?" check-in, before and after trades, then the truth from your own record: "When you trade bored, you lose 7 times out of 10."
@@ -218,7 +217,7 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 6. **Someone is watching (after accounts):** share your record with a friend or mentor, a weekly report, a leaderboard of discipline (not profit).
 7. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
 
-**Still to decide:** the final name (Wild mode, Hunter mode, ...); whether new accounts are offered it on day one or after their first week (trader freedom: always opt-in, explained well).
+**Still to decide:** how Apex works exactly; whether new traders are offered Wild on day one or after their first week (trader freedom: always opt-in, explained well).
 
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).

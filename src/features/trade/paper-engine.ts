@@ -24,6 +24,8 @@
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
+import { resetStreak } from "@/features/dashboard/streak";
+import { addWildRecord, BLOWN_SHARE } from "./wild";
 import { exitFill, FEE_RATE_PER_SIDE, pendingFill, positionPnl, type Side } from "./order-math";
 import {
   brokerQuote,
@@ -158,6 +160,65 @@ function commit(next: PaperState) {
     // Storage blocked: the account still works until the tab closes.
   }
   listeners.forEach((l) => l());
+  checkBlown(next);
+}
+
+/**
+ * Wild mode: an account with nothing open and 10% or less of its start left
+ * is blown. It goes on your record and your streak starts again.
+ */
+function checkBlown(s: PaperState) {
+  const a = loadAccounts();
+  const info = a.list.find((x) => x.id === a.active);
+  if (!info?.wild || info.wild.blownAt) return;
+  if (s.positions.length || s.balance > s.startingBalance * BLOWN_SHARE) return;
+  const now = Date.now();
+  commitAccounts({
+    ...a,
+    list: a.list.map((x) =>
+      x.id === info.id ? { ...x, wild: { ...info.wild!, blownAt: now } } : x,
+    ),
+  });
+  addWildRecord({
+    name: info.name,
+    startingBalance: s.startingBalance,
+    since: info.wild.since,
+    endedAt: now,
+    how: "blown",
+    finalBalance: s.balance,
+    locked: !!info.wild.lockedAt,
+  });
+  resetStreak(now);
+  emit({
+    tone: "loss",
+    title: `${info.name} is blown`,
+    detail: info.wild.lockedAt
+      ? "It's locked, so it stays exactly like this, on your record for good. Your streak starts again. Start a new Wild account when you're ready."
+      : "It's on your record, and your streak starts again. Reset it when you're ready to try again.",
+  });
+}
+
+/** The account that is trading now, with its Wild mode flags. */
+export function activeAccountInfo(): PaperAccountInfo {
+  const a = loadAccounts();
+  return a.list.find((x) => x.id === a.active) ?? a.list[0];
+}
+
+function patchAccount(id: string, patch: (x: PaperAccountInfo) => PaperAccountInfo) {
+  const a = loadAccounts();
+  commitAccounts({ ...a, list: a.list.map((x) => (x.id === id ? patch(x) : x)) });
+}
+
+/** Lock a Wild account for good. There is no unlock. */
+export function lockWild(id: string) {
+  patchAccount(id, (x) =>
+    x.wild && !x.wild.lockedAt ? { ...x, wild: { ...x.wild, lockedAt: Date.now() } } : x,
+  );
+}
+
+/** Turn Wild mode off (only while it isn't locked). */
+export function leaveWild(id: string) {
+  patchAccount(id, (x) => (x.wild && !x.wild.lockedAt ? { id: x.id, name: x.name } : x));
 }
 
 // ---------------------------------------------------------------------------
@@ -166,7 +227,16 @@ function commit(next: PaperState) {
 // they are until you switch back.
 // ---------------------------------------------------------------------------
 
-export type PaperAccountInfo = { id: string; name: string };
+/** Wild mode flags (see wild.ts). */
+export type WildInfo = {
+  /** When the account became a Wild account (ms). */
+  since: number;
+  /** Locked for good (3 taps): no reset, no top-up, no delete, no switching off. */
+  lockedAt?: number;
+  /** Lost 90% of its start: blown, on your record. */
+  blownAt?: number;
+};
+export type PaperAccountInfo = { id: string; name: string; wild?: WildInfo };
 export type AccountsState = { active: string; list: PaperAccountInfo[] };
 const DEFAULT_ACCOUNTS: AccountsState = { active: "main", list: [{ id: "main", name: "Main" }] };
 
@@ -234,7 +304,7 @@ export function switchAccount(id: string) {
 }
 
 /** Create a new account with its own balance, and switch to it. */
-export function createAccount(name: string, startingBalance: number) {
+export function createAccount(name: string, startingBalance: number, wild = false) {
   const a = loadAccounts();
   const id = uid();
   const clean = name.trim().slice(0, 24) || `Account ${a.list.length + 1}`;
@@ -244,7 +314,10 @@ export function createAccount(name: string, startingBalance: number) {
       JSON.stringify({ ...INITIAL, startingBalance, balance: startingBalance }),
     );
   } catch {}
-  commitAccounts({ active: id, list: [...a.list, { id, name: clean }] });
+  commitAccounts({
+    active: id,
+    list: [...a.list, { id, name: clean, ...(wild ? { wild: { since: Date.now() } } : {}) }],
+  });
   reloadActive();
   emit({
     tone: "neutral",
@@ -264,6 +337,7 @@ export function renameAccount(id: string, name: string) {
 export function deleteAccount(id: string) {
   const a = loadAccounts();
   if (id === a.active || a.list.length <= 1) return;
+  if (a.list.find((x) => x.id === id)?.wild?.lockedAt) return; // locked Wild accounts stay forever
   try {
     localStorage.removeItem(keyFor(id));
   } catch {}
@@ -448,6 +522,10 @@ export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
 
 /** Why trading is locked right now, or null when it's open. */
 export function lockReason(s: PaperState): string | null {
+  if (activeAccountInfo().wild?.blownAt)
+    return activeAccountInfo().wild?.lockedAt
+      ? "This Wild account is blown and locked: it stays on your record as it is. Start a new account to keep trading."
+      : "This Wild account is blown. Reset it (it goes on your record) to trade again.";
   if (!dailyLimits(s.startingBalance).locks) return null; // "just warn me" (shown on the Trade screen)
   const t = todayStats(s);
   if (t.lossUsed >= t.lossLimit)
@@ -688,6 +766,31 @@ export function cancelOrder(id: string) {
 
 /** Start a fresh paper account (clears positions, orders and history). */
 export function resetAccount(startingBalance = load().startingBalance) {
+  const info = activeAccountInfo();
+  if (info.wild?.lockedAt) {
+    emit({
+      tone: "loss",
+      title: "Locked accounts can't be reset",
+      detail: "You locked this Wild account, so there's no way back. Make the next trade count.",
+    });
+    return;
+  }
+  if (info.wild) {
+    // A Wild reset goes on your record (a blown account is already on it).
+    const now = Date.now();
+    const s = load();
+    if (!info.wild.blownAt)
+      addWildRecord({
+        name: info.name,
+        startingBalance: s.startingBalance,
+        since: info.wild.since,
+        endedAt: now,
+        how: "reset",
+        finalBalance: s.balance,
+        locked: false,
+      });
+    patchAccount(info.id, (x) => ({ ...x, wild: { since: now } }));
+  }
   commit({ ...INITIAL, startingBalance, balance: startingBalance });
   emit({
     tone: "neutral",

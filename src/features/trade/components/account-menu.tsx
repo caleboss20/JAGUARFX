@@ -4,7 +4,7 @@
  * create a new one with its own balance, reset or delete one. Every
  * destructive step asks first.
  */
-import { ArrowLeft, Check, ChevronDown, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Lock, PawPrint, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import {
   useAccounts,
   usePaperAccount,
 } from "../paper-engine";
+import { openWildMode } from "../wild";
 import { confirmAction } from "./confirm-dialog";
 
 const short = (a: number) => (a >= 1_000_000 ? "$1M" : a >= 1_000 ? `$${a / 1_000}k` : `$${a}`);
@@ -86,6 +87,12 @@ export function AccountMenu() {
         title="Paper accounts: switch, create or reset"
         className="border-border hover:bg-foreground/5 flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-semibold"
       >
+        {current.wild &&
+          (current.wild.lockedAt ? (
+            <Lock className="text-brand-ink size-3.5" aria-label="Locked Wild account" />
+          ) : (
+            <PawPrint className="text-brand-ink size-3.5" aria-label="Wild account" />
+          ))}
         <span className="max-w-28 truncate">{current.name}</span>
         <span className="text-muted tabular font-medium">{formatMoney(account.balance)}</span>
         <ChevronDown
@@ -120,11 +127,17 @@ export function AccountMenu() {
                     >
                       <Check className={cn("size-3.5 shrink-0", !isActive && "invisible")} />
                       <span className="truncate font-medium">{a.name}</span>
+                      {a.wild &&
+                        (a.wild.lockedAt ? (
+                          <Lock className="text-brand-ink size-3 shrink-0" aria-label="Locked" />
+                        ) : (
+                          <PawPrint className="text-brand-ink size-3 shrink-0" aria-label="Wild" />
+                        ))}
                       <span className="text-muted tabular ml-auto">
                         {formatMoney(peekBalance(a.id))}
                       </span>
                     </button>
-                    {!isActive && (
+                    {!isActive && !a.wild?.lockedAt && (
                       <button
                         type="button"
                         onClick={() => void remove(a.id, a.name)}
@@ -146,12 +159,29 @@ export function AccountMenu() {
               >
                 <Plus className="size-3.5" /> Create account…
               </button>
+              {current.wild?.lockedAt ? (
+                <p className="text-muted flex items-center gap-2 px-2 py-1.5">
+                  <Lock className="size-3.5" /> {current.name} is locked: no reset
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMode("reset")}
+                  className="hover:bg-foreground/5 text-muted hover:text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5"
+                >
+                  <RotateCcw className="size-3.5" /> Reset {current.name}…
+                  {current.wild && <span className="ml-auto text-[10.5px]">goes on your record</span>}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setMode("reset")}
-                className="hover:bg-foreground/5 text-muted hover:text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5"
+                onClick={() => {
+                  close();
+                  openWildMode();
+                }}
+                className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 font-medium"
               >
-                <RotateCcw className="size-3.5" /> Reset {current.name}…
+                <PawPrint className="text-brand-ink size-3.5" /> Wild mode…
               </button>
               <p className="text-muted px-2 pt-1.5 pb-1 text-[10.5px] leading-snug">
                 Only the ticked account trades live. Open trades in other accounts wait until you
