@@ -266,7 +266,7 @@ function TradeCard({
             </div>
           )}
           {review.note && (
-            <p className="bg-foreground/[0.03] border-border rounded-lg border-l-[3px] px-3 py-2 text-[12.5px] leading-relaxed">
+            <p className="bg-foreground/[0.04] rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
               {review.note}
             </p>
           )}

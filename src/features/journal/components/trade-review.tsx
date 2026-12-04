@@ -19,6 +19,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Info,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -346,19 +349,32 @@ function TradeReviewBody({
                   />
                 </div>
                 <ul className="mt-3 space-y-2">
-                  {tradeStory(trade, ex).map((i) => (
-                    <li
-                      key={i.text}
-                      className={cn(
-                        "rounded-lg border-l-[3px] px-3 py-2 text-[13px] leading-relaxed",
-                        i.tone === "good" && "border-profit bg-profit/5",
-                        i.tone === "warn" && "border-brand bg-brand/5",
-                        i.tone === "info" && "border-border bg-foreground/[0.03]",
-                      )}
-                    >
-                      {i.text}
-                    </li>
-                  ))}
+                  {tradeStory(trade, ex).map((i) => {
+                    const Icon =
+                      i.tone === "good" ? CircleCheck : i.tone === "warn" ? CircleAlert : Info;
+                    return (
+                      <li
+                        key={i.text}
+                        className={cn(
+                          "flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-[13px] leading-relaxed",
+                          i.tone === "good" && "bg-profit/[0.07]",
+                          i.tone === "warn" && "bg-brand/[0.08]",
+                          i.tone === "info" && "bg-foreground/[0.04]",
+                        )}
+                      >
+                        <Icon
+                          className={cn(
+                            "mt-[3px] size-4 shrink-0",
+                            i.tone === "good" && "text-profit",
+                            i.tone === "warn" && "text-brand-ink",
+                            i.tone === "info" && "text-muted",
+                          )}
+                          aria-hidden
+                        />
+                        <span>{i.text}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             ) : (
