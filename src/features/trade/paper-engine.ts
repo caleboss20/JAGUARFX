@@ -216,9 +216,21 @@ export function lockWild(id: string) {
   );
 }
 
-/** Turn Wild mode off (only while it isn't locked). */
+/** Turn Wild mode off (only while it isn't locked). It goes on your record. */
 export function leaveWild(id: string) {
-  patchAccount(id, (x) => (x.wild && !x.wild.lockedAt ? { id: x.id, name: x.name } : x));
+  const info = loadAccounts().list.find((x) => x.id === id);
+  if (!info?.wild || info.wild.lockedAt) return;
+  if (!info.wild.blownAt)
+    addWildRecord({
+      name: info.name,
+      startingBalance: id === loadAccounts().active ? load().startingBalance : 0,
+      since: info.wild.since,
+      endedAt: Date.now(),
+      how: "left",
+      finalBalance: peekBalance(id),
+      locked: false,
+    });
+  patchAccount(id, (x) => ({ id: x.id, name: x.name }));
 }
 
 // ---------------------------------------------------------------------------
@@ -306,6 +318,17 @@ export function switchAccount(id: string) {
 /** Create a new account with its own balance, and switch to it. */
 export function createAccount(name: string, startingBalance: number, wild = false) {
   const a = loadAccounts();
+  // One Wild account at a time, like one real broker account you grow: a new
+  // one only once the current one is blown.
+  const live = wild && a.list.find((x) => x.wild && !x.wild.blownAt);
+  if (live) {
+    emit({
+      tone: "loss",
+      title: "You already have a Wild account",
+      detail: `${live.name} is your Wild account. Grow that one: a new one opens only if it's blown.`,
+    });
+    return;
+  }
   const id = uid();
   const clean = name.trim().slice(0, 24) || `Account ${a.list.length + 1}`;
   try {

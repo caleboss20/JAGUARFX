@@ -12,9 +12,10 @@
  */
 import { formatDuration } from "@/features/journal/trade-story";
 import { useNow } from "@/features/plan/use-now";
-import { ChevronUp, Inbox, Maximize2, Minimize2, X } from "lucide-react";
+import { ChevronUp, Inbox, Info, Maximize2, Minimize2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ModifyDialog } from "./modify-dialog";
+import { ClosedTradeExplainer } from "./closed-trade-explainer";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
@@ -656,6 +657,7 @@ function ClosedRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const [explain, setExplain] = useState(false);
   return (
     <tr
       className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
@@ -668,7 +670,21 @@ function ClosedRow({
       <td className={cell}>{sizeText(t.size)}</td>
       <td className={cell}>{formatQuote(t.entry)}</td>
       <td className={cell}>{formatQuote(t.exit)}</td>
-      <td className={cn(cell, "text-muted")}>{REASON[t.reason]}</td>
+      <td className={cn(cell, "text-muted")}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation(); // the row itself shows the trade on the chart
+            setExplain(true);
+          }}
+          title="What happened in this trade? Explained step by step"
+          className="hover:text-foreground inline-flex items-center gap-1 underline decoration-dotted underline-offset-2"
+        >
+          {REASON[t.reason]}
+          <Info className="size-3.5" aria-hidden />
+        </button>
+        {explain && <ClosedTradeExplainer trade={t} onClose={() => setExplain(false)} />}
+      </td>
       <td className={cn(cell, "text-muted")} title="How long the trade took, from entry to exit">
         {formatDuration(t.closedAt - t.openedAt)}
       </td>

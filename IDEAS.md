@@ -206,16 +206,19 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 
 **Ideas, best first:**
 1. **Three levels, Cub, Wild and Apex** (the founder, 2026-12-04; the jaguar grows up):
-   - **Cub** (beginner): today's normal accounts. Any balance, reset any time.
-   - **Wild** (intermediate): **Built 2026-12-04.** A Wild account starts with what you'd really deposit ($50 to $5,000). Resets still work but stay on your record. Tap the lock **3 times** (1 "No more resets." 2 "No more top-ups." 3 "You can't undo this. Ever.") and it can never be reset, deleted or switched off. Lose 90% with nothing open and it's **blown**: written on your record ("Wild: blown in 9 days ($500 down to $41)"), your streak starts again, and trading on it stops. You can always start a new Wild account; the old one never disappears. Opened from "Wild mode" in the sidebar menu and the Trade account menu.
+   - **Money ranges (the founder):** Cub **$10 to $100**, Wild **$100 to $5,000**, Apex **bigger** (for example $5,000 to $100,000). Small money for someone learning, bigger money only once you've proved you can handle it.
+   - **Cub** (beginner): today's normal accounts, reset any time. **To do:** limit Cub to $10 to $100 (today normal accounts go up to $1M).
+   - **Wild** (intermediate): **Built 2026-12-04.** A Wild account starts with what you'd really deposit ($100 to $5,000). Resets still work but stay on your record. Tap the lock **3 times** (1 "No more resets." 2 "No more top-ups." 3 "You can't undo this. Ever.") and it can never be reset, deleted or switched off. Lose 90% with nothing open and it's **blown**: written on your record ("Wild: blown in 9 days ($500 down to $41)"), your streak starts again, and trading on it stops. **One Wild account at a time** (the founder): like a real broker account you grow for years, a new one opens only once the current one is blown; turning Wild mode off also goes on the record. Opened from "Wild mode" in the sidebar menu and the Trade account menu.
    - **Apex** (the "feels completely real" level): **To design.** Research idea: the *house money effect* (Thaler and Johnson, 1990) says people take wild risks with money they didn't earn, which is exactly why paper trading feels fake. So in Apex nothing is free: you **earn your deposit** through disciplined days in Wild, every trade is a market order with real delays, slippage and wider spreads in news, someone you chose sees every loss, and (later, with legal care) a small real commitment.
+   - **Choose your level in Settings (the founder, 2026-12-04):** a "Your level" section in Settings with the three (Cub, Wild, Apex) side by side; once you choose and lock, it's locked forever. Apex must push the psychology "really, really high": it should feel completely real.
    - **Homepage (suggested by Gemini, agreed):** show Cub, Wild and Apex as the path on the homepage, so visitors see where they'll grow.
 2. **Your money in real life:** say once what the money means ("$500 is my rent"). Losses then show in your own terms ("This trade lost a week of transport money").
 3. **Say it before you click:** big trades ask you to type or hold to confirm "I accept losing $50" before Place. That moment of hesitation is the real-money feeling.
 4. **Feelings next to results:** the "How do you feel?" check-in, before and after trades, then the truth from your own record: "When you trade bored, you lose 7 times out of 10."
 5. **Cool-off after a loss:** optional pause after a loss or a rule break (lock or warn, your choice), like the urge to revenge-trade in a real account.
 6. **Someone is watching (after accounts):** share your record with a friend or mentor, a weekly report, a leaderboard of discipline (not profit).
-7. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
+7. **"What happened in this trade" (built 2026-12-04):** click the result (e.g. "Stop loss") of any closed trade for a plain walkthrough: how you got in, your plan, what you changed, how it closed (with slippage explained), the maths, and one lesson.
+8. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
 
 **Still to decide:** how Apex works exactly; whether new traders are offered Wild on day one or after their first week (trader freedom: always opt-in, explained well).
 

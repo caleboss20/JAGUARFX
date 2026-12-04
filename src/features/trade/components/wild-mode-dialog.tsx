@@ -11,7 +11,14 @@ import { Check, Lock, LockOpen, PawPrint, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { createAccount, leaveWild, lockWild, peekBalance, useAccounts } from "../paper-engine";
+import {
+  createAccount,
+  leaveWild,
+  lockWild,
+  peekBalance,
+  switchAccount,
+  useAccounts,
+} from "../paper-engine";
 import {
   closeWildMode,
   LOCK_TAPS,
@@ -69,6 +76,8 @@ export function WildModeDialog() {
     ? (accounts.list.find((x) => x.id === accounts.active) ?? accounts.list[0])
     : null;
   const wild = info?.wild;
+  /** Your one Wild account still in play (not blown), if it isn't the one trading now. */
+  const otherWild = accounts.list.find((x) => x.wild && !x.wild.blownAt && x.id !== info?.id);
 
   return (
     <dialog
@@ -229,7 +238,7 @@ export function WildModeDialog() {
                   <div className="border-border mt-4 border-t pt-3">
                     {leaving ? (
                       <p className="text-[12px]">
-                        Turn Wild mode off for {info.name}? Its record stays.{" "}
+                        Turn Wild mode off for {info.name}? That goes on your record too.{" "}
                         <button
                           type="button"
                           onClick={() => {
@@ -264,7 +273,25 @@ export function WildModeDialog() {
           )}
 
           {/* ---- Start one (also after a blown account) ---- */}
-          {(!wild || wild.blownAt) && (
+          {/* ---- One Wild account at a time ---- */}
+          {!wild && otherWild && (
+            <div className="border-border mt-5 border-t pt-4">
+              <p className="text-[13px] font-semibold">Your Wild account is {otherWild.name}</p>
+              <p className="text-muted mt-0.5 text-[12px] leading-relaxed">
+                One Wild account at a time, like a real broker account you grow over years. A new
+                one opens only if this one is blown.
+              </p>
+              <button
+                type="button"
+                onClick={() => switchAccount(otherWild.id)}
+                className="bg-brand mt-3 h-10 w-full rounded-md text-[13px] font-semibold text-white hover:opacity-90"
+              >
+                Trade on {otherWild.name}
+              </button>
+            </div>
+          )}
+
+          {(!wild || wild.blownAt) && !otherWild && (
             <div className="border-border mt-5 border-t pt-4">
               <p className="text-[13px] font-semibold">
                 {wild ? "Start a new Wild account" : "Start a Wild account"}

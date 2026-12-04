@@ -43,6 +43,15 @@ describe("Wild mode", () => {
     expect(activeAccountInfo().id).toBe(id);
   });
 
+  it("allows only one Wild account in play at a time", () => {
+    const wildId = activeAccountInfo().id; // the locked one from above, not blown
+    switchAccount("main");
+    createAccount("Second Wild", 1_000, true);
+    expect(activeAccountInfo().id).toBe("main");
+    switchAccount(wildId);
+    expect(activeAccountInfo().id).toBe(wildId);
+  });
+
   it("writes the record in plain words", () => {
     const e: WildRecordEntry = {
       id: "x",

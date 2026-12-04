@@ -2,7 +2,7 @@
 /**
  * Wild mode: paper money treated like real money.
  *
- *   - A Wild account starts with what you'd really deposit ($50 to $5,000).
+ *   - A Wild account starts with what you'd really deposit ($100 to $5,000).
  *   - Switched on, resets still work, but every one stays on your record.
  *   - Locked (3 taps on the lock), there's no way back: no reset, no top-up,
  *     no delete, no switching it off. Ever.
@@ -14,8 +14,8 @@
  */
 import { useSyncExternalStore } from "react";
 
-/** Deposits a real beginner might make. */
-export const REAL_DEPOSITS = [50, 100, 250, 500, 1_000, 5_000] as const;
+/** Wild deposits: $100 to $5,000 (Cub is smaller, Apex bigger). */
+export const REAL_DEPOSITS = [100, 250, 500, 1_000, 2_500, 5_000] as const;
 /** An account is blown when it has this share of its start left (and nothing open). */
 export const BLOWN_SHARE = 0.1;
 /** Taps on the lock before it locks for good. */
@@ -29,7 +29,8 @@ export type WildRecordEntry = {
   since: number;
   /** When it was blown or reset (ms). */
   endedAt: number;
-  how: "blown" | "reset";
+  /** Blown, started again (reset), or left Wild mode. */
+  how: "blown" | "reset" | "left";
   finalBalance: number;
   locked: boolean;
 };
@@ -87,9 +88,10 @@ export const daysBetween = (from: number, to: number) =>
 export function recordLine(e: WildRecordEntry) {
   const days = daysBetween(e.since, e.endedAt);
   const span = `${days} day${days === 1 ? "" : "s"}`;
-  return e.how === "blown"
-    ? `${e.name}: blown in ${span} (${money(e.startingBalance)} down to ${money(e.finalBalance)})`
-    : `${e.name}: started again after ${span} (${money(e.startingBalance)} at ${money(e.finalBalance)})`;
+  if (e.how === "blown")
+    return `${e.name}: blown in ${span} (${money(e.startingBalance)} down to ${money(e.finalBalance)})`;
+  if (e.how === "left") return `${e.name}: left Wild mode after ${span}, at ${money(e.finalBalance)}`;
+  return `${e.name}: started again after ${span} (${money(e.startingBalance)} at ${money(e.finalBalance)})`;
 }
 
 // ---------------------------------------------------------------------------
