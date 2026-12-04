@@ -234,7 +234,8 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 
 **Still to decide:** how Apex works exactly; whether new traders are offered Wild on day one or after their first week (trader freedom: always opt-in, explained well).
 
-## 9d. Mirror: trading is a reflection of you (Idea, the founder 2026-12-04; not built, ask first)
+## 9d. Mirror: trading is a reflection of you (the founder's idea; BUILT 2026-12-04)
+**Built:** /mirror (practice) and /real/mirror (broker trades). This week's one thing to work on; Patience, Discipline, Calm, Consistency (0 to 100) against last month; habits found in your own trades with their numbers, cost and one tip (revenge trades, overtrading, cutting winners, losses past the stop, moved stops, holding losers, size jumps, costly feelings, broken plans); what you do well; and a quiet "Mirror:" note on the order ticket when a new order looks like your usual losers (right after a loss, 4th trade of the day, bigger size). Next: a weekly reminder to open the mirror, and AI wording later (Jaguar Coach).
 "The market is a reflection of you." A feature that shows the trader *themself*, so the mindset is built before a real account.
 - **Your patterns, in your words:** from closed trades and journal feelings, Jaguar finds habits and says them plainly: "You close winners early: your average win is half your average loss." "After a loss you trade again within 5 minutes, and those trades lose 7 times out of 10." "You move your stop away in 1 trade out of 4."
 - **One mirror a week:** a short weekly page: what you did well, the one habit costing you most, and one small thing to try next week. No scores to chase, just the truth.

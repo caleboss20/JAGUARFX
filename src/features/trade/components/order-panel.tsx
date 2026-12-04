@@ -18,12 +18,23 @@
  * order, warnings only inform. Placing the order arrives with the
  * paper-trading engine (paper-engine.ts) via `onPlace`.
  */
+import { usePaperAccount } from "../paper-engine";
+import { useNow } from "@/features/plan/use-now";
+import { orderNote, type MirrorTrade } from "@/features/mirror/mirror";
 import { useLocalMoney } from "@/features/currency/use-local-money";
 import { NewsHeadsUp } from "@/features/news/components/news-heads-up";
 import { GuardrailSetup } from "@/features/plan/components/guardrail-setup";
 import { useRiskSet } from "@/features/plan/plan-store";
-import { AlertTriangle, Check, Minus, OctagonX, PanelRightClose, Plus } from "lucide-react";
-import { useId } from "react";
+import {
+  AlertTriangle,
+  Check,
+  Minus,
+  OctagonX,
+  PanelRightClose,
+  Plus,
+  ScanFace,
+} from "lucide-react";
+import { useId, useState } from "react";
 import { formatMoney, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isForex, marketInfo } from "@/features/market/symbols";
@@ -489,6 +500,7 @@ export function OrderPanel({
           </p>
         )}
         {!locked && riskSet !== false && <PlanPlaceHint />}
+        {!locked && riskSet !== false && ticket.ok && <MirrorNote riskUsd={ticket.lossAtStop} />}
         <button
           type="button"
           disabled={!ticket.ok || Boolean(locked) || riskSet === false}
@@ -858,6 +870,37 @@ function OrderTypeNote({
           {formatQuote(market)}.
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Mirror's quiet word before an order that looks like your losing trades
+ * (right after a loss, a 4th trade today, a bigger size than usual), only
+ * when your own record says that kind of trade loses. Advice, never a block.
+ */
+function MirrorNote({ riskUsd }: { riskUsd: number }) {
+  const { closed } = usePaperAccount();
+  const now = useNow();
+  const [hidden, setHidden] = useState<string | null>(null);
+  const note = now ? orderNote(closed as MirrorTrade[], { now, riskUsd }) : null;
+  if (!note || hidden === note) return null;
+  return (
+    <div className="border-border bg-foreground/[0.03] mb-2.5 rounded-md border px-2.5 py-2 text-[11px] leading-snug">
+      <p className="flex gap-1.5">
+        <ScanFace className="text-foreground mt-px size-3.5 shrink-0" aria-hidden />
+        <span>
+          <span className="font-semibold">Mirror: </span>
+          {note}
+        </span>
+      </p>
+      <button
+        type="button"
+        onClick={() => setHidden(note)}
+        className="text-muted hover:text-foreground mt-1 ml-5 underline"
+      >
+        Got it
+      </button>
     </div>
   );
 }

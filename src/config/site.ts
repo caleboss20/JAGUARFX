@@ -16,6 +16,7 @@ import {
   LifeBuoy,
   ChartColumn,
   Landmark,
+  ScanFace,
   Upload,
 } from "lucide-react";
 
@@ -54,6 +55,7 @@ export const platformNav = [
   { label: PLAN_SECTION, href: "/plan", icon: Target },
   { label: "Journal", href: "/journal", icon: NotebookPen },
   { label: "Reports", href: "/reports", icon: ChartColumn },
+  { label: "Mirror", href: "/mirror", icon: ScanFace },
   { label: "Notes", href: "/notes", icon: StickyNote },
   { label: "News", href: "/news", icon: Newspaper },
   { label: "Guide", href: "/guide", icon: LifeBuoy },
@@ -68,5 +70,6 @@ export const realNav = [
   { label: "Overview", href: "/real", icon: Landmark, exact: true },
   { label: "Trades", href: "/real/journal", icon: NotebookPen },
   { label: "Reports", href: "/real/reports", icon: ChartColumn },
+  { label: "Mirror", href: "/real/mirror", icon: ScanFace },
   { label: "Import", href: "/real/import", icon: Upload },
 ] as const;
