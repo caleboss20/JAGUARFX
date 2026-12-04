@@ -260,7 +260,7 @@ The idea: look at what the big tools charge for and give it free in Jaguar, so e
 - Journal with feelings, trade review ("What happened in this trade"), Strategy playbooks, guardrails, economic calendar and news, price alerts, several paper accounts.
 
 **Gaps to build, best first (to pull experienced traders)**
-1. **Import your history** from MetaTrader 4/5, cTrader and TradingView paper (CSV / statement files). A 10-year trader won't move without their history. Biggest single pull.
+1. **Import your history: BUILT 2026-12-04** at /import (also in the account menu and the Journal). Reads MetaTrader 5 reports (UTF-16 HTML), MetaTrader 4 detailed statements, cTrader CSV, TradingView paper orders (matched first-in first-out) and balance history, and any CSV (you pick the columns). Broker suffixes map to Jaguar markets (EURUSD.r, XAUUSDm, GOLD); 1R comes from the broker's own money, so JPY pairs and indices are right; deposits and withdrawals move the balance but never count as profit; re-importing never duplicates. Trades go into a history-only account, so the Journal, Dashboard, trade reviews and score all work on them. Next: MetaTrader XLSX, NinjaTrader / Tradovate CSV, and a Reports page.
 2. **Trade Replay of your own trades**: replay the chart bar by bar around any closed trade, entry to exit (TradeZella Pro).
 3. **Reports like the paid journals**: P&L by hour and day of week (heatmap), by setup, by market, R-multiples, MAE/MFE (how far a trade went against/for you), win/loss streaks, a calendar of days. One "Reports" page.
 4. **Multi-chart layout**: 2 or 4 charts side by side (TradingView paid).

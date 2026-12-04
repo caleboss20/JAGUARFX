@@ -96,7 +96,19 @@ export function JournalView() {
   // A link like /journal?day=2026-12-03 opens that day.
   const linked = useSearchParams().get("day");
   const linkedDay = linked && /^\d{4}-\d{2}-\d{2}$/.test(linked) ? linked : null;
-  const [monthOffset, setMonthOffset] = useState(() => (linkedDay ? monthsTo(linkedDay) : 0));
+  // The month shown, counted from this one. Until you move it yourself: a
+  // linked day's month, or (when nothing closed this month, e.g. right after
+  // importing your history) the month of your latest trade.
+  const [picked, setPicked] = useState<number | null>(null);
+  const autoOffset = useMemo(() => {
+    if (linkedDay) return monthsTo(linkedDay);
+    if (!today || !closed.length) return 0;
+    const latest = dayKey(closed.reduce((m, t) => Math.max(m, t.closedAt), 0));
+    const [ly, lm] = latest.split("-").map(Number);
+    const [ty, tm] = today.split("-").map(Number);
+    return Math.min(0, (ly - ty) * 12 + (lm - tm));
+  }, [linkedDay, today, closed]);
+  const monthOffset = picked ?? autoOffset;
   const [unit, setUnit] = useState<Unit>("$");
   const [day, setDay] = useState<string | null>(linkedDay);
 
@@ -134,7 +146,7 @@ export function JournalView() {
   });
   const closePreview = () => setDay(null);
   const changeMonth = (by: number) => {
-    setMonthOffset((o) => o + by);
+    setPicked(monthOffset + by);
     setDay(null);
   };
 

@@ -31,6 +31,7 @@ import { useNow } from "@/features/plan/use-now";
 import {
   todayStats,
   useDailyLimits,
+  useAccounts,
   usePaperAccount,
   type ClosedTrade,
   type PaperState,
@@ -57,6 +58,13 @@ const pnlClass = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "
 
 export function DashboardView() {
   const account = usePaperAccount();
+  const accounts = useAccounts();
+  // Imported history: deposits and withdrawals move the balance, not the profit.
+  const cashFlows = useMemo(
+    () => accounts.list.find((x) => x.id === accounts.active)?.imported?.cashFlows ?? [],
+    [accounts],
+  );
+  const netDeposits = cashFlows.reduce((s, f) => s + f.amount, 0);
   const captures = useCaptures();
   const reviews = useReviews();
   const { plans, activeId, ticks } = usePlans();
@@ -154,8 +162,8 @@ export function DashboardView() {
   });
 
   const curve = useMemo(
-    () => balanceCurve(account.closed, account.startingBalance, from, now),
-    [account.closed, account.startingBalance, from, now],
+    () => balanceCurve(account.closed, account.startingBalance, from, now, cashFlows),
+    [account.closed, account.startingBalance, from, now, cashFlows],
   );
 
   return (
@@ -164,6 +172,7 @@ export function DashboardView() {
       <AccountHero
         balance={account.balance}
         startingBalance={account.startingBalance}
+        netDeposits={netDeposits}
         periodPnl={figures.netPnl}
         periodText={
           period === "All" ? "In total" : period === "Today" ? "Today" : `In the last ${period}`

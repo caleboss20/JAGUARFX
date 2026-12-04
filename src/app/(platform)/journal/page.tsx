@@ -3,7 +3,9 @@
  * note), then every closed trade, saved automatically with its chart. Click one to replay it, read how it played out, and review it.
  * A short heading on top says what the page is for, in plain words.
  */
+import { Upload } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { PageBody } from "@/components/layout/page-header";
 import { JournalView } from "@/features/journal/components/journal-view";
@@ -18,6 +20,12 @@ export default function JournalPage() {
         <p className="text-muted text-[13px]">
           Every trade you close lands here. Look back, see what worked, and learn from it.
         </p>
+        <Link
+          href="/import"
+          className="border-border hover:bg-foreground/5 ml-auto flex h-8 items-center gap-1.5 self-center rounded-md border px-3 text-[12.5px] font-medium"
+        >
+          <Upload className="size-3.5" aria-hidden /> Import history from MT4, MT5…
+        </Link>
       </div>
       {/* Reads ?day=2026-12-03 (links from Notes), only known at request time */}
       <Suspense fallback={null}>

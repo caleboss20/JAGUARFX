@@ -27,6 +27,8 @@ export type StoryTrade = {
   openedAt: number;
   closedAt: number;
   reason: "take-profit" | "stop-loss" | "manual" | "stop-out";
+  /** Imported trades: 1R from the broker's own money. */
+  riskUsd?: number;
 };
 
 /** A candle reduced to what the story needs (time = candle open, ms). */
@@ -44,6 +46,7 @@ export function riskPerUnit(t: StoryTrade): number {
 
 /** Dollars at risk when the trade opened (1R): size x stop distance, in dollars. */
 export function riskUsd(t: StoryTrade): number {
+  if (t.riskUsd !== undefined) return t.riskUsd;
   return riskPerUnit(t) * t.size * quoteToUsd(t.symbol, t.initialStopLoss ?? t.stopLoss);
 }
 

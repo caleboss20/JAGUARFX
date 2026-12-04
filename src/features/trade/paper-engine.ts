@@ -109,6 +109,10 @@ export type ClosedTrade = Omit<Position, "id"> & {
   /** Net result after entry + exit fees and swap. */
   pnl: number;
   fees: number;
+  /** Imported trades: 1R in dollars, from the broker's own money (right for any market). */
+  riskUsd?: number;
+  /** Set when the trade came from another platform's history (see features/import). */
+  imported?: { from: string; rawSymbol: string; lots?: number };
 };
 
 export type PaperState = {
@@ -277,7 +281,19 @@ export type WildInfo = {
   /** Apex: "stops only get tighter" switched off by the trader (Jaguar warns instead). */
   looseStops?: boolean;
 };
-export type PaperAccountInfo = { id: string; name: string; wild?: WildInfo };
+export type PaperAccountInfo = {
+  id: string;
+  name: string;
+  wild?: WildInfo;
+  /** A history-only account: your real trades imported from another platform. */
+  imported?: {
+    source: string;
+    at: number;
+    currency?: string;
+    /** Deposits (+) and withdrawals (-) after the start: they move the balance, not the profit. */
+    cashFlows?: { at: number; amount: number }[];
+  };
+};
 export type AccountsState = { active: string; list: PaperAccountInfo[] };
 const DEFAULT_ACCOUNTS: AccountsState = { active: "main", list: [{ id: "main", name: "Main" }] };
 
@@ -402,6 +418,101 @@ function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
     title: `${clean} created`,
     detail: `Starting balance $${startingBalance.toLocaleString("en-US", { maximumFractionDigits: 2 })}.`,
   });
+}
+
+/**
+ * Import trades from another platform into a history-only account, then
+ * switch to it so the Journal and Dashboard show them. Adding to an account
+ * you imported before skips trades it already has (same ticket), so
+ * importing the same file twice never doubles anything.
+ */
+export function importHistory(h: {
+  name: string;
+  source: string;
+  currency?: string;
+  startingBalance: number;
+  /** The balance at the end (the broker's own figure, when the file has it). */
+  balance: number;
+  trades: ClosedTrade[];
+  /** Deposits and withdrawals after the start (shown on the balance, not counted as profit). */
+  cashFlows?: { at: number; amount: number }[];
+  /** Add to this imported account instead of making a new one. */
+  into?: string;
+}): { id: string; added: number; duplicates: number } {
+  const a = loadAccounts();
+  const target = h.into ? a.list.find((x) => x.id === h.into && x.imported) : undefined;
+  if (target) {
+    const s = peekAccount(target.id);
+    const have = new Set(s.closed.map((t) => t.id));
+    const fresh = h.trades.filter((t) => !have.has(t.id));
+    const closed = [...s.closed, ...fresh].sort((x, y) => x.closedAt - y.closedAt);
+    const next: PaperState = {
+      ...s,
+      closed,
+      balance: s.balance + fresh.reduce((sum, t) => sum + t.pnl, 0),
+    };
+    try {
+      localStorage.setItem(keyFor(target.id), JSON.stringify(next));
+    } catch {}
+    if (target.id === a.active) state = next;
+    // New deposits / withdrawals from this file (the same one never counts twice).
+    const flows = target.imported?.cashFlows ?? [];
+    const key = (f: { at: number; amount: number }) => `${f.at}:${f.amount}`;
+    const seen = new Set(flows.map(key));
+    const newFlows = (h.cashFlows ?? []).filter((f) => !seen.has(key(f)));
+    next.balance += newFlows.reduce((sum, f) => sum + f.amount, 0);
+    try {
+      localStorage.setItem(keyFor(target.id), JSON.stringify(next));
+    } catch {}
+    commitAccounts({
+      active: target.id,
+      list: a.list.map((x) =>
+        x.id === target.id && x.imported
+          ? { ...x, imported: { ...x.imported, cashFlows: [...flows, ...newFlows] } }
+          : x,
+      ),
+    });
+    reloadActive();
+    return { id: target.id, added: fresh.length, duplicates: h.trades.length - fresh.length };
+  }
+  const id = uid();
+  const clean = h.name.trim().slice(0, 24) || "Imported history";
+  const closed = [...h.trades].sort((x, y) => x.closedAt - y.closedAt);
+  try {
+    localStorage.setItem(
+      keyFor(id),
+      JSON.stringify({
+        ...INITIAL,
+        startingBalance: h.startingBalance,
+        balance: h.balance,
+        closed,
+      }),
+    );
+  } catch {}
+  commitAccounts({
+    active: id,
+    list: [
+      ...a.list,
+      {
+        id,
+        name: clean,
+        imported: {
+          source: h.source,
+          at: Date.now(),
+          currency: h.currency,
+          cashFlows: h.cashFlows ?? [],
+        },
+      },
+    ],
+  });
+  reloadActive();
+  emit({
+    tone: "neutral",
+    title: `${closed.length.toLocaleString("en-US")} trades imported`,
+    detail: `${clean} is ready. Open the Journal to study them.`,
+    link: { href: "/journal", label: "Open the Journal" },
+  });
+  return { id, added: closed.length, duplicates: 0 };
 }
 
 /** Any account's saved state, without switching to it. */
@@ -715,6 +826,8 @@ export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
 
 /** Why trading is locked right now, or null when it's open. */
 export function lockReason(s: PaperState): string | null {
+  if (activeAccountInfo().imported)
+    return "This account holds the history you imported. Study it in the Journal and Dashboard; place new trades on a practice account.";
   if (activeAccountInfo().wild?.graduatedAt)
     return "This Wild account graduated to Apex: its money moved there. Trade on your Apex account.";
   if (activeAccountInfo().wild?.blownAt)

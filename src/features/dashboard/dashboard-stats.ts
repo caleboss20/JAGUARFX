@@ -64,16 +64,21 @@ export function balanceCurve(
   startingBalance: number,
   from: number,
   now: number,
+  /** Deposits (+) and withdrawals (-), for imported history: they move the balance too. */
+  cashFlows: { at: number; amount: number }[] = [],
 ): CurvePoint[] {
-  const sorted = [...allTrades].sort((a, b) => a.closedAt - b.closedAt);
+  const events = [
+    ...allTrades.map((t) => ({ time: t.closedAt, amount: t.pnl })),
+    ...cashFlows.map((f) => ({ time: f.at, amount: f.amount })),
+  ].sort((a, b) => a.time - b.time);
   let balance = startingBalance;
-  for (const t of sorted) if (t.closedAt < from) balance += t.pnl;
-  const firstInPeriod = sorted.find((t) => t.closedAt >= from)?.closedAt;
+  for (const e of events) if (e.time < from) balance += e.amount;
+  const firstInPeriod = events.find((e) => e.time >= from)?.time;
   const points: CurvePoint[] = [{ time: from > 0 ? from : (firstInPeriod ?? now) - 1, balance }];
-  for (const t of sorted) {
-    if (t.closedAt < from) continue;
-    balance += t.pnl;
-    points.push({ time: t.closedAt, balance });
+  for (const e of events) {
+    if (e.time < from) continue;
+    balance += e.amount;
+    points.push({ time: e.time, balance });
   }
   points.push({ time: now, balance });
   return points;

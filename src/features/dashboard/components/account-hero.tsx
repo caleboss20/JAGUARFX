@@ -73,6 +73,7 @@ export function AccountHero({
   trades,
   todayPnl,
   picker,
+  netDeposits = 0,
 }: {
   balance: number;
   startingBalance: number;
@@ -85,12 +86,14 @@ export function AccountHero({
   todayPnl: number;
   /** The period buttons. */
   picker: React.ReactNode;
+  /** Money deposited minus withdrawn since the start (imported history): not profit. */
+  netDeposits?: number;
 }) {
   const openPnl = useOpenPnl();
   const equity = balance + openPnl;
   const before = balance - periodPnl;
   const pct = before > 0 ? (periodPnl / before) * 100 : 0;
-  const allTime = balance - startingBalance;
+  const allTime = balance - startingBalance - netDeposits;
   const [hide, setHide] = useHideMoney();
   const money = (text: string) => (hide ? HIDDEN_MONEY : text);
 
@@ -152,6 +155,13 @@ export function AccountHero({
               {money(signed(allTime))}
             </span>{" "}
             since you started with {money(formatMoney(startingBalance))}
+            {netDeposits !== 0 && (
+              <>
+                {" "}
+                ({netDeposits > 0 ? "plus" : "less"} {money(formatMoney(Math.abs(netDeposits)))}{" "}
+                {netDeposits > 0 ? "deposited" : "withdrawn"} since)
+              </>
+            )}
           </p>
         </div>
 

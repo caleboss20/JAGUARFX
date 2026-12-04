@@ -16,6 +16,7 @@
  *
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
+import { useNow } from "@/features/plan/use-now";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
 import { useEffect, useRef, useState } from "react";
 import { ListOrdered } from "lucide-react";
@@ -263,7 +264,10 @@ export function TradeWorkspace({
   );
   const leverage = isForex(symbol) ? forexLeverage : cryptoLeverage;
   const setLeverage = isForex(symbol) ? setForexLeverage : setCryptoLeverage;
-  const locked = lockReason(account);
+  // Accounts live in this browser, so the server can't know if trading is
+  // locked: decide it once the page is running (no hydration mismatch).
+  const hydrated = useNow() > 0;
+  const locked = hydrated ? lockReason(account) : null;
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
   // for every market) to keep the ticket usable instantly.

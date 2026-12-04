@@ -8,13 +8,16 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  History,
   Lock,
   Mountain,
   PawPrint,
   Plus,
   RotateCcw,
   Trash2,
+  Upload,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -140,6 +143,12 @@ export function AccountMenu() {
                     >
                       <Check className={cn("size-3.5 shrink-0", !isActive && "invisible")} />
                       <span className="truncate font-medium">{a.name}</span>
+                      {a.imported && (
+                        <History
+                          className="text-muted size-3 shrink-0"
+                          aria-label="Imported history"
+                        />
+                      )}
                       {a.wild &&
                         (a.wild.apex ? (
                           <Mountain className="text-brand-ink size-3 shrink-0" aria-label="Apex" />
@@ -174,6 +183,13 @@ export function AccountMenu() {
               >
                 <Plus className="size-3.5" /> Create account…
               </button>
+              <Link
+                href="/import"
+                onClick={close}
+                className="hover:bg-foreground/5 text-muted hover:text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1.5"
+              >
+                <Upload className="size-3.5" /> Import history from MT4, MT5…
+              </Link>
               {current.wild?.lockedAt ? (
                 <p className="text-muted flex items-center gap-2 px-2 py-1.5">
                   <Lock className="size-3.5" /> {current.name} is locked: no reset
