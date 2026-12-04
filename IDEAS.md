@@ -242,6 +242,35 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 - **Who you are becoming:** a simple "trader profile" that changes as you change (patient, rushed, revenge-prone, rule-keeper), so the beginner can watch themself grow from Cub to Apex.
 - **Mindset lessons tied to your own trades:** short explanations (loss aversion, revenge trading, fear of missing out) shown only when your own record shows that habit.
 
+## 9e. Pro features, free: pull traders from the paid tools (the founder, 2026-12-04; researched, not built)
+The idea: look at what the big tools charge for and give it free in Jaguar, so even a trader with 5 or 10 years on TradeZella moves over. Prices from third-party reviews (Dec 2026), check the official pages before quoting them publicly.
+
+**What they charge**
+- **TradeZella** (journal, no free plan): Essential $35/mo, Pro $59/mo, Ultra $99/mo. Pro unlocks **Trade Replay** (replay your own trades, 1-second charts), AI insights and agents, 10 automated backtests a month, up to 50 accounts. All tiers: 300+ reports, prop-firm sync, economic calendar.
+- **TraderSync**: about $30 to $80/mo; replay, backtesting and AI grading sit in the top Elite tier.
+- **Edgewonk**: about $169 to $197/yr; known for **psychology tracking** (feelings, mistakes, discipline score). No auto-sync.
+- **Tradervue**: free tier with a small import limit; Silver $29.95, Gold $49.95.
+- **TradesViz**: free journal for stocks; Pro about $15 to $20/mo; the full **simulator, multi-chart replay and prop-firm challenge mode** are Platinum.
+- **FX Replay** (backtesting): free = 2 sessions, 50 trades each, 1 indicator. Intermediate $17.99/mo, Pro $35/mo for unlimited sessions, seconds data, prop-firm simulator.
+- **TradingView**: free = 2 indicators per chart, 1 chart per tab, 3 alerts, bar replay on daily bars only. Paid ($15 to $70/mo) = up to 25+ indicators, 2 to 16 charts per tab, hundreds of alerts, minute-level bar replay.
+
+**Free in Jaguar: already have**
+- Unlimited indicators on the chart, drawing tools, patterns, Gann (see the chart tools memory).
+- Backtester with bar replay, unlimited sessions.
+- Journal with feelings, trade review ("What happened in this trade"), Strategy playbooks, guardrails, economic calendar and news, price alerts, several paper accounts.
+
+**Gaps to build, best first (to pull experienced traders)**
+1. **Import your history** from MetaTrader 4/5, cTrader and TradingView paper (CSV / statement files). A 10-year trader won't move without their history. Biggest single pull.
+2. **Trade Replay of your own trades**: replay the chart bar by bar around any closed trade, entry to exit (TradeZella Pro).
+3. **Reports like the paid journals**: P&L by hour and day of week (heatmap), by setup, by market, R-multiples, MAE/MFE (how far a trade went against/for you), win/loss streaks, a calendar of days. One "Reports" page.
+4. **Multi-chart layout**: 2 or 4 charts side by side (TradingView paid).
+5. **Unlimited alerts that never expire** (TradingView free has 3).
+6. **Psychology score** like Edgewonk, which fits the Mirror idea (9d).
+7. **AI insights** later, with Jaguar Coach (section 5).
+8. Prop-firm simulator: this is the founder's own idea (section 6), build only when asked.
+
+**How to sell it:** a homepage line and a comparison table: "What others charge for, free in Jaguar", with their real prices next to $0.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
