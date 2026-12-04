@@ -2168,7 +2168,7 @@ function IntervalMenu({
         <ChevronDown className="size-3.5" />
       </button>
       {open && (
-        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-30 mt-1 max-h-[70vh] w-56 overflow-y-auto rounded-lg border p-1 shadow-lg">
+        <div className="border-border bg-surface no-scrollbar absolute top-full left-0 z-40 mt-1 max-h-[70vh] w-64 overflow-y-auto rounded-lg border p-1 shadow-lg">
           <p className="text-muted px-2.5 pt-1.5 pb-1 text-[10.5px] leading-snug">
             Tap <Star className="inline size-3 align-[-2px]" /> to pin a timeframe to the bar.
           </p>
@@ -2181,8 +2181,8 @@ function IntervalMenu({
               }}
             >
               <p className="text-[11.5px] font-semibold">Make your own</p>
-              <p className="text-muted text-[10.5px] leading-snug">
-                Any length, like 7 minutes, 45 minutes or 2 days.
+              <p className="text-muted text-[10.5px] leading-snug text-pretty">
+                Any length: 7 minutes, 45 minutes, 2 days.
               </p>
               <div className="mt-1.5 flex gap-1">
                 <input

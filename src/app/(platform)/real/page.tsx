@@ -1,10 +1,10 @@
-/** Real trading > Overview (/real): your imported real-money trading at a glance. */
+/** Broker journal > Overview (/real): the trading you do at your broker, at a glance. */
 import type { Metadata } from "next";
 import { PageBody } from "@/components/layout/page-header";
 import { AccountScope } from "@/features/real/scope";
 import { RealOverview } from "@/features/real/real-overview";
 
-export const metadata: Metadata = { title: "Real trading" };
+export const metadata: Metadata = { title: "Broker journal" };
 
 export default function RealPage() {
   return (

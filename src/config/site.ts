@@ -60,13 +60,13 @@ export const platformNav = [
 ] as const;
 
 /**
- * Real trading: your real-money history imported from MetaTrader, cTrader or
+ * Broker journal: the trades you made at your broker, imported from MetaTrader, cTrader or
  * TradingView, in its own section so it never mixes with practice.
  * `exact`: only this page lights up (not its sub-pages).
  */
 export const realNav = [
   { label: "Overview", href: "/real", icon: Landmark, exact: true },
-  { label: "Journal", href: "/real/journal", icon: NotebookPen },
+  { label: "Trades", href: "/real/journal", icon: NotebookPen },
   { label: "Reports", href: "/real/reports", icon: ChartColumn },
   { label: "Import", href: "/real/import", icon: Upload },
 ] as const;

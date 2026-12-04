@@ -1,6 +1,6 @@
 "use client";
 /**
- * Practice and Real trading are two separate places in the sidebar.
+ * Practice and the Broker journal are two separate places in the sidebar.
  *
  *   <AccountScope kind="practice">  Dashboard, Trade, Journal, Reports: always
  *                                   your paper trading (the practice account
@@ -74,16 +74,16 @@ export function AccountScope({
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
 
-/** Real trading with nothing imported yet: what it's for, and the way in. */
+/** Broker journal with nothing imported yet: what it's for, and the way in. */
 function RealEmpty() {
   return (
     <div className="mx-auto max-w-2xl py-10 text-center">
       <span className="bg-brand mx-auto grid size-12 place-items-center rounded-full">
         <Landmark className="size-6 text-white" aria-hidden />
       </span>
-      <h1 className="mt-4 text-[22px] font-semibold tracking-tight">Your real trading</h1>
+      <h1 className="mt-4 text-[22px] font-semibold tracking-tight">Your broker journal</h1>
       <p className="text-muted mx-auto mt-2 max-w-lg text-[14px] leading-relaxed">
-        Trade with real money on MetaTrader, cTrader or TradingView? Bring your history here. Jaguar
+        Trade at a broker with MetaTrader, cTrader or TradingView? Bring your history here. Jaguar
         journals every trade, replays it on the chart, and shows you where your money comes from and
         where it goes. It stays apart from your practice.
       </p>

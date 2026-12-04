@@ -170,8 +170,8 @@ export function ImportPage() {
         </ul>
         <p className="text-muted mt-2 text-[12.5px]">
           Your real trades get their own section in the sidebar,{" "}
-          <span className="text-foreground font-medium">Real trading</span>, with its own Overview,
-          Journal and Reports. They never mix with your practice.
+          <span className="text-foreground font-medium">Broker journal</span>, with its own
+          Overview, Journal and Reports. They never mix with your practice.
         </p>
       </div>
 
@@ -460,8 +460,8 @@ export function ImportPage() {
               )}
             </div>
             <p className="text-muted mt-2 text-[12px] leading-relaxed">
-              These go to Real trading in the sidebar: their own Overview, Journal and Reports. Your
-              practice accounts stay exactly as they are.
+              These go to the Broker journal in the sidebar: its own Overview, Trades and Reports.
+              Your practice accounts stay exactly as they are.
             </p>
             <button
               type="button"
@@ -488,12 +488,12 @@ export function ImportPage() {
             </p>
           )}
           <p className="text-muted mt-1 text-[13px]">
-            They&apos;re in Real trading, in the sidebar. Here&apos;s where to study them:
+            They&apos;re in the Broker journal, in the sidebar. Here&apos;s where to study them:
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {[
-              { href: "/real", label: "Overview: your real trading at a glance" },
-              { href: "/real/journal", label: "Journal: every trade, day by day" },
+              { href: "/real", label: "Overview: your broker trading at a glance" },
+              { href: "/real/journal", label: "Trades: every trade, day by day" },
               { href: "/real/reports", label: "Reports: your edge and your leaks" },
             ].map((l) => (
               <Link

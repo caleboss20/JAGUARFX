@@ -19,7 +19,10 @@ export async function GET(request: Request) {
   const limit = Math.min(5000, Math.max(1, Number(q.get("limit")) || 500));
   const num = (k: string) => (q.get(k) ? Number(q.get(k)) : undefined);
 
-  if (!isForex(symbol) || !TRADE_INTERVALS.some((i) => i.value === interval && i.group !== "Seconds"))
+  if (
+    !isForex(symbol) ||
+    !TRADE_INTERVALS.some((i) => i.value === interval && i.group !== "Seconds")
+  )
     return Response.json({ error: "Unknown market or timeframe" }, { status: 400 });
 
   try {

@@ -620,7 +620,7 @@ function Header({ name }: { name?: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h1 className="text-[22px] font-semibold tracking-tight">
-        {real ? "Real trading reports" : "Reports"}
+        {real ? "Broker reports" : "Reports"}
       </h1>
       <p className="text-muted text-[13px]">
         Where your money comes from, and where it goes{name ? ` · ${name}` : ""}.

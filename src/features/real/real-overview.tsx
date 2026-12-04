@@ -1,6 +1,6 @@
 "use client";
 /**
- * Real trading > Overview (/real): your real-money trading at a glance, from
+ * Broker journal > Overview (/real): your real-money trading at a glance, from
  * the history you imported. Balance (as your broker reports it), the curve,
  * your edge and your leak, the key numbers, and your latest trades. The
  * Journal and Reports in this section go deeper.
@@ -95,10 +95,11 @@ export function RealOverview() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-[22px] font-semibold tracking-tight">Real trading</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight">Broker journal</h1>
         <p className="text-muted text-[13px]">
-          Your real-money trades{info?.imported ? ` from your ${info.imported.source}` : ""}. Kept
-          apart from your practice.
+          The trades you made at your broker
+          {info?.imported ? `, from your ${info.imported.source}` : ""}. Kept apart from your
+          practice.
         </p>
         <div className="ml-auto flex items-center gap-2">
           <RealAccountPicker />
@@ -215,7 +216,7 @@ export function RealOverview() {
           <div className="border-border flex items-center justify-between border-b px-4 py-2.5">
             <p className="text-[13px] font-semibold">Latest trades</p>
             <Link href="/real/journal" className="text-brand-ink text-[12.5px] font-medium">
-              All in the Journal
+              All your trades
             </Link>
           </div>
           <ul className="divide-border divide-y">
@@ -252,8 +253,8 @@ export function RealOverview() {
             {
               href: "/real/journal",
               icon: NotebookPen,
-              title: "Journal",
-              text: "Every real trade, day by day. Replay any of them on the chart and review it.",
+              title: "Trades",
+              text: "Every broker trade, day by day. Replay any of them on the chart and review it.",
             },
             {
               href: "/real/reports",

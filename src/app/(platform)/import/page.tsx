@@ -1,4 +1,4 @@
-/** /import moved into Real trading. */
+/** /import moved into the Broker journal. */
 import { redirect } from "next/navigation";
 
 export default function ImportRedirect() {

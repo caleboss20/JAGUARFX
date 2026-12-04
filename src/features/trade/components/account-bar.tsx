@@ -53,13 +53,15 @@ export function AccountBar({
   const [hide] = useHideMoney();
   return (
     <header className="border-border bg-surface relative z-30 flex h-12 shrink-0 items-center gap-3 border-b px-3 lg:gap-6 lg:px-4">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      {/* Market (and the timeframe, when the chart toolbar is folded) keep their size;
+          the money figures take what is left and never slide under them. */}
+      <div className="flex shrink-0 items-center gap-2">
         <h1 className="sr-only">Trading</h1>
         <MarketPicker variant="header" symbol={symbol} onChange={onSymbolChange} />
         {extra}
       </div>
 
-      <dl className="flex shrink-0 items-center gap-5 lg:gap-10">
+      <dl className="flex min-w-0 flex-1 items-center justify-center-safe gap-5 overflow-hidden whitespace-nowrap xl:gap-8 2xl:gap-10">
         <Stat
           label="Balance"
           info={
@@ -97,7 +99,7 @@ export function AccountBar({
           </span>
         </Stat>
         {/* Tablets: only Balance and Open P&L fit; the rest shows from laptop width. */}
-        <div className="hidden lg:contents">
+        <div className={cn("hidden", extra ? "2xl:contents" : "lg:contents")}>
           <Stat
             label="Equity"
             info={

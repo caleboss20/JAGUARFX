@@ -1,10 +1,10 @@
-/** Real trading > one trade (/real/journal/[id]): numbers, replay and review. */
+/** Broker journal > one trade (/real/journal/[id]): numbers, replay and review. */
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TradeReview } from "@/features/journal/components/trade-review";
 import { AccountScope } from "@/features/real/scope";
 
-export const metadata: Metadata = { title: "Real trade review" };
+export const metadata: Metadata = { title: "Broker trade review" };
 
 export default function RealTradeReviewPage({ params }: PageProps<"/real/journal/[id]">) {
   return (

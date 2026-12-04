@@ -87,7 +87,7 @@ export function SidebarNav() {
 }
 
 /**
- * Real trading (imported real-money history): one line just above your
+ * Broker journal (history imported from your broker): one line just above your
  * account at the bottom of the sidebar. The arrow folds out its pages; it's
  * open while you're on one of them.
  */
@@ -99,7 +99,7 @@ export function RealTradingNav() {
   const realShown = realOpen ?? onReal;
   return (
     <div className="mb-1.5">
-      {/* Real trading: imported real-money history, its own section. Folded
+      {/* Broker journal: history imported from your broker, its own section. Folded
           to one line until you open it (or you're on one of its pages). */}
       <div className="sidebar-collapsed:hidden">
         <button
@@ -114,7 +114,7 @@ export function RealTradingNav() {
           )}
         >
           <Landmark className="size-[15px] shrink-0" aria-hidden />
-          <span className="font-medium">Real trading</span>
+          <span className="font-medium">Broker journal</span>
           <ChevronRight
             className={cn("ml-auto size-3.5 transition-transform", realShown && "rotate-90")}
             aria-hidden
@@ -148,7 +148,7 @@ export function RealTradingNav() {
       {/* Collapsed sidebar: one icon */}
       <Link
         href="/real"
-        title="Real trading"
+        title="Broker journal"
         aria-current={onReal ? "page" : undefined}
         className={cn(
           "sidebar-collapsed:flex hidden h-8 items-center justify-center rounded-md",
@@ -156,7 +156,7 @@ export function RealTradingNav() {
         )}
       >
         <Landmark className="size-[15px]" />
-        <span className="sr-only">Real trading</span>
+        <span className="sr-only">Broker journal</span>
       </Link>
     </div>
   );
