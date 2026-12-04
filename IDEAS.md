@@ -1,0 +1,173 @@
+# Jaguar ideas
+
+Every product idea we've talked about, kept in one place so none gets lost.
+Each one says where it stands: **Next** (build next), **Planned**, **Later**, or **Done**.
+Last updated: 4 Dec 2026.
+
+---
+
+## Who Jaguar is for, and why
+
+**Big idea:** TradingView is where people look at charts. **Jaguar is where people get better at trading.**
+
+- **Beginners** who don't want to lose real money while learning.
+- **Traders who blew an account** and want to rebuild their discipline.
+- **Prop-firm traders** who want to pass the rules before paying for a challenge.
+- **Experienced traders** (5+ years, real money): see "Experienced traders" below.
+
+**Principles (always):**
+- Beginner-first: plain words, a short explanation under every feature.
+- Trader freedom: advise, never force. Every rule is optional and editable.
+- Dead simple to use. If a step needs explaining, cut it.
+
+---
+
+## 1. Hunt (Next: build first)
+
+**Origin:** the founder missed a short after a liquidity sweep at the top, because they were only waiting for a long.
+
+**The idea:** Jaguar remembers your setups and tells you when the chart repeats one.
+
+- **Name:** **Hunt**, a sidebar tab. A jaguar is a patient ambush hunter.
+  - Page subtitle: *"Patient, like a jaguar. Jaguar watches the chart for setups you've won before, and tells you when it's time to pounce."*
+- **It must fit every strategy:** FVG, liquidity sweeps, big candles, supply and demand, indicators, or whatever someone's mentor taught them.
+
+### How it works: 3 moments
+1. **Remember:** right-click a candle on the chart and choose **"Remember this setup"**.
+   - No screenshot, no form. The name and direction are filled in automatically.
+   - The same button is in the journal ("Save as a setup"), replay and backtesting.
+   - **"I missed this"** marks a missed trade the same way.
+2. **Wait:** Hunt watches automatically. There's nothing to switch on.
+3. **Pounce:** when the chart repeats, an alert appears.
+
+### The alert
+> **There's prey out there.** BTC/USD 5m just played out your setup "Sweep of the high, short."
+> Last time this made you +2.4R. *(Plain line: the chart now looks like your winning trade from 12 Nov.)*
+> [ View the hunt ] [ Not now ]
+
+- It shows in Jaguar on any page, with a sound, and as a desktop notification. Phone push comes later, with accounts.
+- **View the hunt** opens Then and Now side by side: your past trade with its entry, stop and target, next to the live chart with the same levels mapped. One line says what's different now.
+- **Hunt it** opens the order ticket already filled in (direction, stop, target, size from your risk setting). **You still press Place order.** Guardrails still apply.
+- **Let it go** asks for a one-tap reason ("Not the same", "Against my bias", "Bad time"), which teaches Hunt.
+- The buttons **"Same setup" / "Not this time"** teach it what your setups look like.
+
+### Missed prey: tracking missed trades automatically
+- Every alert you don't act on, and every pending order you cancel, becomes a **shadow trade**. Jaguar follows it with the setup's stop and target.
+  - Target hit first: **Missed win** (+R).
+  - Stop hit first: **Good skip** (loss avoided).
+- **While you were away:** when you open Jaguar, it checks for setups that appeared since your last visit.
+- **Back in history:** when you save a new setup, Jaguar finds past times it happened.
+- It shows good skips too, on purpose, so the feature doesn't create FOMO.
+
+### Fits every strategy
+- **Teach by example (main way):** show it a few moments and it learns the shape. No rules needed.
+- **Building blocks (optional, behind "More"):**
+  - Sweep of a high or low, break of structure, change of character
+  - Fair value gap formed or filled, order block touched
+  - Big candle, engulfing, pin bar
+  - Price enters your zone, touches or breaks your line
+  - EMA cross, RSI level, MACD cross, Bollinger Band touch
+  - Session open, range break
+  - Combined with "and", "then" and "within N candles"
+- **Starter templates by style:** Smart money, Price action, Supply and demand, Breakout, Indicators.
+- **Picture cards:** beginners tap "This looks like what I trade".
+- **Learn from my trades:** after about 20 trades: *"Most of your wins were pullbacks to the EMA 21 on 15m. Save this as a setup?"*
+- **Linked to Strategy:** setups are stored inside a Strategy, and Hunt reads them from there. The first save creates **"My setups"** automatically. **Never** block someone or send them to make a strategy first.
+- **Optional screenshot upload:** for people who have their mentor's images. Reference only.
+
+### Hunt screen layout (professional, matches Journal and Strategy)
+- **Header:** "Hunt", the subtitle, and "Watching N setups" with an On/Off switch.
+- **Stats strip:** Spotted, Taken, Missed wins (+R), Good skips.
+- **Tabs:** Prey now · Missed prey · My setups. Themed names under consideration: Scent, Tracks.
+- **List on the left, detail on the right:**
+  - Each row: market, timeframe, time, direction, setup name, an amber match % bar.
+  - Detail: Then and Now charts, the last result, what's different, Hunt it / Let it go.
+- **Empty state:** *"Show Jaguar your first setup"*, with three ways in.
+
+### Hunt on the chart: the jaguar eye
+- A small eye icon on the chart, quietly watching.
+  - **Watching:** calm.
+  - **Setup forming:** opens wider and shows a match % ("Sweep setup: 70%").
+  - **Prey found:** turns amber and opens the alert.
+- Hovering shows what it's watching. Clicking opens Hunt.
+- If it clutters the chart, move it into the chart toolbar.
+
+### Hunt on the Dashboard
+- A card **"Your hunt this week"**: setups spotted, trades taken, missed wins, good skips, and the setup you miss most (for example "shorts after a sweep of the high").
+
+### Build order
+1. Remember this setup (right-click and journal)
+2. Matcher (the sweep event and shape similarity)
+3. "There's prey out there" alert
+4. View the hunt (Then and Now)
+5. Hunt it (prefilled ticket)
+6. Missed prey (shadow trades and weekly summary), plus the Dashboard card
+7. The jaguar eye on the chart
+
+**Still to decide:**
+- How to define a sweep (how many candles to close back inside).
+- Whether matches can come from another market or timeframe.
+- Themed or plain section names.
+
+**Free now, Pro later:** more watched markets, matching across timeframes, deeper statistics.
+
+---
+
+## 2. Two-sided game plan (Planned)
+- Before a session, write your scenarios on the chart: *"If price sweeps the high, I short to demand. If it taps demand, I go long."*
+- Jaguar watches each scenario live and tells you when one starts.
+- If you only planned one direction, it asks: *"What will you do if price goes the other way first?"* This fixes the founder's exact miss.
+- Each scenario can show your past examples from Hunt.
+
+## 3. Practice cards (Planned)
+- Jaguar freezes a chart at a decision moment from **your own** history: wins, losses and missed trades.
+- You pick Long, Short or Skip, then see what happened.
+- Spaced repetition, like Anki: the cards you get wrong come back more often.
+
+## 4. A check from your own record before every order (Planned)
+- In the order ticket, one line from your history: *"Your shorts on BTC 5m: 7 wins out of 9. After 2 losses in a row: 1 win out of 6."*
+- Advice only, never a block.
+
+## 5. Jaguar Coach: AI (Later, after accounts)
+- Not a generic chatbot. It uses an existing model (for example Claude) with the user's own data. No training needed.
+- **Explain this trade** (journal), **Weekly review**, **Recall explained**, **Read the chart for beginners**.
+- **Strict rule:** it explains, compares and asks. It **never** says buy or sell.
+- It needs accounts and a server, a daily free limit, and more in Pro.
+- Only add an "AI" badge when real AI is inside.
+
+## 6. Prop-firm challenge practice (Later: the founder's own idea, build only when asked)
+- **Goal:** confidence. *"If I pass it here, I'm likely to pass the paid one."*
+- **Presets that copy each firm's published rules:** profit target, daily loss, max drawdown, minimum days, time limit, special rules.
+  - The firm is named in plain text only (*"Matches FTMO's 2-Step rules"*), **no logos**.
+  - "Not affiliated", with rules dated ("Rules as of Dec 2026").
+- **A challenge dashboard like the firms' own:** profit target bar, daily loss used, drawdown room, trading days, a status ("On track", "Careful", "Failed: daily loss broken at 14:32").
+- **Readiness meter:** for example "Ready for FTMO-style 2-Step: 72%". Ready = passed 3 times in a row. It shows what made you fail most.
+- **A shareable certificate** when ready.
+- **Homepage:** a section *"Pass the challenge here first. Then pay."* with preset cards, a "Your own rules" card and a sample readiness meter. The "funded account" card in "Wherever you are" links to it.
+
+## 7. Experienced traders: real money (Planned)
+See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-in-one desk next to their broker**:
+- **Import real trades (key feature):** MT4 and MT5 statements or CSV, cTrader export, TradingView paper export, and later automatic broker sync (for example MetaApi for MT4/5, the cTrader Open API).
+  - Then journal, stats, missed prey and Hunt work on **real-money** trades.
+- **Replace 4 tools with 1:** chart and alerts (TradingView), journal (TradeZella), backtesting (FX Replay and similar), position calculator. One subscription and one place.
+- **Hunt alerts are useful with real money:** the alert says the setup is here. They trade it at their broker.
+- **Test a new strategy or tweak** without risking capital. Use backtesting and Hunt's history scan.
+- **Recovery mode** after a drawdown: strict guardrails while they rebuild.
+- **Mentors:** build setups and plans and share them with students by link (needs accounts). That brings whole communities.
+- **Broker connection (Later):** place real orders from Jaguar, with guardrails still on.
+
+## 8. Homepage
+- **Done:** hero *"Become the trader you know you can be."* plus the section *"Wherever you are, you can get better."* (3 cards).
+- **Next (12:30):** give those 3 cards **3D icons** like the "3 steps" section.
+- **Later:** the challenge section (see 6), and a Hunt showcase once it's built.
+
+## 9. Chart and platform backlog (Planned)
+- **Group 1 (Done):** 20 indicators, templates, custom and seconds timeframes, saved layouts, right-click menu, alert removal on the chart, new loading screen, instant chart from saved candles.
+- **Group 2:** alerts on indicators and drawings, alerts with several conditions.
+- **Group 3:** watchlist and screener.
+- **Group 4:** auto chart patterns, CSV export, economic calendar on the live chart.
+
+## 10. Business
+- Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
+- Accounts and cloud saving with **Supabase**, when the main features are done.
+- **Validate:** once Hunt works, give it to 10 to 20 real traders and watch whether they come back.
