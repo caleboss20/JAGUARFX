@@ -1,9 +1,11 @@
 /**
- * Dashboard page (/dashboard). Placeholder: built in a later milestone.
- * Server Component by default; add "use client" only to interactive child components.
+ * Dashboard page (/dashboard): the Jaguar Score, key numbers, balance curve,
+ * today's guardrails, rule breaks and recent trades. The view is a client
+ * component because everything it shows lives in this browser (localStorage).
  */
 import type { Metadata } from "next";
 import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { DashboardView } from "@/features/dashboard/components/dashboard-view";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -12,8 +14,11 @@ export default function DashboardPage() {
     <PageBody>
       <PageHeader
         title="Dashboard"
-        description="Your account overview, Tilt Meter and Trading License progress."
+        description="How you trade, not only what you made: your Jaguar Score, today's guardrails and your results."
       />
+      <div className="mt-6">
+        <DashboardView />
+      </div>
     </PageBody>
   );
 }

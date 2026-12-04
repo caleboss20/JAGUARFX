@@ -1,0 +1,473 @@
+"use client";
+
+/**
+ * The dashboard: the one screen that ties everything together.
+ *
+ *   [ period: Today 7D 30D 90D All ]
+ *   [ Jaguar Score       ] [ key numbers                         ]
+ *   [                    ] [ balance curve                       ]
+ *   [ Today (guardrails) ] [ rule breaks ] [ recent trades       ]
+ *
+ * Everything is read from the same stores the Trade screen, Strategy and
+ * Journal write to, so it updates as you trade.
+ */
+import Link from "next/link";
+import { useMemo } from "react";
+import { ArrowRight, CircleCheck, Clock, ShieldCheck } from "lucide-react";
+import { InfoTip } from "@/components/ui/info-tip";
+import { useCaptures, useReviews } from "@/features/journal/journal-store";
+import { resultR } from "@/features/journal/trade-story";
+import { breakEndsAt, inSessions, lossStreak } from "@/features/plan/plan-rules";
+import { usePlans, type Plan } from "@/features/plan/plan-store";
+import { useNow } from "@/features/plan/use-now";
+import {
+  todayStats,
+  useDailyLimits,
+  usePaperAccount,
+  type ClosedTrade,
+  type PaperState,
+} from "@/features/trade/paper-engine";
+import { useLocalPref } from "@/features/trade/use-local-pref";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { balanceCurve, keyFigures, periodStart, PERIODS, type Period } from "../dashboard-stats";
+import { checkTrades, computeScore, countBreaks, riskLookup } from "../jaguar-score";
+import { BalanceChart } from "./balance-chart";
+import { ScoreCard } from "./score-card";
+
+const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
+const pnlClass = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "");
+
+export function DashboardView() {
+  const account = usePaperAccount();
+  const captures = useCaptures();
+  const reviews = useReviews();
+  const { plans, activeId, ticks } = usePlans();
+  const limits = useDailyLimits();
+  const now = useNow();
+  const [period, setPeriod] = useLocalPref<Period>("jaguar-dashboard-period", "30D");
+
+  const activePlan = plans.find((p) => p.id === activeId);
+  const from = now ? periodStart(period, now) : 0;
+  const to = now || Infinity;
+
+  // The score always looks at your last 100 trades (not the period picker).
+  const score = useMemo(
+    () =>
+      computeScore({
+        allTrades: account.closed,
+        to,
+        startingBalance: account.startingBalance,
+        captures,
+        reviews,
+        riskFor: riskLookup(plans),
+      }),
+    [account, to, captures, reviews, plans],
+  );
+  const inPeriod = useMemo(
+    () => account.closed.filter((t) => t.closedAt >= from && t.closedAt <= to),
+    [account.closed, from, to],
+  );
+  const figures = keyFigures(inPeriod);
+  const periodBreaks = useMemo(
+    () =>
+      countBreaks(
+        checkTrades(inPeriod, {
+          allTrades: account.closed,
+          startingBalance: account.startingBalance,
+          captures,
+          riskFor: riskLookup(plans),
+        }),
+      ),
+    [inPeriod, account, captures, plans],
+  );
+  const curve = useMemo(
+    () => balanceCurve(account.closed, account.startingBalance, from, now),
+    [account.closed, account.startingBalance, from, now],
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Period */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted text-sm">
+          {figures.trades} closed trade{figures.trades === 1 ? "" : "s"}{" "}
+          {period === "All" ? "in total" : period === "Today" ? "today" : `in the last ${period}`}
+        </p>
+        <div className="bg-surface-raised flex rounded-lg p-0.5" role="tablist">
+          {PERIODS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={period === p}
+              onClick={() => setPeriod(p)}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                period === p
+                  ? "bg-surface text-foreground shadow-sm"
+                  : "text-muted hover:text-foreground",
+              )}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
+        <ScoreCard data={score} />
+
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Key numbers */}
+          <div className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-2xl border sm:grid-cols-3 xl:grid-cols-5">
+            <Figure label="Balance" value={formatMoney(account.balance)} />
+            <Figure
+              label="Net P&L"
+              value={signed(figures.netPnl)}
+              className={pnlClass(figures.netPnl)}
+            />
+            <Figure
+              label="Win rate"
+              value={figures.winRate === undefined ? "-" : `${Math.round(figures.winRate)}%`}
+              tip="The share of your trades that made money. Many good traders win less than half their trades and still grow, because their wins are bigger than their losses."
+            />
+            <Figure
+              label="Avg R"
+              value={
+                figures.avgR === undefined
+                  ? "-"
+                  : `${figures.avgR >= 0 ? "+" : ""}${figures.avgR.toFixed(2)}R`
+              }
+              className={figures.avgR === undefined ? "" : pnlClass(figures.avgR)}
+              tip="Your average trade measured in R: 1R is what you risked. +0.5R means each trade made half of what it risked, on average."
+            />
+            <Figure
+              label="Profit factor"
+              value={
+                figures.profitFactor === undefined
+                  ? "-"
+                  : figures.profitFactor === Infinity
+                    ? "No losses"
+                    : figures.profitFactor.toFixed(2)
+              }
+              tip="Money won divided by money lost. Above 1 means you made more than you lost; 2 means twice as much."
+            />
+          </div>
+
+          {/* Balance */}
+          <section className="border-border bg-surface flex flex-1 flex-col rounded-2xl border p-5">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 className="font-semibold">Balance</h2>
+              <span className={cn("text-sm tabular-nums", pnlClass(figures.netPnl))}>
+                {figures.trades ? signed(figures.netPnl) : ""}
+              </span>
+            </div>
+            {now ? <BalanceChart points={curve} /> : <div className="min-h-56 flex-1" />}
+          </section>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <TodayPanel
+          account={account}
+          plan={activePlan}
+          ticked={activePlan ? (ticks[activePlan.id] ?? []).length : 0}
+          limits={limits}
+          now={now}
+        />
+        <RuleBreaks data={periodBreaks} trades={inPeriod.length} />
+        <RecentTrades trades={inPeriod} />
+      </div>
+    </div>
+  );
+}
+
+function TodayPanel({
+  account,
+  plan: activePlan,
+  ticked,
+  limits,
+  now,
+}: {
+  account: PaperState;
+  plan: Plan | undefined;
+  ticked: number;
+  limits: ReturnType<typeof useDailyLimits>;
+  now: number;
+}) {
+  const today = todayStats(account);
+  const risk = activePlan?.risk;
+  const streak = lossStreak(account.closed);
+  const breakEnd = risk && now ? breakEndsAt(risk, streak, now) : undefined;
+  const sessionsOpen = risk && now ? inSessions(now, risk.sessions) : true;
+  const tradesPct =
+    limits.maxTrades === Infinity ? 0 : Math.min(100, (today.tradesToday / limits.maxTrades) * 100);
+  const lossPct =
+    limits.lossLimit === Infinity ? 0 : Math.min(100, (today.lossUsed / limits.lossLimit) * 100);
+  const atLimit = tradesPct >= 100 || lossPct >= 100;
+
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Today</h2>
+        <span
+          className={cn(
+            "rounded-full px-2.5 py-0.5 text-xs font-medium",
+            atLimit || breakEnd ? "bg-loss/10 text-loss" : "bg-foreground/[0.06] text-muted",
+          )}
+        >
+          {atLimit ? "Limit reached" : breakEnd ? "On a break" : "Within your rules"}
+        </span>
+      </div>
+
+      <Meter
+        label="Trades"
+        value={
+          limits.maxTrades === Infinity
+            ? `${today.tradesToday} (no limit)`
+            : `${today.tradesToday} of ${limits.maxTrades}`
+        }
+        pct={tradesPct}
+      />
+      <Meter
+        label="Daily loss used"
+        value={
+          limits.lossLimit === Infinity
+            ? `${formatMoney(today.lossUsed)} (no limit)`
+            : `${formatMoney(today.lossUsed)} of ${formatMoney(limits.lossLimit)}`
+        }
+        pct={lossPct}
+        danger
+      />
+
+      <dl className="mt-4 space-y-2.5 text-sm">
+        <Row label="Today's P&L">
+          <span className={cn("tabular-nums", pnlClass(today.realizedPnl))}>
+            {signed(today.realizedPnl)}
+          </span>
+        </Row>
+        <Row label="Losses in a row">
+          {streak.count}
+          {risk?.breakAfterLosses ? (
+            <span className="text-muted"> (break at {risk.breakAfterLosses})</span>
+          ) : null}
+        </Row>
+        {breakEnd && (
+          <Row label="Break ends">
+            <span className="flex items-center gap-1">
+              <Clock className="size-3.5" aria-hidden />
+              {new Date(breakEnd).toLocaleTimeString(undefined, {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          </Row>
+        )}
+        <Row label="Your trading hours">
+          {!risk || risk.sessions.length === 0
+            ? "Any time"
+            : `${risk.sessions.join(", ")} · ${sessionsOpen ? "open now" : "closed now"}`}
+        </Row>
+      </dl>
+
+      <div className="border-border mt-4 border-t pt-4">
+        {activePlan ? (
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="flex min-w-0 items-center gap-2">
+              <ShieldCheck className="text-brand-ink size-4 shrink-0" aria-hidden />
+              <span className="truncate">
+                <span className="font-medium">{activePlan.name}</span>
+                <span className="text-muted">
+                  {" "}
+                  · {ticked}/{activePlan.criteria.length} boxes ticked
+                </span>
+              </span>
+            </span>
+            <Link
+              href="/trade"
+              className="text-brand-ink flex shrink-0 items-center gap-1 font-medium"
+            >
+              Trade <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <Link href="/plan" className="text-brand-ink flex items-center gap-1 text-sm font-medium">
+            Pick a plan in Strategy <ArrowRight className="size-3.5" />
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  className,
+  tip,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+  tip?: string;
+}) {
+  return (
+    <div className="bg-surface p-4">
+      <p className="text-muted flex items-center gap-1 text-xs">
+        {label}
+        {tip && <InfoTip title={label}>{tip}</InfoTip>}
+      </p>
+      <p className={cn("mt-1.5 text-lg font-semibold tracking-tight tabular-nums", className)}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function Meter({
+  label,
+  value,
+  pct,
+  danger,
+}: {
+  label: string;
+  value: string;
+  pct: number;
+  danger?: boolean;
+}) {
+  return (
+    <div className="mt-4">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="text-muted">{label}</span>
+        <span className="font-medium tabular-nums">{value}</span>
+      </div>
+      <div className="bg-foreground/[0.08] mt-1.5 h-1.5 overflow-hidden rounded-full">
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width] duration-700",
+            danger && pct >= 100 ? "bg-loss" : "bg-brand",
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right">{children}</dd>
+    </div>
+  );
+}
+
+function RuleBreaks({
+  data,
+  trades,
+}: {
+  data: { id: string; label: string; count: number }[];
+  trades: number;
+}) {
+  const top = data[0]?.count ?? 1;
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <h2 className="flex items-center gap-1.5 font-semibold">
+        Rule breaks
+        <InfoTip title="Rule breaks">
+          Trades in this period that broke one of your guardrails when they opened, checked with the
+          same rules the Trade screen uses (each trade is checked against the plan it was taken
+          under).
+        </InfoTip>
+      </h2>
+      {trades === 0 ? (
+        <p className="text-muted mt-4 text-sm">No trades in this period.</p>
+      ) : data.length === 0 ? (
+        <div className="mt-4 flex items-start gap-2.5 text-sm">
+          <CircleCheck className="text-brand-ink mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            <span className="font-medium">No rule breaks.</span>{" "}
+            <span className="text-muted">
+              All {trades} trade{trades === 1 ? "" : "s"} stayed inside your guardrails.
+            </span>
+          </p>
+        </div>
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {data.map((r) => (
+            <li key={r.id}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span>{r.label}</span>
+                <span className="font-medium tabular-nums">{r.count}x</span>
+              </div>
+              <div className="bg-foreground/[0.08] mt-1.5 h-1.5 overflow-hidden rounded-full">
+                <div
+                  className="bg-loss/70 h-full rounded-full"
+                  style={{ width: `${(r.count / top) * 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RecentTrades({ trades }: { trades: ClosedTrade[] }) {
+  const recent = [...trades].sort((a, b) => b.closedAt - a.closedAt).slice(0, 6);
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Recent trades</h2>
+        <Link
+          href="/journal"
+          className="text-brand-ink flex items-center gap-1 text-sm font-medium"
+        >
+          Journal <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+      {recent.length === 0 ? (
+        <p className="text-muted mt-4 text-sm">No trades in this period.</p>
+      ) : (
+        <ul className="-mx-2 mt-3">
+          {recent.map((t) => {
+            const r = resultR(t);
+            return (
+              <li key={t.id}>
+                <Link
+                  href={`/journal/${t.id}`}
+                  className="hover:bg-foreground/[0.04] flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm transition-colors"
+                >
+                  <span className="min-w-0">
+                    <span className="font-medium">{t.symbol}</span>{" "}
+                    <span className="text-muted">
+                      {t.side === "buy" ? "Buy" : "Sell"} ·{" "}
+                      {new Date(t.closedAt).toLocaleString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </span>
+                  <span className={cn("shrink-0 text-right tabular-nums", pnlClass(t.pnl))}>
+                    {signed(t.pnl)}
+                    {r !== 0 && (
+                      <span className="text-muted ml-1.5 text-xs">
+                        {r > 0 ? "+" : ""}
+                        {r.toFixed(1)}R
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

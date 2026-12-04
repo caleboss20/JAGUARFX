@@ -1,0 +1,73 @@
+/**
+ * The dashboard's numbers: the period picker, key figures and the balance
+ * curve. Pure functions, unit-tested in dashboard-stats.test.ts.
+ */
+import { resultR } from "@/features/journal/trade-story";
+import type { ClosedTrade } from "@/features/trade/paper-engine";
+
+export const PERIODS = ["Today", "7D", "30D", "90D", "All"] as const;
+export type Period = (typeof PERIODS)[number];
+
+const DAY = 86_400_000;
+
+/** Start of the period (ms). "Today" starts at local midnight; "All" at 0. */
+export function periodStart(p: Period, now: number): number {
+  if (p === "All") return 0;
+  if (p === "Today") {
+    const d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  const days = p === "7D" ? 7 : p === "30D" ? 30 : 90;
+  return now - days * DAY;
+}
+
+export type KeyFigures = {
+  trades: number;
+  netPnl: number;
+  /** 0-100, undefined with no trades. */
+  winRate?: number;
+  avgR?: number;
+  /** Gross wins / gross losses; Infinity when nothing was lost. */
+  profitFactor?: number;
+};
+
+export function keyFigures(trades: ClosedTrade[]): KeyFigures {
+  if (trades.length === 0) return { trades: 0, netPnl: 0 };
+  const netPnl = trades.reduce((s, t) => s + t.pnl, 0);
+  const wins = trades.filter((t) => t.pnl > 0);
+  const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
+  const grossLoss = -trades.filter((t) => t.pnl < 0).reduce((s, t) => s + t.pnl, 0);
+  return {
+    trades: trades.length,
+    netPnl,
+    winRate: (wins.length / trades.length) * 100,
+    avgR: trades.reduce((s, t) => s + resultR(t), 0) / trades.length,
+    profitFactor: grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? Infinity : undefined,
+  };
+}
+
+export type CurvePoint = { time: number; balance: number };
+
+/**
+ * Balance after each closed trade, starting from the balance the period
+ * began with (so a 7D curve starts where the account stood 7 days ago).
+ */
+export function balanceCurve(
+  allTrades: ClosedTrade[],
+  startingBalance: number,
+  from: number,
+  now: number,
+): CurvePoint[] {
+  const sorted = [...allTrades].sort((a, b) => a.closedAt - b.closedAt);
+  let balance = startingBalance;
+  for (const t of sorted) if (t.closedAt < from) balance += t.pnl;
+  const firstInPeriod = sorted.find((t) => t.closedAt >= from)?.closedAt;
+  const points: CurvePoint[] = [{ time: from > 0 ? from : (firstInPeriod ?? now) - 1, balance }];
+  for (const t of sorted) {
+    if (t.closedAt < from) continue;
+    balance += t.pnl;
+    points.push({ time: t.closedAt, balance });
+  }
+  points.push({ time: now, balance });
+  return points;
+}
