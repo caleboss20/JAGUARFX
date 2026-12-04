@@ -147,6 +147,34 @@ export function ImportPage() {
         browser. It is never uploaded anywhere.
       </p>
 
+      <div className="border-border bg-surface mt-4 rounded-xl border p-4">
+        <p className="text-[14px] font-semibold">Why bring your real trades here?</p>
+        <p className="text-muted mt-1 max-w-3xl text-[13px] leading-relaxed">
+          MetaTrader and cTrader show you a list of trades. They don&apos;t tell you why you win or
+          lose. Bring your real trades in, and they get the same Journal, Reports and score as your
+          practice:
+        </p>
+        <ul className="text-muted mt-2 grid gap-2 text-[13px] leading-relaxed md:grid-cols-3">
+          <li>
+            <span className="text-foreground font-medium">Find your real edge.</span> Your best
+            hours, markets and setups, from years of real money.
+          </li>
+          <li>
+            <span className="text-foreground font-medium">Find your real leaks.</span> See exactly
+            what your mistakes have cost you, in your own numbers.
+          </li>
+          <li>
+            <span className="text-foreground font-medium">Compare practice and real.</span> Are you
+            as disciplined with real money as you are in Jaguar?
+          </li>
+        </ul>
+        <p className="text-muted mt-2 text-[12.5px]">
+          Your real trades get their own place, called{" "}
+          <span className="text-foreground font-medium">Real trades</span> in the Journal and
+          Reports. They never mix with your practice.
+        </p>
+      </div>
+
       {/* ---- 1. The file ---- */}
       <section className="mt-6 grid gap-4 lg:grid-cols-[1fr_20rem]">
         <div

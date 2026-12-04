@@ -281,7 +281,13 @@ describe("the balance after an import", () => {
     const { toClosedTrades } = await import("./convert");
     const r = ok(MT5_SAMPLE);
     const s = summarize(r);
-    const curve = balanceCurve(toClosedTrades(r), s.startingBalance, 0, Date.UTC(2026, 11, 4), s.laterFlows);
+    const curve = balanceCurve(
+      toClosedTrades(r),
+      s.startingBalance,
+      0,
+      Date.UTC(2026, 11, 4),
+      s.laterFlows,
+    );
     expect(round(curve[curve.length - 1].balance)).toBe(r.finalBalance);
   });
 

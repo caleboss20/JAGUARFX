@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageBody } from "@/components/layout/page-header";
 import { JournalView } from "@/features/journal/components/journal-view";
+import { TradeSourceTabs } from "@/features/journal/components/trade-source-tabs";
 
 export const metadata: Metadata = { title: "Journal" };
 
@@ -27,6 +28,8 @@ export default function JournalPage() {
           <Upload className="size-3.5" aria-hidden /> Import history from MT4, MT5…
         </Link>
       </div>
+      {/* Practice | Real trades (imported): two worlds that never mix */}
+      <TradeSourceTabs />
       {/* Reads ?day=2026-12-03 (links from Notes), only known at request time */}
       <Suspense fallback={null}>
         <JournalView />

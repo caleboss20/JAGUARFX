@@ -14,6 +14,7 @@ import {
   FlaskConical,
   Eye,
   LifeBuoy,
+  ChartColumn,
 } from "lucide-react";
 
 export const siteConfig = {
@@ -50,6 +51,7 @@ export const platformNav = [
   { label: "Hunt", href: "/hunt", icon: Eye },
   { label: PLAN_SECTION, href: "/plan", icon: Target },
   { label: "Journal", href: "/journal", icon: NotebookPen },
+  { label: "Reports", href: "/reports", icon: ChartColumn },
   { label: "Notes", href: "/notes", icon: StickyNote },
   { label: "News", href: "/news", icon: Newspaper },
   { label: "Guide", href: "/guide", icon: LifeBuoy },
