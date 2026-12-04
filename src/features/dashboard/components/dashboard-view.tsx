@@ -4,18 +4,25 @@
  * The dashboard: the one screen that ties everything together.
  *
  *   [ period: Today 7D 30D 90D All ]
- *   [ Jaguar Score       ] [ key numbers                         ]
- *   [                    ] [ balance curve                       ]
- *   [ Today (guardrails) ] [ rule breaks ] [ recent trades       ]
+ *   [ Needs your attention ] [ open trades (live)                ]
+ *   [ Jaguar Score + trend ] [ key numbers                       ]
+ *   [                      ] [ balance curve                     ]
+ *   [ Today (guardrails) ] [ rule breaks + streak ] [ recent     ]
+ *   [ your patterns                         ] [ P&L calendar      ]
  *
  * Everything is read from the same stores the Trade screen, Strategy and
  * Journal write to, so it updates as you trade.
  */
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowRight, CircleCheck, Clock, ShieldCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, Clock, Flame, ShieldCheck } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
-import { useCaptures, useReviews } from "@/features/journal/journal-store";
+import {
+  EMPTY_REVIEW,
+  reviewProgress,
+  useCaptures,
+  useReviews,
+} from "@/features/journal/journal-store";
 import { resultR } from "@/features/journal/trade-story";
 import { breakEndsAt, inSessions, lossStreak } from "@/features/plan/plan-rules";
 import { usePlans, type Plan } from "@/features/plan/plan-store";
@@ -31,8 +38,13 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { balanceCurve, keyFigures, periodStart, PERIODS, type Period } from "../dashboard-stats";
+import { attention, patterns, ruleStreak, scoreTrend } from "../insights";
 import { checkTrades, computeScore, countBreaks, riskLookup } from "../jaguar-score";
+import { AttentionCard } from "./attention-card";
 import { BalanceChart } from "./balance-chart";
+import { OpenPositions } from "./open-positions";
+import { PatternsCard } from "./patterns-card";
+import { PnlCalendar } from "./pnl-calendar";
 import { ScoreCard } from "./score-card";
 
 const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
@@ -81,6 +93,60 @@ export function DashboardView() {
       ),
     [inPeriod, account, captures, plans],
   );
+  const allChecks = useMemo(
+    () =>
+      checkTrades(account.closed, {
+        allTrades: account.closed,
+        startingBalance: account.startingBalance,
+        captures,
+        riskFor: riskLookup(plans),
+      }),
+    [account, captures, plans],
+  );
+  const streak = useMemo(() => ruleStreak(allChecks), [allChecks]);
+  // Rounded to the hour, so the trend isn't redone every minute.
+  const trendNow = Math.floor(now / 3_600_000) * 3_600_000;
+  const trend = useMemo(
+    () =>
+      trendNow
+        ? scoreTrend(
+            {
+              allTrades: account.closed,
+              startingBalance: account.startingBalance,
+              captures,
+              reviews,
+              riskFor: riskLookup(plans),
+            },
+            trendNow,
+          )
+        : undefined,
+    [account, captures, reviews, plans, trendNow],
+  );
+  const findings = useMemo(
+    () => patterns(inPeriod, reviews, captures),
+    [inPeriod, reviews, captures],
+  );
+
+  const today = todayStats(account);
+  const risk = activePlan?.risk;
+  const losses = lossStreak(account.closed);
+  const ticked = activePlan ? (ticks[activePlan.id] ?? []).length : 0;
+  const todo = attention({
+    toReview: account.closed.filter((t) => {
+      const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
+      return done < total;
+    }).length,
+    tradesToday: today.tradesToday,
+    maxTrades: limits.maxTrades,
+    lossUsed: today.lossUsed,
+    lossLimit: limits.lossLimit,
+    onBreakUntil: risk && now ? breakEndsAt(risk, losses, now) : undefined,
+    hasPlan: !!activePlan,
+    planHasHours: !!risk && risk.sessions.length > 0,
+    openWithoutTarget: account.positions.filter((p) => p.takeProfit === undefined).length,
+    boxesLeft: activePlan ? Math.max(0, activePlan.criteria.length - ticked) : 0,
+  });
+
   const curve = useMemo(
     () => balanceCurve(account.closed, account.startingBalance, from, now),
     [account.closed, account.startingBalance, from, now],
@@ -116,7 +182,12 @@ export function DashboardView() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
-        <ScoreCard data={score} />
+        <AttentionCard items={now ? todo : []} />
+        <OpenPositions positions={account.positions} now={now} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
+        <ScoreCard data={score} trend={trend} />
 
         <div className="flex min-w-0 flex-col gap-4">
           {/* Key numbers */}
@@ -169,15 +240,16 @@ export function DashboardView() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <TodayPanel
-          account={account}
-          plan={activePlan}
-          ticked={activePlan ? (ticks[activePlan.id] ?? []).length : 0}
-          limits={limits}
-          now={now}
-        />
-        <RuleBreaks data={periodBreaks} trades={inPeriod.length} />
+        <TodayPanel account={account} plan={activePlan} ticked={ticked} limits={limits} now={now} />
+        <RuleBreaks data={periodBreaks} trades={inPeriod.length} streak={streak} />
         <RecentTrades trades={inPeriod} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <PatternsCard findings={findings} trades={inPeriod} />
+        </div>
+        <PnlCalendar trades={account.closed} startingBalance={account.startingBalance} now={now} />
       </div>
     </div>
   );
@@ -367,13 +439,15 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function RuleBreaks({
   data,
   trades,
+  streak,
 }: {
   data: { id: string; label: string; count: number }[];
   trades: number;
+  streak: { current: number; best: number };
 }) {
   const top = data[0]?.count ?? 1;
   return (
-    <section className="border-border bg-surface rounded-2xl border p-5">
+    <section className="border-border bg-surface flex flex-col rounded-2xl border p-5">
       <h2 className="flex items-center gap-1.5 font-semibold">
         Rule breaks
         <InfoTip title="Rule breaks">
@@ -412,6 +486,22 @@ function RuleBreaks({
           ))}
         </ul>
       )}
+      <div className="mt-auto pt-4">
+        <div className="border-border flex items-center gap-2.5 border-t pt-4 text-sm">
+          <span className="bg-brand/[0.12] grid size-8 shrink-0 place-items-center rounded-lg">
+            <Flame className="text-brand-ink size-4" aria-hidden />
+          </span>
+          <p className="leading-snug">
+            <span className="font-semibold tabular-nums">
+              {streak.current} trading day{streak.current === 1 ? "" : "s"}
+            </span>{" "}
+            <span className="text-muted">
+              in a row inside your rules
+              {streak.best > streak.current ? ` · best ${streak.best}` : ""}
+            </span>
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

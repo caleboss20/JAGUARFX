@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { cn } from "@/lib/utils";
+import type { ScoreTrend } from "../insights";
 import { LEVELS, UNLOCK_AT, WINDOW, type JaguarScore, type PartId } from "../jaguar-score";
 
 const R = 70;
@@ -62,7 +63,47 @@ function Ring({ data, active }: { data: JaguarScore; active?: PartId }) {
   );
 }
 
-export function ScoreCard({ data }: { data: JaguarScore }) {
+/** The score after each recent trade: a small line, with how much it moved. */
+function Trend({ trend }: { trend?: ScoreTrend }) {
+  const pts = trend?.points ?? [];
+  if (!trend || pts.length < 2 || trend.change === undefined) return null;
+  const W = 120;
+  const H = 28;
+  const lo = Math.min(...pts) - 2;
+  const hi = Math.max(...pts) + 2;
+  const x = (i: number) => (i / (pts.length - 1)) * W;
+  const y = (s: number) => H - ((s - lo) / Math.max(1, hi - lo)) * H;
+  const d = pts.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(s).toFixed(1)}`).join("");
+  const c = trend.change;
+  return (
+    <div className="mt-3 flex items-center gap-2">
+      <svg
+        viewBox={`-3 -3 ${W + 6} ${H + 6}`}
+        className="h-6 w-16 shrink-0 overflow-visible"
+        role="img"
+        aria-label={`Score over your last ${pts.length} trades`}
+      >
+        <path
+          d={d}
+          fill="none"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          className="stroke-brand"
+        />
+        <circle cx={W} cy={y(pts[pts.length - 1])} r="3" className="fill-brand" />
+      </svg>
+      <p className="min-w-0 text-xs leading-tight">
+        <span className="font-semibold tabular-nums">
+          {c === 0 ? "Steady" : `${c > 0 ? "+" : "−"}${Math.abs(c)}`}
+        </span>{" "}
+        <span className="text-muted">{trend.since === "week" ? "this week" : "since unlock"}</span>
+      </p>
+    </div>
+  );
+}
+
+export function ScoreCard({ data, trend }: { data: JaguarScore; trend?: ScoreTrend }) {
   const [open, setOpen] = useState<PartId | undefined>(undefined);
   const current = open ?? data.focus?.id;
 
@@ -139,6 +180,7 @@ export function ScoreCard({ data }: { data: JaguarScore }) {
               <p className="text-brand-ink text-xs font-semibold tracking-wider uppercase">Level</p>
               <p className="text-2xl font-semibold">{data.level?.name}</p>
               <p className="text-muted mt-1 text-sm leading-snug">{data.level?.text}</p>
+              <Trend trend={trend} />
             </div>
           </div>
 
