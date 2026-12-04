@@ -27,12 +27,14 @@ import {
 } from "lightweight-charts";
 import { useEffect, type RefObject } from "react";
 import {
+  atr,
   bollinger,
   ema,
   heikinAshi,
   macd,
   rsi,
   sma,
+  stochastic,
   type ChartType,
   type IndicatorSettings,
   type Series,
@@ -48,6 +50,8 @@ export const STUDY_COLORS = {
   rsi: "#7e57c2",
   macd: "#2962ff",
   signal: "#ff6d00",
+  atr: "#d81b60",
+  stoch: "#2962ff",
 } as const;
 
 type Bar = { time: Time; open: number; high: number; low: number; close: number };
@@ -140,7 +144,10 @@ export function useChartStudies({
         data: (bars: Bar[]) => object[],
       ) => {
         studies.push({ series: series as ISeriesApi<SeriesType>, data });
-        if (series.getPane().paneIndex() > 0 && !series.options().title?.startsWith("RSI"))
+        // Pane indicators in price units (MACD, ATR) show the market's decimals;
+        // RSI and Stochastic are 0-100 and keep their own.
+        const t = series.options().title ?? "";
+        if (series.getPane().paneIndex() > 0 && !/^(RSI|Stoch|%D)/.test(t))
           macdSeries.push(series as ISeriesApi<SeriesType>);
         return series;
       };
@@ -285,10 +292,71 @@ export function useChartStudies({
           (bars) => points(bars, calc(bars).signal),
         );
       }
+      if (ind.stoch.on) {
+        const at = pane++;
+        const { k, smooth, d } = ind.stoch;
+        const calc = (bars: Bar[]) => stochastic(bars, k, smooth, d);
+        const zeroTo100 = {
+          autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+          priceFormat: { type: "price" as const, precision: 1, minMove: 0.1 },
+        };
+        const kLine = add(
+          chart.addSeries(
+            LineSeries,
+            {
+              ...quiet,
+              ...zeroTo100,
+              color: STUDY_COLORS.stoch,
+              lineWidth: 2,
+              title: `Stoch ${k} ${smooth} ${d}`,
+            },
+            at,
+          ),
+          (bars) => points(bars, calc(bars).k),
+        );
+        add(
+          chart.addSeries(
+            LineSeries,
+            { ...quiet, ...zeroTo100, color: STUDY_COLORS.signal, lineWidth: 1, title: "%D" },
+            at,
+          ),
+          (bars) => points(bars, calc(bars).d),
+        );
+        for (const [price, title] of [
+          [80, "Overbought"],
+          [20, "Oversold"],
+        ] as const)
+          kLine.createPriceLine({
+            price,
+            color: withAlpha(p.muted, 0.7),
+            lineWidth: 1,
+            lineStyle: LineStyle.Dashed,
+            axisLabelVisible: false,
+            title,
+          });
+      }
+      if (ind.atr.on) {
+        const at = pane++;
+        add(
+          chart.addSeries(
+            LineSeries,
+            {
+              color: STUDY_COLORS.atr,
+              lineWidth: 2,
+              priceLineVisible: false,
+              title: `ATR ${ind.atr.period}`,
+            },
+            at,
+          ),
+          (bars) => points(bars, atr(bars, ind.atr.period)),
+        );
+      }
       // Indicator panes take a quarter of the height each at most; price keeps the rest.
       const panes = chart.panes();
       if (panes.length > 1) {
-        panes[0].setStretchFactor(panes.length === 2 ? 3 : 2.4);
+        panes[0].setStretchFactor(
+          panes.length === 2 ? 3 : panes.length === 3 ? 2.4 : 1.6 + panes.length * 0.3,
+        );
         for (const pn of panes.slice(1)) pn.setStretchFactor(1);
       }
       sync("full");

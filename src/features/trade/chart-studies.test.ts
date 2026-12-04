@@ -9,6 +9,8 @@ import {
   readIndicators,
   rsi,
   sma,
+  atr,
+  stochastic,
 } from "./chart-studies";
 
 describe("moving averages", () => {
@@ -102,5 +104,38 @@ describe("saved settings", () => {
     expect(clampSetting("period", 20.6)).toBe(21);
     expect(clampSetting("mult", 9)).toBe(5);
     expect(clampSetting("mult", 2.25)).toBe(2.3);
+  });
+});
+
+describe("ATR and Stochastic", () => {
+  const bar = (high: number, low: number, close: number) => ({ open: close, high, low, close });
+
+  it("ATR averages true ranges, gaps included, then smooths Wilder-style", () => {
+    const bars = [bar(11, 9, 10), bar(12, 10, 11), bar(15, 13, 14)]; // TR 2, 2, 4 (gap from 11)
+    expect(atr(bars, 2)).toEqual([null, 2, 3]);
+  });
+
+  it("Stochastic is 100 at the top of the range and 0 at the bottom", () => {
+    const up = [bar(10, 8, 9), bar(11, 9, 10), bar(12, 10, 12)];
+    expect(stochastic(up, 3, 1, 1).k.at(-1)).toBe(100);
+    const down = [bar(12, 10, 11), bar(11, 9, 10), bar(10, 8, 8)];
+    expect(stochastic(down, 3, 1, 1).k.at(-1)).toBe(0);
+  });
+
+  it("%D is the average of %K", () => {
+    const bars = Array.from({ length: 8 }, (_, i) => bar(10 + i, 8 + i, 9 + (i % 3)));
+    const s = stochastic(bars, 3, 1, 2);
+    const i = bars.length - 1;
+    expect(s.d[i]).toBeCloseTo(((s.k[i] ?? 0) + (s.k[i - 1] ?? 0)) / 2);
+  });
+
+  it("new indicators start off", () => {
+    expect(DEFAULT_INDICATORS.atr.on).toBe(false);
+    expect(readIndicators('{"stoch":{"on":true,"k":5}}').stoch).toEqual({
+      on: true,
+      k: 5,
+      smooth: 3,
+      d: 3,
+    });
   });
 });

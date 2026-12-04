@@ -129,6 +129,56 @@ export function macd(values: number[], fast: number, slow: number, signal: numbe
   return { line, signal: sig, hist };
 }
 
+/** Simple average over a series that may start with nulls (Stochastic's smoothing). */
+export function smaSeries(values: Series, n: number): Series {
+  return values.map((_, i) => {
+    if (i < n - 1) return null;
+    const win = values.slice(i - n + 1, i + 1);
+    return win.some((v) => v === null) ? null : (win as number[]).reduce((a, b) => a + b, 0) / n;
+  });
+}
+
+/**
+ * Average True Range (Wilder): how far price typically moves in one candle,
+ * gaps included. The first value is the plain average of n true ranges.
+ */
+export function atr(bars: Ohlc[], n: number): Series {
+  const out: Series = bars.map(() => null);
+  const tr = bars.map((b, i) =>
+    i === 0
+      ? b.high - b.low
+      : Math.max(
+          b.high - b.low,
+          Math.abs(b.high - bars[i - 1].close),
+          Math.abs(b.low - bars[i - 1].close),
+        ),
+  );
+  if (bars.length < n) return out;
+  let prev = tr.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  out[n - 1] = prev;
+  for (let i = n; i < bars.length; i++) {
+    prev = (prev * (n - 1) + tr[i]) / n;
+    out[i] = prev;
+  }
+  return out;
+}
+
+/**
+ * Stochastic oscillator: where the close sits in the last `k` candles' range
+ * (0 = at the low, 100 = at the high), smoothed into %K, with %D its average.
+ */
+export function stochastic(bars: Ohlc[], k: number, smooth: number, d: number) {
+  const raw: Series = bars.map((b, i) => {
+    if (i < k - 1) return null;
+    const win = bars.slice(i - k + 1, i + 1);
+    const hi = Math.max(...win.map((x) => x.high));
+    const lo = Math.min(...win.map((x) => x.low));
+    return hi === lo ? 50 : ((b.close - lo) / (hi - lo)) * 100;
+  });
+  const kLine = smaSeries(raw, smooth);
+  return { k: kLine, d: smaSeries(kLine, d) };
+}
+
 // ---------------------------------------------------------------------------
 // Settings: which chart type and indicators are on (saved per browser)
 // ---------------------------------------------------------------------------
@@ -152,7 +202,7 @@ export const CHART_TYPES: { id: ChartType; label: string; hint: string }[] = [
   { id: "area", label: "Area", hint: "A line with the space under it shaded." },
 ];
 
-export type IndicatorId = "sma" | "ema" | "bb" | "rsi" | "macd";
+export type IndicatorId = "sma" | "ema" | "bb" | "rsi" | "macd" | "atr" | "stoch";
 
 export type IndicatorSettings = {
   sma: { on: boolean; period: number };
@@ -160,6 +210,8 @@ export type IndicatorSettings = {
   bb: { on: boolean; period: number; mult: number };
   rsi: { on: boolean; period: number };
   macd: { on: boolean; fast: number; slow: number; signal: number };
+  atr: { on: boolean; period: number };
+  stoch: { on: boolean; k: number; smooth: number; d: number };
 };
 
 export const DEFAULT_INDICATORS: IndicatorSettings = {
@@ -168,6 +220,8 @@ export const DEFAULT_INDICATORS: IndicatorSettings = {
   bb: { on: false, period: 20, mult: 2 },
   rsi: { on: false, period: 14 },
   macd: { on: false, fast: 12, slow: 26, signal: 9 },
+  atr: { on: false, period: 14 },
+  stoch: { on: false, k: 14, smooth: 3, d: 3 },
 };
 
 /** Saved settings, filled in with defaults for anything missing or broken. */
@@ -236,6 +290,20 @@ export const INDICATOR_INFO: Record<
     short: "Shows when momentum is building or fading.",
     what: "The gap between a fast (12) and slow (26) EMA, plus a 'signal' line (a 9 EMA of that gap). The bars show the difference between the two lines.",
     how: "Bars growing above zero: upward momentum is building. MACD crossing above its signal line is a common buy signal; below, a sell signal. It lags price, so it confirms rather than predicts.",
+    pane: "own",
+  },
+  atr: {
+    name: "Average True Range (ATR)",
+    short: "How far price usually moves in one candle.",
+    what: "The average size of the last 14 candles, counting any gap from the previous close. It says nothing about direction, only how lively the market is.",
+    how: "Use it to place your stop: a stop closer than about 1 ATR is often hit by normal wiggles. A rising ATR means bigger moves, so a smaller size keeps your risk the same.",
+    pane: "own",
+  },
+  stoch: {
+    name: "Stochastic",
+    short: "Where the price closed within its recent range, 0 to 100.",
+    what: "100 means the close was at the highest price of the last 14 candles, 0 at the lowest. %K is that reading smoothed; %D is the average of %K. Above 80 is 'overbought', below 20 'oversold'.",
+    how: "Like RSI, it works best in sideways markets: %K crossing above %D below 20 can mark a turn up. In strong trends it stays high (or low) for a long time, so don't fight the trend with it.",
     pane: "own",
   },
 };

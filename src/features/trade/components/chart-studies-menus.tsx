@@ -149,7 +149,7 @@ export function ChartTypeMenu({
   );
 }
 
-const ORDER: IndicatorId[] = ["sma", "ema", "bb", "rsi", "macd"];
+const ORDER: IndicatorId[] = ["sma", "ema", "bb", "rsi", "macd", "stoch", "atr"];
 
 const FIELDS: Record<IndicatorId, { key: string; label: string }[]> = {
   sma: [{ key: "period", label: "Candles" }],
@@ -164,6 +164,12 @@ const FIELDS: Record<IndicatorId, { key: string; label: string }[]> = {
     { key: "slow", label: "Slow" },
     { key: "signal", label: "Signal" },
   ],
+  atr: [{ key: "period", label: "Candles" }],
+  stoch: [
+    { key: "k", label: "%K" },
+    { key: "smooth", label: "Smooth" },
+    { key: "d", label: "%D" },
+  ],
 };
 
 /** The short name shown on the chart, e.g. "MA 20" or "MACD 12 26 9". */
@@ -172,6 +178,8 @@ export function studyLabel(id: IndicatorId, s: IndicatorSettings): string {
   if (id === "ema") return `EMA ${s.ema.period}`;
   if (id === "bb") return `BB ${s.bb.period} ${s.bb.mult}`;
   if (id === "rsi") return `RSI ${s.rsi.period}`;
+  if (id === "atr") return `ATR ${s.atr.period}`;
+  if (id === "stoch") return `Stoch ${s.stoch.k} ${s.stoch.smooth} ${s.stoch.d}`;
   return `MACD ${s.macd.fast} ${s.macd.slow} ${s.macd.signal}`;
 }
 
@@ -230,7 +238,7 @@ export function IndicatorsMenu({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title="Indicators: moving averages, Bollinger Bands, RSI, MACD"
+        title="Indicators: moving averages, Bollinger Bands, RSI, MACD, Stochastic, ATR"
         className={cn(
           "flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium",
           count
