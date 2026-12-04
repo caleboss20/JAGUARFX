@@ -14,12 +14,12 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { Logo } from "@/components/layout/logo";
 import { ButtonLink } from "@/components/ui/button";
-import { marketingNav, platformNav, siteConfig } from "@/config/site";
+import { extrasNav, marketingNav, platformNav, siteConfig } from "@/config/site";
 import { NewsletterForm } from "./newsletter-form";
 
 const COLUMNS = [
   { title: "Product", links: marketingNav.map(({ label, href }) => ({ label, href })) },
-  { title: "Platform", links: platformNav.map(({ label, href }) => ({ label, href })) },
+  { title: "Platform", links: [...platformNav, ...extrasNav].map(({ label, href }) => ({ label, href })) },
   {
     title: "Learn",
     links: [

@@ -101,11 +101,27 @@ function PositionItem({ p, now }: { p: Position; now: number }) {
           </span>
         </span>
         {end !== undefined ? (
-          <span className="mt-2 block">
+          <span className="mt-1.5 block">
+            {/* Entry: above the bar, exactly over its mark (near an end, it lines up with that end). */}
+            <span className="text-muted relative mb-1 block h-4 text-[11px] whitespace-nowrap tabular-nums">
+              <span
+                className={cn(
+                  "absolute top-0",
+                  at(p.entry) < 15
+                    ? ""
+                    : at(p.entry) > 85
+                      ? "-translate-x-full"
+                      : "-translate-x-1/2",
+                )}
+                style={{ left: `${at(p.entry)}%` }}
+              >
+                Entry {formatQuote(p.entry)}
+              </span>
+            </span>
             <span className="bg-foreground/[0.08] relative block h-1.5 rounded-full">
               {/* entry */}
               <span
-                className="bg-foreground/40 absolute top-1/2 h-3 w-0.5 -translate-y-1/2 rounded-full"
+                className="bg-foreground/40 absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
                 style={{ left: `${at(p.entry)}%` }}
               />
               {tick && (
@@ -115,15 +131,8 @@ function PositionItem({ p, now }: { p: Position; now: number }) {
                 />
               )}
             </span>
-            <span className="text-muted relative mt-1 flex h-4 justify-between text-[11px] whitespace-nowrap tabular-nums">
+            <span className="text-muted mt-1 flex h-4 justify-between text-[11px] whitespace-nowrap tabular-nums">
               <span>Stop {formatQuote(p.stopLoss)}</span>
-              {/* Under its marker (stop to target puts entry about a third of the way along). */}
-              <span
-                className="absolute top-0 -translate-x-1/2"
-                style={{ left: `${Math.min(70, Math.max(30, at(p.entry)))}%` }}
-              >
-                Entry {formatQuote(p.entry)}
-              </span>
               <span>Target {formatQuote(end)}</span>
             </span>
           </span>

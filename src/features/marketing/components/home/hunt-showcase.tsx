@@ -1,12 +1,13 @@
 /**
- * Homepage: Hunt. The heading and three short steps on one side, a real
- * screenshot of the app on the other: the chart's right-click menu with
- * "Remember this setup", and the jaguar eye ("Watching 3") on the chart.
+ * Homepage: Hunt. The heading and three short steps on one side, real
+ * screens of the app on the other (HuntGallery): remembering a setup, the
+ * alarm, then and now, and your setups.
  *
  * Server Component, no JavaScript.
  */
 import { Container } from "@/components/layout/container";
-import { SectionHeading, Screenshot } from "./parts";
+import { HuntGallery } from "./hunt-gallery";
+import { SectionHeading } from "./parts";
 
 const STEPS = [
   {
@@ -47,14 +48,7 @@ export function HuntShowcase() {
               ))}
             </ol>
           </div>
-          <Screenshot
-            src="/home/hunt-menu.webp"
-            alt="The Trade chart with its right-click menu open on a candle, showing Remember this setup and I missed this trade, and the jaguar eye on the chart watching 3 setups"
-            className="rise-in"
-            width={1300}
-            height={812}
-            sizes="(min-width: 1024px) 60vw, 92vw"
-          />
+          <HuntGallery />
         </div>
       </Container>
     </section>

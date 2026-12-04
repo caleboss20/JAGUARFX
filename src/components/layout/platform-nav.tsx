@@ -8,11 +8,11 @@
  * Client Components because they read the current URL to highlight the active item.
  * Both read from the same `platformNav` config, so they can never get out of sync.
  */
-import { ChevronRight, FlaskConical, Landmark } from "lucide-react";
+import { ChevronRight, FlaskConical, Landmark, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { platformNav, realNav } from "@/config/site";
+import { extrasNav, platformNav, realNav } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
 import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
@@ -39,6 +39,10 @@ function useIsActive() {
 export function SidebarNav() {
   const isActive = useIsActive();
   const toReview = useTradesToReview();
+  const onExtra = extrasNav.some((x) => isActive(x.href));
+  // Folded by default; open while you're on one of its pages, or once you open it.
+  const [extrasOpen, setExtrasOpen] = useState<boolean | null>(null);
+  const extrasShown = extrasOpen ?? onExtra;
 
   return (
     <nav className="flex flex-col gap-1">
@@ -71,6 +75,53 @@ export function SidebarNav() {
           </Link>
         );
       })}
+      {/* Extras: Reports, Mirror, Guide, folded into one line */}
+      <button
+        type="button"
+        onClick={() => setExtrasOpen(!extrasShown)}
+        aria-expanded={extrasShown}
+        title="Extras"
+        className={cn(
+          "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors",
+          onExtra && !extrasShown
+            ? "bg-brand/15 text-brand-ink font-semibold"
+            : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
+        )}
+      >
+        <Sparkles className="size-[15px] shrink-0" aria-hidden />
+        <span className="sidebar-collapsed:sr-only">Extras</span>
+        <ChevronRight
+          className={cn(
+            "sidebar-collapsed:hidden ml-auto size-3.5 transition-transform",
+            extrasShown && "rotate-90",
+          )}
+          aria-hidden
+        />
+      </button>
+      {extrasShown && (
+        <div className="border-border sidebar-collapsed:ml-0 sidebar-collapsed:border-0 sidebar-collapsed:pl-0 ml-[17px] flex flex-col gap-1 border-l pl-2">
+          {extrasNav.map(({ label, href, icon: Icon }) => {
+            const active = isActive(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                title={label}
+                className={cn(
+                  "sidebar-collapsed:justify-center sidebar-collapsed:px-0 flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] transition-colors",
+                  active
+                    ? "bg-brand/15 text-brand-ink font-semibold"
+                    : "text-muted hover:bg-foreground/[0.04] hover:text-foreground",
+                )}
+              >
+                <Icon className="size-[15px] shrink-0" />
+                <span className="sidebar-collapsed:sr-only">{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
       {/* Coming next: each gets its own page. */}
       {SOON.map(({ label, hint, icon: Icon }) => (
         <span

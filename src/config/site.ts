@@ -54,10 +54,14 @@ export const platformNav = [
   { label: "Hunt", href: "/hunt", icon: Eye },
   { label: PLAN_SECTION, href: "/plan", icon: Target },
   { label: "Journal", href: "/journal", icon: NotebookPen },
-  { label: "Reports", href: "/reports", icon: ChartColumn },
-  { label: "Mirror", href: "/mirror", icon: ScanFace },
   { label: "Notes", href: "/notes", icon: StickyNote },
   { label: "News", href: "/news", icon: Newspaper },
+] as const;
+
+/** Extras: folded into one line in the sidebar (the arrow opens them). */
+export const extrasNav = [
+  { label: "Reports", href: "/reports", icon: ChartColumn },
+  { label: "Mirror", href: "/mirror", icon: ScanFace },
   { label: "Guide", href: "/guide", icon: LifeBuoy },
 ] as const;
 
