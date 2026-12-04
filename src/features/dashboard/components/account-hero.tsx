@@ -1,0 +1,181 @@
+"use client";
+
+/**
+ * The top of the dashboard: your money, big and clear, like a banking app.
+ *
+ *   Total balance                                  [Today 7D 30D 90D All]
+ *   $10,089.23        (rolls up when the page opens)
+ *   [+$86.59  +0.87%]  in the last 30 days
+ *   All time: +$89.23 since you started with $10,000
+ *                                    Equity | Open P&L | Today's P&L
+ *
+ * Green and red only for profit and loss; everything else stays neutral.
+ */
+import { useEffect, useRef, useState } from "react";
+import { InfoTip } from "@/components/ui/info-tip";
+import { useOpenPnl } from "@/features/trade/use-open-pnl";
+import { formatMoney } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "-" : "") + formatMoney(Math.abs(n));
+const pnlClass = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "");
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+
+/** A dollar amount that rolls to its value: from 0 on first view, then from the last value. */
+function Rolling({ value, className }: { value: number; className?: string }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef<number | null>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      from.current = value;
+      return;
+    }
+    const start = from.current ?? 0;
+    from.current = value;
+    if (start === value) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / 1100);
+      setShown(start + (value - start) * easeOut(p));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  const text = formatMoney(shown);
+  const dot = text.lastIndexOf(".");
+  return (
+    <span className={className} aria-label={formatMoney(value)}>
+      <span aria-hidden>{dot > 0 ? text.slice(0, dot) : text}</span>
+      {dot > 0 && (
+        <span aria-hidden className="text-muted text-[0.55em] font-medium">
+          {text.slice(dot)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function AccountHero({
+  balance,
+  startingBalance,
+  periodPnl,
+  periodText,
+  trades,
+  todayPnl,
+  picker,
+}: {
+  balance: number;
+  startingBalance: number;
+  /** Closed-trade P&L in the chosen period. */
+  periodPnl: number;
+  /** "today", "in the last 30D"... */
+  periodText: string;
+  trades: number;
+  /** Closed-trade P&L today. */
+  todayPnl: number;
+  /** The period buttons. */
+  picker: React.ReactNode;
+}) {
+  const openPnl = useOpenPnl();
+  const equity = balance + openPnl;
+  const before = balance - periodPnl;
+  const pct = before > 0 ? (periodPnl / before) * 100 : 0;
+  const allTime = balance - startingBalance;
+
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-6 md:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-muted text-sm font-medium">Total balance</p>
+        {picker}
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+        <div className="min-w-0">
+          <Rolling
+            value={balance}
+            className="block text-5xl font-semibold tracking-tight tabular-nums md:text-6xl"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold tabular-nums",
+                periodPnl > 0
+                  ? "bg-profit/10 text-profit"
+                  : periodPnl < 0
+                    ? "bg-loss/10 text-loss"
+                    : "bg-foreground/[0.06] text-muted",
+              )}
+            >
+              {signed(periodPnl)}
+              <span className="font-medium opacity-80">
+                {pct > 0 ? "+" : ""}
+                {pct.toFixed(2)}%
+              </span>
+            </span>
+            <span className="text-muted">
+              {periodText} · {trades} closed trade{trades === 1 ? "" : "s"}
+            </span>
+          </div>
+          <p className="text-muted mt-2 text-sm">
+            All time:{" "}
+            <span className={cn("font-medium tabular-nums", pnlClass(allTime))}>
+              {signed(allTime)}
+            </span>{" "}
+            since you started with {formatMoney(startingBalance)}
+          </p>
+        </div>
+
+        <dl className="border-border divide-border grid grid-cols-3 divide-x rounded-xl border">
+          <Stat
+            label="Equity"
+            value={formatMoney(equity)}
+            tip="Your balance plus the profit or loss of trades still open: what the account is worth right now."
+          />
+          <Stat
+            label="Open P&L"
+            value={signed(openPnl)}
+            className={pnlClass(openPnl)}
+            tip="Profit or loss of the trades you have open, at live prices. It becomes real when you close them."
+          />
+          <Stat
+            label="Today"
+            value={signed(todayPnl)}
+            className={pnlClass(todayPnl)}
+            tip="Profit or loss of the trades you closed today."
+          />
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  className,
+  tip,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+  tip: string;
+}) {
+  return (
+    <div className="px-4 py-3 md:px-5">
+      <dt className="text-muted flex items-center gap-1 text-xs whitespace-nowrap">
+        {label}
+        <InfoTip title={label}>{tip}</InfoTip>
+      </dt>
+      <dd
+        className={cn(
+          "mt-1 text-xl font-semibold tracking-tight whitespace-nowrap tabular-nums",
+          className,
+        )}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}

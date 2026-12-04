@@ -38,6 +38,7 @@ import { marketInfo } from "@/features/market/symbols";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AccountHero } from "./account-hero";
 import { balanceCurve, keyFigures, periodStart, PERIODS, type Period } from "../dashboard-stats";
 import { attention, patterns, ruleStreak, scoreTrend } from "../insights";
 import { checkTrades, computeScore, countBreaks, riskLookup } from "../jaguar-score";
@@ -155,32 +156,38 @@ export function DashboardView() {
 
   return (
     <div className="space-y-4">
-      {/* Period */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted text-sm">
-          {figures.trades} closed trade{figures.trades === 1 ? "" : "s"}{" "}
-          {period === "All" ? "in total" : period === "Today" ? "today" : `in the last ${period}`}
-        </p>
-        <div className="bg-surface-raised flex rounded-lg p-0.5" role="tablist">
-          {PERIODS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="tab"
-              aria-selected={period === p}
-              onClick={() => setPeriod(p)}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                period === p
-                  ? "bg-surface text-foreground shadow-sm"
-                  : "text-muted hover:text-foreground",
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      </div>
+      {/* Your money, big and clear; the period buttons drive everything below */}
+      <AccountHero
+        balance={account.balance}
+        startingBalance={account.startingBalance}
+        periodPnl={figures.netPnl}
+        periodText={
+          period === "All" ? "In total" : period === "Today" ? "Today" : `In the last ${period}`
+        }
+        trades={figures.trades}
+        todayPnl={today.realizedPnl}
+        picker={
+          <div className="bg-surface-raised flex rounded-lg p-0.5" role="tablist">
+            {PERIODS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="tab"
+                aria-selected={period === p}
+                onClick={() => setPeriod(p)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                  period === p
+                    ? "bg-surface text-foreground shadow-sm"
+                    : "text-muted hover:text-foreground",
+                )}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
         <AttentionCard items={now ? todo : []} />
@@ -192,13 +199,7 @@ export function DashboardView() {
 
         <div className="flex min-w-0 flex-col gap-4">
           {/* Key numbers */}
-          <div className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-2xl border sm:grid-cols-3 xl:grid-cols-6">
-            <Figure label="Balance" value={formatMoney(account.balance)} />
-            <Figure
-              label="Net P&L"
-              value={signed(figures.netPnl)}
-              className={pnlClass(figures.netPnl)}
-            />
+          <div className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-2xl border xl:grid-cols-4">
             <Figure
               label="Win rate"
               value={figures.winRate === undefined ? "-" : `${Math.round(figures.winRate)}%`}

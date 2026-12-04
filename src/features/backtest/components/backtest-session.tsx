@@ -101,7 +101,11 @@ function countShown(bars: BacktestBar[], until: number, tf: number) {
 /** "3 h 20 min" until something, in replay time. */
 const fmtIn = (ms: number) => {
   const min = Math.max(1, Math.round(ms / 60_000));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+  if (min < 60) return `${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "about 1 day" : `about ${d} days`;
 };
 
 const fmtDate = (sec: number) =>
@@ -739,7 +743,7 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
           {eventsOpen && (
             <div className="border-border border-t p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium">News events in this replay</p>
+                <p className="font-medium">News events</p>
                 <button
                   type="button"
                   role="checkbox"
@@ -755,21 +759,53 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
                   >
                     {showEvents && <Check className="size-3 text-white" strokeWidth={3} />}
                   </span>
-                  Show on the chart (small amber squares marked Fed / Jobs)
+                  Mark them on the chart
                 </button>
               </div>
-              <p className="text-muted mt-0.5 text-xs">
-                Big scheduled US news moves every market here. Click one to jump the chart to it,
-                and watch how price reacted.
+              <p className="text-muted mt-1 max-w-2xl text-xs leading-relaxed">
+                Moments when big US news came out. Prices often jump hard in the minutes after, so
+                traders either stay out or plan for it. On the chart they look like this:{" "}
+                <span className="text-foreground inline-flex items-center gap-1 font-medium whitespace-nowrap">
+                  <span className="bg-brand inline-block size-2.5 rounded-[2px]" /> Fed
+                </span>{" "}
+                = interest rate decision,{" "}
+                <span className="text-foreground inline-flex items-center gap-1 font-medium whitespace-nowrap">
+                  <span className="bg-brand inline-block size-2.5 rounded-[2px]" /> Jobs
+                </span>{" "}
+                = US jobs report.
               </p>
               {nextEvent && (
-                <p className="text-brand-ink mt-2 text-xs font-medium">
-                  Next: {nextEvent.title}, {fmtDate(nextEvent.at / 1000)} (in{" "}
-                  {fmtIn(nextEvent.at - until * 1000)} of replay time)
-                </p>
+                <div className="bg-brand/[0.07] mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5">
+                  <div className="text-xs">
+                    <p className="text-foreground font-medium">Coming up: {nextEvent.title}</p>
+                    <p className="text-muted mt-0.5">
+                      {fmtDate(nextEvent.at / 1000)} · {fmtIn(nextEvent.at - until * 1000)} of
+                      replay away. News dates are known in advance, so this isn&apos;t peeking.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!ready || atEnd}
+                    onClick={() => {
+                      // Reveal up to 3 candles before it; stops and orders are checked on the way.
+                      const target = nextEvent.at / 1000 - 3 * tf;
+                      const n = countShown(bars, target, tf) - shown;
+                      if (n > 0) {
+                        setPlaying(false);
+                        step(n);
+                      }
+                    }}
+                    className="bg-brand h-8 shrink-0 rounded-lg px-3 text-xs font-semibold text-white disabled:opacity-40"
+                  >
+                    Replay to just before it
+                  </button>
+                </div>
               )}
               {seenEvents.length === 0 ? (
-                <p className="text-muted mt-2 text-xs">None in the candles shown so far.</p>
+                <p className="text-muted mt-2 text-xs">
+                  None has happened yet in this replay. When one does, it shows up here (click it to
+                  jump there) and as an amber square on its candle.
+                </p>
               ) : (
                 <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
                   {[...seenEvents]
