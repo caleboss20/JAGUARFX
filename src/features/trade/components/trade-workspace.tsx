@@ -63,6 +63,7 @@ import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { addPriceAlert, movePriceAlert, usePriceAlerts } from "../price-alerts";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
+import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import {
   TimeframePicker,
   TradeChart,
@@ -143,6 +144,36 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
   function changeLayout(n: ChartCount) {
     if (activePane >= n) activate(0);
     setChartCount(n);
+  }
+  // Saved layouts also keep the chart type, indicators and volume (shared by all charts).
+  const [chartType, setChartType] = useLocalPref<string>("jaguar-chart-type", "candles");
+  const [indicatorsRaw, setIndicatorsRaw] = useLocalPref<string>("jaguar-indicators", "");
+  const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
+  function layoutSnapshot() {
+    const all = [...panes];
+    all[activePane] = { symbol, interval };
+    return {
+      count,
+      panes: all,
+      active: activePane,
+      chartType,
+      indicators: indicatorsRaw,
+      showVolume,
+    };
+  }
+  function applyLayout(l: SavedLayout) {
+    const n = Math.min(5, Math.max(1, l.count)) as ChartCount;
+    const all = readPanes(JSON.stringify(l.panes));
+    const j = l.active < n ? l.active : 0;
+    setPanesRaw(JSON.stringify(all));
+    setChartCount(n);
+    setActivePane(j);
+    setSymbol(all[j].symbol);
+    setInterval(all[j].interval);
+    setChartType(l.chartType);
+    setIndicatorsRaw(l.indicators);
+    setShowVolume(l.showVolume);
+    setPlaceMode(null);
   }
   function setPaneInterval(j: number, value: TradeInterval) {
     const next = [...panes];
@@ -759,6 +790,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
                           )}
                         </button>
                       )}
+                      <SavedLayoutsMenu snapshot={layoutSnapshot} onApply={applyLayout} />
                       <LayoutMenu count={count} onChange={changeLayout} />
                     </>
                   );
