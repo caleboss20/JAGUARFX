@@ -52,7 +52,7 @@ export function Steps() {
     <section id="how" className="scroll-mt-24 py-24 md:py-32">
       <Container>
         <SectionHeading>
-          Trade for real in <span className="dim">3 easy</span> steps
+          Your path to real trading, <span className="dim">in 3 steps</span>
         </SectionHeading>
         <div className="mx-auto mt-10 grid max-w-6xl gap-x-4 gap-y-6 md:grid-cols-3">
           {STEPS.map((s) => (

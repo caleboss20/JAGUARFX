@@ -36,13 +36,13 @@ export function Hero() {
 
       <Container className="text-center">
         <h1 className="mx-auto mt-10 max-w-5xl text-[clamp(2.9rem,8.4vw,6.6rem)] leading-[1] font-semibold tracking-[-0.035em] text-balance md:mt-16">
-          Practise. Prove.
+          Trade like it&apos;s real.
           <br />
-          <span className="dim">Then</span> trade for real.
+          <span className="dim">Risk nothing.</span>
         </h1>
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
-          Jaguar is paper trading that works like a real broker, with guardrails that stop your
-          worst habits. Build the discipline here, with nothing to lose.
+          Practise with live prices and real broker costs, using virtual money. Guardrails stop your
+          worst habits, so you build the discipline before a single real dollar is on the line.
         </p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">
