@@ -4,7 +4,7 @@
  * account; saved in this browser.
  */
 import type { Metadata } from "next";
-import { PageBody, PageHeader } from "@/components/layout/page-header";
+import { PageBody } from "@/components/layout/page-header";
 import { BacktestView } from "@/features/backtest/components/backtest-view";
 
 export const metadata: Metadata = { title: "Backtesting" };
@@ -12,13 +12,8 @@ export const metadata: Metadata = { title: "Backtesting" };
 export default function BacktestPage() {
   return (
     <PageBody>
-      <PageHeader
-        title="Backtesting"
-        description="Replay past charts candle by candle and see how your strategy would have done, before you risk anything on it."
-      />
-      <div className="mt-6">
-        <BacktestView />
-      </div>
+      {/* The title lives in BacktestView, so a backtest can fold it away for more chart. */}
+      <BacktestView />
     </PageBody>
   );
 }

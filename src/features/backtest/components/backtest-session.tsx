@@ -23,6 +23,8 @@ import {
   Tag,
   CalendarClock,
   Check,
+  ChevronsDown,
+  ChevronsUp,
   Columns2,
   PanelRightClose,
   PanelRightOpen,
@@ -118,7 +120,18 @@ const fmtDate = (sec: number) =>
     minute: "2-digit",
   });
 
-export function BacktestSession({ initial, onExit }: { initial: Session; onExit: () => void }) {
+export function BacktestSession({
+  initial,
+  onExit,
+  compact = false,
+  onCompactChange,
+}: {
+  initial: Session;
+  onExit: () => void;
+  /** Top of the page folded away (page title, this header, the explanation) for more chart. */
+  compact?: boolean;
+  onCompactChange?: (compact: boolean) => void;
+}) {
   // Older saves kept the last candle's start time; turn it into "revealed until".
   const [s, setS] = useState<Session>(() => ({
     ...initial,
@@ -501,40 +514,73 @@ export function BacktestSession({ initial, onExit }: { initial: Session; onExit:
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+      {/* Header: folded into one slim line in compact mode */}
+      {compact ? (
+        <div className="flex items-center gap-2 text-sm">
           <button
             type="button"
             onClick={onExit}
-            className="border-border hover:bg-foreground/[0.04] flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
+            aria-label="All backtests"
+            title="All backtests"
+            className="border-border hover:bg-foreground/[0.04] grid size-8 shrink-0 place-items-center rounded-lg border"
           >
-            <ArrowLeft className="size-4" /> All backtests
+            <ArrowLeft className="size-4" />
           </button>
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{s.name}</p>
-            <p className="text-muted text-sm">
-              {name} · starting balance{" "}
-              <BalanceEdit
-                value={s.balance}
-                onChange={(balance) => setS((p) => ({ ...p, balance }))}
-              />{" "}
-              · saved automatically
-            </p>
-          </div>
-        </div>
-        {!showHelp && (
+          <p className="min-w-0 truncate">
+            <span className="font-semibold">{s.name}</span>
+            <span className="text-muted"> · {name}</span>
+          </p>
           <button
             type="button"
-            onClick={() => setShowHelp(true)}
+            onClick={() => onCompactChange?.(false)}
+            className="text-muted hover:text-foreground ml-auto flex shrink-0 items-center gap-1.5 text-xs font-medium"
+          >
+            <ChevronsDown className="size-4" /> Show header
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onExit}
+              className="border-border hover:bg-foreground/[0.04] flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
+            >
+              <ArrowLeft className="size-4" /> All backtests
+            </button>
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{s.name}</p>
+              <p className="text-muted text-sm">
+                {name} · starting balance{" "}
+                <BalanceEdit
+                  value={s.balance}
+                  onChange={(balance) => setS((p) => ({ ...p, balance }))}
+                />{" "}
+                · saved automatically
+              </p>
+            </div>
+          </div>
+          {!showHelp && (
+            <button
+              type="button"
+              onClick={() => setShowHelp(true)}
+              className="text-muted hover:text-foreground flex items-center gap-1.5 text-sm"
+            >
+              <CircleHelp className="size-4" /> How does this work?
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onCompactChange?.(true)}
+            title="Fold the top of the page away for a bigger view of the chart"
             className="text-muted hover:text-foreground flex items-center gap-1.5 text-sm"
           >
-            <CircleHelp className="size-4" /> How does this work?
+            <ChevronsUp className="size-4" /> Hide header
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      {showHelp && (
+      {showHelp && !compact && (
         <section className="bg-brand/[0.07] relative rounded-2xl p-4">
           <button
             type="button"

@@ -6,7 +6,14 @@
  * auto-play. Auto-play is off for people who prefer reduced motion.
  */
 import { useEffect, useState } from "react";
-import { BookOpenCheck, CandlestickChart, Newspaper, NotebookPen, Target } from "lucide-react";
+import {
+  BookOpenCheck,
+  CandlestickChart,
+  FlaskConical,
+  Newspaper,
+  NotebookPen,
+  Target,
+} from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { cn } from "@/lib/utils";
 import { SectionHeading, Screenshot } from "./parts";
@@ -18,6 +25,13 @@ const TABS = [
     text: "Live charts, real bid and ask prices, and an order ticket that sizes every trade from your risk.",
     src: "/home/trade.webp",
     alt: "The Trade screen with a live chart, indicators and the order ticket",
+  },
+  {
+    icon: FlaskConical,
+    title: "Backtesting",
+    text: "Replay months of past charts candle by candle, practise your strategy, and see if it really works before you trust it.",
+    src: "/home/backtest.webp",
+    alt: "A backtest replaying a past Bitcoin chart with practice trades and the order panel",
   },
   {
     icon: Target,
@@ -73,7 +87,7 @@ export function ProductTour() {
         <div
           role="tablist"
           aria-label="Platform screens"
-          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-3 lg:grid-cols-5"
+          className="border-foreground/[0.06] bg-surface mx-auto mt-14 grid max-w-6xl grid-cols-2 gap-1.5 rounded-3xl border p-1.5 sm:grid-cols-3 lg:grid-cols-6"
         >
           {TABS.map((t, i) => {
             const on = i === active;
