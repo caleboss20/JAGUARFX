@@ -65,6 +65,7 @@ import { CandleStyleMenu, volumeBase } from "./candle-style";
 import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
 import { useChartStudies } from "./use-chart-studies";
 import { ChartLoader } from "./chart-loader";
+import { ChartContextMenu, type ChartMenuAction } from "./chart-context-menu";
 import { ObjectTree } from "./object-tree";
 import { type ChartType } from "../chart-studies";
 import { readIndicators } from "../indicators";
@@ -175,6 +176,8 @@ export type ChartLine = {
   style: "ticket" | "position";
   title: string;
   onMove?: (price: number) => void;
+  /** Shows a small remove button on the line (price alerts). */
+  onRemove?: () => void;
   /**
    * Who keeps its tag when tags would overlap (higher wins). Defaults:
    * open position 3, order ticket 2. Pending orders pass 1.
@@ -385,6 +388,10 @@ export function TradeChart({
   const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
   const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
   const [treeOpen, setTreeOpen] = useState(false);
+  /** Right-click menu: where it opened and the price under the pointer. */
+  const [menu, setMenu] = useState<{ x: number; y: number; price: number; drawings: number } | null>(
+    null,
+  );
 
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
@@ -1082,6 +1089,80 @@ export function TradeChart({
     };
   }, []);
 
+  // ---- Remove buttons on lines that can be removed (price alerts) ----
+  // Lines move with every scroll / zoom, so their spots are re-read each frame
+  // (only while such lines exist), and React only re-renders when one moves.
+  const removable = (lines ?? []).filter((l) => l.onRemove && l.price > 0);
+  const removableKey = removable.map((l) => `${l.id}:${l.price}`).join("|");
+  const [removeSpots, setRemoveSpots] = useState<{ id: string; y: number }[]>([]);
+  useEffect(() => {
+    const candles = candlesRef.current;
+    const chart = chartRef.current;
+    const el = containerRef.current;
+    const ids = removableKey ? removableKey.split("|").map((k) => k.split(":")) : [];
+    let frame = 0;
+    let last = "";
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      if (!candles || !chart || !el) return;
+      const spots: { id: string; y: number }[] = [];
+      for (const [id, p] of ids) {
+        const y = candles.priceToCoordinate(Number(p));
+        if (y !== null && y > 8 && y < el.clientHeight - 30)
+          spots.push({ id, y: Math.round(y) });
+      }
+      const key = JSON.stringify(spots);
+      if (key !== last) {
+        last = key;
+        setRemoveSpots(spots);
+      }
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [removableKey]);
+
+  function openMenu(e: React.MouseEvent) {
+    const candles = candlesRef.current;
+    const el = containerRef.current;
+    if (!candles || !el || status !== "ready" || replay) return;
+    e.preventDefault();
+    const price = candles.coordinateToPrice(e.clientY - el.getBoundingClientRect().top);
+    if (price === null || price <= 0) return;
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      price: Number(price.toFixed(priceDecimals(price))),
+      drawings: getDrawings(symbol).length,
+    });
+  }
+  function menuAction(a: ChartMenuAction) {
+    if (!menu) return;
+    const price = menu.price;
+    switch (a) {
+      case "alert":
+      case "entry":
+      case "sl":
+      case "tp":
+        return onPlace?.(a, price);
+      case "copy":
+        return void navigator.clipboard?.writeText(String(price)).catch(() => {});
+      case "reset":
+        return resetView();
+      case "tree":
+        return setTreeOpen(true);
+      case "picture":
+        return screenshot();
+      case "fullscreen":
+        return toggleFullscreen();
+      case "remove-alerts":
+        return removable.filter((l) => l.kind === "alert").forEach((l) => l.onRemove?.());
+      case "remove-drawings":
+        if (menu.drawings === 1) return saveDrawings(symbol, []);
+        setSelectedDrawing(null);
+        return void deleteDrawings();
+    }
+  }
+
   // ---- Toolbar actions ----
   const rootRef = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -1326,8 +1407,40 @@ export function TradeChart({
         <div
           className="relative min-h-0 flex-1"
           style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
+          onContextMenu={openMenu}
         >
           <div ref={containerRef} className="absolute inset-0" />
+          {/* A small x at the left end of each price alert line removes it. */}
+          {status === "ready" &&
+            removeSpots.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onPointerDownCapture={(e) => e.stopPropagation()}
+                onClick={() => removable.find((l) => l.id === s.id)?.onRemove?.()}
+                aria-label="Remove this alert"
+                title="Remove this alert"
+                style={{ top: s.y - 9, left: 8 }}
+                className="border-brand bg-surface text-brand-ink hover:bg-brand hover:text-brand-foreground absolute z-[7] grid size-[18px] place-items-center rounded-full border transition-colors"
+              >
+                <X className="size-3" />
+              </button>
+            ))}
+          {menu && (
+            <ChartContextMenu
+              x={menu.x}
+              y={menu.y}
+              price={formatQuote(menu.price)}
+              name={displayName}
+              above={tick?.price ? menu.price > tick.price : null}
+              canPlace={!!onPlace && !backtestMode}
+              alertCount={removable.filter((l) => l.kind === "alert").length}
+              drawingCount={menu.drawings}
+              fullscreen={fullscreen}
+              onAction={menuAction}
+              onClose={() => setMenu(null)}
+            />
+          )}
           {/* Top bar hidden: a small pull-tab on the chart's top edge brings it back. */}
           {toolbarHidden && onToolbarHiddenChange && (
             <button
@@ -1543,10 +1656,7 @@ export function TradeChart({
               className="bg-surface text-muted absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-[12px]"
             >
               {status === "loading" ? (
-                <ChartLoader
-                  name={displayName}
-                  price={quote ? formatQuote((quote.bid + quote.ask) / 2) : undefined}
-                />
+                <ChartLoader name={displayName} />
               ) : (
                 <>
                   <span className="max-w-sm">

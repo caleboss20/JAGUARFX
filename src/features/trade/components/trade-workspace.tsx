@@ -61,7 +61,8 @@ import {
 import { RoutineBanner } from "./routine-banner";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
-import { addPriceAlert, movePriceAlert, usePriceAlerts } from "../price-alerts";
+import { addPriceAlert, movePriceAlert,
+  removePriceAlert, usePriceAlerts } from "../price-alerts";
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import {
@@ -341,6 +342,7 @@ export function TradeWorkspace({ initialSymbol }: { initialSymbol?: string }) {
       title: "Alert",
       priority: 0,
       onMove: (price) => movePriceAlert(a.id, price, livePrice() || price),
+      onRemove: () => removePriceAlert(a.id),
     });
   }
   for (const p of account.positions) {

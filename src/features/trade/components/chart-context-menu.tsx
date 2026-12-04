@@ -1,0 +1,223 @@
+"use client";
+/**
+ * Right-click on the chart: everything you can do at that price, in one place.
+ * Grouped, with icons and plain words: set your entry / stop / target or an
+ * alert exactly where you clicked, copy the price, tidy the chart.
+ */
+import {
+  BellPlus,
+  BellOff,
+  Camera,
+  Check,
+  Copy,
+  Crosshair,
+  ListTree,
+  Maximize2,
+  RotateCcw,
+  ShieldX,
+  Target,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
+
+export type ChartMenuAction =
+  | "alert"
+  | "entry"
+  | "sl"
+  | "tp"
+  | "copy"
+  | "reset"
+  | "tree"
+  | "picture"
+  | "fullscreen"
+  | "remove-alerts"
+  | "remove-drawings";
+
+export function ChartContextMenu({
+  x,
+  y,
+  price,
+  name,
+  above,
+  canPlace,
+  alertCount,
+  drawingCount,
+  fullscreen,
+  onAction,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  /** Price where you right-clicked, formatted. */
+  price: string;
+  name: string;
+  /** Clicked above the current price (decides "buy/sell limit" wording). */
+  above: boolean | null;
+  /** Live trading chart (not a backtest): entry / stop / target / alert shown. */
+  canPlace: boolean;
+  alertCount: number;
+  drawingCount: number;
+  fullscreen: boolean;
+  onAction: (a: ChartMenuAction) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+  const [copied, setCopied] = useState(false);
+
+  // Keep the whole menu on screen (open upward / leftward near the edges).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    setPos({
+      left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
+      top: Math.max(8, y + height > window.innerHeight - 8 ? y - height : y),
+    });
+  }, [x, y]);
+
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("wheel", onClose, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("wheel", onClose);
+    };
+  }, [onClose]);
+
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
+
+  const run = (a: ChartMenuAction) => () => {
+    onAction(a);
+    if (a === "copy") {
+      setCopied(true);
+      window.setTimeout(onClose, 600);
+    } else onClose();
+  };
+
+  // Arrow keys move between items, like a real menu.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...(ref.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === "ArrowDown" ? i + 1 : i - 1;
+    items[(next + items.length) % items.length]?.focus();
+  };
+
+  const entryHint =
+    above === null ? undefined : above ? "Buy stop / sell limit" : "Buy limit / sell stop";
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={`Chart menu at ${price}`}
+      onKeyDown={onKeyDown}
+      onContextMenu={(e) => e.preventDefault()}
+      style={pos}
+      className="border-border bg-surface fixed z-[80] w-64 rounded-xl border p-1.5 text-[12.5px] shadow-xl"
+    >
+      <div className="flex items-baseline justify-between gap-2 px-2 pt-1 pb-2">
+        <span className="text-muted truncate text-[11px] font-medium">{name}</span>
+        <span className="tabular text-foreground text-[13px] font-semibold">{price}</span>
+      </div>
+
+      {canPlace && (
+        <Group>
+          <Item icon={<BellPlus />} label="Add price alert here" onClick={run("alert")} />
+          <Item
+            icon={<Crosshair />}
+            label="Set entry here"
+            hint={entryHint}
+            onClick={run("entry")}
+          />
+          <Item icon={<ShieldX />} label="Set stop loss here" onClick={run("sl")} />
+          <Item icon={<Target />} label="Set take profit here" onClick={run("tp")} />
+        </Group>
+      )}
+      <Group>
+        <Item
+          icon={copied ? <Check /> : <Copy />}
+          label={copied ? "Copied" : "Copy price"}
+          onClick={run("copy")}
+        />
+        <Item icon={<RotateCcw />} label="Reset chart view" onClick={run("reset")} />
+        <Item icon={<ListTree />} label="Everything on this chart" onClick={run("tree")} />
+        <Item icon={<Camera />} label="Save chart as picture" onClick={run("picture")} />
+        <Item
+          icon={<Maximize2 />}
+          label={fullscreen ? "Exit full screen" : "Full screen"}
+          onClick={run("fullscreen")}
+        />
+      </Group>
+      {(alertCount > 0 || drawingCount > 0) && (
+        <Group>
+          {alertCount > 0 && (
+            <Item
+              icon={<BellOff />}
+              label={`Remove ${alertCount === 1 ? "the alert" : `${alertCount} alerts`} on this chart`}
+              onClick={run("remove-alerts")}
+            />
+          )}
+          {drawingCount > 0 && (
+            <Item
+              icon={<Trash2 />}
+              label={`Remove ${drawingCount === 1 ? "the drawing" : `all ${drawingCount} drawings`}`}
+              onClick={run("remove-drawings")}
+            />
+          )}
+        </Group>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+function Group({ children }: { children: ReactNode }) {
+  return <div className="border-border border-t py-1 first-of-type:border-t">{children}</div>;
+}
+
+function Item({
+  icon,
+  label,
+  hint,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={cn(
+        "group/item flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none",
+        "hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.05]",
+      )}
+    >
+      <span className="text-muted group-hover/item:text-foreground grid size-4 shrink-0 place-items-center [&>svg]:size-4">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{label}</span>
+        {hint && <span className="text-muted block text-[10.5px]">{hint}</span>}
+      </span>
+    </button>
+  );
+}

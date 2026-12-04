@@ -427,11 +427,6 @@ export function IndicatorsMenu({
                     return (
                       <div key={t} className="hover:bg-foreground/[0.035] rounded-lg px-2 py-1.5">
                         <div className="flex items-start gap-2">
-                          <span
-                            className="mt-1.5 size-2 shrink-0 rounded-full"
-                            style={{ background: d.color }}
-                            aria-hidden
-                          />
                           <div className="min-w-0 flex-1">
                             <p className="text-[12.5px] font-semibold">
                               {d.name}
@@ -531,7 +526,6 @@ function ActiveRow({
   return (
     <li className={cn("rounded-lg px-2 py-1", editing && "bg-foreground/[0.035]")}>
       <div className="flex items-center gap-2">
-        <span className="size-2.5 shrink-0 rounded-full" style={{ background: ind.color }} />
         <button
           type="button"
           onClick={onEdit}
@@ -659,7 +653,6 @@ export function StudyChips({
           className="group/chip bg-surface/80 pointer-events-auto flex items-center gap-1 rounded px-1 text-[11px] font-medium"
           title={INDICATORS[ind.type].short}
         >
-          <span className="size-1.5 rounded-full" style={{ background: ind.color }} />
           <span
             style={{ color: ind.color }}
             className={cn(ind.hidden && "line-through opacity-50")}

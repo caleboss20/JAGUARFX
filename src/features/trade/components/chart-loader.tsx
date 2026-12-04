@@ -1,12 +1,12 @@
 "use client";
 /**
- * What the chart shows while its candles are on the way. Not a spinner: a tiny
- * chart drawing itself candle by candle, the live price if we already have it,
- * and a short trading tip, so the wait feels like part of the app. A slow
- * network gets an honest, calm message instead of an endless wheel.
+ * What the chart shows while its candles are on the way: a blank screen (white
+ * in light mode, dark in dark mode) with one thing in the middle, a little
+ * chart drawing itself candle by candle. Only a really slow network adds a
+ * quiet line underneath.
  */
-import { Hourglass, Lightbulb } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 
 /** Heights (open to close) and wicks of the little candles, as % of the box. */
 const CANDLES = [
@@ -19,36 +19,22 @@ const CANDLES = [
   { y: 12, h: 24, wick: 38 },
 ];
 
-const TIPS = [
-  "Decide where you'll get out before you get in: set a stop loss.",
-  "Risking 1% a trade means 10 losses in a row still leave you 90%.",
-  "No trade is a trade. Waiting for a clean setup is a skill.",
-  "Check the news calendar: big announcements move prices fast.",
-  "Bigger timeframes show the trend, smaller ones show the entry.",
-  "Write down why you took a trade. Your journal is your coach.",
-  "A take profit at least twice your stop keeps the maths on your side.",
-];
-
-export function ChartLoader({ name, price }: { name: string; price?: string }) {
+export function ChartLoader({ name }: { name: string }) {
   const [seconds, setSeconds] = useState(0);
-  // A different first tip per market (not random: the server and browser must agree).
-  const tip = [...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % TIPS.length;
   useEffect(() => {
     const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const tipIndex = (tip + Math.floor(seconds / 6)) % TIPS.length;
-  const slow = seconds >= 4;
 
   return (
-    <div className="flex w-full max-w-xs flex-col items-center gap-4 px-4 text-center">
+    <div className="flex flex-col items-center gap-5">
+      <span className="sr-only">Loading the {name} chart</span>
       {/* The little chart: candles form one after another, then start over. */}
-      <div className="relative h-24 w-44" aria-hidden>
-        <div className="border-foreground/10 absolute inset-x-0 top-1/2 border-t border-dashed" />
+      <div className="relative h-16 w-28" aria-hidden>
         {CANDLES.map((c, i) => (
           <div
             key={i}
-            className="absolute flex h-full w-3.5 justify-center"
+            className="absolute flex h-full w-2.5 justify-center"
             style={{ left: `${i * 14.5 + 1}%` }}
           >
             <span
@@ -66,37 +52,13 @@ export function ChartLoader({ name, price }: { name: string; price?: string }) {
           </div>
         ))}
       </div>
-
-      <div className="space-y-1">
-        <p className="text-foreground text-[13px] font-semibold">
-          {name}
-          {price && (
-            <span className="tabular text-muted ml-2 font-medium">
-              {price}
-              <span className="bg-brand ml-1.5 inline-block size-1.5 animate-pulse rounded-full align-middle" />
-            </span>
-          )}
-        </p>
-        <p className="text-muted text-[12px]" role="status" aria-live="polite">
-          {slow ? (
-            <span className="flex flex-col items-center gap-1">
-              <Hourglass className="text-brand-ink size-4" />
-              {seconds >= 9
-                ? "Still coming. Your connection is slow, the chart will appear by itself."
-                : "Your connection looks slow. Hang on, the candles are on the way."}
-            </span>
-          ) : (
-            "Drawing your chart"
-          )}
-        </p>
-      </div>
-
       <p
-        key={tipIndex}
-        className="loader-tip border-border text-muted flex items-start gap-2 rounded-lg border px-3 py-2 text-left text-[11.5px] leading-snug"
+        className={cn(
+          "text-muted h-4 text-[11.5px] transition-opacity duration-500",
+          seconds >= 6 ? "opacity-100" : "opacity-0",
+        )}
       >
-        <Lightbulb className="text-brand-ink mt-px size-3.5 shrink-0" />
-        {TIPS[tipIndex]}
+        Slow connection. Your chart is on the way.
       </p>
     </div>
   );
