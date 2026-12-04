@@ -125,6 +125,9 @@ const ART_SIZE: Record<string, [number, number]> = {
   paper: [520, 640],
   plan: [434, 640],
   license: [367, 640],
+  levelCub: [520, 560],
+  levelWild: [505, 560],
+  levelApex: [560, 556],
 };
 
 /** Dark rounded card with a soft amber glow along the bottom. */

@@ -1,0 +1,101 @@
+/**
+ * Homepage: the three levels, Cub, Wild and Apex (the jaguar grows up).
+ * Three cards with 3D objects rising out of them (public/home/3d/level*),
+ * each saying in plain words what the level is, the money, what it asks of
+ * you and how it locks. Below: why paper trading usually feels fake, and how
+ * the levels fix it.
+ *
+ * Server Component; the cards' hover is the shared <Rise> client part.
+ */
+import { Container } from "@/components/layout/container";
+import { Rise, SectionHeading } from "./parts";
+
+const LEVELS = [
+  {
+    art: "levelCub",
+    n: "Level 1",
+    name: "Cub",
+    tagline: "Learn the moves",
+    money: "Practice money",
+    points: [
+      "Every trade explained in plain words, even the ones that go wrong",
+      "Reset any time. Mistakes here are how you learn",
+      "Build your streak, your journal and your rules",
+    ],
+    lock: "Never locks",
+  },
+  {
+    art: "levelWild",
+    n: "Level 2",
+    name: "Wild",
+    tagline: "Make it count",
+    money: "$100 to $5,000, what you'd really deposit",
+    points: [
+      "One Wild account, grown for months, like a real broker account",
+      "Every reset and every blown account stays on your record",
+      "Blow it and your streak starts again",
+    ],
+    lock: "Lock it with 3 taps. No way back",
+  },
+  {
+    art: "levelApex",
+    n: "Level 3",
+    name: "Apex",
+    tagline: "As real as it gets",
+    money: "$5,000 to $100,000, earned in Wild",
+    points: [
+      "Opens only after 30 days alive in Wild, and a check that you know the rules",
+      "Type what you could lose before every order. 2% a trade, 5% a day, 15 minutes off after a loss",
+      "Real-broker fills, wider spreads in the news, stops that only tighten, a monthly statement",
+    ],
+    lock: "Locked from the first second",
+  },
+] as const;
+
+export function LevelsShowcase() {
+  return (
+    <section id="levels" className="scroll-mt-24 py-24 md:py-32">
+      <Container>
+        <SectionHeading intro="Paper trading feels fake because the money is free. In Jaguar you grow up like a jaguar: learn as a Cub, prove yourself in Wild, earn Apex. Each level makes the money feel more real.">
+          Cub, Wild, Apex. <span className="dim">Grow into real money.</span>
+        </SectionHeading>
+
+        <div className="mx-auto mt-10 grid max-w-6xl gap-x-4 gap-y-6 md:grid-cols-3">
+          {LEVELS.map((l) => (
+            <Rise
+              key={l.name}
+              art={l.art}
+              artClass="left-8 right-auto h-[150px] md:h-[170px]"
+              cardClass="h-auto min-h-[490px] justify-start pt-28"
+            >
+              <span className="text-brand text-sm font-semibold tracking-wider">{l.n}</span>
+              <h3 className="mt-2 text-[28px] leading-tight font-semibold tracking-tight">
+                {l.name}
+                <span className="text-muted ml-2 text-[16px] font-normal">{l.tagline}</span>
+              </h3>
+              <p className="mt-2 text-[15px] font-semibold">{l.money}</p>
+              <ul className="mt-4 mb-6 space-y-2.5">
+                {l.points.map((p) => (
+                  <li key={p} className="text-muted flex gap-2.5 text-[14.5px] leading-relaxed">
+                    <span className="bg-brand mt-[9px] size-1.5 shrink-0 rounded-full" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              <span className="border-foreground/[0.08] mt-auto w-fit rounded-full border px-3 py-1 text-xs font-medium">
+                {l.lock}
+              </span>
+            </Rise>
+          ))}
+        </div>
+
+        <p className="text-muted mx-auto mt-10 max-w-2xl text-center text-[15px] leading-relaxed">
+          Why it works: people take wild risks with money they didn&apos;t earn, and that&apos;s
+          exactly why most paper traders crash on their first real account. In Jaguar the bigger
+          money is earned, the record never forgets, and every rule says why it exists. Choose your
+          level any time in Settings. Cub is always there to practise.
+        </p>
+      </Container>
+    </section>
+  );
+}

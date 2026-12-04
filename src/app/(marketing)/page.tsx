@@ -15,6 +15,7 @@
 import { Suspense } from "react";
 import { LiveQuotesSeed } from "@/features/market/components/live-quotes-seed";
 import { HuntShowcase } from "@/features/marketing/components/home/hunt-showcase";
+import { LevelsShowcase } from "@/features/marketing/components/home/levels-showcase";
 import { Hero } from "@/features/marketing/components/home/hero";
 import { LiveNewsSection } from "@/features/marketing/components/home/live-news";
 import { ProductTour } from "@/features/marketing/components/home/product-tour";
@@ -38,6 +39,7 @@ export default function HomePage() {
       <ForWho />
       <ProductTour />
       <HuntShowcase />
+      <LevelsShowcase />
       <LiveNewsSection />
       <Steps />
       <WhyJaguar />
