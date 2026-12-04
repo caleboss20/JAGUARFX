@@ -12,14 +12,20 @@
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SmoothScroll } from "@/components/layout/smooth-scroll";
+import { PounceReveal } from "@/components/layout/pounce-reveal";
+import { RosetteBackdrop } from "@/components/layout/rosette-backdrop";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="site-public flex min-h-full flex-1 flex-col">
       <SmoothScroll />
+      <RosetteBackdrop />
+      <PounceReveal />
       <SiteHeader />
-      <main className="flex-1">{children}</main>
-      <SiteFooter />
+      <main className="relative z-[1] flex-1">{children}</main>
+      <div className="relative z-[1]">
+        <SiteFooter />
+      </div>
     </div>
   );
 }
