@@ -16,12 +16,14 @@
  *
  * TODO (auth milestone): redirect visitors who aren't signed in.
  */
+import { Suspense } from "react";
 import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
 import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
 import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
 import { ApexDialog } from "@/features/trade/components/apex-dialog";
+import { MissedPrices, ToastsOffTrade } from "@/features/trade/components/missed-prices";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -44,6 +46,11 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <WildModeDialog />
         {/* Apex: opened from Settings > Your level and the menus. */}
         <ApexDialog />
+        {/* Stops, targets and pending orders keep working while Jaguar isn't watching */}
+        <MissedPrices />
+        <Suspense fallback={null}>
+          <ToastsOffTrade />
+        </Suspense>
       </div>
     </>
   );

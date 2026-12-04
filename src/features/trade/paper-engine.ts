@@ -21,6 +21,7 @@
  *     Stops, targets and pending orders trigger on the correct side of the spread.
  *   - No leverage: positions can't be bigger than the balance.
  */
+import { missedEvents, type MidCandle } from "./catch-up";
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
@@ -82,6 +83,8 @@ export type Position = {
   swap?: number;
   /** Rollovers already charged (so each night is charged once). */
   swapNights?: number;
+  /** When the stop / target were last moved (catch-up only checks prices after it). */
+  levelsAt?: number;
 };
 
 export type PendingOrder = {
@@ -1016,7 +1019,13 @@ function apexMeaning(pnl: number, deposit: number) {
   return line ? `. ${line}` : "";
 }
 
-function closeIn(s: PaperState, id: string, price: number, reason: CloseReason): PaperState {
+function closeIn(
+  s: PaperState,
+  id: string,
+  price: number,
+  reason: CloseReason,
+  at = Date.now(),
+): PaperState {
   const p = s.positions.find((x) => x.id === id);
   if (!p) return s;
   captureExit(id, p.symbol); // journal: add what you drew while the trade was open
@@ -1027,7 +1036,7 @@ function closeIn(s: PaperState, id: string, price: number, reason: CloseReason):
   const trade: ClosedTrade = {
     ...p,
     exit: price,
-    closedAt: Date.now(),
+    closedAt: at,
     reason,
     fees: entryFee + exitFee,
     swap,
@@ -1124,7 +1133,17 @@ export function updatePosition(
     });
   commit({
     ...s,
-    positions: s.positions.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    positions: s.positions.map((x) =>
+      x.id === id
+        ? {
+            ...x,
+            ...patch,
+            ...(patch.stopLoss !== undefined || patch.takeProfit !== undefined
+              ? { levelsAt: Date.now() }
+              : {}),
+          }
+        : x,
+    ),
   });
   const parts: string[] = [];
   if (patch.stopLoss !== undefined) parts.push(`SL → ${patch.stopLoss.toLocaleString("en-US")}`);
@@ -1214,11 +1233,126 @@ export function resetAccount(startingBalance = load().startingBalance) {
   });
 }
 
+/** A pending order becomes a position at `fill` (live, or found by catch-up at time `at`). */
+function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.now()): PaperState {
+  const fee = valueUsd(o.symbol, o.size, fill) * FEE_RATE_PER_SIDE;
+  captureEntry(o.id, o.symbol, o.plan); // journal: chart + the plan checklist from when you placed it
+  emit({
+    tone: "neutral",
+    kind: "entry",
+    title: `${o.type === "limit" ? "Limit" : "Stop"} order filled: entry hit`,
+    detail: `${o.side === "buy" ? "Bought" : "Sold"} ${o.size} at ${fill.toLocaleString("en-US")}`,
+  });
+  return {
+    ...s,
+    balance: s.balance - fee,
+    pending: s.pending.filter((x) => x.id !== o.id),
+    positions: [
+      ...s.positions,
+      {
+        id: o.id,
+        symbol: o.symbol,
+        side: o.side,
+        size: o.size,
+        entry: fill,
+        stopLoss: o.stopLoss,
+        initialStopLoss: o.stopLoss,
+        takeProfit: o.takeProfit,
+        leverage: o.leverage,
+        openedAt: at,
+      },
+    ],
+  };
+}
+
+/** When each market's price was last seen live (this session). */
+const lastLive = new Map<string, number>();
+
+/**
+ * Catch up on prices missed while Jaguar wasn't watching (tab in the
+ * background, laptop asleep, connection lost, app closed): fetch the candles
+ * since each open trade and pending order was last checked and replay them,
+ * like a broker's server would have (see catch-up.ts). Trades close at the
+ * level and time price actually touched it. Returns how many things changed.
+ */
+export async function catchUpMissed(
+  fetchCandles: (
+    symbol: string,
+    from: number,
+    to: number,
+  ) => Promise<{ candles: MidCandle[]; barMs: number }>,
+): Promise<number> {
+  const now = Date.now();
+  const start = load();
+  const symbols = new Set([...start.positions, ...start.pending].map((x) => x.symbol));
+  let changes = 0;
+  for (const symbol of symbols) {
+    const live = lastLive.get(symbol) ?? 0;
+    const st = load();
+    const positions = st.positions
+      .filter((p) => p.symbol === symbol)
+      .map((p) => ({
+        id: p.id,
+        side: p.side,
+        stopLoss: p.stopLoss,
+        takeProfit: p.takeProfit,
+        from: Math.max(p.openedAt, p.levelsAt ?? 0, live),
+      }));
+    const orders = st.pending
+      .filter((o) => o.symbol === symbol)
+      .map((o) => ({
+        id: o.id,
+        side: o.side,
+        type: o.type,
+        price: o.price,
+        stopLoss: o.stopLoss,
+        takeProfit: o.takeProfit,
+        from: Math.max(o.createdAt, live),
+      }));
+    const from = Math.min(...positions.map((p) => p.from), ...orders.map((o) => o.from));
+    if (!Number.isFinite(from) || now - from < 2 * 60_000) continue; // live prices cover it
+    let got: { candles: MidCandle[]; barMs: number };
+    try {
+      got = await fetchCandles(symbol, from, now);
+    } catch {
+      continue; // try again next time
+    }
+    // Only finished candles, starting after the moment each item was last checked.
+    const done = got.candles.filter((c) => c.time + got.barMs <= now);
+    const events = missedEvents(done, got.barMs, orders, positions, (mid) =>
+      brokerQuote(mid, symbol),
+    );
+    let s = load();
+    for (const e of events) {
+      if (e.kind === "fill") {
+        const o = s.pending.find((x) => x.id === e.id);
+        if (o && !lockReason(s)) s = fillPendingIn(s, o, e.price, e.at);
+      } else if (s.positions.some((x) => x.id === e.id)) {
+        s = closeIn(s, e.id, e.price, e.reason, e.at);
+        const t = s.closed.find((x) => x.id === e.id);
+        if (t)
+          emit({
+            tone: "neutral",
+            title: "Closed while Jaguar wasn't watching",
+            detail: `${e.reason === "stop-loss" ? "Stop loss" : "Take profit"} hit at ${new Date(e.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}, just like a broker would have closed it.`,
+            link: { href: `/journal/${e.id}`, label: "See the trade" },
+          });
+      }
+      changes++;
+    }
+    if (events.length)
+      commit({ ...s, closed: [...s.closed].sort((a, b) => b.closedAt - a.closedAt) });
+    if (done.length) lastLive.set(symbol, Math.max(live, done[done.length - 1].time + got.barMs));
+  }
+  return changes;
+}
+
 /**
  * Feed a new price for one symbol: fills pending orders that were reached
  * and closes positions whose stop or target was hit.
  */
 export function onPrice(symbol: string, mid: number) {
+  lastLive.set(symbol, Date.now()); // prices seen live: catch-up never re-checks them
   settleSwaps(); // cheap when no rollover has passed
   settleApexDeposits();
   const { bid, ask } = brokerQuote(mid, symbol);
@@ -1232,35 +1366,8 @@ export function onPrice(symbol: string, mid: number) {
     const fill = pendingFill(o, { bid, ask });
     if (fill === null) continue;
     if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
-    const fee = valueUsd(o.symbol, o.size, fill) * FEE_RATE_PER_SIDE;
-    captureEntry(o.id, o.symbol, o.plan); // journal: chart + the plan checklist from when you placed it
-    s = {
-      ...s,
-      balance: s.balance - fee,
-      pending: s.pending.filter((x) => x.id !== o.id),
-      positions: [
-        ...s.positions,
-        {
-          id: o.id,
-          symbol: o.symbol,
-          side: o.side,
-          size: o.size,
-          entry: fill,
-          stopLoss: o.stopLoss,
-          initialStopLoss: o.stopLoss,
-          takeProfit: o.takeProfit,
-          leverage: o.leverage,
-          openedAt: Date.now(),
-        },
-      ],
-    };
+    s = fillPendingIn(s, o, fill);
     changed = true;
-    emit({
-      tone: "neutral",
-      kind: "entry",
-      title: `${o.type === "limit" ? "Limit" : "Stop"} order filled: entry hit`,
-      detail: `${o.side === "buy" ? "Bought" : "Sold"} ${o.size} at ${fill.toLocaleString("en-US")}`,
-    });
   }
 
   // ---- Stops and targets ----

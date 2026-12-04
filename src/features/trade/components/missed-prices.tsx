@@ -1,0 +1,71 @@
+"use client";
+/**
+ * Keeps practice trades honest when Jaguar wasn't watching: on opening the
+ * app, coming back to the tab, reconnecting, and once a minute, it replays
+ * the candles missed for open trades and pending orders (paper-engine
+ * catchUpMissed). Renders nothing.
+ */
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { EngineToasts } from "./engine-toasts";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { catchUpMissed } from "../paper-engine";
+import type { MidCandle } from "../catch-up";
+
+type Row = [number, string, string, string, string, string];
+const MIN = 60_000;
+
+/** Candles from `from` to `to`: 1-minute for short gaps, bigger ones for long absences. */
+async function missedCandles(symbol: string, from: number, to: number) {
+  const gap = to - from;
+  const [interval, barMs] =
+    gap <= 16 * 60 * MIN
+      ? ["1m", MIN]
+      : gap <= 10 * 1440 * MIN
+        ? ["15m", 15 * MIN]
+        : ["1h", 60 * MIN];
+  // Start at the candle that contains `from`; catch-up skips any that began before it.
+  let start = Math.floor(from / barMs) * barMs;
+  const candles: MidCandle[] = [];
+  for (let page = 0; page < 30 && start < to; page++) {
+    const rows = await fetchKlines<Row>(
+      klinesUrl(symbol, interval, { limit: 1000, startTime: start, endTime: to }),
+    );
+    const fresh = rows.filter((r) => r[0] >= start);
+    if (!fresh.length) break;
+    for (const r of fresh)
+      candles.push({ time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4] });
+    start = fresh[fresh.length - 1][0] + barMs;
+    if (fresh.length < 1000) break;
+  }
+  return { candles, barMs };
+}
+
+export function MissedPrices() {
+  const running = useRef(false);
+  useEffect(() => {
+    const run = () => {
+      if (running.current || document.visibilityState !== "visible") return;
+      running.current = true;
+      void catchUpMissed(missedCandles).finally(() => {
+        running.current = false;
+      });
+    };
+    run();
+    const id = window.setInterval(run, MIN);
+    document.addEventListener("visibilitychange", run);
+    window.addEventListener("online", run);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", run);
+      window.removeEventListener("online", run);
+    };
+  }, []);
+  return null;
+}
+
+/** Trade messages on every page (the Trade screen shows its own, placed by the chart). */
+export function ToastsOffTrade() {
+  const onTrade = usePathname().startsWith("/trade");
+  return onTrade ? null : <EngineToasts orderPanelOpen={false} />;
+}

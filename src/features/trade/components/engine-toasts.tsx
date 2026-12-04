@@ -52,7 +52,7 @@ export function EngineToasts({ orderPanelOpen }: { orderPanelOpen: boolean }) {
             />
             <div className="min-w-0">
               <p className="text-[13px] font-semibold">{t.title}</p>
-              <p className="text-muted tabular truncate text-xs">{t.detail}</p>
+              <p className="text-muted tabular line-clamp-2 text-xs">{t.detail}</p>
               {t.link && (
                 <Link
                   href={t.link.href}
