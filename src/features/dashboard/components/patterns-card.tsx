@@ -90,8 +90,10 @@ export function PatternsCard({ findings, trades }: { findings: Finding[]; trades
                                 t.pnl > 0 ? "text-profit" : t.pnl < 0 ? "text-loss" : "",
                               )}
                             >
-                              {t.pnl > 0 ? "+" : ""}
-                              {formatMoney(t.pnl)}
+                              <span className="money">
+                                {t.pnl > 0 ? "+" : ""}
+                                {formatMoney(t.pnl)}
+                              </span>
                             </span>
                           </Link>
                         </li>

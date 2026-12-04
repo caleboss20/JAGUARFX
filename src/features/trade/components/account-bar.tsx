@@ -16,6 +16,7 @@ import { ChevronDown, PanelRightClose, PanelRightOpen, Target } from "lucide-rea
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
+import { HIDDEN_MONEY, useHideMoney } from "../hide-money";
 import { cn } from "@/lib/utils";
 import { freeMargin, positionMargin, usedMargin, usePaperAccount } from "../paper-engine";
 import { useOpenPnl } from "../use-open-pnl";
@@ -49,6 +50,7 @@ export function AccountBar({
   const account = usePaperAccount();
   const openPnl = useOpenPnl();
 
+  const [hide] = useHideMoney();
   return (
     <header className="border-border bg-surface relative z-30 flex h-12 shrink-0 items-center gap-3 border-b px-3 lg:gap-6 lg:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -73,7 +75,7 @@ export function AccountBar({
             </>
           }
         >
-          {formatMoney(account.balance)}
+          {hide ? HIDDEN_MONEY : formatMoney(account.balance)}
         </Stat>
         <Stat
           label="Open P&L"
@@ -91,8 +93,7 @@ export function AccountBar({
           }
         >
           <span className={cn(openPnl > 0 && "text-profit", openPnl < 0 && "text-loss")}>
-            {openPnl > 0 ? "+" : ""}
-            {formatMoney(openPnl)}
+            {hide ? HIDDEN_MONEY : `${openPnl > 0 ? "+" : ""}${formatMoney(openPnl)}`}
           </span>
         </Stat>
         {/* Tablets: only Balance and Open P&L fit; the rest shows from laptop width. */}
@@ -109,7 +110,7 @@ export function AccountBar({
               </>
             }
           >
-            {formatMoney(account.balance + openPnl)}
+            {hide ? HIDDEN_MONEY : formatMoney(account.balance + openPnl)}
           </Stat>
           <MarginHealth
             used={usedMargin(account)}

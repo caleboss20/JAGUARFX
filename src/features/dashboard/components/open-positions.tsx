@@ -34,7 +34,7 @@ export function OpenPositions({ positions, now }: { positions: Position[]; now: 
           )}
         </h2>
         {positions.length > 0 ? (
-          <span className={cn("text-sm font-semibold tabular-nums", pnlClass(total))}>
+          <span className={cn("money text-sm font-semibold tabular-nums", pnlClass(total))}>
             {signed(total)}
           </span>
         ) : (
@@ -90,7 +90,7 @@ function PositionItem({ p, now }: { p: Position; now: number }) {
               </span>
             </span>
           </span>
-          <span className={cn("shrink-0 tabular-nums", pnl !== undefined && pnlClass(pnl))}>
+          <span className={cn("money shrink-0 tabular-nums", pnl !== undefined && pnlClass(pnl))}>
             {pnl === undefined ? "Waiting for price" : signed(pnl)}
             {r !== undefined && (
               <span className="text-muted ml-1.5 text-xs">

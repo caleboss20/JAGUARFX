@@ -87,7 +87,7 @@ export function PnlCalendar({
       <p className="text-muted mt-1 text-sm">
         <span
           className={cn(
-            "font-medium tabular-nums",
+            "money font-medium tabular-nums",
             total > 0 ? "text-profit" : total < 0 && "text-loss",
           )}
         >
@@ -126,7 +126,7 @@ export function PnlCalendar({
               {d && (
                 <span
                   className={cn(
-                    "mt-auto text-[10px] font-semibold tabular-nums",
+                    "money mt-auto text-[10px] font-semibold tabular-nums",
                     deep
                       ? "text-white"
                       : d.total > 0

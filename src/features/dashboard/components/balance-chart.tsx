@@ -101,7 +101,9 @@ export function BalanceChart({ points }: { points: CurvePoint[] }) {
       {/* axis labels (HTML so they don't stretch with the SVG) */}
       <div className="text-muted pointer-events-none absolute inset-y-0 right-0 flex flex-col justify-between py-1 text-right text-[11px] tabular-nums">
         {ticks.map((v) => (
-          <span key={v}>{formatMoney(v)}</span>
+          <span key={v} className="money">
+            {formatMoney(v)}
+          </span>
         ))}
       </div>
       {p && (
@@ -111,7 +113,7 @@ export function BalanceChart({ points }: { points: CurvePoint[] }) {
             left: `clamp(0px, calc(${(x(p.time) / W) * 100}% - 60px), calc(100% - 130px))`,
           }}
         >
-          <p className="font-semibold tabular-nums">{formatMoney(p.balance)}</p>
+          <p className="money font-semibold tabular-nums">{formatMoney(p.balance)}</p>
           <p className="text-muted">
             {new Date(p.time).toLocaleString(undefined, {
               day: "numeric",

@@ -22,7 +22,7 @@ Last updated: 4 Dec 2026.
 
 ---
 
-## 1. Hunt (Next: build first)
+## 1. Hunt (Done: v1 built 2026-12-04)
 
 **Origin:** the founder missed a short after a liquidity sweep at the top, because they were only waiting for a long.
 
@@ -96,13 +96,14 @@ Last updated: 4 Dec 2026.
 - A card **"Your hunt this week"**: setups spotted, trades taken, missed wins, good skips, and the setup you miss most (for example "shorts after a sweep of the high").
 
 ### Build order
-1. Remember this setup: **Done** for right-click ("Remember this setup", "I missed this trade"). From the journal is still to do.
+1. Remember this setup: **Done** (right-click "Remember this setup" / "I missed this trade", and "Remember this setup" on a journal trade).
 2. Matcher (the sweep event and shape similarity): **Done** (sweep within 3 candles of a 20-candle high or low; shape score 60%+ with a sweep, 82%+ shape only).
-3. "There's prey out there" alert: **Done** (card, sound, desktop notification).
-4. View the hunt (Then and Now): **Done** on the Hunt page, with "Same setup" / "Not this time".
-5. Hunt it (prefilled ticket): next
-6. Missed prey (shadow trades and weekly summary), plus the Dashboard card
-7. The jaguar eye on the chart
+3. "There's prey out there" alert: **Done** (card, repeating alarm, desktop notification).
+4. View the hunt (Then and Now): **Done**, as real zoomable charts with a candle-by-candle replay, plus "Same setup" / "Not this time".
+5. Hunt it (prefilled ticket): **Done** (direction, timeframe, stop and target filled; you still press Place).
+6. Missed prey (shadow trades: missed wins, good skips) and the Dashboard card: **Done**.
+7. The jaguar eye on the chart: **Done** (resting, watching, "Setup forming N%", prey).
+8. "How Hunt works" guide for beginners on the Hunt page: **Done**.
 
 **Still to decide:**
 - How to define a sweep (how many candles to close back inside).
@@ -189,6 +190,11 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 - **Group 2:** alerts on indicators and drawings, alerts with several conditions.
 - **Group 3:** watchlist and screener.
 - **Group 4:** auto chart patterns, CSV export, economic calendar on the live chart.
+
+## 9b. Habit and privacy (Done 2026-12-04)
+- **Daily streak** on the Dashboard, like a language app: every day you place a trade (or a trade in a backtest) adds one; miss a whole day and it resets. Shows the last 7 days and your best run.
+- **Hide my money**: an eye button by "Total balance" hides every dollar amount on the Dashboard and in the trade account bar, like a banking app.
+- Later: a "streak freeze" (one missed day forgiven per week), streak milestones.
 
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).

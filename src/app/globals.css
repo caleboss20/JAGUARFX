@@ -871,3 +871,30 @@ body {
     animation: none;
   }
 }
+
+/* Hunt's eye on the chart blinks now and then, like a resting jaguar. */
+@keyframes hunt-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+.hunt-blink {
+  animation: hunt-blink 6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hunt-blink {
+    animation: none;
+  }
+}
+
+/* "Hide my money" on the Dashboard: the smaller dollar amounts blur out
+   (the big balance figures are swapped for dots). */
+.hide-money .money {
+  filter: blur(6px);
+  user-select: none;
+}

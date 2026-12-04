@@ -13,6 +13,7 @@
  * Everything is read from the same stores the Trade screen, Strategy and
  * Journal write to, so it updates as you trade.
  */
+import { HuntCard } from "@/features/hunt/components/hunt-card";
 import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowRight, CircleCheck, Clock, Flame, ShieldCheck } from "lucide-react";
@@ -35,6 +36,7 @@ import {
   type PaperState,
 } from "@/features/trade/paper-engine";
 import { marketInfo } from "@/features/market/symbols";
+import { useHideMoney } from "@/features/trade/hide-money";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -48,6 +50,7 @@ import { OpenPositions } from "./open-positions";
 import { PatternsCard } from "./patterns-card";
 import { PnlCalendar } from "./pnl-calendar";
 import { ScoreCard } from "./score-card";
+import { StreakCard } from "./streak-card";
 
 const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
 const pnlClass = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "");
@@ -59,6 +62,7 @@ export function DashboardView() {
   const { plans, activeId, ticks } = usePlans();
   const limits = useDailyLimits();
   const now = useNow();
+  const [hideMoney] = useHideMoney();
   const [period, setPeriod] = useLocalPref<Period>("jaguar-dashboard-period", "30D");
 
   const activePlan = plans.find((p) => p.id === activeId);
@@ -155,7 +159,7 @@ export function DashboardView() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4", hideMoney && "hide-money")}>
       {/* Your money, big and clear; the period buttons drive everything below */}
       <AccountHero
         balance={account.balance}
@@ -192,6 +196,11 @@ export function DashboardView() {
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
         <AttentionCard items={now ? todo : []} />
         <OpenPositions positions={account.positions} now={now} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
+        <StreakCard account={account} />
+        <HuntCard />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
@@ -245,7 +254,7 @@ export function DashboardView() {
           <section className="border-border bg-surface flex flex-1 flex-col rounded-2xl border p-5">
             <div className="mb-3 flex items-baseline justify-between gap-3">
               <h2 className="font-semibold">Balance</h2>
-              <span className={cn("text-sm tabular-nums", pnlClass(figures.netPnl))}>
+              <span className={cn("money text-sm tabular-nums", pnlClass(figures.netPnl))}>
                 {figures.trades ? signed(figures.netPnl) : ""}
               </span>
             </div>
@@ -331,7 +340,7 @@ function TodayPanel({
 
       <dl className="mt-4 space-y-2.5 text-sm">
         <Row label="Today's P&L">
-          <span className={cn("tabular-nums", pnlClass(today.realizedPnl))}>
+          <span className={cn("money tabular-nums", pnlClass(today.realizedPnl))}>
             {signed(today.realizedPnl)}
           </span>
         </Row>
@@ -428,7 +437,7 @@ function Meter({
     <div className="mt-4">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-muted">{label}</span>
-        <span className="font-medium tabular-nums">{value}</span>
+        <span className={cn("font-medium tabular-nums", danger && "money")}>{value}</span>
       </div>
       <div className="bg-foreground/[0.08] mt-1.5 h-1.5 overflow-hidden rounded-full">
         <div
@@ -560,7 +569,7 @@ function RecentTrades({ trades }: { trades: ClosedTrade[] }) {
                       · {formatDuration(t.closedAt - t.openedAt)}
                     </span>
                   </span>
-                  <span className={cn("shrink-0 text-right tabular-nums", pnlClass(t.pnl))}>
+                  <span className={cn("money shrink-0 text-right tabular-nums", pnlClass(t.pnl))}>
                     {signed(t.pnl)}
                     {r !== 0 && (
                       <span className="text-muted ml-1.5 text-xs">

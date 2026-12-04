@@ -6,6 +6,7 @@
  * completely separate from the paper account.
  */
 import { useSyncExternalStore } from "react";
+import { markPracticeDay } from "@/features/dashboard/streak";
 import type { BtOpen, BtPending, BtTrade } from "./backtest-engine";
 
 export type Session = {
@@ -94,6 +95,10 @@ export function useSessions(): Session[] {
 
 export function saveSession(s: Session) {
   const list = getSessions();
+  const old = list.find((x) => x.id === s.id);
+  const count = (x?: Session) => (x ? x.trades.length + x.open.length : 0);
+  // A new backtest trade counts as practice for your daily streak.
+  if (count(s) > count(old)) markPracticeDay();
   const next = { ...s, updatedAt: Date.now() };
   commit(
     list.some((x) => x.id === s.id) ? list.map((x) => (x.id === s.id ? next : x)) : [next, ...list],

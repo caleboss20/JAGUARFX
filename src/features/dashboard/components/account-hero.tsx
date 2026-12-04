@@ -11,8 +11,10 @@
  *
  * Green and red only for profit and loss; everything else stays neutral.
  */
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
+import { HIDDEN_MONEY, useHideMoney } from "@/features/trade/hide-money";
 import { useOpenPnl } from "@/features/trade/use-open-pnl";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -89,20 +91,40 @@ export function AccountHero({
   const before = balance - periodPnl;
   const pct = before > 0 ? (periodPnl / before) * 100 : 0;
   const allTime = balance - startingBalance;
+  const [hide, setHide] = useHideMoney();
+  const money = (text: string) => (hide ? HIDDEN_MONEY : text);
 
   return (
     <section className="border-border bg-surface rounded-2xl border p-6 md:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-muted text-sm font-medium">Total balance</p>
+        <div className="flex items-center gap-1.5">
+          <p className="text-muted text-sm font-medium">Total balance</p>
+          <button
+            type="button"
+            onClick={() => setHide(!hide)}
+            aria-pressed={hide}
+            aria-label={hide ? "Show my money" : "Hide my money"}
+            title={hide ? "Show my money" : "Hide my money"}
+            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 place-items-center rounded-md"
+          >
+            {hide ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </button>
+        </div>
         {picker}
       </div>
 
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
         <div className="min-w-0">
-          <Rolling
-            value={balance}
-            className="block text-5xl font-semibold tracking-tight tabular-nums md:text-6xl"
-          />
+          {hide ? (
+            <span className="block text-5xl font-semibold tracking-tight md:text-6xl">
+              {HIDDEN_MONEY}
+            </span>
+          ) : (
+            <Rolling
+              value={balance}
+              className="block text-5xl font-semibold tracking-tight tabular-nums md:text-6xl"
+            />
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span
               className={cn(
@@ -114,7 +136,7 @@ export function AccountHero({
                     : "bg-foreground/[0.06] text-muted",
               )}
             >
-              {signed(periodPnl)}
+              {money(signed(periodPnl))}
               <span className="font-medium opacity-80">
                 {pct > 0 ? "+" : ""}
                 {pct.toFixed(2)}%
@@ -127,27 +149,27 @@ export function AccountHero({
           <p className="text-muted mt-2 text-sm">
             All time:{" "}
             <span className={cn("font-medium tabular-nums", pnlClass(allTime))}>
-              {signed(allTime)}
+              {money(signed(allTime))}
             </span>{" "}
-            since you started with {formatMoney(startingBalance)}
+            since you started with {money(formatMoney(startingBalance))}
           </p>
         </div>
 
         <dl className="border-border divide-border grid grid-cols-3 divide-x rounded-xl border">
           <Stat
             label="Equity"
-            value={formatMoney(equity)}
+            value={money(formatMoney(equity))}
             tip="Your balance plus the profit or loss of trades still open: what the account is worth right now."
           />
           <Stat
             label="Open P&L"
-            value={signed(openPnl)}
+            value={money(signed(openPnl))}
             className={pnlClass(openPnl)}
             tip="Profit or loss of the trades you have open, at live prices. It becomes real when you close them."
           />
           <Stat
             label="Today"
-            value={signed(todayPnl)}
+            value={money(signed(todayPnl))}
             className={pnlClass(todayPnl)}
             tip="Profit or loss of the trades you closed today."
           />
