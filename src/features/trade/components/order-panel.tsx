@@ -427,9 +427,9 @@ export function OrderPanel({
                   <b>Swap (overnight fee):</b> like real brokers, Jaguar charges a small fee on
                   every position still open at the daily rollover: <b>00:00 UTC</b> on crypto (0.04%
                   of the position value per night) and <b>5pm New York time</b> on forex and gold
-                  (about 0.006%), where Wednesday&apos;s counts three times to cover the weekend.
-                  It builds up on the trade (shown in its P&amp;L and the Swap column) and is
-                  settled when you close. Close before the rollover to avoid it.
+                  (about 0.006%), where Wednesday&apos;s counts three times to cover the weekend. It
+                  builds up on the trade (shown in its P&amp;L and the Swap column) and is settled
+                  when you close. Close before the rollover to avoid it.
                 </p>
               </InfoTip>
             </span>

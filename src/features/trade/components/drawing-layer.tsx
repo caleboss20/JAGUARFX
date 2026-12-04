@@ -17,8 +17,9 @@
  *   lock / hide  drawings can't be edited / aren't shown
  */
 import type { IChartApi, ISeriesApi, Logical } from "lightweight-charts";
-import { BringToFront, Copy, Lock, SendToBack, Settings2, Unlock } from "lucide-react";
+import { BringToFront, Check, Copy, Lock, SendToBack, Settings2, Unlock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
 import {
   getDrawings,
@@ -26,6 +27,7 @@ import {
   newDrawingId,
   PATTERN_POINTS,
   useDrawings,
+  visibleOn,
   type Drawing,
   type DrawingPoint,
   type DrawingType,
@@ -232,6 +234,7 @@ export function DrawingLayer({
   onUseLevels,
   riskAmount = 50,
   snapshot,
+  interval,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -241,6 +244,8 @@ export function DrawingLayer({
   magnet: boolean;
   locked: boolean;
   hidden: boolean;
+  /** The chart's timeframe: drawings set to other timeframes stay off the chart. */
+  interval?: string;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   /** "Use in order": copy a position box's entry / stop / target to the order panel. */
@@ -280,7 +285,7 @@ export function DrawingLayer({
   /** Drawing whose Settings window is open, and which tab. */
   const [settings, setSettings] = useState<{
     id: string;
-    tab: "style" | "text" | "coords";
+    tab: "style" | "text" | "coords" | "visibility";
   } | null>(null);
   /** The ruler: temporary, shown until the next click or Esc (like TradingView). */
   const [measure, setMeasureState] = useState<{
@@ -1195,7 +1200,9 @@ export function DrawingLayer({
   }
 
   const shapes = [
-    ...drawings.filter((d) => !d.hidden).map((d) => (editing?.id === d.id ? editing : d)),
+    ...drawings
+      .filter((d) => visibleOn(d, interval))
+      .map((d) => (editing?.id === d.id ? editing : d)),
     ...(draft ? [draft] : []),
   ];
   // Drawings react to the pointer with the cursor (select / move) and the eraser (delete).
@@ -3277,7 +3284,7 @@ export function DrawingLayer({
           const hidden = d.hiddenLevels ?? [];
           const points = (["a", "b", "c"] as const).filter((k) => k in d) as ("a" | "b" | "c")[];
           const pointName = { a: "Point 1", b: "Point 2", c: "Point 3" };
-          const tabBtn = (id: "style" | "text" | "coords", label: string) => (
+          const tabBtn = (id: "style" | "text" | "coords" | "visibility", label: string) => (
             <button
               type="button"
               onClick={() => setSettings({ id: d.id, tab: id })}
@@ -3307,6 +3314,7 @@ export function DrawingLayer({
                 {tabBtn("style", "Style")}
                 {tabBtn("text", "Text")}
                 {tabBtn("coords", "Coordinates")}
+                {tabBtn("visibility", "Visibility")}
                 <button
                   type="button"
                   onClick={() => setSettings(null)}
@@ -3379,6 +3387,88 @@ export function DrawingLayer({
                     </label>
                   </>
                 )}
+                {settings.tab === "visibility" &&
+                  (() => {
+                    const all = TRADE_INTERVALS.map((i) => i.value as string);
+                    const on = d.intervals ?? all;
+                    const here = all.indexOf(interval ?? "");
+                    const label = (v: string) =>
+                      TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
+                    const set = (list: string[]) =>
+                      patch({
+                        intervals: list.length === all.length ? undefined : list,
+                      } as Partial<Drawing>);
+                    const quick = (text: string, list: string[]) => {
+                      const active = list.length === on.length && list.every((v) => on.includes(v));
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => set(list)}
+                          aria-pressed={active}
+                          className={
+                            "h-7 rounded-md border px-2 text-[11.5px] " +
+                            (active
+                              ? "border-brand bg-brand/10 font-medium"
+                              : "border-border hover:bg-foreground/5")
+                          }
+                        >
+                          {text}
+                        </button>
+                      );
+                    };
+                    return (
+                      <>
+                        <p className="text-muted leading-snug">
+                          Choose the timeframes this drawing shows on. A weekly level can stay on
+                          every chart; a quick 5-minute line can stay off the daily.
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {quick("All timeframes", all)}
+                          {here >= 0 && quick(`Only ${label(interval!)}`, [interval!])}
+                          {here >= 0 && quick(`${label(interval!)} and higher`, all.slice(here))}
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {all.map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              role="checkbox"
+                              aria-checked={on.includes(v)}
+                              onClick={() =>
+                                set(
+                                  on.includes(v)
+                                    ? on.filter((x) => x !== v)
+                                    : all.filter((x) => x === v || on.includes(x)),
+                                )
+                              }
+                              className="flex items-center gap-1.5 text-left"
+                            >
+                              {/* White tick on amber (never a dark one). */}
+                              <span
+                                className={
+                                  "grid size-3.5 shrink-0 place-items-center rounded-[3px] border " +
+                                  (on.includes(v)
+                                    ? "border-brand bg-brand text-white"
+                                    : "border-foreground/30")
+                                }
+                              >
+                                {on.includes(v) && <Check className="size-2.5" strokeWidth={3.5} />}
+                              </span>
+                              <span className={v === interval ? "font-semibold" : ""}>
+                                {label(v)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        {interval && !on.includes(interval) && (
+                          <p className="text-muted leading-snug">
+                            Not shown on this {label(interval)} chart. It&apos;s still listed in the
+                            object tree.
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                 {settings.tab === "text" && (
                   <label className="block">
                     <span className="text-muted mb-1 block">Text shown on the drawing</span>

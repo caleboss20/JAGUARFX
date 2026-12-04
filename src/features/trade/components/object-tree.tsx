@@ -5,7 +5,7 @@
  * on each row hide / show, lock / unlock or delete just that drawing.
  */
 import { Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
-import { useDrawings, type Drawing } from "../drawings-store";
+import { useDrawings, type Drawing, visibleOn } from "../drawings-store";
 import { ALL_TOOLS } from "./drawing-toolbar";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,10 @@ export function ObjectTree({
   selectedId,
   onSelect,
   onClose,
+  interval,
 }: {
+  /** The chart's timeframe: drawings set to other timeframes are marked. */
+  interval?: string;
   symbol: string;
   marketName: string;
   selectedId: string | null;
@@ -68,7 +71,8 @@ export function ObjectTree({
           {rows.map((d) => {
             const tool = ALL_TOOLS.find((t) => t.tool === d.type && !t.action);
             const Icon = tool?.icon;
-            const detail = detailOf(d);
+            const offHere = !d.hidden && !visibleOn(d, interval);
+            const detail = offHere ? "not on this timeframe" : detailOf(d);
             const selected = d.id === selectedId;
             return (
               <li key={d.id}>
@@ -84,7 +88,7 @@ export function ObjectTree({
                     aria-pressed={selected}
                     className={cn(
                       "flex min-w-0 flex-1 items-center gap-2 py-1 text-left",
-                      d.hidden && "opacity-50",
+                      (d.hidden || offHere) && "opacity-50",
                     )}
                   >
                     {Icon && (

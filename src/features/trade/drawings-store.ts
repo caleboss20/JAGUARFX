@@ -29,7 +29,15 @@ export type DrawingStyle = {
   noFill?: boolean;
   /** Hidden from the chart (eye in the object tree); still listed there. */
   hidden?: boolean;
+  /** Timeframes it shows on (Settings > Visibility); missing = every timeframe. */
+  intervals?: string[];
 };
+
+/** Is this drawing shown on the chart at this timeframe? */
+export function visibleOn(d: { hidden?: boolean; intervals?: string[] }, interval?: string) {
+  if (d.hidden) return false;
+  return !d.intervals || !interval || d.intervals.includes(interval);
+}
 
 export type Drawing =
   /** Two-point lines: trend, ray (extends past b), extended (both ways), info line, trend angle. */

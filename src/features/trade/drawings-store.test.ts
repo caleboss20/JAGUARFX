@@ -11,6 +11,7 @@ import {
   redoDrawings,
   saveDrawings,
   undoDrawings,
+  visibleOn,
   type Drawing,
 } from "./drawings-store";
 
@@ -98,5 +99,16 @@ describe("undo / redo", () => {
     step(s, [line("a")]);
     undoDrawings(s);
     expect(getDrawings(s)).toEqual([]);
+  });
+});
+
+describe("visibleOn (Settings > Visibility)", () => {
+  it("shows on every timeframe unless limited", () => {
+    expect(visibleOn({}, "5m")).toBe(true);
+    expect(visibleOn({ intervals: ["4h", "1d"] }, "4h")).toBe(true);
+    expect(visibleOn({ intervals: ["4h", "1d"] }, "5m")).toBe(false);
+  });
+  it("hidden always wins", () => {
+    expect(visibleOn({ hidden: true }, "5m")).toBe(false);
   });
 });

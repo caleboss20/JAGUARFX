@@ -1184,6 +1184,7 @@ export function TradeChart({
             magnet={magnet}
             locked={drawLocked}
             hidden={drawHidden}
+            interval={interval}
             selectedId={selectedDrawing}
             onSelect={setSelectedDrawing}
             onUseLevels={onUseLevels}
@@ -1297,6 +1298,7 @@ export function TradeChart({
               selectedId={selectedDrawing}
               onSelect={setSelectedDrawing}
               onClose={() => setTreeOpen(false)}
+              interval={interval}
             />
           )}
 

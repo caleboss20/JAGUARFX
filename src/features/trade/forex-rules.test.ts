@@ -35,22 +35,38 @@ describe("forex hours (Sunday 5pm to Friday 5pm New York)", () => {
 describe("forex swap rollover (5pm New York, triple Wednesday)", () => {
   it("charges once at 5pm New York, not at midnight UTC", () => {
     // Monday 12 Jan 2026 (winter): rollover at 22:00 UTC
-    expect(rolloversBetween(utc("2026-01-12T21:00:00"), utc("2026-01-12T21:59:00"), "EUR_USD")).toBe(0);
-    expect(rolloversBetween(utc("2026-01-12T21:00:00"), utc("2026-01-12T22:00:00"), "EUR_USD")).toBe(1);
-    expect(rolloversBetween(utc("2026-01-12T22:30:00"), utc("2026-01-13T01:00:00"), "EUR_USD")).toBe(0);
+    expect(
+      rolloversBetween(utc("2026-01-12T21:00:00"), utc("2026-01-12T21:59:00"), "EUR_USD"),
+    ).toBe(0);
+    expect(
+      rolloversBetween(utc("2026-01-12T21:00:00"), utc("2026-01-12T22:00:00"), "EUR_USD"),
+    ).toBe(1);
+    expect(
+      rolloversBetween(utc("2026-01-12T22:30:00"), utc("2026-01-13T01:00:00"), "EUR_USD"),
+    ).toBe(0);
   });
   it("summer rollover is 21:00 UTC", () => {
-    expect(rolloversBetween(utc("2026-07-13T20:00:00"), utc("2026-07-13T21:00:00"), "EUR_USD")).toBe(1);
+    expect(
+      rolloversBetween(utc("2026-07-13T20:00:00"), utc("2026-07-13T21:00:00"), "EUR_USD"),
+    ).toBe(1);
   });
   it("Wednesday counts three times", () => {
-    expect(rolloversBetween(utc("2026-01-14T21:00:00"), utc("2026-01-14T23:00:00"), "XAU_USD")).toBe(3);
+    expect(
+      rolloversBetween(utc("2026-01-14T21:00:00"), utc("2026-01-14T23:00:00"), "XAU_USD"),
+    ).toBe(3);
   });
   it("a full week is 7 nights, weekends free", () => {
-    expect(rolloversBetween(utc("2026-01-12T12:00:00"), utc("2026-01-19T12:00:00"), "GBP_USD")).toBe(7);
-    expect(rolloversBetween(utc("2026-01-16T23:00:00"), utc("2026-01-18T23:00:00"), "GBP_USD")).toBe(0);
+    expect(
+      rolloversBetween(utc("2026-01-12T12:00:00"), utc("2026-01-19T12:00:00"), "GBP_USD"),
+    ).toBe(7);
+    expect(
+      rolloversBetween(utc("2026-01-16T23:00:00"), utc("2026-01-18T23:00:00"), "GBP_USD"),
+    ).toBe(0);
   });
   it("crypto still rolls at 00:00 UTC every day", () => {
-    expect(rolloversBetween(utc("2026-01-12T12:00:00"), utc("2026-01-19T12:00:00"), "BTCUSDT")).toBe(7);
+    expect(
+      rolloversBetween(utc("2026-01-12T12:00:00"), utc("2026-01-19T12:00:00"), "BTCUSDT"),
+    ).toBe(7);
     expect(rolloversBetween(utc("2026-01-17T23:00:00"), utc("2026-01-18T01:00:00"))).toBe(1);
   });
 });

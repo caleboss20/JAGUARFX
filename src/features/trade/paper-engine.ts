@@ -778,7 +778,8 @@ function stopOut(s: PaperState): PaperState {
       const t = getLiveTick(p.symbol);
       if (!t) continue;
       const pnl = markPnl(p, t.price);
-      if (!worst || pnl < worst.pnl) worst = { id: p.id, price: exitPrice(p.side, t.price, p.symbol), pnl };
+      if (!worst || pnl < worst.pnl)
+        worst = { id: p.id, price: exitPrice(p.side, t.price, p.symbol), pnl };
     }
     if (!worst) return s;
     s = closeIn(s, worst.id, worst.price, "stop-out");
