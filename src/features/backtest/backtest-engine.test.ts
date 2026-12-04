@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import {
+  closeTrade,
+  exitOn,
+  sizeFor,
+  statsOf,
+  stepBar,
+  stopValid,
+  targetFor,
+  type Bar,
+  type BtOpen,
+} from "./backtest-engine";
+
+const S = "BTCUSDT";
+const bar = (time: number, open: number, high: number, low: number, close: number): Bar => ({
+  time,
+  open,
+  high,
+  low,
+  close,
+});
+const buy: BtOpen = {
+  id: "a",
+  side: "buy",
+  entry: 100,
+  stop: 95,
+  target: 110,
+  size: 2,
+  risk: 10,
+  openedAt: 1,
+};
+const sell: BtOpen = { ...buy, id: "s", side: "sell", stop: 105, target: 90 };
+
+describe("sizing", () => {
+  it("risks exactly the amount at the stop", () => {
+    expect(sizeFor(S, 100, 100, 95)).toBe(20);
+  });
+  it("puts the target R:R away from the entry", () => {
+    expect(targetFor("buy", 100, 95, 2)).toBe(110);
+    expect(targetFor("sell", 100, 105, 2)).toBe(90);
+  });
+  it("needs the stop on the losing side", () => {
+    expect(stopValid("buy", 100, 95)).toBe(true);
+    expect(stopValid("buy", 100, 105)).toBe(false);
+    expect(stopValid("sell", 100, 105)).toBe(true);
+  });
+});
+
+describe("exits", () => {
+  it("stays open inside the range", () => {
+    expect(exitOn(buy, bar(2, 100, 104, 97, 102))).toBeUndefined();
+  });
+  it("hits the target", () => {
+    expect(exitOn(buy, bar(2, 100, 111, 99, 108))).toEqual({ exit: 110, reason: "target" });
+    expect(exitOn(sell, bar(2, 100, 101, 89, 92))).toEqual({ exit: 90, reason: "target" });
+  });
+  it("assumes the stop first when one candle touches both", () => {
+    expect(exitOn(buy, bar(2, 100, 112, 94, 100))).toEqual({ exit: 95, reason: "stop" });
+  });
+  it("fills a gap past the stop at the open", () => {
+    expect(exitOn(buy, bar(2, 92, 93, 90, 91))).toEqual({ exit: 92, reason: "stop" });
+  });
+  it("never closes on the candle it opened on", () => {
+    const r = stepBar(S, [buy], bar(1, 100, 120, 80, 100));
+    expect(r.open).toHaveLength(1);
+  });
+  it("closes and works out R", () => {
+    const r = stepBar(S, [buy], bar(2, 100, 111, 99, 108));
+    expect(r.closed[0]).toMatchObject({ exit: 110, pnl: 20, r: 2, reason: "target" });
+  });
+});
+
+describe("statsOf", () => {
+  it("adds up results, drawdown and losing runs", () => {
+    const t = (pnl: number, at: number) =>
+      closeTrade(S, { ...buy, id: `t${at}`, risk: 10 }, 100 + pnl / 2, at, "manual");
+    const s = statsOf([t(20, 1), t(-10, 2), t(-10, 3), t(30, 4)], 1000);
+    expect(s.trades).toBe(4);
+    expect(s.winRate).toBe(50);
+    expect(s.netPnl).toBe(30);
+    expect(s.profitFactor).toBe(2.5);
+    expect(s.longestLosingRun).toBe(2);
+    expect(s.maxDrawdownPct).toBeCloseTo((20 / 1020) * 100);
+    expect(s.curve).toEqual([1000, 1020, 1010, 1000, 1030]);
+  });
+  it("is empty without trades", () => {
+    expect(statsOf([], 500)).toMatchObject({ trades: 0, balance: 500, maxDrawdownPct: 0 });
+  });
+});

@@ -86,9 +86,7 @@ export function SidebarNav() {
 }
 
 /** Pages on the way, shown greyed out with a "Soon" tag. */
-const SOON = [
-  { label: "Backtesting", hint: "practise a strategy on past charts", icon: FlaskConical },
-];
+const SOON: { label: string; hint: string; icon: typeof FlaskConical }[] = [];
 
 export function MobileTabBar() {
   const isActive = useIsActive();
