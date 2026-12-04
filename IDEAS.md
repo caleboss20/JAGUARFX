@@ -144,6 +144,15 @@ Last updated: 4 Dec 2026.
   - Promise: *"Practise the exact rules of the challenge you're aiming for, as many times as you need. Jaguar tells you when you're ready, so the next fee you pay is the last one."*
   - Proof block: the readiness meter filling up, plus "Passed 3 in a row".
   - Honest: never promise a guaranteed pass. Promise practice and a readiness signal.
+- **Accuracy is everything** (the founder will use it to pass their own Equity Edge challenge first). Copy each firm's rules down to how they are measured:
+  - Daily loss: based on balance or equity? Does an open (floating) loss count? Which reset time and time zone?
+  - Max drawdown: static or trailing? Trailing on balance or equity? Does it stop trailing at some level?
+  - Profit target, minimum trading days (what counts as a day), time limit or none.
+  - Consistency rule (no single day above X% of profit), news trading, weekend or overnight holding, max lot size, hedging, copy trading.
+  - Costs like the firm's broker: spreads, commission, swaps, slippage.
+  - Fail exactly when the firm would, at the same moment, and say which rule.
+  - Get rules from the firm's official FAQ and terms. Show the date checked. Re-check regularly.
+- **First user: the founder.** Pass the Equity Edge-style preset here first, then buy the real one.
 - **Presets that copy each firm's published rules:** profit target, daily loss, max drawdown, minimum days, time limit, special rules.
   - The firm is named in plain text only (*"Matches FTMO's 2-Step rules"*), **no logos**.
   - "Not affiliated", with rules dated ("Rules as of Dec 2026").
