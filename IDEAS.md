@@ -275,6 +275,13 @@ The idea: look at what the big tools charge for and give it free in Jaguar, so e
 
 **How to sell it:** a homepage line and a comparison table: "What others charge for, free in Jaguar", with their real prices next to $0.
 
+## 9f. Learn from BabyPips (the founder, 2026-12-05; not built)
+BabyPips grew on a free step-by-step course (School of Pipsology), free tools (position size, pip value, market hours) and its economic calendar. Jaguar's edge: learn AND practise in one place.
+1. **Jaguar School:** short lessons that each end with a task done in Jaguar on live prices, checked automatically (place a trade with a stop; risk exactly 1%; Mirror checks revenge trades). Lessons follow Cub, Wild, Apex; finishing earns the Trading License the homepage promises. Recommended next.
+2. **Free public tools, no account:** position size calculator, pip value calculator, market sessions clock, risk / reward. Pages search engines send traders to; each is a door into Jaguar.
+3. **Sessions clock on the Trade screen:** which sessions are open now, tied to Reports ("You trade best in London. It opens in 40 min").
+Later: accounts and cloud (unlock MetaTrader sync, sharing with a mentor), prop-firm practice when asked, Jaguar Coach and a weekly recap, the phone version (not for now, the founder 2026-12-05).
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
