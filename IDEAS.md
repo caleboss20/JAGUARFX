@@ -321,6 +321,34 @@ Built (2026-12-05): 1 and 2 (Mirror, "What your habits cost"), 6 (Dashboard stre
 
 **Jaguar user guide PDF (the founder, 2026-12-05; not made yet):** one full beginner document covering every feature (what it does, how to use it, step by step, with screenshots), good enough to hand to a beginner who then uses Jaguar perfectly. Start from the in-app guide (src/features/guide) and keep both in step.
 
+## 9h. The founder's ideas from a real loss (2026-12-05; BUILT)
+The founder sold BTC after a liquidity sweep, moved the stop further, and lost $82.51 on a trade planned to risk about $35. Then missed a long on the bounce. From that:
+- **Stop moves checked on every account (built):** moving a stop further asks first, showing the risk before and after; past your plan's risk per trade (or the 1% safe default) it is blocked and says the furthest the stop can go, or only flagged if your plan warns. Real brokers let you move stops anywhere (the risk is yours); prop firms only enforce their loss limits. Moving a stop closer, or past entry, is always allowed: it lowers risk or locks in profit (that's trailing).
+- **Modify shows the cost live (built):** risk, profit at target and reward : risk when opened, now and after the change.
+- **"You lost on a setup like this before" (built):** before an order, the last 30 candles are compared with the 30 before your recent losing trades (same direction); 80%+ alike shows both charts, what you lost, your noted mistakes and feeling, and lets you choose.
+- **Missed a long or a short (built):** right-click a candle and say which way you missed it, so Hunt saves the right direction.
+- **Wild needs 10 trading days (built):** 30 days above the line is not enough on its own; you must trade on 10 different days in the round, so one lucky trade can't graduate.
+
+## 9i. What beginner traders complain about (research, 2026-12-05)
+Sources: trading forums, journal-app reviews, prop-firm failure write-ups, Ghana/Nigeria finance press. Mostly anecdotes and vendor blogs, no independent survey: treat as direction, not data.
+
+| Complaint | In Jaguar? |
+|---|---|
+| Revenge trading and the daily loss limit end most prop challenges | Yes: losing-streak break, daily loss lock, revenge trades in Mirror, lost-setup warning |
+| Overtrading, taking setups you wouldn't normally take | Yes: trades-a-day limit, Mirror |
+| Paper trading doesn't feel real, no emotions | Partly: Wild/Apex, feelings check, local currency. Gap below |
+| Paper fills are too perfect: limits fill on a touch, no slippage | Partly: spread is charged. Gap below |
+| Journals: setups too vague to compare; adding trades by hand missing | Partly: plans, setup grade, Reports by plan. Add a trade by hand still queued |
+| Strategy hopping before a strategy had time to work | No. Gap below |
+| Signal groups and fake "account managers" (Telegram/WhatsApp), with Ghana and Nigeria retail forex unregulated | No. Gap below |
+| Trading high-impact news (NFP, CPI) by accident | Yes: news heads-up |
+
+New ideas from it (not built):
+1. **Check a signal group:** paste a group's calls (or type them as they come); Jaguar paper-trades each one from the moment it was posted, and the record can't be edited or have losers deleted. In a month you know if the group is real. Fits our first users in Ghana and Nigeria.
+2. **Real fills, optional:** limit orders fill only when price trades through the level, and market/stop orders get a little slippage on fast candles. A switch in Settings, so results match a real broker.
+3. **Strategy hopping check:** switching your active plan after a few trades shows how many trades the old plan had and suggests 20+ before judging (fits idea 7, two-week experiments).
+4. **Scam red flags lesson:** a short guide card: guaranteed returns, "send money to my account manager", broadcast-only channels, screenshots of wins only.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
