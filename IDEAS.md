@@ -168,7 +168,19 @@ Last updated: 4 Dec 2026.
 ### 6a. Firm rules, checked on 5 Dec 2026 (official pages only)
 Percentages are of the starting balance unless said otherwise. "Static" = the floor never moves. "Trailing" = the floor rises with your best balance.
 
-**Equity Edge** (equityedge.io/trading-rules/trading-rules-and-guidelines)
+Ordered by how much each firm's official pages told us, most first.
+
+**1. FTMO** (most detail: every rule defined with examples) (ftmo.com/en/trading-objectives)
+| Challenge | Target | Daily loss | Max loss | Other |
+|---|---|---|---|---|
+| 2-Step | 10%, then 5% | 5% | 10% static | 4 trading days per phase |
+| 1-Step | 10% | 3% | 10% below the highest midnight balance (trails up at end of day, never down) | Consistency: best day ≤ 50% of total profit |
+| Instant (no challenge) | none | 3% | 10% trailing on closed balance, live | Consistency 30% for payouts |
+- Daily loss: equity (open trades count) may not drop below *midnight balance − 5%*; resets 00:00 Prague time. Day 1 uses the starting balance.
+- Target counts only with all trades closed. A trading day = a day you opened at least one trade.
+- Consistency over the limit is not a fail: you just keep trading until the best day is ≤ 50%.
+
+**2. Equity Edge** (full rules page; minimum days missing) (equityedge.io/trading-rules/trading-rules-and-guidelines)
 | Challenge | Target | Daily loss | Max loss |
 |---|---|---|---|
 | 1-Step Legacy | 10% | 4% | 6% trailing (highest balance or equity) |
@@ -183,24 +195,7 @@ Percentages are of the starting balance unless said otherwise. "Static" = the fl
 - Banned: hedging, martingale, HFT, tick scalping, arbitrage, EAs/copiers, gap trading. "Gambling" policy: using the whole daily limit in one trade, or adding risk into news, can get profits removed.
 - No time limit. Minimum trading days: **not found** on their official pages (a Google snippet said 2-3; unconfirmed).
 
-**FTMO** (ftmo.com/en/trading-objectives)
-| Challenge | Target | Daily loss | Max loss | Other |
-|---|---|---|---|---|
-| 2-Step | 10%, then 5% | 5% | 10% static | 4 trading days per phase |
-| 1-Step | 10% | 3% | 10% below the highest midnight balance (trails up at end of day, never down) | Consistency: best day ≤ 50% of total profit |
-| Instant (no challenge) | none | 3% | 10% trailing on closed balance, live | Consistency 30% for payouts |
-- Daily loss: equity (open trades count) may not drop below *midnight balance − 5%*; resets 00:00 Prague time. Day 1 uses the starting balance.
-- Target counts only with all trades closed. A trading day = a day you opened at least one trade.
-- Consistency over the limit is not a fail: you just keep trading until the best day is ≤ 50%.
-
-**The5ers High Stakes** (the5ers.com/high-stakes)
-- 2-Step: 8% (shown as 10% on a new version), then 5%. Daily 5%, max 10% (some sizes 4% / 8%). 3 profitable days, each closing at least +0.5%. No time limit. No trades 2 min either side of high-impact news. Leverage 1:100.
-
-**FundedNext Stellar** (fundednext.com/cfds)
-- 2-Step: 8%, then 5%; daily 5%; max 10% static; 5 trading days; news allowed. When funded: never more than 3% at risk at once.
-- Also 1-Step (10%), Lite (8% then 4%) and Instant (no target, no daily limit).
-
-**Topstep (futures)** (help.topstep.com, Trading Combine parameters)
+**3. Topstep (futures)** (full parameters page) (help.topstep.com, Trading Combine parameters)
 | Account | Target | Max loss | Best day under | Contracts |
 |---|---|---|---|---|
 | $50K | $3,000 | $2,000 | $1,650 | 5 mini |
@@ -209,6 +204,13 @@ Percentages are of the starting balance unless said otherwise. "Static" = the fl
 - Max loss trails the end-of-day balance up, locks once it reaches the start balance. Touching it, even on open loss, ends the account.
 - Consistency: best day under 55% of the target; going over raises the target. At least 2 trading days. Daily loss limit is optional.
 - Day trading only: everything closed by 3:10 PM Chicago time.
+
+**4. FundedNext Stellar** (summary table only) (fundednext.com/cfds)
+- 2-Step: 8%, then 5%; daily 5%; max 10% static; 5 trading days; news allowed. When funded: never more than 3% at risk at once.
+- Also 1-Step (10%), Lite (8% then 4%) and Instant (no target, no daily limit).
+
+**5. The5ers High Stakes** (summary table only) (the5ers.com/high-stakes)
+- 2-Step: 8% (shown as 10% on a new version), then 5%. Daily 5%, max 10% (some sizes 4% / 8%). 3 profitable days, each closing at least +0.5%. No time limit. No trades 2 min either side of high-impact news. Leverage 1:100.
 
 **What Jaguar's engine needs to support all of these:** dollar or % limits; static, trailing-live and trailing-end-of-day floors (with "stops at start"); daily reset time and zone per firm; balance vs equity basis; phases; minimum days (any trade / profitable day ≥ X%); consistency (best day vs total profit or vs target, as "keep going" not "fail"); news windows; weekend and end-of-day close; max risk at once; contract/lot caps.
 
