@@ -12,7 +12,8 @@
 import { ArrowRight, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocalMoney } from "@/features/currency/use-local-money";
+import { CURRENCIES } from "@/features/currency/currency";
+import { useCurrencyPref, useLocalMoney } from "@/features/currency/use-local-money";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { FEELINGS, updateReview, useCapture } from "@/features/journal/journal-store";
 import { resultR, riskUsd } from "@/features/journal/trade-story";
@@ -79,6 +80,7 @@ function whyItWorked(
 
 function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) {
   const local = useLocalMoney();
+  const [currencyPref, setCurrencyPref] = useCurrencyPref();
   const capture = useCapture(trade.id);
   const [feelingOn] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
   const [, setWinOn] = useLocalPref<boolean>(WIN_CARD_PREF, true);
@@ -141,6 +143,27 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
           <p className="mt-2 text-[13px] font-medium">
             {cheerLine(who, trade.id, { reason: trade.reason, r })}
           </p>
+        )}
+        {!local && currencyPref === "auto" && (
+          // We couldn't tell your currency from this device: ask once.
+          <label className="text-muted mt-3 flex items-center gap-2 text-[11.5px]">
+            See it in your money too:
+            <select
+              value=""
+              onChange={(e) => setCurrencyPref(e.target.value)}
+              className="border-border bg-surface text-foreground h-7 rounded-md border px-1.5 text-[11.5px]"
+            >
+              <option value="" disabled>
+                Pick
+              </option>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+              <option value="off">Dollars are fine</option>
+            </select>
+          </label>
         )}
         {greeting === "unset" && (
           <div className="mt-3">

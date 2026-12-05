@@ -33,6 +33,7 @@ import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { todayStats, usePaperAccount } from "@/features/trade/paper-engine";
 import { breakEndsAt, lossStreak, SESSIONS, type RiskControls } from "../plan-rules";
+import { PictureViewer } from "@/components/ui/picture-viewer";
 import {
   createPlan,
   deletePlan,
@@ -643,6 +644,7 @@ function EditableList({
 function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [big, setBig] = useState<number | null>(null);
   const MAX = MAX_EXAMPLES;
 
   async function addFiles(files: FileList | null) {
@@ -670,8 +672,15 @@ function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[
             key={i}
             className="border-border group relative aspect-[4/3] overflow-hidden rounded-lg border"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-            <img src={src} alt={`Example ${i + 1}`} className="size-full object-cover" />
+            <button
+              type="button"
+              onClick={() => setBig(i)}
+              aria-label={`See example ${i + 1} big`}
+              className="size-full cursor-zoom-in"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
+              <img src={src} alt={`Example ${i + 1}`} className="size-full object-cover" />
+            </button>
             <button
               type="button"
               aria-label="Remove picture"
@@ -694,6 +703,14 @@ function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[
         )}
       </div>
       {error && <p className="text-loss mt-2 text-[12px]">{error}</p>}
+      {big !== null && plan.examples[big] && (
+        <PictureViewer
+          pictures={plan.examples}
+          index={big}
+          onIndex={setBig}
+          onClose={() => setBig(null)}
+        />
+      )}
       <input
         ref={input}
         type="file"

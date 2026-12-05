@@ -20,6 +20,7 @@ import { Suspense } from "react";
 import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
 import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
+import { TargetNearWatcher } from "@/features/trade/components/target-near-watcher";
 import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
 import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
 import { ApexDialog } from "@/features/trade/components/apex-dialog";
@@ -42,6 +43,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <main className="min-w-0 flex-1">{children}</main>
         {/* Rings your price alerts on whichever page you're on. */}
         <PriceAlertWatcher />
+        <TargetNearWatcher />
         {/* Tells you when the chart plays out one of your remembered setups. */}
         <HuntWatcher />
         {/* Wild mode: opened from the account menus. */}

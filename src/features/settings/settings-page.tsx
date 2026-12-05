@@ -29,6 +29,11 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { WIN_CARD_PREF } from "@/features/trade/components/win-card";
 import {
+  TARGET_NEAR_AT_PREF,
+  TARGET_NEAR_PREF,
+  TARGET_NEAR_STEPS,
+} from "@/features/trade/target-near";
+import {
   GREETINGS,
   WIN_GREETING_PREF,
   WIN_NAME_PREF,
@@ -156,6 +161,7 @@ export function SettingsPage() {
           <Switch on={winCard} onChange={setWinCard} />
         </Row>
         {winCard && <GreetingRow />}
+        <TargetNearRow />
         <Row
           label="Warn me about setups I lost on"
           hint="Before an order, Jaguar compares the chart with the chart before your recent losing trades. If it looks very alike, you see both side by side and choose."
@@ -293,6 +299,36 @@ function Row({
       </div>
       {children}
     </div>
+  );
+}
+
+/** "Your take profit is close": on or off, and how close. */
+function TargetNearRow() {
+  const [on, setOn] = useLocalPref<boolean>(TARGET_NEAR_PREF, true);
+  const [at, setAt] = useLocalPref<number>(TARGET_NEAR_AT_PREF, 80);
+  return (
+    <Row
+      label="Tell me when my take profit is close"
+      hint="Once per trade, with the alert sound: so you can still move your target if the move has more room, even without an alert."
+    >
+      <div className="flex items-center gap-2">
+        {on && (
+          <select
+            value={at}
+            onChange={(e) => setAt(Number(e.target.value))}
+            aria-label="How close"
+            className="border-border bg-surface h-8 rounded-md border px-2 text-[12.5px]"
+          >
+            {TARGET_NEAR_STEPS.map((s) => (
+              <option key={s} value={s}>
+                {s}% of the way
+              </option>
+            ))}
+          </select>
+        )}
+        <Switch on={on} onChange={setOn} />
+      </div>
+    </Row>
   );
 }
 

@@ -137,25 +137,103 @@ const STYLEABLE = new Set([
   "gannfan",
 ]);
 const STYLE_KEY = "jaguar-draw-style";
-/** Stickers for the emoji tool, like TradingView's. */
+/**
+ * Stickers for the emoji tool: Google's Noto emoji (Apache 2.0), saved as
+ * small pictures in public/emoji so they look the same on every device.
+ */
 const EMOJIS = [
-  "🚀",
-  "🔥",
-  "💰",
-  "🎯",
+  "😂",
+  "🤣",
+  "😭",
+  "😅",
+  "😆",
+  "😁",
+  "😄",
+  "😊",
+  "😍",
+  "🥰",
+  "😘",
+  "😎",
+  "🤩",
+  "🥳",
+  "😏",
+  "😌",
+  "🤔",
+  "🫡",
+  "🤑",
+  "🤗",
+  "😤",
+  "😡",
+  "🤬",
+  "😱",
+  "😨",
+  "😰",
+  "😳",
+  "🥶",
+  "🥵",
+  "🤯",
+  "😵‍💫",
+  "🤡",
+  "💀",
+  "👻",
+  "😴",
+  "🙄",
+  "😬",
+  "🫠",
+  "🤐",
+  "🤦",
+  "🤷",
+  "🙏",
+  "👏",
+  "💪",
+  "🙌",
   "👀",
+  "🤝",
+  "👍",
+  "👎",
+  "✌️",
+  "🫶",
+  "🔥",
+  "🚀",
+  "💰",
+  "💸",
+  "💵",
+  "💎",
+  "📈",
+  "📉",
+  "🎯",
   "⚠️",
   "✅",
   "❌",
-  "📈",
-  "📉",
-  "🐂",
-  "🐻",
+  "⭐",
   "💡",
   "⏰",
   "🛑",
-  "⭐",
+  "🐂",
+  "🐻",
+  "🐆",
+  "🐐",
+  "🦁",
+  "🍀",
+  "🏆",
+  "🥇",
+  "🎉",
+  "⚡",
+  "💥",
+  "🌙",
+  "🧠",
+  "❤️",
+  "💔",
+  "🏁",
+  "📌",
 ];
+/** The picture for an emoji: public/emoji/<code points>.webp (FE0F dropped). */
+export const emojiSrc = (e: string) =>
+  `/emoji/${[...e]
+    .map((c) => c.codePointAt(0)!)
+    .filter((c) => c !== 0xfe0f)
+    .map((c) => c.toString(16))
+    .join("_")}.webp`;
 /** Supply and demand zones: their own default colours, a colour choice, no line style. */
 const ZONE_TYPES = new Set(["zone", "supply"]);
 export const ZONE_DEFAULT: Record<string, string> = { supply: "#f23645", zone: "#787b86" };
@@ -1327,16 +1405,14 @@ export function DrawingLayer({
                       style={{ pointerEvents: "none" }}
                     />
                   )}
-                  <text
-                    x={a.x}
-                    y={a.y}
-                    fontSize={26}
-                    textAnchor="middle"
-                    dominantBaseline="central"
+                  <image
+                    href={emojiSrc(d.text)}
+                    x={a.x - 16}
+                    y={a.y - 16}
+                    width={32}
+                    height={32}
                     style={{ pointerEvents: "none" }}
-                  >
-                    {d.text}
-                  </text>
+                  />
                   <circle
                     cx={a.x}
                     cy={a.y}
@@ -3617,8 +3693,8 @@ export function DrawingLayer({
           role="radiogroup"
           aria-label="Emoji to stick on the chart"
           onPointerDown={(e) => e.stopPropagation()}
-          className="border-border bg-surface absolute top-2 left-1/2 z-10 flex -translate-x-1/2 flex-wrap justify-center gap-0.5 rounded-lg border p-1 shadow-md"
-          style={{ cursor: "default", maxWidth: 360 }}
+          className="border-border bg-surface absolute top-[72px] left-1/2 z-30 grid max-h-[232px] -translate-x-1/2 grid-cols-[repeat(12,2.25rem)] gap-0.5 overflow-y-auto overscroll-contain rounded-lg border p-1.5 shadow-md"
+          style={{ cursor: "default" }}
         >
           {EMOJIS.map((em) => (
             <button
@@ -3627,9 +3703,11 @@ export function DrawingLayer({
               role="radio"
               aria-checked={em === emoji}
               onClick={() => setEmoji(em)}
-              className={`grid size-8 place-items-center rounded-md text-[18px] ${em === emoji ? "bg-brand/15 ring-brand ring-1" : "hover:bg-foreground/5"}`}
+              aria-label={em}
+              className={`grid size-9 place-items-center rounded-md ${em === emoji ? "bg-brand/15 ring-brand ring-1" : "hover:bg-foreground/5"}`}
             >
-              {em}
+              {/* eslint-disable-next-line @next/next/no-img-element -- tiny static stickers */}
+              <img src={emojiSrc(em)} alt="" className="size-7" draggable={false} />
             </button>
           ))}
         </div>

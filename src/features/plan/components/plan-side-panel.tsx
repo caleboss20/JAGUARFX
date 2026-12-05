@@ -16,6 +16,8 @@
  */
 import { CircleCheck, Pencil, Target, X } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { PictureViewer } from "@/components/ui/picture-viewer";
 import { PLAN_SECTION } from "@/config/site";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -29,6 +31,7 @@ export function PlanSidePanel({ onClose }: { onClose: () => void }) {
   const limits = useDailyLimits();
   const now = useNow();
   const plan = plans.find((p) => p.id === activeId);
+  const [big, setBig] = useState<number | null>(null);
 
   const header = (
     <div className="border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
@@ -180,15 +183,30 @@ export function PlanSidePanel({ onClose }: { onClose: () => void }) {
             <p className="text-[12px] font-semibold">Example charts</p>
             <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               {plan.examples.map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element -- small data URLs from this browser
-                <img
+                <button
                   key={i}
-                  src={src}
-                  alt={`Example ${i + 1}`}
-                  className="border-border aspect-video w-full rounded-md border object-cover"
-                />
+                  type="button"
+                  onClick={() => setBig(i)}
+                  aria-label={`See example ${i + 1} big`}
+                  className="cursor-zoom-in"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small data URLs from this browser */}
+                  <img
+                    src={src}
+                    alt={`Example ${i + 1}`}
+                    className="border-border aspect-video w-full rounded-md border object-cover"
+                  />
+                </button>
               ))}
             </div>
+            {big !== null && plan.examples[big] && (
+              <PictureViewer
+                pictures={plan.examples}
+                index={big}
+                onIndex={setBig}
+                onClose={() => setBig(null)}
+              />
+            )}
           </section>
         )}
 

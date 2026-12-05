@@ -1282,12 +1282,12 @@ export function TradeChart({
   function addToStrategy() {
     const shot = chartRef.current?.takeScreenshot();
     if (!shot) return;
-    const scale = Math.min(1, 900 / shot.width);
+    const scale = Math.min(1, 1600 / shot.width);
     const small = document.createElement("canvas");
     small.width = Math.round(shot.width * scale);
     small.height = Math.round(shot.height * scale);
     small.getContext("2d")?.drawImage(shot, 0, 0, small.width, small.height);
-    const res = addExample(small.toDataURL("image/jpeg", 0.72));
+    const res = addExample(small.toDataURL("image/jpeg", 0.82));
     setHuntSaved(
       res.ok
         ? { text: `Added to ${res.plan.name}`, href: "/plan", link: "See it" }
