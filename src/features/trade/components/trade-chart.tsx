@@ -1297,7 +1297,7 @@ export function TradeChart({
   const change = tick?.changePercent24h ?? 0;
 
   return (
-    <div ref={rootRef} className="bg-surface flex h-full min-h-0 flex-col">
+    <div ref={rootRef} className="bg-surface flex h-full min-h-0 flex-col overflow-x-clip">
       {/* ---- Toolbar (EdgeFlo / TradingView style) ----
            left: quick timeframes (active = solid chip) + "more" menu
            right: zoom out / in, reset, screenshot, fullscreen */}
@@ -1354,28 +1354,31 @@ export function TradeChart({
               >
                 <Rewind className="size-4" />
               </ToolButton>
-              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-              <ToolButton
-                label="Undo (Ctrl+Z)"
-                onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
-                disabled={!history.canUndo}
-              >
-                <Undo2 className="size-4" />
-              </ToolButton>
-              <ToolButton
-                label="Redo (Ctrl+Y)"
-                onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
-                disabled={!history.canRedo}
-              >
-                <Redo2 className="size-4" />
-              </ToolButton>
-              <ToolButton
-                label="Object tree: everything you've drawn, to show, hide, lock or delete"
-                onClick={() => setTreeOpen((o) => !o)}
-                active={treeOpen}
-              >
-                <ListTree className="size-4" />
-              </ToolButton>
+              {/* Narrow chart: undo / redo / object tree hide (Ctrl+Z, Ctrl+Y still work). */}
+              <span className="contents @max-[76rem]:hidden">
+                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                <ToolButton
+                  label="Undo (Ctrl+Z)"
+                  onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
+                  disabled={!history.canUndo}
+                >
+                  <Undo2 className="size-4" />
+                </ToolButton>
+                <ToolButton
+                  label="Redo (Ctrl+Y)"
+                  onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
+                  disabled={!history.canRedo}
+                >
+                  <Redo2 className="size-4" />
+                </ToolButton>
+                <ToolButton
+                  label="Object tree: everything you've drawn, to show, hide, lock or delete"
+                  onClick={() => setTreeOpen((o) => !o)}
+                  active={treeOpen}
+                >
+                  <ListTree className="size-4" />
+                </ToolButton>
+              </span>
               <span className="bg-border mx-1 h-4 w-px" aria-hidden />
             </>
           )}
@@ -1388,7 +1391,7 @@ export function TradeChart({
             showVolume={showVolume}
             onShowVolumeChange={setShowVolume}
           />
-          <span className="contents @max-[38rem]:hidden">
+          <span className="contents @max-[68rem]:hidden">
             <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
               <ZoomOut className="size-4" />
             </ToolButton>
