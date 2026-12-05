@@ -110,7 +110,7 @@ export function GuidePage() {
             },
             {
               title: "Survive in Wild",
-              text: "Stay above your line (10% under your start) for 30 days in a row and end at least 5% up. Fall below the line and the count starts again once you're back above it.",
+              text: "Stay above your line (10% under your start) for 30 days in a row, trade on at least 10 different days, and end at least 5% up. Fall below the line and the count starts again once you're back above it.",
             },
             {
               title: "Graduate to Apex",

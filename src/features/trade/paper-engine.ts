@@ -268,7 +268,7 @@ function trackWildLine(prev: PaperState | null, s: PaperState) {
     emit({
       tone: "neutral",
       title: "Back above your line: day 1 starts today",
-      detail: `Stay above ${money(line)} for 30 days in a row and end at ${money(target)} or more to earn Apex.`,
+      detail: `Stay above ${money(line)} for 30 days in a row, trade on 10 different days, and end at ${money(target)} or more to earn Apex.`,
     });
     return;
   }

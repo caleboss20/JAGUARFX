@@ -12,7 +12,7 @@ import { SectionHeading } from "./parts";
 const STEPS = [
   {
     title: "Right-click the candle",
-    text: "Where your setup happened, or the trade you missed. Pick Remember this setup. No screenshots, no forms.",
+    text: "Where your setup happened: Remember this setup. Missed one? Say if it was a long or a short. No screenshots, no forms.",
   },
   {
     title: "The jaguar watches",
@@ -20,7 +20,7 @@ const STEPS = [
   },
   {
     title: "There's prey out there",
-    text: "An alarm and your moment next to the chart right now. One click fills the order. You still press Place.",
+    text: "An alarm and your moment next to the chart right now. One click fills the order. And if a setup you lost on comes back, Jaguar shows you both charts before you press Place.",
   },
 ] as const;
 

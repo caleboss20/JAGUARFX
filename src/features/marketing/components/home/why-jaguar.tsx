@@ -34,7 +34,7 @@ export function WhyJaguar() {
             <Title
               title="Guardrails"
               dim="that work"
-              text="A daily loss limit, a cap on trades and on risk. Lock them, or just get warned."
+              text="A daily loss limit, a cap on trades and on risk, even when you move a stop. Lock them, or just get warned."
             />
           </Rise>
           <Rise art="book" artClass="right-10 rotate-3">

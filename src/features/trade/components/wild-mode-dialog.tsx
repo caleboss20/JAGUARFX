@@ -37,7 +37,7 @@ const RULES = [
   },
   {
     title: "Only blowing it ends it",
-    text: "Lose 90% and it's blown: written on your record for good, and your streak starts again. Then you can open a new Wild account. Or stay above your line (10% under your start) for 30 days in a row, end 5% up, and graduate to Apex.",
+    text: "Lose 90% and it's blown: written on your record for good, and your streak starts again. Then you can open a new Wild account. Or stay above your line (10% under your start) for 30 days in a row, trade on 10 different days, end 5% up, and graduate to Apex.",
   },
 ] as const;
 

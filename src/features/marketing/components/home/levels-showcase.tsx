@@ -63,11 +63,11 @@ const LEVELS = [
     points: [
       {
         icon: GraduationCap,
-        text: "Graduate after 30 days in a row in Wild above your line, ending at least 5% up. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
+        text: "Graduate after 30 days in a row in Wild above your line, trading on at least 10 different days, ending at least 5% up. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
       },
       {
         icon: ShieldCheck,
-        text: "Training rules: type what you could lose before every order, 2% a trade, 5% a day, 15 minutes off after a loss, stops that only tighten",
+        text: "Training rules: type what you could lose before every order, 2% a trade, 5% a day, 15 minutes off after a loss, and a stop moved further shows you the cost first",
       },
       {
         icon: Landmark,

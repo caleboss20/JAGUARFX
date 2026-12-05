@@ -47,7 +47,7 @@ const TABS = [
   {
     icon: Eye,
     title: "Hunt",
-    text: "Remember your setups with one right-click. Jaguar watches the chart and tells you when one plays out again, with your moment next to the chart right now.",
+    text: "Remember your setups with one right-click. Jaguar tells you when one plays out again, and warns you when the chart looks like a trade you lost.",
     src: "/home/hunt.webp",
     alt: "The Hunt page: a setup spotted again, with the past moment and the chart now side by side, and a missed win of +2R",
   },
@@ -75,7 +75,7 @@ const TABS = [
   {
     icon: BarChart3,
     title: "Reports",
-    text: "Where your money comes from and where it goes: your best hours and markets, your habits, and what each mistake costs you.",
+    text: "Where your money comes from and where it goes: your best hours and markets, how far each trade went for and against you, and what each mistake costs you.",
     src: "/home/reports.webp",
     alt: "The Reports page: your edge and your leak, win rate, profit factor, drawdown and the result curve",
   },

@@ -311,12 +311,16 @@ const FAQ = [
     a: "No. Jaguar is a practice and analysis tool. We never hold your money, and nothing here is financial advice. When live trading arrives, your money stays with your own licensed broker.",
   },
   {
+    q: "How do I know when I'm ready for real money?",
+    a: "Your Dashboard has an honest check: enough practice, money that felt real (graduating from Wild to Apex), your rules kept, results over 50 trades, small losses, and no single lucky trade. Even when you pass, it says start small.",
+  },
+  {
     q: "I'm a complete beginner. Is it for me?",
     a: "It was built for you. Every number has a plain-English explanation, ready-made plans show you what to look for, and guardrails stop the classic beginner mistakes before they happen.",
   },
   {
     q: "Do I need to create an account?",
-    a: "Not yet. Open the Trade screen and start: your paper account, journal and plans are saved in your browser. Accounts that sync across devices are coming.",
+    a: "Not to start. Open the Trade screen and trade: everything is saved in your browser. Sign in when you want your accounts, journal and plans saved to the cloud and on any device.",
   },
 ] as const;
 
