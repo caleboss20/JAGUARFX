@@ -165,6 +165,53 @@ Last updated: 4 Dec 2026.
 - **A shareable certificate** when ready.
 - **Homepage:** a section *"Pass the challenge here first. Then pay."* with preset cards, a "Your own rules" card and a sample readiness meter. The "funded account" card in "Wherever you are" links to it.
 
+### 6a. Firm rules, checked on 5 Dec 2026 (official pages only)
+Percentages are of the starting balance unless said otherwise. "Static" = the floor never moves. "Trailing" = the floor rises with your best balance.
+
+**Equity Edge** (equityedge.io/trading-rules/trading-rules-and-guidelines)
+| Challenge | Target | Daily loss | Max loss |
+|---|---|---|---|
+| 1-Step Legacy | 10% | 4% | 6% trailing (highest balance or equity) |
+| 1-Step Swift | 8% | 3% | 5% trailing |
+| 1-Step Flagship | 10% | 4% | 6% trailing |
+| 2-Step Legacy | 10%, then 5% | 5% | 10% static |
+| 2-Step Swift | 8%, then 5% | 4% | 8% static |
+| 2-Step Flagship | 8%, then 5% | 4% | 10% static |
+| Instant (no challenge) | none | 3% | 5% trailing |
+- Daily loss counts open and closed losses, from the higher of balance or equity at the start of the day. Resets 22:00 London.
+- News: no opening/closing 4 min around high-impact news (Legacy/Swift); Flagship evaluation has none; Instant 8 min each side, no weekend holding. USD news = all pairs; other news = that currency's pairs and its indices.
+- Banned: hedging, martingale, HFT, tick scalping, arbitrage, EAs/copiers, gap trading. "Gambling" policy: using the whole daily limit in one trade, or adding risk into news, can get profits removed.
+- No time limit. Minimum trading days: **not found** on their official pages (a Google snippet said 2-3; unconfirmed).
+
+**FTMO** (ftmo.com/en/trading-objectives)
+| Challenge | Target | Daily loss | Max loss | Other |
+|---|---|---|---|---|
+| 2-Step | 10%, then 5% | 5% | 10% static | 4 trading days per phase |
+| 1-Step | 10% | 3% | 10% below the highest midnight balance (trails up at end of day, never down) | Consistency: best day ≤ 50% of total profit |
+| Instant (no challenge) | none | 3% | 10% trailing on closed balance, live | Consistency 30% for payouts |
+- Daily loss: equity (open trades count) may not drop below *midnight balance − 5%*; resets 00:00 Prague time. Day 1 uses the starting balance.
+- Target counts only with all trades closed. A trading day = a day you opened at least one trade.
+- Consistency over the limit is not a fail: you just keep trading until the best day is ≤ 50%.
+
+**The5ers High Stakes** (the5ers.com/high-stakes)
+- 2-Step: 8% (shown as 10% on a new version), then 5%. Daily 5%, max 10% (some sizes 4% / 8%). 3 profitable days, each closing at least +0.5%. No time limit. No trades 2 min either side of high-impact news. Leverage 1:100.
+
+**FundedNext Stellar** (fundednext.com/cfds)
+- 2-Step: 8%, then 5%; daily 5%; max 10% static; 5 trading days; news allowed. When funded: never more than 3% at risk at once.
+- Also 1-Step (10%), Lite (8% then 4%) and Instant (no target, no daily limit).
+
+**Topstep (futures)** (help.topstep.com, Trading Combine parameters)
+| Account | Target | Max loss | Best day under | Contracts |
+|---|---|---|---|---|
+| $50K | $3,000 | $2,000 | $1,650 | 5 mini |
+| $100K | $6,000 | $3,000 | $3,300 | 10 mini |
+| $150K | $9,000 | $4,500 | $4,950 | 15 mini |
+- Max loss trails the end-of-day balance up, locks once it reaches the start balance. Touching it, even on open loss, ends the account.
+- Consistency: best day under 55% of the target; going over raises the target. At least 2 trading days. Daily loss limit is optional.
+- Day trading only: everything closed by 3:10 PM Chicago time.
+
+**What Jaguar's engine needs to support all of these:** dollar or % limits; static, trailing-live and trailing-end-of-day floors (with "stops at start"); daily reset time and zone per firm; balance vs equity basis; phases; minimum days (any trade / profitable day ≥ X%); consistency (best day vs total profit or vs target, as "keep going" not "fail"); news windows; weekend and end-of-day close; max risk at once; contract/lot caps.
+
 ## 7. Experienced traders: real money (Planned)
 See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-in-one desk next to their broker**:
 - **Import real trades (key feature):** MT4 and MT5 statements or CSV, cTrader export, TradingView paper export, and later automatic broker sync (for example MetaApi for MT4/5, the cTrader Open API).
