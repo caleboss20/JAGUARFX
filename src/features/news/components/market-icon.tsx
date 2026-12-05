@@ -7,6 +7,7 @@
  * the company's colour with a CSS mask so one black SVG serves any colour.
  * Commodities: real photos (CC0, Wikimedia Commons) in /public/commodities.
  */
+import { GoldBar } from "@/features/market/components/coin-badge";
 import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { CurrencyFlag, hasFlag, PairFlags } from "@/features/market/components/flag";
@@ -61,6 +62,9 @@ export function MarketIcon({ id, className }: { id: string; className?: string }
         />
       </span>
     );
+
+  // Gold: the same gold bar as everywhere else on the platform.
+  if (id === "GOLD" || id === "XAU_USD") return <GoldBar className={size} />;
 
   const photo = PHOTOS[id];
   if (photo)

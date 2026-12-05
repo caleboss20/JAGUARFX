@@ -19,6 +19,9 @@ export function CoinBadge({ symbol, className }: { symbol: string; className?: s
   const m = marketInfo(symbol);
   const ticker = (m?.displayName.split("/")[0] ?? symbol.replace(/USDT$/, "")).toLowerCase();
 
+  // Gold: a gold bar (rendered in 3D like Jaguar's other objects).
+  if (symbol === "XAU_USD") return <GoldBar className={className} />;
+
   // Forex pairs: two overlapping country flags (EUR/USD).
   const [base, quote] = m?.kind === "forex" ? m.displayName.split("/") : [];
   if (base && quote && hasFlag(base) && hasFlag(quote)) {
@@ -51,5 +54,21 @@ export function CoinBadge({ symbol, className }: { symbol: string; className?: s
     >
       {ticker.toUpperCase().slice(0, 4)}
     </span>
+  );
+}
+
+/** The gold bar badge, used for gold everywhere on the platform. */
+export function GoldBar({ className }: { className?: string }) {
+  return (
+    <Image
+      src="/markets/gold-bar.webp"
+      alt=""
+      aria-hidden
+      width={160}
+      height={111}
+      unoptimized // tiny already
+      loading="eager"
+      className={cn("size-5 shrink-0 object-contain", className)}
+    />
   );
 }
