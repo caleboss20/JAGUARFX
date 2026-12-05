@@ -265,6 +265,25 @@ Ordered by how much each firm's official pages told us, most first.
 - Then: journal tags, rule fit check, readiness meter, why-you-fail, fees not spent, dashboard card.
 - Later: funded stage with payouts, certificate, more firms.
 
+### 6b-2. What the real challenge screen looks like (Match-Trader, which Equity Edge uses; seen on match-trader.com, 5 Dec 2026)
+Copy the layout and how it works, so challengers feel at home. Never their logo, name or colours.
+- **Top bar:** account picker (each challenge is its own account: "LIVE / DEMO", name, number, balance, "+ New Trading Account"), main tabs **Trade · Prop · Copy Trading · Explore**, and Profit and Balance on the right.
+- **Left:** symbol list (Fav / Top Movers / All Symbols, price, % change, spread), with a one-click card for the chosen symbol: SELL (red) and BUY (green) with the price, lot size with - / +, "Advanced Order".
+- **Centre:** TradingView chart; stop and take-profit are lines you drag on the chart. Below it, tabs **Open Positions · Pending Orders · Closed Positions** with a row per trade (symbol, volume, open price, SL, TP, swap, commission, profit).
+- **Stop loss / take profit box:** price with - / +, and under it the distance in points, % and $ (e.g. "-110 Points 4.34% -423.50 USD").
+- **Prop tab: "Challenge Status"** (the page that matters):
+  - Header: challenge name and status, Initial Balance, Current Phase, Next Phase ("Funded"), start date.
+  - **Trading goals:** a progress bar of segments per goal and "Completed: 2/4". One card per goal: Profit target ($70k / $70k), Trading days (20 / 20 days), Max daily loss ($0 / $20k), Max loss ($5k / $10k), each with a tag **In progress / Passed / Failed** and a bar. "Next Stage" button when all goals pass.
+  - **Balance chart** with the profit target line and the max loss line drawn across it.
+  - **Daily loss limit** card: "$498.61 left", a bar, a reset countdown (08:24:02), max daily loss, the balance it's measured from, threshold.
+  - **Daily summary** table: date, number of trades, result.
+- **Prop tab: "All Challenges"**: cards to pick a challenge (initial balance, phases, profit split, fee), filtered by currency, balance and number of phases.
+- **Small Prop widget** beside the chart (tabs Prop · Calendar · Copy Trading) with the same goal cards, so you see the rules while trading.
+- **Account performance:** profit curve, win rate, profitable trades, average win and loss, monthly returns.
+- Dark theme by default.
+
+**For Jaguar:** the challenge strip on the Trade screen becomes this Prop widget (goal cards with In progress / Passed / Failed, daily loss left with reset countdown), plus a full "Challenge status" page like theirs. Order tabs, SL/TP box with points/%/$ and the lot +/− card should match too.
+
 ### 6c. The ready certificate (mock-up shown in chat, 5 Dec 2026)
 - Given after 3 passes in a row on one preset. Thin amber bar on top, Jaguar mark, "Challenge practice certificate", ID and date.
 - Name in a serif, then: *"passed the FTMO-style 2-Step rules on a $100,000 practice account, 3 times in a row, without breaking a single rule."*
