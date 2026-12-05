@@ -201,6 +201,7 @@ export function ChallengesPage() {
                     }
                   />
                   <Fact label="Fee back" value={p.feeRefunded ? "With 1st reward" : "No"} />
+                  {p.rewardSplit && <Fact label="Your share" value={p.rewardSplit} />}
                 </dl>
                 <p className="text-muted border-border mt-3 border-t pt-2 text-[11.5px] leading-snug">
                   {IN_SHORT[p.id]}

@@ -57,7 +57,8 @@ export function ChallengesGuide() {
             <p>
               A prop firm (short for &quot;proprietary trading firm&quot;) gives traders an account
               to trade with the firm&apos;s money instead of their own. If you make profit, you keep
-              most of it. Equity Edge advertises a 90% split: on $1,000 profit you&apos;d get $900.
+              most of it. Equity Edge and the FTMO 1-Step advertise a 90% split: on $1,000 profit
+              you&apos;d get $900. The FTMO 2-Step starts at 80% and can grow to 90%.
             </p>
             <p>
               They don&apos;t give that account to just anyone. First you pay a fee and pass a test

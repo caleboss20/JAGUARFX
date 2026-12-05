@@ -96,6 +96,8 @@ export type ChallengePreset = {
   consistencyPct?: number;
   /** News window on the funded account, when it differs from the challenge (FTMO: 2). */
   newsMinutesFunded?: number;
+  /** Your share of the profit once funded, as the firm advertises it. */
+  rewardSplit?: string;
   /** When the rules were copied from the firm's official pages. */
   checked: string;
   source: string;
@@ -122,6 +124,7 @@ export const PRESETS: ChallengePreset[] = [
     newsMinutesEachSide: 2,
     commissionPerLot: 3,
     fees: { 2500: 24, 5000: 29, 10000: 54, 25000: 128, 50000: 278, 100000: 526 },
+    rewardSplit: "90%",
     checked: EE_CHECKED,
     source: EE_SOURCE,
   },
@@ -141,6 +144,7 @@ export const PRESETS: ChallengePreset[] = [
     newsMinutesEachSide: 2,
     commissionPerLot: 3,
     fees: { 2500: 15, 5000: 19, 10000: 42, 25000: 117, 50000: 257, 100000: 407 },
+    rewardSplit: "90%",
     checked: EE_CHECKED,
     source: EE_SOURCE,
   },
@@ -160,6 +164,7 @@ export const PRESETS: ChallengePreset[] = [
     newsMinutesEachSide: 0,
     commissionPerLot: 3,
     fees: { 2500: 35, 5000: 55, 10000: 98, 25000: 198, 50000: 315, 100000: 550, 200000: 1099 },
+    rewardSplit: "90%",
     checked: EE_CHECKED,
     source: EE_SOURCE,
   },
@@ -179,6 +184,7 @@ export const PRESETS: ChallengePreset[] = [
     newsMinutesEachSide: 2,
     commissionPerLot: 3,
     fees: { 2500: 25, 5000: 32, 10000: 59, 25000: 153, 50000: 296, 100000: 549 },
+    rewardSplit: "90%",
     checked: EE_CHECKED,
     source: EE_SOURCE,
   },
@@ -198,6 +204,7 @@ export const PRESETS: ChallengePreset[] = [
     newsMinutesEachSide: 2,
     commissionPerLot: 3,
     fees: { 2500: 18, 5000: 22, 10000: 46, 25000: 142, 50000: 274, 100000: 472 },
+    rewardSplit: "90%",
     checked: EE_CHECKED,
     source: EE_SOURCE,
   },
@@ -217,6 +224,7 @@ export const PRESETS: ChallengePreset[] = [
     newsMinutesEachSide: 0,
     commissionPerLot: 3,
     fees: { 2500: 40, 5000: 60, 10000: 105, 25000: 205, 50000: 325, 100000: 565, 200000: 1125 },
+    rewardSplit: "90%",
     checked: EE_CHECKED,
     source: EE_SOURCE,
   },
@@ -256,6 +264,7 @@ PRESETS.push(
     minDays: 4,
     fees: { 10000: 89, 25000: 250, 50000: 345, 100000: 540, 200000: 1080 },
     feeRefunded: true,
+    rewardSplit: "80%, up to 90%",
   },
   {
     ...FTMO,
@@ -269,6 +278,7 @@ PRESETS.push(
     minDays: 0,
     consistencyPct: 50,
     fees: { 10000: 79, 25000: 199, 50000: 319, 100000: 499, 200000: 999 },
+    rewardSplit: "90%",
   },
 );
 
