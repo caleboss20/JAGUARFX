@@ -282,6 +282,18 @@ BabyPips grew on a free step-by-step course (School of Pipsology), free tools (p
 3. **Sessions clock on the Trade screen:** which sessions are open now, tied to Reports ("You trade best in London. It opens in 40 min").
 Later: accounts and cloud (unlock MetaTrader sync, sharing with a mentor), prop-firm practice when asked, Jaguar Coach and a weekly recap, the phone version (not for now, the founder 2026-12-05).
 
+## 9g. EdgeFlo's paid features (researched 2026-12-05; not built)
+EdgeFlo: Basic $32/month ($385/year, 1 account), Plus $54/month ($649/year, up to 3 accounts, priority support); same features otherwise; 7-day trial with a card. Jaguar already has, free: risk calculator, guardrails that block, pre-trading routine, plan beside the chart, alerts, partial closes, dashboard and equity curve, sessions, a score, journal with emotions and calendar, economic calendar, notes, plan builder with presets and per-plan stats, guide.
+To build (best first):
+1. **The Den** (their "Sanctuary"): meditation timer, ambient sounds, reset tools after a loss, intention before trading, check-in after. Pairs with Mirror.
+2. **Voice journaling:** speak your trade review (browser speech-to-text, free).
+3. **News trade lock:** optional, lock or warn, around high-impact news.
+4. **Auto-split orders:** one order, several take-profits.
+5. **Notes templates, folders, pinned notes.**
+Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker connection (TradeLocker / cTrader) after accounts.
+
+**Jaguar School is optional (the founder, 2026-12-05):** its own section reached from a "Jaguar School" link; experienced traders never have to go through it; beginners get a BabyPips-like path there.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
