@@ -12,22 +12,41 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home-hero.webp" alt="Jaguar homepage: Become the trader you know you can be" width="100%">
+</p>
+
+|                                                                                                                                                     |                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/trade-guardrails.webp" alt="Trade screen in dark mode: plan checklist and trading locked after the daily max of trades"> | <img src="docs/screenshots/trade-hunt.webp" alt="Trade screen in light mode: Hunt spots a setup you saved playing out again">                   |
+| **Guardrails that work.** Your plan's checklist beside the chart, and trading locks after your daily max.                                           | **Hunt.** Save a setup once; Jaguar tells you when the chart repeats it.                                                                        |
+| <img src="docs/screenshots/breakeven.webp" alt="Move stop loss to breakeven, explained in plain English before it happens">                         | <img src="docs/screenshots/home-why-light.webp" alt="Why traders choose Jaguar: made for real people, guardrails, a journal that fills itself"> |
+| **Plain English everywhere.** Every action says what it does before you do it.                                                                      | **Light and dark.** Every screen works in both.                                                                                                 |
+
+<p align="center">
+  <img src="docs/screenshots/home-why-dark.webp" alt="Why traders choose Jaguar, dark mode" width="100%">
+</p>
+
+---
+
 ## Why Jaguar?
 
 Most trading tools show you your mistakes **after** they happen. Jaguar is built around one idea: a jaguar doesn't chase. It waits, stalks, and strikes once, at the right moment. Jaguar helps traders do the same.
 
-| Feature                | What it does                                                            | Status         |
-| ---------------------- | ----------------------------------------------------------------------- | -------------- |
-| 📈 **Live markets**    | Real-time prices and charts across crypto, forex and stocks             | 🟡 In progress |
-| 🧪 **Paper trading**   | Trade with fake money and real prices, so you learn without risk        | ⚪ Planned     |
-| 🛡️ **Guardrails**      | Daily loss limits, max trades and session hours, enforced automatically | ⚪ Planned     |
-| 📓 **Journal**         | Every trade logged with notes, emotions and screenshots                 | ⚪ Planned     |
-| 📊 **Performance**     | Win rate, P&L, equity curve and calendar heatmap                        | ⚪ Planned     |
-| 🎓 **Trading License** | Live trading unlocks only after you prove consistency on paper          | ⚪ Planned     |
-| 🌡️ **Tilt Meter**      | Detects emotional trading from your behaviour, not self-reporting       | ⚪ Planned     |
-| ⏪ **What If Replay**  | Replays your trades _as if_ you had followed your rules                 | ⚪ Planned     |
-| 🏆 **Prop Challenge**  | Practise a prop firm's exact rules before paying for the real challenge | ⚪ Planned     |
-| 🔁 **Backtester**      | Test a strategy on historical data                                      | ⚪ Planned     |
+| Feature                | What it does                                                            | Status                            |
+| ---------------------- | ----------------------------------------------------------------------- | --------------------------------- |
+| 📈 **Live markets**    | Real-time prices and charts across crypto, forex and stocks             | 🟢 Built (stocks next)            |
+| 🧪 **Paper trading**   | Trade with fake money and real prices, so you learn without risk        | 🟢 Built                          |
+| 🛡️ **Guardrails**      | Daily loss limits, max trades and session hours, enforced automatically | 🟢 Built                          |
+| 📓 **Journal**         | Every trade logged with notes, emotions and screenshots                 | 🟢 Built                          |
+| 📊 **Performance**     | Win rate, P&L, equity curve and calendar heatmap                        | 🟢 Built                          |
+| 🎓 **Trading License** | Live trading unlocks only after you prove consistency on paper          | ⚪ Planned                        |
+| 🌡️ **Tilt Meter**      | Detects emotional trading from your behaviour, not self-reporting       | ⚪ Planned                        |
+| ⏪ **What If Replay**  | Replays your trades _as if_ you had followed your rules                 | ⚪ Planned                        |
+| 🏆 **Prop Challenge**  | Practise a prop firm's exact rules before paying for the real challenge | 🟢 Built (Equity Edge; FTMO next) |
+| 🔁 **Backtester**      | Test a strategy on historical data                                      | 🟢 Built                          |
 
 > **Jaguar is software, not a broker.** Your funds always stay with your licensed broker. Jaguar never holds money and never gives financial advice.
 
