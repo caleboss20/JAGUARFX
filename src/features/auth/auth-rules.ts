@@ -78,8 +78,15 @@ export function friendlyError(message: string | undefined): string {
     return "That email address can't receive mail. Check it, or use another one.";
   if (m.includes("sending") && m.includes("email"))
     return "We couldn't send the email just now. Try again in a few minutes.";
+  // Asked for the same email again too soon: Supabase says how many seconds.
+  const secs = m.match(/after (\d+) seconds?/);
+  if (m.includes("security purposes") && secs)
+    return `We just sent you an email. Wait ${secs[1]} seconds before asking for another one.`;
+  // Supabase's built-in email sender only sends a few emails an hour, for the whole site.
+  if (m.includes("email rate limit"))
+    return "Jaguar has sent its emails for this hour. Please try again in an hour.";
   if (m.includes("rate limit") || m.includes("too many") || m.includes("security purposes"))
-    return "Too many tries in a short time. Wait a minute, then try again.";
+    return "Too many tries from this connection in a short time. Wait a few minutes, then try again.";
   if (m.includes("password") && (m.includes("weak") || m.includes("at least")))
     return "That password is too easy to guess. Make it longer, with letters and numbers.";
   if (m.includes("same") && m.includes("password"))

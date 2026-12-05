@@ -33,6 +33,10 @@ describe("errors in plain words", () => {
     expect(friendlyError("User already registered")).toMatch(/already an account/);
     expect(friendlyError("Email not confirmed")).toMatch(/confirm your email/);
     expect(friendlyError('Email address "a@example.com" is invalid')).toMatch(/can't receive mail/);
+    expect(
+      friendlyError("For security purposes, you can only request this after 42 seconds."),
+    ).toMatch(/Wait 42 seconds/);
+    expect(friendlyError("email rate limit exceeded")).toMatch(/this hour/);
     expect(friendlyError("weird")).toMatch(/Something went wrong/);
   });
 });
