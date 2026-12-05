@@ -5,7 +5,8 @@
  * target, how many times your risk you cashed out. Then the "How do you feel?"
  * question, so one card does both and you never get two pop-ups.
  *
- * Serious, not playful: no confetti, no jokes. A win you can learn from.
+ * Calm: no confetti. You can choose how it greets you ("Bro, you cashed out",
+ * "Sis", "Boss", your name): it asks once, and Settings changes it.
  * Optional: "Show a card when I win" in Settings, or "Don't show this" here.
  */
 import { ArrowRight, Check, X } from "lucide-react";
@@ -18,6 +19,15 @@ import { resultR, riskUsd } from "@/features/journal/trade-story";
 import { marketInfo } from "@/features/market/symbols";
 import { getPaperState, onEngineEvent, type ClosedTrade } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
+import {
+  callName,
+  cashedOutTitle,
+  cheerLine,
+  GREETINGS,
+  WIN_GREETING_PREF,
+  WIN_NAME_PREF,
+  type Greeting,
+} from "../win-greeting";
 
 export const WIN_CARD_PREF = "jaguar-win-card"; // also read in feeling-check.tsx
 
@@ -72,6 +82,9 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
   const capture = useCapture(trade.id);
   const [feelingOn] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
   const [, setWinOn] = useLocalPref<boolean>(WIN_CARD_PREF, true);
+  const [greeting, setGreeting] = useLocalPref<Greeting>(WIN_GREETING_PREF, "unset");
+  const [myName] = useLocalPref<string>(WIN_NAME_PREF, "");
+  const who = callName(greeting, myName);
   const shown = useCountUp(trade.pnl);
   const r = resultR(trade);
   const risk = riskUsd(trade);
@@ -117,13 +130,35 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
           </button>
         </div>
 
-        <p className="text-muted mt-4 text-[12.5px]">You cashed out</p>
+        <p className="text-muted mt-4 text-[12.5px]">{cashedOutTitle(who)}</p>
         <p className="text-profit tabular text-[34px] leading-tight font-semibold tracking-tight">
           {local ? local(shown) : usd(shown)}
         </p>
         <p className="text-muted tabular text-[12px]">
           {local ? `${usd(trade.pnl)} · ` : ""}balance now {usd(balance)}
         </p>
+        {who && (
+          <p className="mt-2 text-[13px] font-medium">
+            {cheerLine(who, trade.id, { reason: trade.reason, r })}
+          </p>
+        )}
+        {greeting === "unset" && (
+          <div className="mt-3">
+            <p className="text-muted text-[11.5px]">How should Jaguar cheer you?</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {GREETINGS.filter((g) => g.value !== "name").map((g) => (
+                <button
+                  key={g.value}
+                  type="button"
+                  onClick={() => setGreeting(g.value)}
+                  className="border-border hover:bg-foreground/5 h-7 rounded-full border px-2.5 text-[11.5px] font-medium"
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <ul className="mt-4 space-y-1.5 text-[12.5px] leading-snug">
           {r > 0 && risk > 0 && (

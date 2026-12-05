@@ -28,6 +28,12 @@ import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-accou
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { WIN_CARD_PREF } from "@/features/trade/components/win-card";
+import {
+  GREETINGS,
+  WIN_GREETING_PREF,
+  WIN_NAME_PREF,
+  type Greeting,
+} from "@/features/trade/win-greeting";
 import { LOST_SETUP_PREF } from "@/features/hunt/lost-setups";
 import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
 import { LevelCard } from "./level-card";
@@ -149,6 +155,7 @@ export function SettingsPage() {
         >
           <Switch on={winCard} onChange={setWinCard} />
         </Row>
+        {winCard && <GreetingRow />}
         <Row
           label="Warn me about setups I lost on"
           hint="Before an order, Jaguar compares the chart with the chart before your recent losing trades. If it looks very alike, you see both side by side and choose."
@@ -286,6 +293,42 @@ function Row({
       </div>
       {children}
     </div>
+  );
+}
+
+/** How the win card greets you: "Bro, you cashed out", your name, or plain. */
+function GreetingRow() {
+  const [greeting, setGreeting] = useLocalPref<Greeting>(WIN_GREETING_PREF, "unset");
+  const [name, setName] = useLocalPref<string>(WIN_NAME_PREF, "");
+  return (
+    <Row
+      label="How the win card greets you"
+      hint={'"Bro, you cashed out GH₵1,050", your name, or plain "You cashed out".'}
+    >
+      <div className="flex items-center gap-2">
+        {greeting === "name" && (
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value.slice(0, 20))}
+            placeholder="Your name"
+            aria-label="Your name on the win card"
+            className="border-border bg-surface h-8 w-28 rounded-md border px-2 text-[12.5px]"
+          />
+        )}
+        <select
+          value={greeting === "unset" ? "plain" : greeting}
+          onChange={(e) => setGreeting(e.target.value as Greeting)}
+          aria-label="Greeting"
+          className="border-border bg-surface h-8 rounded-md border px-2 text-[12.5px]"
+        >
+          {GREETINGS.map((g) => (
+            <option key={g.value} value={g.value}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </Row>
   );
 }
 
