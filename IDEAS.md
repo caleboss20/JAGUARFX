@@ -214,6 +214,35 @@ Ordered by how much each firm's official pages told us, most first.
 
 **What Jaguar's engine needs to support all of these:** dollar or % limits; static, trailing-live and trailing-end-of-day floors (with "stops at start"); daily reset time and zone per firm; balance vs equity basis; phases; minimum days (any trade / profitable day ≥ X%); consistency (best day vs total profit or vs target, as "keep going" not "fail"); news windows; weekend and end-of-day close; max risk at once; contract/lot caps.
 
+### 6b. How to make it feel real and bring people back (Claude's ideas, 5 Dec 2026, not built)
+**Feels like the real one**
+1. **Fail lines on the chart.** While a trade is open, draw two lines at the prices where you'd break the daily loss and the max loss: *"Price here = challenge failed."* No firm shows this; it's the most useful picture a challenger can have.
+2. **Same conditions as the firm:** lots like MT5 (not units), the firm's leverage (FTMO 1:100, not our 50:1), spread, commission per lot, swap overnight, wider spread and slippage around news.
+3. **Same clock:** a small "Day resets in 3h 12m (midnight Prague)" timer, because each firm resets at a different time.
+4. **Every stage, not just phase 1:** Phase 1 → Phase 2 (fresh account) → Funded, with payout days and the payout consistency rule. Many people pass and then lose the funded account, so practise that too.
+5. **Fail screen like the firm's email:** *"Failed: daily loss broken at 14:32 by your EUR/USD sell."* Then a replay of that day, and the moment it went wrong.
+6. **News windows locked like the firm,** with a countdown: *"No new trades for 4 min: US CPI."*
+
+**Two modes (trader freedom)**
+7. **Training mode:** warnings before you break a rule. *"If this stop hits, you'll have used 80% of today's loss limit."* *"Room left today: $412."*
+8. **Exam mode:** no warnings, exactly like the real thing. Only Exam passes count for the readiness meter.
+
+**Why people come back**
+9. **Rule fit check (pulls in every existing user):** run your past Jaguar trades through each firm's rules. *"Your last 60 trades would have passed FTMO 2-Step, but failed Topstep on day 4 (best day too big)."* Shows which firm suits how you already trade.
+10. **Challenge in fast-forward:** a real challenge takes weeks. Run one on past data in the backtester at speed. Shown as "Replay try" and counted apart from live tries.
+11. **Readiness meter:** ready = 3 Exam passes in a row on the same preset. Shows what stops you most.
+12. **Why you fail, across tries:** *"4 of your 6 fails were the daily loss, each after 2 losses in a row."* One click turns that into a plan rule (lock-or-warn).
+13. **Fees not spent:** a calm counter. *"6 practice tries. At $99 each, that's $594 you didn't pay to learn this."*
+14. **Today's challenge card on the dashboard:** *"FTMO-style 2-Step, Phase 1, day 6: 3.2% to target, $1,840 of room today."*
+15. **Try history:** each try is a card with its balance line against the fail floor, how it ended and the rule that ended it.
+16. **Rules change notices:** rules are dated; when a firm changes them (FTMO did on 12 Oct 2026), tell users and offer the new preset.
+17. **Ready certificate** to share, plus "Check the firm's official page before you pay" with the link.
+
+**Build order (suggested)**
+- First: the rules engine, FTMO 2-Step and Equity Edge presets, the challenge strip, fail lines, fail screen, Training/Exam.
+- Then: rule fit check, readiness meter, why-you-fail, fees not spent, dashboard card.
+- Later: funded stage with payouts, fast-forward replay, certificate, more firms.
+
 ## 7. Experienced traders: real money (Planned)
 See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-in-one desk next to their broker**:
 - **Import real trades (key feature):** MT4 and MT5 statements or CSV, cTrader export, TradingView paper export, and later automatic broker sync (for example MetaApi for MT4/5, the cTrader Open API).
