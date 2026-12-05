@@ -16,6 +16,8 @@ import { marketInfo } from "@/features/market/symbols";
 import {
   markPnl,
   unrealizedPnl,
+  useDailyLimits,
+  usePaperAccount,
   updatePendingOrder,
   updatePosition,
   type PendingOrder,
@@ -46,6 +48,8 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
   const lossAtSl = entry && slN ? unrealizedPnl({ ...item, entry }, slN) : undefined;
   const winAtTp = entry && tpN ? unrealizedPnl({ ...item, entry }, tpN) : undefined;
   const live = getLiveTick(item.symbol)?.price;
+  const limits = useDailyLimits();
+  const balance = usePaperAccount().balance;
 
   function save() {
     if (slN === undefined) return setError("Every Jaguar trade needs a stop loss.");
@@ -139,6 +143,16 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
                 )}
               </label>
             </div>
+            {!isPending && (
+              <Compare
+                p={item as Position}
+                sl={slN}
+                tp={tpN}
+                planUsd={
+                  limits.maxRiskPercent < 100 ? (balance * limits.maxRiskPercent) / 100 : undefined
+                }
+              />
+            )}
             {!isPending && live !== undefined && (
               <p className="text-muted font-normal">
                 Open P&L now: {formatMoney(markPnl(item as Position, live))}
@@ -172,5 +186,114 @@ export function ModifyDialog({ target, onClose }: { target: Target; onClose: () 
       </dialog>,
       document.body,
     )
+  );
+}
+
+/**
+ * What the change does to the trade: risk, target profit and reward : risk,
+ * when you opened it, now, and after this change. A stop past your entry
+ * locks in profit instead of risking money (that's how trailing works).
+ */
+function Compare({
+  p,
+  sl,
+  tp,
+  planUsd,
+}: {
+  p: Position;
+  sl?: number;
+  tp?: number;
+  planUsd?: number;
+}) {
+  const at = (stop: number | undefined, target: number | undefined) => {
+    const atStop = stop !== undefined ? unrealizedPnl(p, stop) : undefined;
+    const atTarget = target !== undefined ? unrealizedPnl(p, target) : undefined;
+    const rr =
+      atStop !== undefined && atStop < 0 && atTarget !== undefined && atTarget > 0
+        ? atTarget / -atStop
+        : undefined;
+    return { atStop, atTarget, rr };
+  };
+  const cols = [
+    { name: "When opened", ...at(p.initialStopLoss ?? p.stopLoss, p.takeProfit) },
+    { name: "Now", ...at(p.stopLoss, p.takeProfit) },
+    { name: "After this change", ...at(sl, tp) },
+  ];
+  const after = cols[2];
+  const opened = cols[0];
+  const risk = (v?: number) =>
+    v === undefined ? "-" : v >= 0 ? `locks +${formatMoney(v)}` : formatMoney(-v);
+  const over =
+    planUsd !== undefined && after.atStop !== undefined && -after.atStop > planUsd + 0.005;
+  const morethanOpened =
+    after.atStop !== undefined &&
+    opened.atStop !== undefined &&
+    after.atStop < opened.atStop - 0.005;
+
+  return (
+    <div className="border-border rounded-lg border text-[11.5px] font-normal">
+      <table className="w-full">
+        <thead>
+          <tr className="text-muted">
+            <th className="px-3 pt-2 pb-1 text-left font-normal" />
+            {cols.map((c) => (
+              <th key={c.name} className="px-2 pt-2 pb-1 text-right font-normal">
+                {c.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="tabular">
+          <tr>
+            <td className="text-muted px-3 py-0.5">Risk at stop</td>
+            {cols.map((c, i) => (
+              <td
+                key={c.name}
+                className={`px-2 py-0.5 text-right ${i === 2 ? "font-semibold" : ""} ${i === 2 && over ? "text-loss" : ""}`}
+              >
+                {risk(c.atStop)}
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <td className="text-muted px-3 py-0.5">Profit at target</td>
+            {cols.map((c, i) => (
+              <td
+                key={c.name}
+                className={`px-2 py-0.5 text-right ${i === 2 ? "font-semibold" : ""}`}
+              >
+                {c.atTarget === undefined ? "-" : `+${formatMoney(Math.max(0, c.atTarget))}`}
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <td className="text-muted px-3 pt-0.5 pb-2">Reward : risk</td>
+            {cols.map((c, i) => (
+              <td
+                key={c.name}
+                className={`px-2 pt-0.5 pb-2 text-right ${i === 2 ? "font-semibold" : ""}`}
+              >
+                {c.rr !== undefined
+                  ? `1 : ${c.rr.toFixed(2)}`
+                  : c.atStop !== undefined && c.atStop >= 0
+                    ? "No risk"
+                    : "-"}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+      {(over || morethanOpened || (after.atStop !== undefined && after.atStop >= 0)) && (
+        <p
+          className={`border-border border-t px-3 py-2 leading-snug ${over ? "text-loss font-medium" : "text-muted"}`}
+        >
+          {over
+            ? `Past your limit of ${formatMoney(planUsd!)} a trade. Move the stop closer, or close part of the trade first.`
+            : after.atStop !== undefined && after.atStop >= 0
+              ? "Your stop is past your entry: if price comes back, you still keep this profit."
+              : `You'd risk ${formatMoney(-(after.atStop ?? 0) + (opened.atStop ?? 0))} more than when you opened this trade.`}
+        </p>
+      )}
+    </div>
   );
 }

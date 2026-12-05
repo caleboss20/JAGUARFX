@@ -1,9 +1,10 @@
 "use client";
 /**
- * Apex: before a stop moves further away, show what it costs and ask.
- * "This trade can now lose $32 instead of $20." Like a real broker you may do
- * it; Jaguar just makes the extra risk visible first (never past 2%, checked
- * in the engine). Every move is noted on the trade for the journal.
+ * Any account: before a stop moves further away, show what it costs and ask.
+ * "This trade can now lose $82 instead of $35." Like a real broker you may do
+ * it; Jaguar makes the extra risk visible first. Past your plan's risk per
+ * trade it is blocked in the engine (or, if your plan only warns, flagged
+ * here). Apex never past 2%. Every move is noted on the trade for the journal.
  */
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
@@ -58,6 +59,19 @@ export function WidenStopConfirm() {
         </div>
       </div>
 
+      {req.limit && req.limit.pct < 100 && (
+        <p
+          className={
+            req.limit.over
+              ? "border-loss/40 text-loss mt-3 rounded-lg border px-3 py-2 text-[12.5px] font-medium"
+              : "text-muted mt-3 text-[12.5px]"
+          }
+        >
+          {req.limit.over
+            ? `This goes past ${req.limit.fromPlan ? "your plan's" : "Jaguar's safe"} limit of ${req.limit.pct}% a trade (${formatMoney(req.limit.usd)}). Your plan is set to warn you, so the choice is yours.`
+            : `Still within ${req.limit.fromPlan ? "your plan's" : "Jaguar's safe"} limit of ${req.limit.pct}% a trade (${formatMoney(req.limit.usd)}).`}
+        </p>
+      )}
       <p className="mt-3 text-[12.5px] leading-relaxed">
         That&apos;s <span className="tabular font-semibold">{formatMoney(extra)}</span> more than
         you planned. Moving a stop &quot;just a bit&quot;, again and again, is how small losses

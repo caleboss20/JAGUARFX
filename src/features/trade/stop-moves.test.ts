@@ -27,4 +27,23 @@ describe("moving a stop further away", () => {
     updatePosition(id, { stopLoss: 49_200 }, 49_500);
     expect(getPaperState().positions[0].stopMoves).toHaveLength(1);
   });
+
+  it("is blocked past the risk per trade, and says how far the stop can go", () => {
+    resetAccount(10_000); // no plan: Jaguar's safe default, 1% = $100
+    placeOrder({
+      symbol: "BTCUSDT",
+      displayName: "BTC/USD",
+      side: "buy",
+      type: "market",
+      price: 50_000,
+      size: 0.01,
+      stopLoss: 49_000,
+      leverage: 10,
+    });
+    const id = getPaperState().positions[0].id;
+    const err = updatePosition(id, { stopLoss: 30_000 }, 49_500);
+    expect(err).toMatch(/allows 1% a trade/);
+    expect(err).toMatch(/furthest your stop can go is 40,/);
+    expect(getPaperState().positions[0].stopLoss).toBe(49_000);
+  });
 });

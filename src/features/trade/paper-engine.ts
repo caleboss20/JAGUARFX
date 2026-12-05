@@ -29,7 +29,11 @@ import { getLiveTick } from "@/features/market/live-store";
 import { sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
-import { APEX_MAX_RISK_PERCENT, APEX_LINE_PERCENT, APEX_LINE_WARN_PERCENT, APEX_TARGET_PERCENT,
+import {
+  APEX_MAX_RISK_PERCENT,
+  APEX_LINE_PERCENT,
+  APEX_LINE_WARN_PERCENT,
+  APEX_TARGET_PERCENT,
   apexAccess,
   apexOrderBlock,
   APEX_BLOWN_SHARE,
@@ -366,6 +370,8 @@ export type WidenRequest = {
   lossBefore: number;
   lossAfter: number;
   balance: number;
+  /** Your plan's risk per trade (%, $), and whether this move goes past it (warn mode). */
+  limit?: { pct: number; usd: number; over: boolean; fromPlan: boolean };
 };
 let widenAsker: ((r: WidenRequest) => void) | null = null;
 /** The confirm dialog registers itself here (widen-stop-confirm.tsx). */
@@ -1320,11 +1326,24 @@ export function updatePosition(
   const lossAfter =
     patch.stopLoss !== undefined ? Math.max(0, -unrealizedPnl(p, patch.stopLoss)) : lossBefore;
   const maxRisk = (s.balance * APEX_MAX_RISK_PERCENT) / 100;
+  // Every account: your plan's risk per trade still counts after the trade is open.
+  const limits = dailyLimits(s.startingBalance);
+  const planUsd = (s.balance * limits.maxRiskPercent) / 100;
+  const moreRisk = widenedAny && lossAfter > lossBefore + 0.005;
+  const overPlan = moreRisk && limits.maxRiskPercent < 100 && lossAfter > planUsd + 0.005;
+  /** The furthest stop that keeps the loss within the plan (losses move in a straight line). */
+  const furthest = () => {
+    const to = patch.stopLoss!;
+    const f = (planUsd - lossBefore) / (lossAfter - lossBefore);
+    return p.stopLoss + (to - p.stopLoss) * Math.max(0, Math.min(1, f));
+  };
   if (widened && apexInfo?.looseStops === false)
     error =
-      "Apex: you turned on \"stops only get tighter\". You can move it closer to safety, never further away. Switch it off on the Apex screen to move stops freely, with a warning.";
+      'Apex: you turned on "stops only get tighter". You can move it closer to safety, never further away. Switch it off on the Apex screen to move stops freely, with a warning.';
   else if (widened && lossAfter > maxRisk + 0.005)
     error = `That stop would risk $${lossAfter.toFixed(2)} (${((lossAfter / s.balance) * 100).toFixed(1)}% of your balance). Apex allows ${APEX_MAX_RISK_PERCENT}% a trade ($${maxRisk.toFixed(2)}). Move it closer, or close part of the trade.`;
+  else if (overPlan && limits.locks)
+    error = `That stop would risk $${lossAfter.toFixed(2)} (${((lossAfter / s.balance) * 100).toFixed(1)}% of your balance). ${limits.fromPlan ? "Your plan" : "Jaguar's safe default"} allows ${limits.maxRiskPercent}% a trade ($${planUsd.toFixed(2)}). The furthest your stop can go is ${furthest().toLocaleString("en-US", { maximumFractionDigits: p.entry >= 100 ? 2 : 5 })}, or close part of the trade first.`;
   else if (
     patch.stopLoss !== undefined &&
     (buy ? patch.stopLoss >= price : patch.stopLoss <= price)
@@ -1339,12 +1358,26 @@ export function updatePosition(
     emit({ tone: "loss", title: "Level not moved", detail: error });
     return error;
   }
-  // Apex: show the extra risk and wait for "Yes, move it".
-  if (widened && !opts.confirmed && widenAsker) {
-    widenAsker({ id, symbol: p.symbol, patch, price, lossBefore, lossAfter, balance: s.balance });
+  // Any account: show the extra risk and wait for "Yes, move it".
+  if (moreRisk && !opts.confirmed && widenAsker) {
+    widenAsker({
+      id,
+      symbol: p.symbol,
+      patch,
+      price,
+      lossBefore,
+      lossAfter,
+      balance: s.balance,
+      limit: {
+        pct: limits.maxRiskPercent,
+        usd: planUsd,
+        over: overPlan,
+        fromPlan: limits.fromPlan,
+      },
+    });
     return null;
   }
-  if (widened)
+  if (moreRisk)
     emit({
       tone: "loss",
       title: "Stop moved further away",
