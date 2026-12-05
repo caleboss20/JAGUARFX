@@ -1180,7 +1180,8 @@ export function TradeChart({
       case "remove-alerts":
         return removable.filter((l) => l.kind === "alert").forEach((l) => l.onRemove?.());
       case "remember":
-      case "missed": {
+      case "missed-long":
+      case "missed-short": {
         if (menu.time === null) return;
         const bars = getChartBars();
         const setup = rememberMoment(
@@ -1188,7 +1189,8 @@ export function TradeChart({
           menu.time,
           symbol,
           interval,
-          a === "missed" ? "missed" : "chart",
+          a === "remember" ? "chart" : "missed",
+          a === "missed-long" ? "long" : a === "missed-short" ? "short" : undefined,
         );
         setHuntSaved(
           setup ? `Saved to Hunt: ${setup.name}` : "Pick a candle with some history before it.",

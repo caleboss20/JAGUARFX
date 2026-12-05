@@ -14,7 +14,7 @@ const SHOTS = [
     src: "/home/hunt-menu.webp",
     width: 1300,
     height: 812,
-    alt: "The Trade chart with its right-click menu open on a candle, showing Remember this setup and I missed this trade",
+    alt: "The Trade chart with its right-click menu open on a candle, showing Remember this setup and I missed a long or a short",
   },
   {
     label: "The alarm",

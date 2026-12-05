@@ -587,7 +587,7 @@ function EmptyHunt() {
           [
             "2",
             "Remember this setup",
-            'Pick "Remember this setup", or "I missed this trade" for one you didn\'t take.',
+            'Pick "Remember this setup", or "I missed a long / a short" for one you didn\'t take.',
           ],
           [
             "3",
@@ -621,7 +621,7 @@ function HuntGuide() {
     [
       "1",
       "Show Hunt a setup",
-      "On the Trade chart, right-click the candle where your setup happened and pick \u201cRemember this setup\u201d. Missed one? Pick \u201cI missed this trade\u201d. From the Journal, any trade has \u201cRemember this setup\u201d too. No screenshots, no forms.",
+      "On the Trade chart, right-click the candle where your setup happened and pick \u201cRemember this setup\u201d. Missed one? Pick \u201cI missed a long\u201d or \u201cI missed a short\u201d, so Hunt knows which way it went. From the Journal, any trade has \u201cRemember this setup\u201d too. No screenshots, no forms.",
     ],
     [
       "2",

@@ -49,6 +49,7 @@ import {
   watchedSymbols,
 } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
+import { LOST_SETUP_PREF } from "@/features/hunt/lost-setups";
 import {
   brokerQuote,
   DEFAULT_LEVERAGE,
@@ -75,6 +76,9 @@ import { addPriceAlert, movePriceAlert, removePriceAlert, usePriceAlerts } from 
 import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import { huntLevels } from "@/features/hunt/hunt";
+import { checkLostSetup } from "@/features/hunt/lost-setups";
+import { LostSetupBody } from "@/features/hunt/components/lost-setup-body";
+import { useReviews } from "@/features/journal/journal-store";
 import { getHunt, setMatchStatus } from "@/features/hunt/hunt-store";
 import {
   TimeframePicker,
@@ -251,6 +255,8 @@ export function TradeWorkspace({
   const boxRef = useRef<{ symbol: string; id: string } | null>(null);
 
   const account = usePaperAccount();
+  const reviews = useReviews();
+  const [lostCheck] = useLocalPref<boolean>(LOST_SETUP_PREF, true);
   const limits = useDailyLimits();
   const openPnl = useOpenPnl();
   // Leverage, remembered per market type: crypto 10:1 and forex 50:1 by default
@@ -676,6 +682,33 @@ export function TradeWorkspace({
 
   async function place() {
     if (!ticket.ok || entry === undefined) return;
+    // Hunt: did a losing trade of yours start from a chart like this one?
+    if (lostCheck) {
+      const match = await Promise.race([
+        checkLostSetup({ symbol, interval, side, closed: account.closed }),
+        new Promise<null>((r) => window.setTimeout(() => r(null), 4000)),
+      ]);
+      if (match) {
+        const r = reviews[match.trade.id];
+        const go = await confirmAction({
+          title: "You lost on a setup like this before",
+          body: (
+            <LostSetupBody
+              now={match.now}
+              before={match.bars}
+              score={match.score}
+              trade={match.trade}
+              mistakes={(r?.mistakes ?? []).filter((m) => m !== "None")}
+              feeling={r?.feelingIn}
+            />
+          ),
+          confirmLabel: "Take it anyway",
+          cancelLabel: "Don't take it",
+          tone: "loss",
+        });
+        if (!go) return;
+      }
+    }
     // Apex always asks, and you type what you could lose (see apex.ts).
     const apex = !!activeAccountInfo().wild?.apex;
     if (!skipOrderConfirm || apex) {

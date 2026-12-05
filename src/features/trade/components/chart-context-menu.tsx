@@ -37,7 +37,8 @@ export type ChartMenuAction =
   | "remove-alerts"
   | "remove-drawings"
   | "remember"
-  | "missed";
+  | "missed-long"
+  | "missed-short";
 
 export function ChartContextMenu({
   x,
@@ -150,7 +151,18 @@ export function ChartContextMenu({
             hint="Hunt tells you when it happens again"
             onClick={run("remember")}
           />
-          <Item icon={<BookmarkPlus />} label="I missed this trade" onClick={run("missed")} />
+          <Item
+            icon={<BookmarkPlus />}
+            label="I missed a long (buy) here"
+            hint="Price went up after this candle"
+            onClick={run("missed-long")}
+          />
+          <Item
+            icon={<BookmarkPlus />}
+            label="I missed a short (sell) here"
+            hint="Price went down after this candle"
+            onClick={run("missed-short")}
+          />
         </Group>
       )}
       {canPlace && (

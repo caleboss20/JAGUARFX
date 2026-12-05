@@ -96,6 +96,8 @@ export function rememberMoment(
   symbol: string,
   interval: string,
   source: HuntSetup["source"],
+  /** You said which way you missed it (long or short); otherwise read from the candles. */
+  direction?: Direction,
 ): HuntSetup | null {
   const setup = makeSetup({
     bars,
@@ -104,6 +106,7 @@ export function rememberMoment(
     interval,
     source,
     now: Date.now(),
+    direction,
   });
   if (setup) addSetup({ ...setup, drawings: getDrawings(symbol) });
   return setup;
