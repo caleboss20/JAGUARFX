@@ -41,6 +41,8 @@ import { siteConfig } from "@/config/site";
 import { openWildMode } from "@/features/trade/wild";
 import { openApex } from "@/features/trade/apex";
 import { signOut, useAccount } from "@/features/auth/auth-store";
+import { useProfile } from "@/features/auth/profile";
+import { Avatar } from "@/features/auth/components/avatar";
 
 import { SIDEBAR_STORAGE_KEY as STORAGE_KEY } from "@/components/theme/prefs-script";
 
@@ -152,6 +154,7 @@ function AccountMenu({ state }: { state: SidebarState }) {
   const dark = useIsDark();
   const collapsed = state === "collapsed";
   const account = useAccount();
+  const profile = useProfile();
 
   useEffect(() => {
     if (!open) return;
@@ -256,12 +259,10 @@ function AccountMenu({ state }: { state: SidebarState }) {
           open && "bg-foreground/[0.05]",
         )}
       >
-        <span className="bg-brand text-brand-foreground grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-bold">
-          {(account?.name[0] ?? siteConfig.name[0]).toUpperCase()}
-        </span>
+        <Avatar name={profile?.name ?? "Trader"} picture={profile?.picture ?? null} />
         <span className="sidebar-collapsed:hidden min-w-0 flex-1">
           <span className="block truncate text-[12.5px] font-semibold">
-            {account?.name ?? "Trader"}
+            {profile?.name ?? "Trader"}
           </span>
           <span className="text-muted block text-[10.5px]">
             {account ? "Paper account" : "Guest"}

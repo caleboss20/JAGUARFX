@@ -29,6 +29,7 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
 import { LevelCard } from "./level-card";
+import { ProfileCard } from "./profile-card";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
 const TIP_KEYS = ["jaguar-journal-r-explained"];
@@ -67,6 +68,8 @@ export function SettingsPage() {
         <h1 className="text-[20px] font-semibold tracking-tight">Settings</h1>
         <p className="text-muted text-[13px]">Changes save straight away, in this browser.</p>
       </div>
+
+      <ProfileCard />
 
       <LevelCard />
 

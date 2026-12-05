@@ -12,7 +12,7 @@ import { useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 
-export type Account = { id: string; email: string; name: string };
+export type Account = { id: string; email: string; name: string; avatar: string | null };
 
 let current: Account | null | undefined = undefined;
 let recovering = false;
@@ -22,13 +22,20 @@ const listeners = new Set<() => void>();
 function toAccount(u: User | null | undefined): Account | null {
   if (!u) return null;
   const name = String(u.user_metadata?.name ?? "").trim();
-  return { id: u.id, email: u.email ?? "", name: name || (u.email ?? "").split("@")[0] };
+  const avatar =
+    typeof u.user_metadata?.avatar_url === "string" ? u.user_metadata.avatar_url : null;
+  return { id: u.id, email: u.email ?? "", name: name || (u.email ?? "").split("@")[0], avatar };
 }
 
 function set(next: Account | null) {
   const same =
     current !== undefined &&
-    (current === next || (current && next && current.id === next.id && current.name === next.name));
+    (current === next ||
+      (current &&
+        next &&
+        current.id === next.id &&
+        current.name === next.name &&
+        current.avatar === next.avatar));
   current = next;
   if (!same) listeners.forEach((l) => l());
 }
