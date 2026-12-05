@@ -64,7 +64,7 @@ export const LEVELS: Level[] = [
       },
       {
         q: "Can I reset it or add money?",
-        a: "No. Wild is locked from the first second, like a real account: the money you start with is the money you have. Only two things end it: blowing it (on your record), or graduating to Apex: 30 days in a row above your line (10% under your start), ending at least 5% up. Want to experiment freely? That's what Cub is for.",
+        a: "No. Wild is locked from the first second, like a real account: the money you start with is the money you have. Only two things end it: blowing it (on your record), or graduating to Apex: 30 days in a row above your line (10% under your start), trading on at least 10 different days, ending at least 5% up. Want to experiment freely? That's what Cub is for.",
       },
     ],
   },

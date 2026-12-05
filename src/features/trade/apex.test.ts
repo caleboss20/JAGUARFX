@@ -156,3 +156,22 @@ describe("Apex: monthly statement", () => {
     ]);
   });
 });
+
+describe("minimum trading days", () => {
+  it("one lucky trade and 30 days of waiting doesn't graduate", () => {
+    const now = 40 * DAY;
+    const base = {
+      wild: { since: 0 },
+      wildStart: 1000,
+      wildBalance: 1100,
+      wildOpen: 0,
+      hasLiveApex: false,
+      now,
+    };
+    const one = apexAccess({ ...base, wildTradeTimes: [DAY] });
+    expect(one.ok).toBe(false);
+    expect(!one.ok && one.reason).toMatch(/traded on 1 different day/);
+    const ten = Array.from({ length: 10 }, (_, i) => (i + 1) * DAY + 3_600_000);
+    expect(apexAccess({ ...base, wildTradeTimes: ten }).ok).toBe(true);
+  });
+});

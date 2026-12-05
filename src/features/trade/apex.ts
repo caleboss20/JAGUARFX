@@ -29,6 +29,11 @@ const DAY = 86_400_000;
 
 /** Days your Wild account must have been alive (not blown) to open Apex. */
 export const APEX_WILD_DAYS = 30;
+/**
+ * Different days you must trade on within the round, like prop firms'
+ * "minimum trading days": one lucky trade and 30 days of waiting doesn't count.
+ */
+export const APEX_MIN_TRADING_DAYS = 10;
 /** Wild must end the 30 days at least this % above its start. */
 export const APEX_TARGET_PERCENT = 5;
 /** The line: going this % below Wild's start stops the 30-day count. */
@@ -59,7 +64,7 @@ export const APEX_MONTHLY_OPTIONS = [0, 5, 10, 25, 50, 100, 250] as const;
 export const APEX_RULES = [
   {
     title: "You earn your way in",
-    text: `In Wild: ${APEX_WILD_DAYS} days in a row without falling ${APEX_LINE_PERCENT}% below your start (the line), ending at least ${APEX_TARGET_PERCENT}% up (the target). Fall below the line and the count starts again once you're back above it. Then you graduate: its money moves into Apex. Exactly what you grew, no more, no less.`,
+    text: `In Wild: ${APEX_WILD_DAYS} days in a row without falling ${APEX_LINE_PERCENT}% below your start (the line), trading on at least ${APEX_MIN_TRADING_DAYS} different days, ending at least ${APEX_TARGET_PERCENT}% up (the target). Fall below the line and the count starts again once you're back above it. Then you graduate: its money moves into Apex. Exactly what you grew, no more, no less.`,
     why: "People take crazy risks with money they didn't earn (the \"house money effect\"). That's why free paper money feels fake. Every dollar in Apex is one you earned.",
   },
   {
@@ -181,6 +186,9 @@ export type WildRound = {
   nearLine: boolean;
   timeDone: boolean;
   targetHit: boolean;
+  /** Different days you traded on in this run (when trade times are given). */
+  tradingDays: number;
+  tradingDaysDone: boolean;
 };
 
 /**
@@ -196,6 +204,8 @@ export function wildRound(o: {
   start: number;
   balance: number;
   now: number;
+  /** When your Wild trades opened (ms). Left out: the trading-days rule isn't checked. */
+  tradeTimes?: number[];
 }): WildRound {
   const target = o.start * (1 + APEX_TARGET_PERCENT / 100);
   const line = o.start * (1 - APEX_LINE_PERCENT / 100);
@@ -203,6 +213,9 @@ export function wildRound(o: {
   const belowLine = o.balance < line - 0.005 || !!o.belowLineAt;
   const from = Math.max(o.since, o.cleanSince ?? 0);
   const days = belowLine ? 0 : Math.max(0, Math.floor((o.now - from) / DAY));
+  const tradingDays = new Set(
+    (o.tradeTimes ?? []).filter((t) => t >= from).map((t) => new Date(t).toDateString()),
+  ).size;
   return {
     days,
     daysLeft: Math.max(0, APEX_WILD_DAYS - days),
@@ -214,6 +227,8 @@ export function wildRound(o: {
     nearLine: !belowLine && o.balance < warnAt,
     timeDone: days >= APEX_WILD_DAYS,
     targetHit: o.balance >= target - 0.005,
+    tradingDays: belowLine ? 0 : tradingDays,
+    tradingDaysDone: !o.tradeTimes || (!belowLine && tradingDays >= APEX_MIN_TRADING_DAYS),
   };
 }
 
@@ -231,6 +246,8 @@ export function apexAccess(opts: {
   wildBalance: number;
   /** Open positions + pending orders on the Wild account. */
   wildOpen: number;
+  /** When your Wild trades opened (ms), for the trading-days rule. */
+  wildTradeTimes?: number[];
   lastApexBlownAt?: number;
   hasLiveApex: boolean;
   now: number;
@@ -247,7 +264,13 @@ export function apexAccess(opts: {
   }
   if (!wild || wild.blownAt)
     return { ok: false, reason: "First you need a Wild account that's still alive." };
-  const r = wildRound({ ...wild, start: wildStart, balance: wildBalance, now });
+  const r = wildRound({
+    ...wild,
+    start: wildStart,
+    balance: wildBalance,
+    now,
+    tradeTimes: opts.wildTradeTimes,
+  });
   if (r.belowLine)
     return {
       ok: false,
@@ -260,6 +283,13 @@ export function apexAccess(opts: {
       reason: `Day ${r.days} of ${APEX_WILD_DAYS}: ${r.daysLeft} more day${r.daysLeft === 1 ? "" : "s"} above your line (${usd(r.line)}), then end at ${usd(r.target)} or more.`,
       daysLeft: r.daysLeft,
     };
+  if (!r.tradingDaysDone) {
+    const more = APEX_MIN_TRADING_DAYS - r.tradingDays;
+    return {
+      ok: false,
+      reason: `Your ${APEX_WILD_DAYS} days are done, but you traded on ${r.tradingDays} different day${r.tradingDays === 1 ? "" : "s"}. Apex needs ${APEX_MIN_TRADING_DAYS}: trade on ${more} more day${more === 1 ? "" : "s"}, so your result shows steady trading and not one lucky trade.`,
+    };
+  }
   if (!r.targetHit)
     return {
       ok: false,

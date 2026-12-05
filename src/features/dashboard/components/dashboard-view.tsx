@@ -179,6 +179,7 @@ export function DashboardView() {
         now={now}
         balance={account.balance}
         start={account.startingBalance}
+        tradeTimes={account.closed.map((t) => t.openedAt)}
       />
 
       {/* Your money, big and clear; the period buttons drive everything below */}

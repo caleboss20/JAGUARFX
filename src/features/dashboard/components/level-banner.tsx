@@ -8,7 +8,12 @@ import Link from "next/link";
 import { Cat, Mountain, PawPrint } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/format";
-import { APEX_TARGET_PERCENT, APEX_WILD_DAYS, wildRound } from "@/features/trade/apex";
+import {
+  APEX_MIN_TRADING_DAYS,
+  APEX_TARGET_PERCENT,
+  APEX_WILD_DAYS,
+  wildRound,
+} from "@/features/trade/apex";
 import type { PaperAccountInfo } from "@/features/trade/paper-engine";
 
 export function levelOf(info: PaperAccountInfo | undefined) {
@@ -36,11 +41,14 @@ export function LevelBanner({
   now,
   balance,
   start,
+  tradeTimes,
 }: {
   info: PaperAccountInfo | undefined;
   now: number;
   balance: number;
   start: number;
+  /** When this account's trades opened (ms), for the trading-days rule. */
+  tradeTimes?: number[];
 }) {
   const level = levelOf(info);
   const wild = info?.wild;
@@ -57,17 +65,19 @@ export function LevelBanner({
   } else if (level === "wild" && wild?.graduatedAt) {
     line = "You earned Apex with this account. Its money moved there.";
   } else if (level === "wild" && wild && now) {
-    const r = wildRound({ ...wild, start, balance, now });
+    const r = wildRound({ ...wild, start, balance, now, tradeTimes });
     const pct = `${r.pct >= 0 ? "+" : ""}${r.pct.toFixed(1)}%`;
     if (r.belowLine) {
       warn = true;
       line = `You're below your line (${formatMoney(r.line)}), so your 30-day count is paused. Get back above it to start again from day 1. Your target stays ${formatMoney(r.target)}.`;
     } else if (!r.timeDone) {
-      line = `Day ${r.days + 1} of ${APEX_WILD_DAYS} · ${pct} so far, target +${APEX_TARGET_PERCENT}% (${formatMoney(r.target)}) · your line is ${formatMoney(r.line)}.`;
+      line = `Day ${r.days + 1} of ${APEX_WILD_DAYS} · traded on ${r.tradingDays} of ${APEX_MIN_TRADING_DAYS} days needed · ${pct} so far, target +${APEX_TARGET_PERCENT}% (${formatMoney(r.target)}) · your line is ${formatMoney(r.line)}.`;
       if (r.nearLine) {
         warn = true;
         line += ` You're ${formatMoney(balance - r.line)} from it: smaller trades for now.`;
       }
+    } else if (!r.tradingDaysDone) {
+      line = `Your ${APEX_WILD_DAYS} days are done, but you traded on ${r.tradingDays} different days. Apex needs ${APEX_MIN_TRADING_DAYS}, so one lucky trade can't carry you there. Trade on ${APEX_MIN_TRADING_DAYS - r.tradingDays} more.`;
     } else if (!r.targetHit) {
       line = `Your ${APEX_WILD_DAYS} days are done. You're at ${pct}; Apex opens at +${APEX_TARGET_PERCENT}% (${formatMoney(r.target)}). Keep trading in Wild, no rush.`;
     } else {

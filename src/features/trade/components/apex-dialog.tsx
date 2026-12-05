@@ -16,7 +16,10 @@ import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/features/plan/use-now";
-import { APEX_TARGET_PERCENT, wildRound,
+import {
+  APEX_MIN_TRADING_DAYS,
+  APEX_TARGET_PERCENT,
+  wildRound,
   APEX_COOL_OFF_MIN,
   APEX_DAILY_LOSS_PERCENT,
   APEX_MONTHLY_OPTIONS,
@@ -205,7 +208,13 @@ function GetIn() {
   const ws = wild ? peekAccount(wild.id) : undefined;
   const round =
     wild?.wild && ws && now
-      ? wildRound({ ...wild.wild, start: ws.startingBalance, balance: ws.balance, now })
+      ? wildRound({
+          ...wild.wild,
+          start: ws.startingBalance,
+          balance: ws.balance,
+          now,
+          tradeTimes: ws.closed.map((t) => t.openedAt),
+        })
       : undefined;
   const daysAlive = round?.days ?? 0;
   const nothingOpen = !!ws && ws.positions.length + ws.pending.length === 0;
@@ -244,6 +253,10 @@ function GetIn() {
               />
             </div>
           </li>
+          <Need
+            done={!!round?.tradingDaysDone}
+            text={`Trade on at least ${APEX_MIN_TRADING_DAYS} different days: ${Math.min(round?.tradingDays ?? 0, APEX_MIN_TRADING_DAYS)} so far`}
+          />
           <Need
             done={!!round?.targetHit}
             text={

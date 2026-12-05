@@ -666,6 +666,7 @@ export function apexAccessNow(now = Date.now()): ApexAccess {
     wildStart: ws?.startingBalance ?? 0,
     wildBalance: ws?.balance ?? 0,
     wildOpen: ws ? ws.positions.length + ws.pending.length : 0,
+    wildTradeTimes: ws ? ws.closed.map((t) => t.openedAt) : [],
     lastApexBlownAt: getWildRecord().find((e) => e.level === "apex" && e.how === "blown")?.endedAt,
     hasLiveApex: list.some(isLiveApex),
     now,
