@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   huntLevels,
+  learnedMin,
   makeSetup,
   matchSetup,
+  MIN_SCORE_SHAPE,
+  recordLine,
   resolveShadow,
+  setupRecord,
   shapeScore,
   sweepAt,
   type Bar,
+  type HuntMatch,
+  type HuntSetup,
 } from "./hunt";
 
 /** Candles from a list of closes (small wicks). */
@@ -95,5 +101,50 @@ describe("huntLevels + resolveShadow", () => {
     const up = bars([101, 103]);
     expect(resolveShadow(m, "short", up)?.outcome).toBe("loss");
     expect(resolveShadow(m, "short", bars([100, 100.5]))).toBeNull();
+  });
+});
+
+describe("Hunt learns per setup", () => {
+  const setup = { id: "s1", trigger: "shape" } as unknown as HuntSetup;
+  const mk = (score: number, extra: Partial<HuntMatch>) =>
+    ({
+      id: `m${score}${Math.random()}`,
+      setupId: "s1",
+      score,
+      status: "new",
+      ...extra,
+    }) as HuntMatch;
+
+  it("keeps the standard bar with too few results", () => {
+    expect(learnedMin(setup, [mk(85, { outcome: "loss", r: -1 })])).toBe(MIN_SCORE_SHAPE);
+  });
+
+  it("raises the bar when weaker lookalikes lost", () => {
+    const ms = [
+      mk(83, { outcome: "loss", r: -1 }),
+      mk(84, { status: "not" }),
+      mk(85, { outcome: "loss", r: -1 }),
+      mk(90, { outcome: "win", r: 2 }),
+      mk(91, { outcome: "win", r: 2 }),
+      mk(93, { outcome: "win", r: 2 }),
+    ];
+    const min = learnedMin(setup, ms);
+    expect(min).toBeGreaterThan(85);
+    expect(min).toBeLessThanOrEqual(90);
+  });
+
+  it("widens a little when every result is good", () => {
+    const ms = [83, 84, 86, 88, 90].map((s) => mk(s, { outcome: "win", r: 1.5 }));
+    expect(learnedMin(setup, ms)).toBe(MIN_SCORE_SHAPE - 4);
+  });
+
+  it("summarises the record", () => {
+    const rec = setupRecord([
+      mk(85, { outcome: "win", r: 2 }),
+      mk(86, { outcome: "loss", r: -1 }),
+      mk(87, { status: "same" }),
+    ]);
+    expect(rec).toMatchObject({ spotted: 3, wins: 1, losses: 1, same: 1 });
+    expect(recordLine(rec)).toBe("1 of 2 reached the target (50%), average +0.5R");
   });
 });

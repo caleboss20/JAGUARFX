@@ -17,8 +17,11 @@ import { bucketStart, intervalSpec, marketInfo } from "@/features/market/symbols
 import { alertForPrice, stopAlarm, unlockSoundOnFirstTouch } from "@/features/trade/alerts";
 import {
   huntLevels,
+  learnedMin,
   matchSetup,
+  recordLine,
   resolveShadow,
+  setupRecord,
   type Bar,
   type HuntMatch,
   type HuntSetup,
@@ -54,7 +57,7 @@ async function closedBars(symbol: string, interval: string, ms: number): Promise
 }
 
 export function HuntWatcher() {
-  const { setups, on } = useHunt();
+  const { setups, matches, on } = useHunt();
   const keys = [
     ...new Set(setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`)),
   ].join(",");
@@ -91,7 +94,7 @@ export function HuntWatcher() {
           const found: HuntMatch[] = [];
           for (const s of getHunt().setups) {
             if (s.symbol !== symbol || s.interval !== interval) continue;
-            const m = matchSetup(s, bars);
+            const m = matchSetup(s, bars, learnedMin(s, getHunt().matches));
             if (!m) continue;
             const entry = bars.at(-1)!.c;
             const lv = huntLevels(s, bars, entry);
@@ -149,70 +152,76 @@ export function HuntWatcher() {
       aria-live="assertive"
       className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[22rem] flex-col gap-2"
     >
-      {cards.map(({ match, setup }) => (
-        <div
-          key={match.id}
-          role="alert"
-          className="border-border bg-surface animate-fade-up pointer-events-auto rounded-xl border p-3.5 shadow-lg"
-        >
-          <div className="flex items-start gap-2.5">
-            <span className="bg-brand grid size-8 shrink-0 place-items-center rounded-full">
-              <Eye className="size-4 text-white" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-semibold">There&apos;s prey out there.</p>
-              <p className="text-muted mt-0.5 text-[12px] leading-snug">
-                <span className="text-foreground font-medium">{preyTitle(setup)}</span> just played
-                out your setup &ldquo;{setup.name}&rdquo;.
-              </p>
+      {cards.map(({ match, setup }) => {
+        const record = recordLine(
+          setupRecord(matches.filter((m) => m.setupId === setup.id && m.id !== match.id)),
+        );
+        return (
+          <div
+            key={match.id}
+            role="alert"
+            className="border-border bg-surface animate-fade-up pointer-events-auto rounded-xl border p-3.5 shadow-lg"
+          >
+            <div className="flex items-start gap-2.5">
+              <span className="bg-brand grid size-8 shrink-0 place-items-center rounded-full">
+                <Eye className="size-4 text-white" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-semibold">There&apos;s prey out there.</p>
+                <p className="text-muted mt-0.5 text-[12px] leading-snug">
+                  <span className="text-foreground font-medium">{preyTitle(setup)}</span> just
+                  played out your setup &ldquo;{setup.name}&rdquo;.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => close(match.id)}
+                aria-label="Close"
+                className="text-muted hover:text-foreground -mt-0.5 -mr-0.5 grid size-6 place-items-center rounded"
+              >
+                <X className="size-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => close(match.id)}
-              aria-label="Close"
-              className="text-muted hover:text-foreground -mt-0.5 -mr-0.5 grid size-6 place-items-center rounded"
-            >
-              <X className="size-3.5" />
-            </button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Thumb label="Then" bars={setup.bars.slice(0, setup.at + 1)} level={setup.level} />
+              <Thumb label="Now" bars={match.bars} level={match.level} />
+            </div>
+            <p className="text-muted mt-2 text-[11.5px]">
+              {match.score}% alike.
+              {setup.movePct !== undefined &&
+                ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
+              {record && ` Before this: ${record}.`}
+            </p>
+            <div className="mt-2.5 flex gap-2">
+              <Link
+                href={`/trade?symbol=${encodeURIComponent(match.symbol)}&hunt=${encodeURIComponent(match.id)}`}
+                onClick={() => close(match.id)}
+                title="Opens the chart with the order ready. You still press Place."
+                className="bg-brand text-brand-foreground flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
+              >
+                Hunt it
+              </Link>
+              <Link
+                href={matchHref(match)}
+                onClick={() => close(match.id)}
+                className="border-border hover:bg-foreground/5 flex h-8 items-center rounded-md border px-3 text-xs font-medium"
+              >
+                View
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMatchStatus(match.id, "let-go");
+                  close(match.id);
+                }}
+                className="border-border hover:bg-foreground/5 h-8 rounded-md border px-3 text-xs font-medium"
+              >
+                Not now
+              </button>
+            </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Thumb label="Then" bars={setup.bars.slice(0, setup.at + 1)} level={setup.level} />
-            <Thumb label="Now" bars={match.bars} level={match.level} />
-          </div>
-          <p className="text-muted mt-2 text-[11.5px]">
-            {match.score}% alike.
-            {setup.movePct !== undefined &&
-              ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
-          </p>
-          <div className="mt-2.5 flex gap-2">
-            <Link
-              href={`/trade?symbol=${encodeURIComponent(match.symbol)}&hunt=${encodeURIComponent(match.id)}`}
-              onClick={() => close(match.id)}
-              title="Opens the chart with the order ready. You still press Place."
-              className="bg-brand text-brand-foreground flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
-            >
-              Hunt it
-            </Link>
-            <Link
-              href={matchHref(match)}
-              onClick={() => close(match.id)}
-              className="border-border hover:bg-foreground/5 flex h-8 items-center rounded-md border px-3 text-xs font-medium"
-            >
-              View
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setMatchStatus(match.id, "let-go");
-                close(match.id);
-              }}
-              className="border-border hover:bg-foreground/5 h-8 rounded-md border px-3 text-xs font-medium"
-            >
-              Not now
-            </button>
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

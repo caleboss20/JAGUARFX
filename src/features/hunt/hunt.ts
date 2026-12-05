@@ -239,6 +239,8 @@ export function makeSetup(input: {
 export function matchSetup(
   setup: HuntSetup,
   bars: Bar[],
+  /** Learned bar for this setup (learnedMin); defaults to the standard one. */
+  minScore?: number,
 ): { score: number; level?: number } | null {
   const i = bars.length - 1;
   if (i < LOOKBACK + 1) return null;
@@ -249,7 +251,7 @@ export function matchSetup(
     level = sweep.level;
   }
   const score = shapeScore(setup.bars.slice(0, setup.at + 1), bars);
-  const min = setup.trigger === "shape" ? MIN_SCORE_SHAPE : MIN_SCORE_SWEEP;
+  const min = minScore ?? (setup.trigger === "shape" ? MIN_SCORE_SHAPE : MIN_SCORE_SWEEP);
   return score >= min ? { score, level } : null;
 }
 
@@ -308,3 +310,89 @@ export function resolveShadow(
 }
 
 export const directionLabel = (d: Direction) => (d === "long" ? "Long" : "Short");
+
+// ---------------------------------------------------------------------------
+// Learning: each setup's own record tunes how alike a chart must be
+// ---------------------------------------------------------------------------
+
+/** Labelled matches needed before Hunt changes how picky it is. */
+export const LEARN_AFTER = 5;
+/** How far Hunt can raise / lower the "how alike" bar for one setup. */
+export const MAX_RAISE = 12;
+export const MAX_LOWER = 4;
+
+export type SetupRecord = {
+  spotted: number;
+  wins: number;
+  losses: number;
+  /** Your feedback: "Yes, same setup" / "Not the same". */
+  same: number;
+  not: number;
+  /** Wins out of decided shadow trades, 0-1 (undefined until one is decided). */
+  winRate?: number;
+  /** Average R of decided shadow trades. */
+  avgR?: number;
+};
+
+export function setupRecord(matches: HuntMatch[]): SetupRecord {
+  const wins = matches.filter((m) => m.outcome === "win");
+  const losses = matches.filter((m) => m.outcome === "loss");
+  const decided = wins.length + losses.length;
+  return {
+    spotted: matches.length,
+    wins: wins.length,
+    losses: losses.length,
+    same: matches.filter((m) => m.status === "same").length,
+    not: matches.filter((m) => m.status === "not").length,
+    winRate: decided ? wins.length / decided : undefined,
+    avgR: decided ? [...wins, ...losses].reduce((s, m) => s + (m.r ?? 0), 0) / decided : undefined,
+  };
+}
+
+/** What one past match taught: + good, - bad, undefined nothing yet. */
+function lesson(m: HuntMatch): number | undefined {
+  if (m.status === "not") return -1; // you said it wasn't your setup
+  if (m.outcome === "win") return m.r ?? 1;
+  if (m.outcome === "loss") return -1;
+  if (m.status === "same") return 0.5;
+  return undefined;
+}
+
+/**
+ * How alike a chart must be for this setup, learned from its past matches.
+ * Hunt tries stricter bars and keeps the one whose past matches did best
+ * (at least 3 kept). With a strong record it may look a little wider.
+ */
+export function learnedMin(setup: HuntSetup, matches: HuntMatch[]): number {
+  const base = setup.trigger === "shape" ? MIN_SCORE_SHAPE : MIN_SCORE_SWEEP;
+  const samples = matches
+    .filter((m) => m.setupId === setup.id)
+    .map((m) => ({ score: m.score, v: lesson(m) }))
+    .filter((s): s is { score: number; v: number } => s.v !== undefined);
+  if (samples.length < LEARN_AFTER) return base;
+  const avg = (min: number) => {
+    const kept = samples.filter((s) => s.score >= min);
+    return kept.length >= 3 ? kept.reduce((a, s) => a + s.v, 0) / kept.length : undefined;
+  };
+  let best = base;
+  let bestAvg = avg(base)!;
+  for (let t = base + 1; t <= Math.min(99, base + MAX_RAISE); t++) {
+    const a = avg(t);
+    if (a !== undefined && a > bestAvg + 0.05) {
+      best = t;
+      bestAvg = a;
+    }
+  }
+  // Every lesson good so far: widen the net a little.
+  if (best === base && samples.every((s) => s.v > 0) && samples.length >= LEARN_AFTER)
+    return base - MAX_LOWER;
+  return best;
+}
+
+/** "5 of 8 reached target (63%), avg +0.9R" or undefined before any is decided. */
+export function recordLine(rec: SetupRecord): string | undefined {
+  if (rec.winRate === undefined) return undefined;
+  const decided = rec.wins + rec.losses;
+  const r = rec.avgR ?? 0;
+  return `${rec.wins} of ${decided} reached the target (${Math.round(rec.winRate * 100)}%), average ${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}R`;
+}

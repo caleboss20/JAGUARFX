@@ -13,7 +13,17 @@ import { intervalSpec, marketInfo } from "@/features/market/symbols";
 import { confirmAction } from "@/features/trade/components/confirm-dialog";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
-import { directionLabel, type HuntMatch, type HuntSetup } from "../hunt";
+import {
+  directionLabel,
+  LEARN_AFTER,
+  learnedMin,
+  MIN_SCORE_SHAPE,
+  MIN_SCORE_SWEEP,
+  recordLine,
+  setupRecord,
+  type HuntMatch,
+  type HuntSetup,
+} from "../hunt";
 import { removeSetup, renameSetup, setHuntOn, setMatchStatus, useHunt } from "../hunt-store";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
@@ -224,7 +234,7 @@ export function HuntPage() {
               <SetupDetail
                 key={selectedSetup.id}
                 setup={selectedSetup}
-                spotted={matches.filter((m) => m.setupId === selectedSetup.id).length}
+                matches={matches.filter((m) => m.setupId === selectedSetup.id)}
               />
             )
           }
@@ -472,7 +482,12 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
   );
 }
 
-function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) {
+function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[] }) {
+  const spotted = matches.length;
+  const record = setupRecord(matches);
+  const line = recordLine(record);
+  const base = setup.trigger === "shape" ? MIN_SCORE_SHAPE : MIN_SCORE_SWEEP;
+  const learned = learnedMin(setup, matches);
   const [liveDrawings] = useDrawings(setup.symbol);
   const [name, setName] = useState(setup.name);
   const trigger =
@@ -529,6 +544,21 @@ function SetupDetail({ setup, spotted }: { setup: HuntSetup; spotted: number }) 
           </dd>
         </div>
       </dl>
+      <div className="border-border mt-4 rounded-lg border px-3 py-2.5 text-[12.5px] leading-relaxed">
+        <p className="font-semibold">What Hunt has learned</p>
+        <p className="mt-0.5">
+          {line
+            ? `Its record so far: ${line}.`
+            : "No results yet. Each time Hunt spots this setup, it follows the trade to its target or stop."}
+        </p>
+        <p className="text-muted mt-0.5">
+          {learned > base
+            ? `Its weaker lookalikes did worse, so Hunt now waits for ${learned}% alike (normally ${base}%).`
+            : learned < base
+              ? `Every result has been good, so Hunt now also shows ${learned}% alike (normally ${base}%).`
+              : `Hunt needs ${base}% alike. After ${LEARN_AFTER} results or answers to "Is it the same setup?", it tunes this to what works for this setup.`}
+        </p>
+      </div>
       {!watchable(setup.interval) && (
         <p className="text-muted mt-3 text-[12px]">
           Hunt can&apos;t watch this timeframe yet: it watches 1 minute and up, on the standard

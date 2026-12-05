@@ -9,33 +9,13 @@
  *         for up to 3 days after you closed.
  */
 import { useEffect, useMemo, useState } from "react";
-import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import type { Candle } from "@/features/journal/trade-story";
 import { formatMoney } from "@/lib/format";
 import type { MirrorReview, MirrorTrade } from "../mirror";
-import { leftAlone, leftAloneTotals, mistakesLedger, type LeftAlone } from "../mistakes";
+import { leftAloneMany } from "../left-alone-client";
+import { leftAloneTotals, mistakesLedger, type LeftAlone } from "../mistakes";
 
 const DAY = 86_400_000;
-const BAR = 15 * 60_000;
 const MAX_CHECKS = 15;
-type Row = [number, string, string, string, string, string];
-
-async function candlesAfter(t: MirrorTrade, now: number, signal: AbortSignal) {
-  const end = Math.min(now, t.closedAt + 3 * DAY);
-  const rows = await fetchKlines<Row>(
-    klinesUrl(t.symbol, "15m", {
-      limit: 300,
-      startTime: Math.floor(t.closedAt / BAR) * BAR,
-      endTime: end,
-    }),
-    signal,
-  );
-  // The candle the trade closed in may have touched a level BEFORE the close:
-  // only its part after the close counts, which we can't see, so skip it.
-  return rows
-    .filter((r) => r[0] >= Math.floor(t.closedAt / BAR) * BAR + BAR)
-    .map((r): Candle => ({ time: r[0], high: +r[2], low: +r[3] }));
-}
 
 export function HabitCosts({
   trades,
@@ -64,20 +44,9 @@ export function HabitCosts({
   useEffect(() => {
     if (!checkable.length) return;
     const ctl = new AbortController();
-    (async () => {
-      const results: LeftAlone[] = [];
-      let failed = 0;
-      for (const t of checkable) {
-        try {
-          const r = leftAlone(t, await candlesAfter(t, now, ctl.signal));
-          if (r) results.push(r);
-        } catch {
-          if (ctl.signal.aborted) return;
-          failed++;
-        }
-      }
+    void leftAloneMany(checkable, now, ctl.signal).then(({ results, failed }) => {
       if (!ctl.signal.aborted) setWhatIf({ key, results, failed });
-    })();
+    });
     return () => ctl.abort();
     // `key` stands for `checkable`; `now` ticks every minute and must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -75,6 +75,8 @@ export function watchMarket(
         stopLoss: o.stopLoss,
         initialStopLoss: o.stopLoss,
         takeProfit: o.takeProfit,
+        initialTakeProfit: o.takeProfit,
+        balanceAtOpen: state.balance,
         leverage: o.leverage,
         openedAt: e.at,
         ...(o.parts?.length

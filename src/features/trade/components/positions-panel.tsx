@@ -10,6 +10,8 @@
  *
  * Data comes from the paper engine; prices and P&L update live per row.
  */
+import { PatienceNote } from "./patience-note";
+import { TradePlanDetails } from "./trade-plan-details";
 import { formatDuration } from "@/features/journal/trade-story";
 import { useNow } from "@/features/plan/use-now";
 import { ChevronUp, Inbox, Info, Maximize2, Minimize2, X } from "lucide-react";
@@ -223,7 +225,7 @@ export function PositionsPanel({
 
       {/* ---- Tables ---- */}
       {open && (
-        <div role="tabpanel" className="no-scrollbar min-h-0 flex-1 overflow-auto">
+        <div role="tabpanel" className="no-scrollbar @container min-h-0 flex-1 overflow-auto">
           {tab === "open" &&
             (account.positions.length ? (
               <Table
@@ -400,6 +402,7 @@ function CloseShare({
   const net = netIfClosed({ ...p, size: p.size * share }, price);
   return (
     <>
+      <PatienceNote p={p} price={price} />
       <span className="bg-foreground/[0.06] mb-3 flex w-fit rounded-md p-0.5 text-[12px] font-medium">
         {[0.25, 0.5, 0.75, 1].map((x) => (
           <button
@@ -468,150 +471,161 @@ function PositionRow({
   const pnl = tick ? markPnl(p, tick.price) : 0;
   const pct = (pnl / valueUsd(p.symbol, p.size, p.entry)) * 100;
   return (
-    <tr
-      className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
-      onClick={onSelect}
-      title="Show this trade on the chart"
-      aria-selected={selected}
-    >
-      <MarketCell symbol={p.symbol} />
-      <SideCell side={p.side} />
-      <td className={cell}>{sizeText(p.size)}</td>
-      <td className={cell}>{formatQuote(p.entry)}</td>
-      {/* The price it would close at now (longs sell at the bid, shorts buy at the ask),
+    <>
+      <tr
+        className={cn(row, "cursor-pointer", selected && "bg-brand/10 hover:bg-brand/10")}
+        onClick={onSelect}
+        title="Show this trade on the chart, and what you planned when you opened it"
+        aria-selected={selected}
+      >
+        <MarketCell symbol={p.symbol} />
+        <SideCell side={p.side} />
+        <td className={cell}>{sizeText(p.size)}</td>
+        <td className={cell}>{formatQuote(p.entry)}</td>
+        {/* The price it would close at now (longs sell at the bid, shorts buy at the ask),
           so (price − entry) × size gives the P&L you see. */}
-      <td
-        className={cell}
-        title="The price this would close at now (the Sell price for a buy, the Buy price for a sell)"
-      >
-        {tick ? formatQuote(exitPrice(p.side, tick.price, p.symbol)) : "—"}
-      </td>
-      <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
-      <td className={cn(cell, "text-profit")}>{p.takeProfit ? formatQuote(p.takeProfit) : "—"}</td>
-      {/* Counts up on its own, minute by minute. */}
-      <td className={cn(cell, "text-muted")} title="How long this trade has been open">
-        {now ? formatDuration(Math.max(0, now - p.openedAt)) : "—"}
-      </td>
-      <td
-        className={cn(cell, (p.swap ?? 0) < 0 ? "text-loss" : "text-muted")}
-        title="Overnight swap charged so far (in P&L)"
-      >
-        {p.swap ? `−$${Math.abs(p.swap).toFixed(2)}` : "—"}
-      </td>
-      <td className={cell}>
-        <Pnl value={pnl} />
-        <span className="text-muted ml-1.5 text-[10.5px]">
-          {pct >= 0 ? "+" : ""}
-          {pct.toFixed(2)}%
-        </span>
-      </td>
-      <td className="h-11 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-        {modifying && (
-          <ModifyDialog
-            target={{ kind: "position", item: p }}
-            onClose={() => setModifying(false)}
-          />
-        )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation(); // the row itself shows the trade on the chart
-            setModifying(true);
-          }}
-          title="Modify stop loss and take profit"
-          className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium"
+        <td
+          className={cell}
+          title="The price this would close at now (the Sell price for a buy, the Buy price for a sell)"
         >
-          Modify
-        </button>
-        {/* Breakeven: move the stop to the entry once the trade is in profit
+          {tick ? formatQuote(exitPrice(p.side, tick.price, p.symbol)) : "—"}
+        </td>
+        <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
+        <td className={cn(cell, "text-profit")}>
+          {p.takeProfit ? formatQuote(p.takeProfit) : "—"}
+        </td>
+        {/* Counts up on its own, minute by minute. */}
+        <td className={cn(cell, "text-muted")} title="How long this trade has been open">
+          {now ? formatDuration(Math.max(0, now - p.openedAt)) : "—"}
+        </td>
+        <td
+          className={cn(cell, (p.swap ?? 0) < 0 ? "text-loss" : "text-muted")}
+          title="Overnight swap charged so far (in P&L)"
+        >
+          {p.swap ? `−$${Math.abs(p.swap).toFixed(2)}` : "—"}
+        </td>
+        <td className={cell}>
+          <Pnl value={pnl} />
+          <span className="text-muted ml-1.5 text-[10.5px]">
+            {pct >= 0 ? "+" : ""}
+            {pct.toFixed(2)}%
+          </span>
+        </td>
+        <td className="h-11 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+          {modifying && (
+            <ModifyDialog
+              target={{ kind: "position", item: p }}
+              onClose={() => setModifying(false)}
+            />
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation(); // the row itself shows the trade on the chart
+              setModifying(true);
+            }}
+            title="Modify stop loss and take profit"
+            className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium"
+          >
+            Modify
+          </button>
+          {/* Breakeven: move the stop to the entry once the trade is in profit
             (risk-free trade). Once moved, the same button puts the old stop back. */}
-        {p.stopLoss === p.entry && p.stopBeforeBreakeven !== undefined ? (
+          {p.stopLoss === p.entry && p.stopBeforeBreakeven !== undefined ? (
+            <button
+              type="button"
+              disabled={!tick}
+              onClick={(e) => {
+                e.stopPropagation(); // the row itself shows the trade on the chart
+                if (!tick || p.stopBeforeBreakeven === undefined) return;
+                updatePosition(
+                  p.id,
+                  { stopLoss: p.stopBeforeBreakeven, stopBeforeBreakeven: undefined },
+                  getLiveTick(p.symbol)?.price ?? tick.price,
+                );
+              }}
+              title={`Put your stop back at ${formatQuote(p.stopBeforeBreakeven)}`}
+              className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
+            >
+              Undo breakeven
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!tick || pnl <= 0 || p.stopLoss === p.entry}
+              onClick={async (e) => {
+                e.stopPropagation(); // the row itself shows the trade on the chart
+                if (!tick) return;
+                const ok = await confirmAction({
+                  title: "Move stop loss to breakeven?",
+                  body: (
+                    <>
+                      <p>
+                        Your stop moves from <b>{formatQuote(p.stopLoss)}</b> to your entry at{" "}
+                        <b>{formatQuote(p.entry)}</b>. If price comes back there, the trade closes
+                        at about $0 instead of a loss.
+                      </p>
+                      <p className="mt-2">
+                        &ldquo;About&rdquo; because price can jump a little past your stop between
+                        two price updates, so it can close a few cents worse (this is called
+                        slippage, and real brokers have it too). You can undo this any time.
+                      </p>
+                    </>
+                  ),
+                  confirmLabel: "Move to breakeven",
+                  tone: "neutral",
+                });
+                if (ok)
+                  updatePosition(
+                    p.id,
+                    { stopLoss: p.entry, stopBeforeBreakeven: p.stopLoss },
+                    getLiveTick(p.symbol)?.price ?? tick.price,
+                  );
+              }}
+              title={
+                pnl <= 0
+                  ? "Breakeven works once the trade is in profit"
+                  : "Move stop loss to entry, so this trade can't lose"
+              }
+              className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
+            >
+              Breakeven
+            </button>
+          )}
           <button
             type="button"
             disabled={!tick}
-            onClick={(e) => {
-              e.stopPropagation(); // the row itself shows the trade on the chart
-              if (!tick || p.stopBeforeBreakeven === undefined) return;
-              updatePosition(
-                p.id,
-                { stopLoss: p.stopBeforeBreakeven, stopBeforeBreakeven: undefined },
-                getLiveTick(p.symbol)?.price ?? tick.price,
-              );
-            }}
-            title={`Put your stop back at ${formatQuote(p.stopBeforeBreakeven)}`}
-            className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
-          >
-            Undo breakeven
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!tick || pnl <= 0 || p.stopLoss === p.entry}
             onClick={async (e) => {
               e.stopPropagation(); // the row itself shows the trade on the chart
               if (!tick) return;
+              const net = netIfClosed(p, tick.price);
+              const choice = { share: 1 };
               const ok = await confirmAction({
-                title: "Move stop loss to breakeven?",
-                body: (
-                  <>
-                    <p>
-                      Your stop moves from <b>{formatQuote(p.stopLoss)}</b> to your entry at{" "}
-                      <b>{formatQuote(p.entry)}</b>. If price comes back there, the trade closes at
-                      about $0 instead of a loss.
-                    </p>
-                    <p className="mt-2">
-                      &ldquo;About&rdquo; because price can jump a little past your stop between two
-                      price updates, so it can close a few cents worse (this is called slippage, and
-                      real brokers have it too). You can undo this any time.
-                    </p>
-                  </>
-                ),
-                confirmLabel: "Move to breakeven",
-                tone: "neutral",
+                title: `Close your ${marketInfo(p.symbol)?.displayName ?? p.symbol} ${p.side === "buy" ? "long" : "short"}?`,
+                body: <CloseShare p={p} price={tick.price} choice={choice} />,
+                confirmLabel: "Close",
+                cancelLabel: "Keep it open",
+                tone: net >= 0 ? "profit" : "loss",
               });
-              if (ok)
-                updatePosition(
-                  p.id,
-                  { stopLoss: p.entry, stopBeforeBreakeven: p.stopLoss },
-                  getLiveTick(p.symbol)?.price ?? tick.price,
-                );
+              const latest = getLiveTick(p.symbol)?.price;
+              if (ok && latest)
+                if (choice.share >= 1) closePosition(p.id, latest);
+                else closePartial(p.id, choice.share, latest);
             }}
-            title={
-              pnl <= 0
-                ? "Breakeven works once the trade is in profit"
-                : "Move stop loss to entry, so this trade can't lose"
-            }
-            className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
+            className="border-border hover:bg-foreground/5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
           >
-            Breakeven
+            Close
           </button>
-        )}
-        <button
-          type="button"
-          disabled={!tick}
-          onClick={async (e) => {
-            e.stopPropagation(); // the row itself shows the trade on the chart
-            if (!tick) return;
-            const net = netIfClosed(p, tick.price);
-            const choice = { share: 1 };
-            const ok = await confirmAction({
-              title: `Close your ${marketInfo(p.symbol)?.displayName ?? p.symbol} ${p.side === "buy" ? "long" : "short"}?`,
-              body: <CloseShare p={p} price={tick.price} choice={choice} />,
-              confirmLabel: "Close",
-              cancelLabel: "Keep it open",
-              tone: net >= 0 ? "profit" : "loss",
-            });
-            const latest = getLiveTick(p.symbol)?.price;
-            if (ok && latest)
-              if (choice.share >= 1) closePosition(p.id, latest);
-              else closePartial(p.id, choice.share, latest);
-          }}
-          className="border-border hover:bg-foreground/5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
-        >
-          Close
-        </button>
-      </td>
-    </tr>
+        </td>
+      </tr>
+      {selected && (
+        <tr>
+          <td colSpan={11} className="p-0">
+            <TradePlanDetails p={p} livePnl={pnl} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 

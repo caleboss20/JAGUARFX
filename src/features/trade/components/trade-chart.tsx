@@ -1356,23 +1356,24 @@ export function TradeChart({
               >
                 <Rewind className="size-4" />
               </ToolButton>
-              {/* Narrow chart: undo / redo / object tree hide (Ctrl+Z, Ctrl+Y still work). */}
+              {/* Undo / redo always show; on a narrow chart the object tree hides
+                  (it's also in the right-click menu: "Everything on this chart"). */}
+              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+              <ToolButton
+                label="Undo (Ctrl+Z)"
+                onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
+                disabled={!history.canUndo}
+              >
+                <Undo2 className="size-4" />
+              </ToolButton>
+              <ToolButton
+                label="Redo (Ctrl+Y)"
+                onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
+                disabled={!history.canRedo}
+              >
+                <Redo2 className="size-4" />
+              </ToolButton>
               <span className="contents @max-[76rem]:hidden">
-                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-                <ToolButton
-                  label="Undo (Ctrl+Z)"
-                  onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
-                  disabled={!history.canUndo}
-                >
-                  <Undo2 className="size-4" />
-                </ToolButton>
-                <ToolButton
-                  label="Redo (Ctrl+Y)"
-                  onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
-                  disabled={!history.canRedo}
-                >
-                  <Redo2 className="size-4" />
-                </ToolButton>
                 <ToolButton
                   label="Object tree: everything you've drawn, to show, hide, lock or delete"
                   onClick={() => setTreeOpen((o) => !o)}

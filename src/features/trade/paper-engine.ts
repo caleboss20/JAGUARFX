@@ -84,6 +84,10 @@ export type Position = {
   /** The stop before you pressed Breakeven, so "Undo breakeven" can put it back. */
   stopBeforeBreakeven?: number;
   takeProfit?: number;
+  /** The target when the trade opened (older trades don't have it). */
+  initialTakeProfit?: number;
+  /** The account balance when it opened, so its risk % stays as it was. */
+  balanceAtOpen?: number;
   /** e.g. 10 for 10:1 (older saved trades without it count as 1:1). */
   leverage?: number;
   openedAt: number;
@@ -1045,6 +1049,8 @@ function openMarket(req: OrderRequest) {
         stopLoss: req.stopLoss,
         initialStopLoss: req.stopLoss,
         takeProfit: req.takeProfit,
+        initialTakeProfit: req.takeProfit,
+        balanceAtOpen: s.balance,
         leverage: req.leverage,
         openedAt: Date.now(),
         ...splitFields(req),
@@ -1516,6 +1522,8 @@ function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.n
         stopLoss: o.stopLoss,
         initialStopLoss: o.stopLoss,
         takeProfit: o.takeProfit,
+        initialTakeProfit: o.takeProfit,
+        balanceAtOpen: s.balance,
         leverage: o.leverage,
         openedAt: at,
         ...splitFields(o),
