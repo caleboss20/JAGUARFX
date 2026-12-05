@@ -17,7 +17,15 @@ import type { Drawing } from "@/features/trade/drawings-store";
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 
 export type Direction = "long" | "short";
-export type Trigger = "sweep-high" | "sweep-low" | "shape";
+/**
+ * The event a setup waits for. Sweeps come from the chart or a picture;
+ * breaks (a close beyond a recent high / low) only from a picture.
+ */
+export type Trigger = "sweep-high" | "sweep-low" | "break-high" | "break-low" | "shape";
+
+/** Events you can pick for a picture setup (the free version: no AI reads it). */
+export const PICTURE_TRIGGERS = ["sweep-high", "sweep-low", "break-high", "break-low"] as const;
+export type PictureTrigger = (typeof PICTURE_TRIGGERS)[number];
 
 export type HuntSetup = {
   id: string;
@@ -36,8 +44,15 @@ export type HuntSetup = {
   at: number;
   /** How far price went your way in the candles after (%), if known. */
   movePct?: number;
-  /** "chart": you remembered it. "missed": a trade you didn't take. */
-  source: "chart" | "missed";
+  /**
+   * "chart": you remembered it. "missed": a trade you didn't take.
+   * "picture": from a screenshot you uploaded (no candles: matched on the event).
+   */
+  source: "chart" | "missed" | "picture";
+  /** The screenshot (a small JPEG data URL), for picture setups. */
+  image?: string;
+  /** Your own words about it ("only in London", "after news"). */
+  note?: string;
   createdAt: number;
   /** Your drawings on that market when you remembered it (shown on Hunt's chart). */
   drawings?: Drawing[];
@@ -105,6 +120,41 @@ export function sweepAt(
   }
   return null;
 }
+
+/**
+ * Did candle `i` close beyond the extreme of the LOOKBACK candles before it
+ * (a breakout), when the candle before was still inside?
+ */
+export function breakAt(
+  bars: Bar[],
+  i: number,
+): { trigger: "break-high" | "break-low"; level: number } | null {
+  if (i < LOOKBACK + 1) return null;
+  const before = bars.slice(i - LOOKBACK, i);
+  const high = Math.max(...before.map((b) => b.h));
+  const low = Math.min(...before.map((b) => b.l));
+  const prev = bars[i - 1].c;
+  if (bars[i].c > high && prev <= high) return { trigger: "break-high", level: high };
+  if (bars[i].c < low && prev >= low) return { trigger: "break-low", level: low };
+  return null;
+}
+
+/** The event (sweep or break) a setup waits for, if candle `i` shows it. */
+export function eventAt(bars: Bar[], i: number, trigger: Trigger) {
+  if (trigger === "sweep-high" || trigger === "sweep-low") {
+    const s = sweepAt(bars, i);
+    return s && s.trigger === trigger ? s : null;
+  }
+  if (trigger === "break-high" || trigger === "break-low") {
+    const b = breakAt(bars, i);
+    return b && b.trigger === trigger ? b : null;
+  }
+  return null;
+}
+
+/** A setup from a picture: no candles of its own, so it's matched on the event alone. */
+export const isPicture = (s: Pick<HuntSetup, "source" | "bars">) =>
+  s.source === "picture" || s.bars.length === 0;
 
 // ---------------------------------------------------------------------------
 // The shape
@@ -189,6 +239,8 @@ export function moveAfter(bars: Bar[], at: number, direction: Direction) {
 const NAMES: Record<Trigger, Record<Direction, string>> = {
   "sweep-high": { short: "Sweep of the high, short", long: "Sweep of the high, long" },
   "sweep-low": { long: "Sweep of the low, long", short: "Sweep of the low, short" },
+  "break-high": { long: "Break of the high, long", short: "Break of the high, short" },
+  "break-low": { short: "Break of the low, short", long: "Break of the low, long" },
   shape: { long: "Long setup", short: "Short setup" },
 };
 
@@ -228,6 +280,53 @@ export function makeSetup(input: {
   };
 }
 
+export const setupName = (trigger: Trigger, direction: Direction) => NAMES[trigger][direction];
+
+/** In plain words: what Hunt waits for on this setup. */
+export function triggerText(trigger: Trigger): string {
+  switch (trigger) {
+    case "sweep-high":
+      return "A sweep of the high: price pokes above a recent high, then closes back below.";
+    case "sweep-low":
+      return "A sweep of the low: price pokes below a recent low, then closes back above.";
+    case "break-high":
+      return "A break of the high: a candle closes above a recent high.";
+    case "break-low":
+      return "A break of the low: a candle closes below a recent low.";
+    default:
+      return "The shape of the candles before your moment.";
+  }
+}
+
+/** Builds a setup from a screenshot: you say what it shows; Hunt waits for that event. */
+export function makePictureSetup(input: {
+  image: string;
+  symbol: string;
+  interval: string;
+  trigger: PictureTrigger;
+  direction: Direction;
+  name?: string;
+  note?: string;
+  now: number;
+}): HuntSetup {
+  const { now } = input;
+  return {
+    id: `hs-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: input.name?.trim().slice(0, 60) || NAMES[input.trigger][input.direction],
+    symbol: input.symbol,
+    interval: input.interval,
+    time: now,
+    direction: input.direction,
+    trigger: input.trigger,
+    bars: [],
+    at: 0,
+    source: "picture",
+    image: input.image,
+    note: input.note?.trim().slice(0, 200) || undefined,
+    createdAt: now,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Matching the live chart
 // ---------------------------------------------------------------------------
@@ -246,10 +345,12 @@ export function matchSetup(
   if (i < LOOKBACK + 1) return null;
   let level: number | undefined;
   if (setup.trigger !== "shape") {
-    const sweep = sweepAt(bars, i);
-    if (!sweep || sweep.trigger !== setup.trigger) return null;
-    level = sweep.level;
+    const ev = eventAt(bars, i, setup.trigger);
+    if (!ev) return null;
+    level = ev.level;
   }
+  // A picture has no candles to compare: the event is the match.
+  if (isPicture(setup)) return setup.trigger === "shape" ? null : { score: 0, level };
   const score = shapeScore(setup.bars.slice(0, setup.at + 1), bars);
   const min = minScore ?? (setup.trigger === "shape" ? MIN_SCORE_SHAPE : MIN_SCORE_SWEEP);
   return score >= min ? { score, level } : null;

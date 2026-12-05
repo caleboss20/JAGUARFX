@@ -7,6 +7,7 @@
  *   prey found       amber: "Prey: <setup>", opens it in Hunt
  * Small and in the corner, so it never covers the candles.
  */
+import { isPicture } from "../hunt";
 import { Eye, EyeOff, ImagePlus } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -47,6 +48,7 @@ export function HuntEye({
       const bars = getBars().slice(0, -1); // closed candles only
       let top: { score: number; name: string } | null = null;
       for (const s of here) {
+        if (isPicture(s)) continue; // no candles to compare
         const score = shapeScore(s.bars.slice(0, s.at + 1), bars);
         if (!top || score > top.score) top = { score, name: s.name };
       }

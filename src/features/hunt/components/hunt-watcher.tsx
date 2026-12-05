@@ -183,11 +183,21 @@ export function HuntWatcher() {
               </button>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Thumb label="Then" bars={setup.bars.slice(0, setup.at + 1)} level={setup.level} />
+              {setup.image ? (
+                <div className="border-border rounded-md border p-1.5">
+                  <p className="text-muted px-0.5 text-[10px] font-semibold tracking-wide uppercase">
+                    Your picture
+                  </p>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL */}
+                  <img src={setup.image} alt="" className="mt-1 h-14 w-full rounded object-cover" />
+                </div>
+              ) : (
+                <Thumb label="Then" bars={setup.bars.slice(0, setup.at + 1)} level={setup.level} />
+              )}
               <Thumb label="Now" bars={match.bars} level={match.level} />
             </div>
             <p className="text-muted mt-2 text-[11.5px]">
-              {match.score}% alike.
+              {setup.image ? "The event in your picture." : `${match.score}% alike.`}
               {setup.movePct !== undefined &&
                 ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
               {record && ` Before this: ${record}.`}

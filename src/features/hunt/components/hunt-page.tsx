@@ -5,7 +5,15 @@
  * your moment (Then) next to the chart when Hunt spotted it (Now).
  */
 import { useNow } from "@/features/plan/use-now";
-import { ArrowRight, ChevronDown, Crosshair, Eye, MousePointerClick, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  Crosshair,
+  Eye,
+  ImagePlus,
+  MousePointerClick,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -15,12 +23,14 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
 import {
   directionLabel,
+  isPicture,
   LEARN_AFTER,
   learnedMin,
   MIN_SCORE_SHAPE,
   MIN_SCORE_SWEEP,
   recordLine,
   setupRecord,
+  triggerText,
   type HuntMatch,
   type HuntSetup,
 } from "../hunt";
@@ -28,6 +38,8 @@ import { removeSetup, renameSetup, setHuntOn, setMatchStatus, useHunt } from "..
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
+import { PictureSetupDialog } from "./picture-setup-dialog";
+import { PictureViewer } from "@/components/ui/picture-viewer";
 
 type Tab = "prey" | "missed" | "setups";
 const WEEK = 7 * 86_400_000;
@@ -44,6 +56,8 @@ function ago(t: number) {
 const tradeHref = (symbol: string) => `/trade?symbol=${encodeURIComponent(symbol)}`;
 export const huntItHref = (m: HuntMatch) =>
   `/trade?symbol=${encodeURIComponent(m.symbol)}&hunt=${encodeURIComponent(m.id)}`;
+const sourceLabel = (s: HuntSetup) =>
+  s.source === "missed" ? "Missed trade" : s.source === "picture" ? "From a picture" : "Remembered";
 const fmtR = (r: number) => `${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}R`;
 
 export function HuntPage() {
@@ -53,6 +67,7 @@ export function HuntPage() {
   const linked = params.get("match");
   const [tabRaw, setTab] = useState<Tab | null>(null);
   const [pick, setPick] = useState<string | null>(linked);
+  const [adding, setAdding] = useState(false);
   const tab: Tab = tabRaw ?? (matches.length || !setups.length ? "prey" : "setups");
 
   const now = useNow();
@@ -73,8 +88,28 @@ export function HuntPage() {
   const selectedSetup =
     tab === "setups" ? (setups.find((s) => s.id === pick) ?? setups[0]) : undefined;
 
+  const addButton = (
+    <button
+      type="button"
+      onClick={() => setAdding(true)}
+      className="border-border hover:bg-foreground/5 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium"
+    >
+      <ImagePlus className="size-4" /> Add from a picture
+    </button>
+  );
+
   return (
     <div className="space-y-4">
+      <PictureSetupDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSaved={(id) => {
+          setAdding(false);
+          setTab("setups");
+          setPick(id);
+          if (linked) router.replace("/hunt");
+        }}
+      />
       <HuntGuide />
       {/* Watching */}
       <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
@@ -98,6 +133,7 @@ export function HuntPage() {
             <>Hunt has nothing to watch yet. Show it your first setup below.</>
           )}
         </p>
+        {addButton}
         <button
           type="button"
           role="switch"
@@ -172,7 +208,7 @@ export function HuntPage() {
       </div>
 
       {setups.length === 0 ? (
-        <EmptyHunt />
+        <EmptyHunt onPicture={() => setAdding(true)} />
       ) : tab !== "setups" ? (
         tabList.length === 0 ? (
           <p className="border-border text-muted rounded-xl border border-dashed p-8 text-center text-[13px]">
@@ -196,7 +232,9 @@ export function HuntPage() {
                       {m.outcome === "win" || m.outcome === "loss" ? (
                         <OutcomeTag m={m} />
                       ) : (
-                        <span className="tabular text-[12px] font-semibold">{m.score}%</span>
+                        <span className="tabular text-[12px] font-semibold">
+                          {s && isPicture(s) ? "Picture" : `${m.score}%`}
+                        </span>
                       )}
                       <span className="text-muted block text-[10.5px]">{ago(m.firedAt)}</span>
                     </>
@@ -218,7 +256,7 @@ export function HuntPage() {
               active={s.id === selectedSetup?.id}
               onClick={() => setPick(s.id)}
               title={s.name}
-              sub={`${preyTitle(s)} · ${s.source === "missed" ? "Missed trade" : "Remembered"}`}
+              sub={`${preyTitle(s)} · ${sourceLabel(s)}`}
               right={
                 <span className="text-muted text-[10.5px]">
                   {new Date(s.time).toLocaleDateString(undefined, {
@@ -365,31 +403,37 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
           <h2 className="mt-0.5 text-[18px] font-semibold tracking-tight">{setup.name}</h2>
         </div>
         <span className="bg-brand/10 text-brand-ink rounded-full px-2.5 py-1 text-[12px] font-semibold">
-          {match.score}% alike
+          {setup.image ? "The event in your picture" : `${match.score}% alike`}
         </span>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <Panel
-          label="Then: your moment"
-          note={new Date(setup.time).toLocaleString(undefined, {
-            day: "numeric",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        >
-          <HuntChart
-            key={setup.id}
-            symbol={setup.symbol}
-            interval={setup.interval}
-            time={setup.time}
-            fallback={setup.bars}
-            direction={setup.direction}
-            level={setup.level}
-            drawings={setup.drawings ?? liveDrawings}
-            className="h-full"
-          />
-        </Panel>
+        {setup.image ? (
+          <Panel label="Then: your picture" note={setup.note ?? "The example you showed Hunt"}>
+            <Picture src={setup.image} />
+          </Panel>
+        ) : (
+          <Panel
+            label="Then: your moment"
+            note={new Date(setup.time).toLocaleString(undefined, {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          >
+            <HuntChart
+              key={setup.id}
+              symbol={setup.symbol}
+              interval={setup.interval}
+              time={setup.time}
+              fallback={setup.bars}
+              direction={setup.direction}
+              level={setup.level}
+              drawings={setup.drawings ?? liveDrawings}
+              className="h-full"
+            />
+          </Panel>
+        )}
         <Panel label="Now: when Hunt spotted it" note={name}>
           <HuntChart
             key={match.id}
@@ -490,12 +534,8 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
   const learned = learnedMin(setup, matches);
   const [liveDrawings] = useDrawings(setup.symbol);
   const [name, setName] = useState(setup.name);
-  const trigger =
-    setup.trigger === "sweep-high"
-      ? "A sweep of the high: price poked above a recent high and closed back below."
-      : setup.trigger === "sweep-low"
-        ? "A sweep of the low: price poked below a recent low and closed back above."
-        : "The shape of the candles before your moment.";
+  const trigger = triggerText(setup.trigger);
+  const picture = isPicture(setup);
   return (
     <div>
       <input
@@ -507,22 +547,33 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
         className="hover:border-border focus:border-brand -ml-1.5 w-full rounded-md border border-transparent px-1.5 py-0.5 text-[18px] font-semibold tracking-tight outline-none"
       />
       <p className="text-muted mt-0.5 text-[12px]">
-        {preyTitle(setup)} · {setup.source === "missed" ? "A trade you missed" : "Remembered"} ·{" "}
-        {directionLabel(setup.direction)}
+        {preyTitle(setup)} ·{" "}
+        {setup.source === "missed"
+          ? "A trade you missed"
+          : picture
+            ? "From a picture"
+            : "Remembered"}{" "}
+        · {directionLabel(setup.direction)}
       </p>
       <div className="mt-4">
-        <Panel label="Your moment" note="Press Play to watch what happened next">
-          <HuntChart
-            symbol={setup.symbol}
-            interval={setup.interval}
-            time={setup.time}
-            fallback={setup.bars}
-            direction={setup.direction}
-            level={setup.level}
-            drawings={setup.drawings ?? liveDrawings}
-            className="h-full"
-          />
-        </Panel>
+        {setup.image ? (
+          <Panel label="Your picture" note={setup.note ?? "The example you showed Hunt"}>
+            <Picture src={setup.image} />
+          </Panel>
+        ) : (
+          <Panel label="Your moment" note="Press Play to watch what happened next">
+            <HuntChart
+              symbol={setup.symbol}
+              interval={setup.interval}
+              time={setup.time}
+              fallback={setup.bars}
+              direction={setup.direction}
+              level={setup.level}
+              drawings={setup.drawings ?? liveDrawings}
+              className="h-full"
+            />
+          </Panel>
+        )}
       </div>
       <dl className="mt-4 grid gap-3 text-[12.5px] sm:grid-cols-3">
         <div>
@@ -534,7 +585,9 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
           <dd className="mt-0.5">
             {setup.movePct !== undefined
               ? `Price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"}.`
-              : "Not known yet (it was the latest candle)."}
+              : picture
+                ? `You ${setup.direction === "short" ? "sell" : "buy"} after it.`
+                : "Not known yet (it was the latest candle)."}
           </dd>
         </div>
         <div>
@@ -552,11 +605,13 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
             : "No results yet. Each time Hunt spots this setup, it follows the trade to its target or stop."}
         </p>
         <p className="text-muted mt-0.5">
-          {learned > base
-            ? `Its weaker lookalikes did worse, so Hunt now waits for ${learned}% alike (normally ${base}%).`
-            : learned < base
-              ? `Every result has been good, so Hunt now also shows ${learned}% alike (normally ${base}%).`
-              : `Hunt needs ${base}% alike. After ${LEARN_AFTER} results or answers to "Is it the same setup?", it tunes this to what works for this setup.`}
+          {picture
+            ? "Picture setups are matched on the event alone (there are no candles to compare), so tell Hunt after each alert whether it was really the same."
+            : learned > base
+              ? `Its weaker lookalikes did worse, so Hunt now waits for ${learned}% alike (normally ${base}%).`
+              : learned < base
+                ? `Every result has been good, so Hunt now also shows ${learned}% alike (normally ${base}%).`
+                : `Hunt needs ${base}% alike. After ${LEARN_AFTER} results or answers to "Is it the same setup?", it tunes this to what works for this setup.`}
         </p>
       </div>
       {!watchable(setup.interval) && (
@@ -592,7 +647,7 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
   );
 }
 
-function EmptyHunt() {
+function EmptyHunt({ onPicture }: { onPicture: () => void }) {
   return (
     <div className="border-border bg-surface rounded-xl border p-8 md:p-10">
       <div className="mx-auto max-w-xl text-center">
@@ -632,13 +687,20 @@ function EmptyHunt() {
           </li>
         ))}
       </ol>
-      <div className="mt-7 flex justify-center">
+      <div className="mt-7 flex flex-wrap justify-center gap-2">
         <Link
           href="/trade"
           className="bg-brand text-brand-foreground inline-flex h-10 items-center gap-2 rounded-lg px-5 text-[13.5px] font-semibold hover:opacity-90"
         >
           <MousePointerClick className="size-4" /> Go to the chart
         </Link>
+        <button
+          type="button"
+          onClick={onPicture}
+          className="border-border hover:bg-foreground/5 inline-flex h-10 items-center gap-2 rounded-lg border px-5 text-[13.5px] font-medium"
+        >
+          <ImagePlus className="size-4" /> Or add one from a picture
+        </button>
       </div>
     </div>
   );
@@ -651,7 +713,7 @@ function HuntGuide() {
     [
       "1",
       "Show Hunt a setup",
-      "On the Trade chart, right-click the candle where your setup happened and pick \u201cRemember this setup\u201d. Missed one? Pick \u201cI missed a long\u201d or \u201cI missed a short\u201d, so Hunt knows which way it went. From the Journal, any trade has \u201cRemember this setup\u201d too. No screenshots, no forms.",
+      "On the Trade chart, right-click the candle where your setup happened and pick \u201cRemember this setup\u201d. Missed one? Pick \u201cI missed a long\u201d or \u201cI missed a short\u201d. From the Journal, any trade has \u201cRemember this setup\u201d too. Have a screenshot of an example? Use \u201cAdd from a picture\u201d.",
     ],
     [
       "2",
@@ -725,5 +787,31 @@ function HuntGuide() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Your screenshot, fitted in the panel; click to open it full size. */
+function Picture({ src }: { src: string }) {
+  const [big, setBig] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setBig(true)}
+        aria-label="Open the picture full size"
+        className="block h-full w-full"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL */}
+        <img src={src} alt="Your setup" className="h-full w-full rounded-md object-contain" />
+      </button>
+      {big && (
+        <PictureViewer
+          pictures={[src]}
+          index={0}
+          onIndex={() => {}}
+          onClose={() => setBig(false)}
+        />
+      )}
+    </>
   );
 }

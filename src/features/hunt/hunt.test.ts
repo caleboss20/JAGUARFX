@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  breakAt,
   huntLevels,
+  isPicture,
+  makePictureSetup,
   learnedMin,
   makeSetup,
   matchSetup,
@@ -163,5 +166,43 @@ describe("one prey per moment", () => {
   it("never shows the same candle twice", () => {
     expect(onePerMoment([m("4", "b", 90)], [m("1", "a", 64)], setups)).toEqual([]);
     expect(onePerMoment([m("5", "b", 90, 2)], [m("1", "a", 64)], setups)).toHaveLength(1);
+  });
+});
+
+describe("setups from a picture", () => {
+  const pic = (trigger: "sweep-high" | "break-high", direction: "long" | "short") =>
+    makePictureSetup({
+      image: "data:image/jpeg;base64,AAAA",
+      symbol: "BTCUSDT",
+      interval: "15m",
+      trigger,
+      direction,
+      now: 5,
+    });
+
+  it("keeps the picture and names it from what you picked", () => {
+    const s = pic("sweep-high", "short");
+    expect(s.source).toBe("picture");
+    expect(s.bars).toEqual([]);
+    expect(s.name).toBe("Sweep of the high, short");
+    expect(isPicture(s)).toBe(true);
+  });
+
+  it("matches on the event alone, at any shape", () => {
+    const s = pic("sweep-high", "short");
+    const live = sweepHigh(3, 1_000_000);
+    const m = matchSetup(s, live);
+    expect(m).not.toBeNull();
+    expect(m?.level).toBeCloseTo(109 * 3 + 0.2);
+    expect(matchSetup(s, live.slice(0, -1))).toBeNull();
+  });
+
+  it("a break of the high needs a close above it", () => {
+    const s = pic("break-high", "long");
+    const b = sweepHigh();
+    expect(matchSetup(s, b)).toBeNull(); // closed back below: a sweep, not a break
+    b[b.length - 1] = { ...b.at(-1)!, c: 114 };
+    expect(breakAt(b, b.length - 1)?.trigger).toBe("break-high");
+    expect(matchSetup(s, b)).not.toBeNull();
   });
 });

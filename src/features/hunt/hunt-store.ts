@@ -10,6 +10,7 @@ import { bucketStart, intervalSpec } from "@/features/market/symbols";
 import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
 import {
   AFTER,
+  makePictureSetup,
   makeSetup,
   onePerMoment,
   WINDOW,
@@ -55,16 +56,19 @@ export function getHunt(): State {
   return cache;
 }
 
-function save(next: State) {
+/** Saves; false when the browser's storage is full (then kept for this visit only). */
+function save(next: State): boolean {
   cache = next;
+  let ok = true;
   try {
     localStorage.setItem(SETUPS_KEY, JSON.stringify(next.setups));
     localStorage.setItem(MATCHES_KEY, JSON.stringify(next.matches));
     localStorage.setItem(ON_KEY, String(next.on));
   } catch {
-    // Storage full: kept for this visit only.
+    ok = false;
   }
   listeners.forEach((l) => l());
+  return ok;
 }
 
 function subscribe(listener: () => void) {
@@ -111,6 +115,18 @@ export function rememberMoment(
   });
   if (setup) addSetup({ ...setup, drawings: getDrawings(symbol) });
   return setup;
+}
+
+/**
+ * A setup from a screenshot. Returns false if the browser had no room left
+ * to keep the picture (it's then removed again, so nothing half-saved stays).
+ */
+export function addPictureSetup(input: Omit<Parameters<typeof makePictureSetup>[0], "now">) {
+  const setup = makePictureSetup({ ...input, now: Date.now() });
+  const h = getHunt();
+  if (save({ ...h, setups: [setup, ...h.setups] })) return setup;
+  save(h);
+  return null;
 }
 
 export function renameSetup(id: string, name: string) {
