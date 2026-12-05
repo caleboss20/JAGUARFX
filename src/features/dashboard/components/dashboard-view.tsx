@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { AccountHero } from "./account-hero";
 import { balanceCurve, keyFigures, periodStart, PERIODS, type Period } from "../dashboard-stats";
 import { attention, patterns, ruleStreak, scoreTrend } from "../insights";
+import { disciplineRun } from "../readiness";
 import { checkTrades, computeScore, countBreaks, riskLookup } from "../jaguar-score";
 import { AttentionCard } from "./attention-card";
 import { BalanceChart } from "./balance-chart";
@@ -53,6 +54,7 @@ import { OpenPositions } from "./open-positions";
 import { PatternsCard } from "./patterns-card";
 import { PnlCalendar } from "./pnl-calendar";
 import { ScoreCard } from "./score-card";
+import { ReadyCard } from "./ready-card";
 import { StreakCard } from "./streak-card";
 
 const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
@@ -120,6 +122,7 @@ export function DashboardView() {
     [account, captures, plans],
   );
   const streak = useMemo(() => ruleStreak(allChecks), [allChecks]);
+  const discipline = useMemo(() => disciplineRun(allChecks), [allChecks]);
   // Rounded to the hour, so the trend isn't redone every minute.
   const trendNow = Math.floor(now / 3_600_000) * 3_600_000;
   const trend = useMemo(
@@ -218,7 +221,7 @@ export function DashboardView() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
-        <StreakCard account={account} />
+        <StreakCard account={account} discipline={discipline} />
         <HuntCard />
       </div>
 
@@ -283,6 +286,15 @@ export function DashboardView() {
       </div>
 
       {/* Three across on wide screens; on tablet-width screens two, with recent trades below. */}
+      {now > 0 && !accounts.list.find((x) => x.id === accounts.active)?.imported && (
+        <ReadyCard
+          checks={allChecks}
+          startingBalance={account.startingBalance}
+          accounts={accounts.list}
+          now={now}
+        />
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <TodayPanel account={account} plan={activePlan} ticked={ticked} limits={limits} now={now} />
         <RuleBreaks data={periodBreaks} trades={inPeriod.length} streak={streak} />

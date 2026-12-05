@@ -4,7 +4,7 @@
  * starts again, which keeps the habit going. A backtest trade counts too, so
  * a weekend (or a day you don't want real-looking risk) can still keep it.
  */
-import { Check, Flame } from "lucide-react";
+import { Check, Flame, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -15,7 +15,14 @@ import { computeStreak, readPracticeDays, readStreakSince } from "../streak";
 
 const DAY_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
 
-export function StreakCard({ account }: { account: PaperState }) {
+export function StreakCard({
+  account,
+  discipline,
+}: {
+  account: PaperState;
+  /** Trades in a row that kept every rule (see readiness.ts). */
+  discipline?: { current: number; best: number };
+}) {
   const now = useNow();
   const streak = useMemo(() => {
     if (!now) return null;
@@ -88,6 +95,25 @@ export function StreakCard({ account }: { account: PaperState }) {
         })}
       </ol>
       <p className="text-muted mt-4 text-[13px] leading-snug">{message}</p>
+      {discipline && account.closed.length > 0 && (
+        <div className="border-border mt-3 flex items-center justify-between gap-3 border-t pt-3">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="text-muted size-4" aria-hidden />
+            <span className="text-[13px] font-medium">Rules kept</span>
+            <InfoTip title="Rules kept">
+              Trades in a row where you kept every rule of your plan and never moved a stop
+              further away. Win or lose doesn&apos;t matter: this is the streak that makes
+              traders.
+            </InfoTip>
+          </div>
+          <span className="text-[13px] tabular-nums">
+            <b>{discipline.current}</b> trade{discipline.current === 1 ? "" : "s"} in a row
+            {discipline.best > discipline.current && (
+              <span className="text-muted"> (best {discipline.best})</span>
+            )}
+          </span>
+        </div>
+      )}
       {streak && !done && (
         <div className="mt-auto flex gap-2 pt-4">
           <Link
