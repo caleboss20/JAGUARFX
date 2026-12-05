@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { EngineToasts } from "./engine-toasts";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { catchUpMissed } from "../paper-engine";
+import { catchUpMissed, repairLateExits, setCatchUpRunner } from "../paper-engine";
 import type { MidCandle } from "../catch-up";
 
 type Row = [number, string, string, string, string, string];
@@ -47,15 +47,26 @@ export function MissedPrices() {
     const run = () => {
       if (running.current || document.visibilityState !== "visible") return;
       running.current = true;
+      void catchUpMissed(missedCandles)
+        .then(() => repairLateExits(missedCandles))
+        .finally(() => {
+          running.current = false;
+        });
+    };
+    // Live prices wait for this after a gap (see paper-engine waitingForCatchUp).
+    setCatchUpRunner(() => {
+      if (running.current) return;
+      running.current = true;
       void catchUpMissed(missedCandles).finally(() => {
         running.current = false;
       });
-    };
+    });
     run();
     const id = window.setInterval(run, MIN);
     document.addEventListener("visibilitychange", run);
     window.addEventListener("online", run);
     return () => {
+      setCatchUpRunner(null);
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("online", run);

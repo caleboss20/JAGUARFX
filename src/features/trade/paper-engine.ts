@@ -130,6 +130,8 @@ export type ClosedTrade = Omit<Position, "id"> & {
   riskUsd?: number;
   /** Set when the trade came from another platform's history (see features/import). */
   imported?: { from: string; rawSymbol: string; lots?: number };
+  /** Checked once for a stop or target that closed late (see repairLateExits). */
+  lateChecked?: boolean;
 };
 
 export type PaperState = {
@@ -1315,6 +1317,45 @@ function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.n
 const lastLive = new Map<string, number>();
 
 /**
+ * A gap in prices (laptop asleep, tab closed, connection lost) must be
+ * replayed from candles BEFORE live prices are used again. Otherwise the
+ * first live price after the gap closes a trade at wherever price is now,
+ * hours after its stop was really touched.
+ */
+const GAP_MS = 2 * 60_000;
+/** Give up waiting for candles after this long (no internet for candles): use live prices. */
+const GAP_WAIT_MAX = 5 * 60_000;
+const gapSince = new Map<string, number>();
+let catchUpRunner: (() => void) | null = null;
+let lastAsk = 0;
+/** The app registers how to run catch-up (it knows how to fetch candles). */
+export function setCatchUpRunner(run: (() => void) | null) {
+  catchUpRunner = run;
+}
+
+/** True while this market has trades or orders whose recent prices haven't been checked yet. */
+export function waitingForCatchUp(s: PaperState, symbol: string, now: number): boolean {
+  const live = lastLive.get(symbol) ?? 0;
+  let oldest = Infinity;
+  for (const p of s.positions)
+    if (p.symbol === symbol) oldest = Math.min(oldest, Math.max(p.openedAt, p.levelsAt ?? 0, live));
+  for (const o of s.pending)
+    if (o.symbol === symbol) oldest = Math.min(oldest, Math.max(o.createdAt, live));
+  if (!Number.isFinite(oldest) || now - oldest <= GAP_MS) {
+    gapSince.delete(symbol);
+    return false;
+  }
+  const since = gapSince.get(symbol) ?? now;
+  gapSince.set(symbol, since);
+  if (now - since > GAP_WAIT_MAX) return false;
+  if (now - lastAsk > 5000) {
+    lastAsk = now;
+    catchUpRunner?.();
+  }
+  return true;
+}
+
+/**
  * Catch up on prices missed while Jaguar wasn't watching (tab in the
  * background, laptop asleep, connection lost, app closed): fetch the candles
  * since each open trade and pending order was last checked and replay them,
@@ -1394,6 +1435,84 @@ export async function catchUpMissed(
 }
 
 /**
+ * Fix trades that closed late before the gap rule above existed: a stop (or
+ * target) that price touched while Jaguar was away, but that closed hours
+ * later at the price when you came back. Replays the candles and, if the
+ * level was really touched earlier, moves the exit to that price and time and
+ * corrects the balance. Each trade is checked once. Returns how many changed.
+ */
+export async function repairLateExits(
+  fetchCandles: (
+    symbol: string,
+    from: number,
+    to: number,
+  ) => Promise<{ candles: MidCandle[]; barMs: number }>,
+): Promise<number> {
+  const now = Date.now();
+  const suspects = load().closed.filter((t) => {
+    if (t.lateChecked || t.imported || t.parts?.some((x) => x.done)) return false;
+    if (now - t.closedAt > 30 * 86_400_000) return false;
+    const buy = t.side === "buy";
+    if (t.reason === "stop-loss") return buy ? t.exit < t.stopLoss : t.exit > t.stopLoss;
+    if (t.reason === "take-profit" && t.takeProfit !== undefined)
+      return buy ? t.exit > t.takeProfit : t.exit < t.takeProfit;
+    return false;
+  });
+  if (!suspects.length) return 0;
+  const fixes = new Map<string, { at: number; price: number } | null>();
+  for (const t of suspects) {
+    const from = Math.max(t.openedAt, t.levelsAt ?? 0);
+    if (t.closedAt - from < GAP_MS) {
+      fixes.set(t.id, null);
+      continue;
+    }
+    try {
+      const got = await fetchCandles(t.symbol, from, t.closedAt);
+      const done = got.candles.filter((c) => c.time + got.barMs <= t.closedAt);
+      const e = missedEvents(
+        done,
+        got.barMs,
+        [],
+        [{ id: t.id, side: t.side, stopLoss: t.stopLoss, takeProfit: t.takeProfit, from }],
+        (mid) => brokerQuote(mid, t.symbol),
+      ).find((x) => x.kind === "exit");
+      fixes.set(t.id, e && e.at < t.closedAt - GAP_MS ? { at: e.at, price: e.price } : null);
+    } catch {
+      // No candles right now: try again next time.
+    }
+  }
+  if (!fixes.size) return 0;
+  const s = load();
+  let changed = 0;
+  let balance = s.balance;
+  const closed = s.closed.map((t) => {
+    if (!fixes.has(t.id)) return t;
+    const fix = fixes.get(t.id);
+    if (!fix) return { ...t, lateChecked: true };
+    const r = correctedExit(t, fix.price);
+    balance += r.pnl - t.pnl;
+    changed++;
+    emit({
+      tone: "neutral",
+      title: "A trade was corrected",
+      detail: `${marketInfo(t.symbol)?.displayName ?? t.symbol}: your ${t.reason === "stop-loss" ? "stop" : "target"} was touched at ${new Date(fix.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })} while Jaguar wasn't watching, but the trade only closed when you came back. It now closes where a broker would have closed it: ${r.pnl >= 0 ? "+" : "−"}$${Math.abs(r.pnl).toFixed(2)} instead of ${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}.`,
+      link: { href: `/journal/${t.id}`, label: "See the trade" },
+    });
+    return { ...t, exit: fix.price, closedAt: fix.at, pnl: r.pnl, fees: r.fees, lateChecked: true };
+  });
+  commit({ ...s, balance, closed: closed.sort((a, b) => b.closedAt - a.closedAt) });
+  return changed;
+}
+
+/** A closed trade's result if it had exited at `price` instead (same fees and swap rules). */
+export function correctedExit(t: ClosedTrade, price: number) {
+  const gross = unrealizedPnl(t, price);
+  const entryFee = valueUsd(t.symbol, t.size, t.entry) * FEE_RATE_PER_SIDE;
+  const exitFee = valueUsd(t.symbol, t.size, price) * FEE_RATE_PER_SIDE;
+  return { pnl: gross - entryFee - exitFee + (t.swap ?? 0), fees: entryFee + exitFee };
+}
+
+/**
  * Close the parts of a split take-profit that price has reached (in order).
  * Each part banks its profit now; the trade stays one trade (see closeIn).
  */
@@ -1446,7 +1565,10 @@ function takeParts(
  * and closes positions whose stop or target was hit.
  */
 export function onPrice(symbol: string, mid: number) {
-  lastLive.set(symbol, Date.now()); // prices seen live: catch-up never re-checks them
+  const now = Date.now();
+  // Missed prices first: replay the gap from candles, then go live again.
+  if (waitingForCatchUp(load(), symbol, now)) return;
+  lastLive.set(symbol, now); // prices seen live: catch-up never re-checks them
   settleSwaps(); // cheap when no rollover has passed
   settleApexDeposits();
   const { bid, ask } = brokerQuote(mid, symbol);

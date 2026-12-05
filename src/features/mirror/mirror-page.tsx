@@ -20,7 +20,7 @@ import { useNow } from "@/features/plan/use-now";
 import { useReviews } from "@/features/journal/journal-store";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { useScope } from "@/features/real/scope";
-import { habits, strengths, traits, type MirrorTrade, type Traits } from "./mirror";
+import { habits, strengths, traitReasons, traits, type MirrorTrade, type Traits } from "./mirror";
 
 const DAY = 86_400_000;
 const TRAITS: { key: keyof Traits; name: string; about: string }[] = [
@@ -52,14 +52,17 @@ export function MirrorPage() {
     const week = since(7);
     const month = since(30);
     const lastMonth = since(30, now - 30 * DAY);
-    const focus = habits(month.length >= 5 ? month : trades, reviews)[0];
+    const recent = month.length >= 5 ? month : trades;
+    const focus = habits(recent, reviews)[0];
     return {
       week,
       weekNet: week.reduce((s, t) => s + t.pnl, 0),
       focus,
       habits: habits(trades, reviews),
       strengths: strengths(trades, reviews),
-      now: traits(month.length >= 5 ? month : trades, reviews),
+      now: traits(recent, reviews),
+      why: traitReasons(recent, reviews),
+      recentAll: recent === trades,
       before: traits(lastMonth, reviews),
     };
   }, [trades, reviews, now]);
@@ -146,9 +149,10 @@ export function MirrorPage() {
           {data.now && (
             <section className="mt-8">
               <h2 className="text-[17px] font-semibold tracking-tight">Who you are as a trader</h2>
-              <p className="text-muted mt-0.5 mb-3 text-[12.5px]">
-                From your last 30 days{data.before ? ", against the 30 days before" : ""}. 100 is
-                the trader you&apos;re becoming.
+              <p className="text-muted mt-0.5 mb-3 max-w-3xl text-[12.5px] leading-relaxed">
+                Four good habits, each scored out of 100 from{" "}
+                {data.recentAll ? "all your trades" : "your last 30 days"}. 100 means you did it on
+                every trade. Under each score: what pulled it down, and how to raise it.
               </p>
               <div className="grid gap-3 md:grid-cols-2">
                 {TRAITS.map((tr) => {
@@ -172,7 +176,18 @@ export function MirrorPage() {
                       <div className="bg-foreground/[0.06] mt-2 h-2 overflow-hidden rounded-full">
                         <div className="bg-brand h-full rounded-full" style={{ width: `${v}%` }} />
                       </div>
-                      <p className="text-muted mt-2 text-[12px]">{tr.about}</p>
+                      <p className="mt-2 text-[12.5px] font-medium">{tr.about}</p>
+                      {data.why && (
+                        <p className="text-muted mt-1 text-[12.5px] leading-relaxed">
+                          {data.why[tr.key].why}
+                        </p>
+                      )}
+                      {data.why?.[tr.key].raise && (
+                        <p className="mt-2 text-[12.5px] leading-relaxed">
+                          <span className="font-semibold">To raise it: </span>
+                          {data.why[tr.key].raise}
+                        </p>
+                      )}
                     </div>
                   );
                 })}

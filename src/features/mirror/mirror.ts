@@ -316,6 +316,93 @@ export function traits(
   return { patience, discipline, calm, consistency };
 }
 
+/** Why each trait has its score, in plain words with your numbers, and how to raise it. */
+export type TraitWhy = { why: string; raise: string | null };
+
+export function traitReasons(
+  trades: MirrorTrade[],
+  reviews: Record<string, MirrorReview> = {},
+): Record<keyof Traits, TraitWhy> | null {
+  if (trades.length < MIN) return null;
+  const n = trades.length;
+  const of = (k: number) => `${k} of your ${n} trades`;
+  const time = (ms: number) => {
+    const m = Math.round(ms / 60_000);
+    return m < 60 ? `${m} min` : `${Math.round((m / 60) * 10) / 10} h`;
+  };
+  const wins = trades.filter((t) => t.pnl > 0);
+  const losses = trades.filter((t) => t.pnl <= 0);
+  const hw = avg(wins.map(held));
+  const hl = avg(losses.map(held));
+  const aw = avg(trades.filter((t) => hasStop(t) && t.pnl > 0).map(resultR));
+  const shortWins = wins.length > 0 && hl > 0 && hw < hl;
+  const smallWins = wins.length > 0 && aw < 2;
+  const patience: TraitWhy = {
+    why: !wins.length
+      ? "No winning trades yet, so there is nothing to hold on to."
+      : `Your winners lasted ${time(hw)} on average${losses.length ? `, your losers ${time(hl)}` : ""}. A win made ${Math.round(aw * 10) / 10}R on average (100 here needs 2R).`,
+    raise: shortWins
+      ? "Give winners at least as long as you give losers: let the target close them."
+      : smallWins
+        ? "Aim for targets twice as far as your stop, and let price get there."
+        : null,
+  };
+
+  const noStop = trades.filter((t) => !hasStop(t)).length;
+  const moved = trades.filter(widened).length;
+  const reviewed = trades.filter((t) => reviews[t.id]?.followedPlan !== undefined);
+  const followed = reviewed.filter((t) => reviews[t.id]?.followedPlan).length;
+  const discipline: TraitWhy = {
+    why: [
+      noStop ? `${of(noStop)} had no stop.` : "Every trade had a stop.",
+      moved
+        ? `On ${moved}, you moved the stop further away.`
+        : "You never moved a stop further away.",
+      reviewed.length
+        ? `You followed your plan on ${followed} of the ${reviewed.length} you reviewed.`
+        : "You haven't said in the Journal whether you followed your plan, so that part counts as 70.",
+    ].join(" "),
+    raise: noStop
+      ? "Put a stop on every trade before you place it."
+      : moved
+        ? "Leave the stop where you put it, or only move it closer."
+        : !reviewed.length || followed < reviewed.length
+          ? "Review your trades in the Journal and tick “followed my plan” when you did."
+          : null,
+  };
+
+  const rev = revengeTrades(trades).size;
+  const nth = nthOfDay(trades);
+  const late = trades.filter((t) => (nth.get(t.id) ?? 0) >= 4).length;
+  const calm: TraitWhy = {
+    why: `${rev ? `${of(rev)} came within 15 minutes of a loss.` : "None of your trades came straight after a loss."} ${late ? `${late} ${late === 1 ? "was" : "were"} your 4th trade of the day or later.` : "You never took more than 3 trades a day."}`,
+    raise: rev
+      ? "After a loss, wait 15 minutes before the next trade."
+      : late
+        ? "Stop at 3 trades a day."
+        : null,
+  };
+
+  const risks = trades
+    .filter(hasStop)
+    .map((t) => riskUsd(t))
+    .filter((r) => r > 0);
+  const consistency: TraitWhy =
+    risks.length < 3
+      ? {
+          why: "Too few trades with a stop to tell, so it sits at 50 for now.",
+          raise: "Put a stop on your trades so Jaguar can see what you risk.",
+        }
+      : {
+          why: `You risked between ${usd(Math.min(...risks))} and ${usd(Math.max(...risks))} a trade (about ${usd(avg(risks))} on average). The closer those are, the higher this goes.`,
+          raise:
+            Math.max(...risks) > avg(risks) * 1.3
+              ? "Pick one amount to risk (say 1% of your account) and use the risk box on every order."
+              : null,
+        };
+  return { patience, discipline, calm, consistency };
+}
+
 /**
  * A quiet word before an order that looks like your losing trades. Only when
  * your own record says that kind of trade loses. Advice, never a block.
