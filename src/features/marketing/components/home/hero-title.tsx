@@ -19,9 +19,13 @@ function Words({ text, start, className }: { text: string; start: number; classN
       <span className="-mb-[0.12em] inline-block overflow-hidden pb-[0.12em] align-bottom">
         <motion.span
           className={`inline-block ${className ?? ""}`}
-          initial={still ? false : { y: "105%", filter: "blur(10px)", opacity: 0 }}
+          // Same first frame on the server and in the browser (no hydration
+          // mismatch); with reduced motion the words just appear at once.
+          initial={{ y: "105%", filter: "blur(10px)", opacity: 0 }}
           animate={{ y: "0%", filter: "blur(0px)", opacity: 1 }}
-          transition={{ duration: 0.9, ease: EASE, delay: start + i * 0.08 }}
+          transition={
+            still ? { duration: 0 } : { duration: 0.9, ease: EASE, delay: start + i * 0.08 }
+          }
         >
           {word}
         </motion.span>

@@ -8,6 +8,9 @@
  */
 import {
   ArrowRight,
+  Layers,
+  LineChart,
+  ShieldHalf,
   BadgeCheck,
   Sprout,
   Trophy,
@@ -193,12 +196,75 @@ export function ReadyPlans() {
           </div>
           <div className="rise-in">
             <Screenshot
-              src="/home/rules.webp"
+              src="/home/app/rules.webp"
               alt="The Strategy page: a plan's steps and checklist, with its guardrails (risk per trade, trades a day, daily loss limit)"
             />
             <p className="text-muted mt-4 text-center text-xs">
               A plan open on the Strategy page: its steps, checklist and guardrails.
             </p>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Take profit in parts: one trade, closed in pieces, drawn before you click
+// ---------------------------------------------------------------------------
+
+const PART_POINTS = [
+  {
+    icon: Layers,
+    title: "Half at 1R, or thirds at 1R and 2R",
+    text: "One tap splits your target. Each part closes on its own; it stays one trade in your journal.",
+  },
+  {
+    icon: ShieldHalf,
+    title: "The rest can't lose",
+    text: "Tick one box and your stop moves to your entry after the first part closes.",
+  },
+  {
+    icon: LineChart,
+    title: "See it before you click",
+    text: "A small picture of your own order shows where each part closes, what it banks, and what happens if price turns.",
+  },
+] as const;
+
+export function TakeProfitParts() {
+  return (
+    <section id="parts" className="scroll-mt-24 py-24 md:py-32">
+      <Container>
+        <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+          <div className="rise-in order-2 lg:order-1">
+            <Screenshot
+              src="/home/app/take-profit.webp"
+              width={1440}
+              height={1230}
+              alt="The Trade screen with Take profit in parts set to thirds: a picture of the order shows part 1 closing at 1R, part 2 at 2R and the rest at the target, with the stop moving to entry"
+            />
+            <p className="text-muted mt-4 text-center text-xs">
+              The real order ticket: thirds at 1R and 2R, with the stop moving up after part 1.
+            </p>
+          </div>
+          <div className="order-1 lg:order-2">
+            <SectionHeading
+              align="left"
+              intro="Pros rarely close a winner all at once. Jaguar lets you bank part of it early, protect the rest, and shows you exactly how it will play out before you place the order."
+            >
+              Take profit in parts. <span className="dim">Like the pros.</span>
+            </SectionHeading>
+            <ul className="mt-10 space-y-6">
+              {PART_POINTS.map((r) => (
+                <li key={r.title} className="flex gap-3.5">
+                  <r.icon className="text-brand mt-0.5 size-5 shrink-0" aria-hidden />
+                  <div>
+                    <p className="font-semibold">{r.title}</p>
+                    <p className="text-muted mt-1 text-sm leading-relaxed">{r.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </Container>

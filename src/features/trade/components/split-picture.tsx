@@ -5,7 +5,7 @@
  * closes), the stop jumps to entry, then either on to the target or back
  * down to entry. Two buttons switch between those two endings.
  */
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const W = 300;
@@ -99,7 +99,9 @@ export function SplitPicture({
         aria-label="A picture of this order closing in parts"
       >
         {target !== undefined && line(rOf(target), `Target ${px(target)}`, "stroke-profit")}
-        {parts.map((p, i) => line(rOf(p.price), `Part ${i + 1}`, "stroke-profit/60", true))}
+        {parts.map((p, i) => (
+          <Fragment key={i}>{line(rOf(p.price), `Part ${i + 1}`, "stroke-profit/60", true)}</Fragment>
+        ))}
         {line(0, `Entry ${px(entry)}`, "stroke-foreground/40")}
         {/* The stop: where it starts, and (after part 1) at entry */}
         <line

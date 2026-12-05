@@ -28,6 +28,7 @@ import {
   Pricing,
   ReadyPlans,
   Steps,
+  TakeProfitParts,
 } from "@/features/marketing/components/home/sections";
 
 export default function HomePage() {
@@ -40,6 +41,7 @@ export default function HomePage() {
       <ForWho />
       <ProductTour />
       <HuntShowcase />
+      <TakeProfitParts />
       <LevelsShowcase />
       <LiveNewsSection />
       <Steps />

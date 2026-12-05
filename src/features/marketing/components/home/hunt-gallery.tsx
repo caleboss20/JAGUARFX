@@ -11,28 +11,28 @@ import { Screenshot } from "./parts";
 const SHOTS = [
   {
     label: "Remember it",
-    src: "/home/hunt-menu.webp",
+    src: "/home/app/hunt-menu.webp",
     width: 1300,
     height: 812,
     alt: "The Trade chart with its right-click menu open on a candle, showing Remember this setup and I missed a long or a short",
   },
   {
     label: "The alarm",
-    src: "/home/hunt-alert.webp",
+    src: "/home/app/hunt-alert.webp",
     width: 2000,
     height: 1250,
     alt: "On the Trade screen, Hunt's alarm: There's prey out there, with your moment then next to the chart now, 89% alike, and Hunt it",
   },
   {
     label: "Then and now",
-    src: "/home/hunt-then-now.webp",
+    src: "/home/app/hunt-then-now.webp",
     width: 2000,
     height: 1250,
     alt: "The Hunt page: every time the setup was spotted, and your moment then next to the chart when Hunt spotted it, a missed win of +2R",
   },
   {
     label: "Your setups",
-    src: "/home/hunt-setups.webp",
+    src: "/home/app/hunt-setups.webp",
     width: 2000,
     height: 1250,
     alt: "Your remembered setups on the Hunt page, with the moment you remembered and how often Hunt has spotted it since",

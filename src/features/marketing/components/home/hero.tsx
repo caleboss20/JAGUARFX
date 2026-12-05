@@ -59,7 +59,7 @@ export function Hero() {
         <div className="relative mx-auto max-w-6xl">
           <ScrollTilt>
             <Screenshot
-              src="/home/trade.webp"
+              src="/home/app/trade.webp"
               alt="The Jaguar Trade screen: a live BTC/USD chart with EMA and RSI, the plan checklist and the order ticket"
               priority
             />
