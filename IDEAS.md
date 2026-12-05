@@ -323,4 +323,5 @@ Build order suggestion: 1, 2, 9 first.
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
+- **Marketing (the founder, 2026-12-05; Claude to help when the app is nearly done):** YouTube recordings of the founder learning to trade with Jaguar as a real beginner; build-in-public posts on LinkedIn (Jaguar is live, so it can be shown now).
 - **Validate:** once Hunt works, give it to 10 to 20 real traders and watch whether they come back.
