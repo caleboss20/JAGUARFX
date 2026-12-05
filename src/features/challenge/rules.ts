@@ -19,6 +19,8 @@
  *   - Profit target: reached on the balance, with every trade closed.
  *   - Minimum trading days: a day counts when at least one trade is opened.
  *   - No time limit. Hedging, martingale, robots and copy trading are banned.
+ *   - Commission: $3 per round lot on every market except indices
+ *     (equityedge.io/general/commission-fees, checked 5 Dec 2026).
  */
 
 export type FirmId = "equity-edge";
@@ -45,6 +47,8 @@ export type ChallengePreset = {
   leverage: number;
   /** No opening or closing trades this many minutes before AND after a big news event (0 = none). */
   newsMinutesEachSide: number;
+  /** Commission per round lot (open and close together), in dollars. Indices are free at Equity Edge; Jaguar has none. */
+  commissionPerLot: number;
   /** One-time fee per account size, as on the firm's page (dollars). */
   fees: Record<number, number>;
   /** When the rules were copied from the firm's official pages. */
@@ -71,6 +75,7 @@ export const PRESETS: ChallengePreset[] = [
     minDays: 2,
     leverage: 40,
     newsMinutesEachSide: 2,
+    commissionPerLot: 3,
     fees: { 2500: 24, 5000: 29, 10000: 54, 25000: 128, 50000: 278, 100000: 526 },
     checked: EE_CHECKED,
     source: EE_SOURCE,
@@ -89,6 +94,7 @@ export const PRESETS: ChallengePreset[] = [
     minDays: 2,
     leverage: 30,
     newsMinutesEachSide: 2,
+    commissionPerLot: 3,
     fees: { 2500: 15, 5000: 19, 10000: 42, 25000: 117, 50000: 257, 100000: 407 },
     checked: EE_CHECKED,
     source: EE_SOURCE,
@@ -107,6 +113,7 @@ export const PRESETS: ChallengePreset[] = [
     minDays: 2,
     leverage: 50,
     newsMinutesEachSide: 0,
+    commissionPerLot: 3,
     fees: { 2500: 35, 5000: 55, 10000: 98, 25000: 198, 50000: 315, 100000: 550, 200000: 1099 },
     checked: EE_CHECKED,
     source: EE_SOURCE,
@@ -125,6 +132,7 @@ export const PRESETS: ChallengePreset[] = [
     minDays: 2,
     leverage: 40,
     newsMinutesEachSide: 2,
+    commissionPerLot: 3,
     fees: { 2500: 25, 5000: 32, 10000: 59, 25000: 153, 50000: 296, 100000: 549 },
     checked: EE_CHECKED,
     source: EE_SOURCE,
@@ -143,6 +151,7 @@ export const PRESETS: ChallengePreset[] = [
     minDays: 2,
     leverage: 30,
     newsMinutesEachSide: 2,
+    commissionPerLot: 3,
     fees: { 2500: 18, 5000: 22, 10000: 46, 25000: 142, 50000: 274, 100000: 472 },
     checked: EE_CHECKED,
     source: EE_SOURCE,
@@ -161,6 +170,7 @@ export const PRESETS: ChallengePreset[] = [
     minDays: 3,
     leverage: 100,
     newsMinutesEachSide: 0,
+    commissionPerLot: 3,
     fees: { 2500: 40, 5000: 60, 10000: 105, 25000: 205, 50000: 325, 100000: 565, 200000: 1125 },
     checked: EE_CHECKED,
     source: EE_SOURCE,
@@ -376,3 +386,8 @@ export function inNewsWindow(eventTimes: number[], now: number, minutes: number)
 
 export const money = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/** Commission for one side of a trade (half the round-lot price), in dollars. */
+export function commissionPerSide(preset: ChallengePreset | undefined, lots: number): number {
+  return preset ? (Math.abs(lots) * preset.commissionPerLot) / 2 : 0;
+}

@@ -26,7 +26,7 @@ export type StoryTrade = {
   pnl: number;
   openedAt: number;
   closedAt: number;
-  reason: "take-profit" | "stop-loss" | "manual" | "stop-out";
+  reason: "take-profit" | "stop-loss" | "manual" | "stop-out" | "rule-break";
   /** Imported trades: 1R from the broker's own money. */
   riskUsd?: number;
 };
@@ -136,7 +136,12 @@ export function tradeStory(t: StoryTrade, ex: Excursions): Insight[] {
   const res = resultR(t);
   const minutes = (t.closedAt - t.openedAt) / MINUTE;
 
-  if (t.reason === "stop-out") {
+  if (t.reason === "rule-break") {
+    out.push({
+      tone: "warn",
+      text: "A challenge loss limit was broken (open trades count), so the firm closed every trade and the challenge ended. Size each trade so even its stop can't reach your daily limit.",
+    });
+  } else if (t.reason === "stop-out") {
     out.push({
       tone: "warn",
       text: "This trade was closed by a stop out: your losses had used up most of the margin holding your trades, so it was closed for you, like a real broker would. A smaller size or a closer stop keeps your margin level safe.",

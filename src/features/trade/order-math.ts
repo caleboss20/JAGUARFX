@@ -46,6 +46,8 @@ export type TicketInput = {
   spreadPct?: number;
   /** Leverage choices for this market, to suggest a fix (default: crypto's). */
   leverageOptions?: readonly number[];
+  /** A prop-firm challenge's commission per round lot (dollars); none in Jaguar's own accounts. */
+  commissionPerLot?: number;
   /** A small account sized like a broker's cent account: steps 100 times smaller. */
   centAccount?: boolean;
 };
@@ -216,7 +218,10 @@ export function computeTicket(input: TicketInput): Ticket {
   const riskReward =
     rewardAtTarget !== undefined && lossAtStop > 0 ? rewardAtTarget / lossAtStop : undefined;
   // Round-trip cost: one spread (in at the ask, out at the bid) + any commission.
-  const estimatedFees = notional * ((input.spreadPct ?? CRYPTO_SPREAD_PCT) + FEE_RATE_PER_SIDE * 2);
+  const lotUnits = lot ? lot * 100 : 1;
+  const estimatedFees =
+    notional * ((input.spreadPct ?? CRYPTO_SPREAD_PCT) + FEE_RATE_PER_SIDE * 2) +
+    (size / lotUnits) * (input.commissionPerLot ?? 0);
 
   // ---- Guardrails and sanity checks ----
   if (size <= 0) {

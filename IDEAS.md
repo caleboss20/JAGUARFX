@@ -301,7 +301,9 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - Trade screen: the firm's goals live (Profit target, Trading days, Daily loss, Max loss) and the 22:00 London reset clock. Leverage is fixed by the firm, hedging is blocked, and the news window is applied. Jaguar's own plan, guardrails and nudges are off.
 - Status page per challenge: goals, balance against the target and max-loss lines, daily summary, rules.
 - **Some people come only for challenges** (founder's friends). They don't want Cub, Wild or Apex. Done so far: the Dashboard shows the challenge instead of the level banner, and drops plan nudges, when a challenge account is active. **Next:** a first-visit choice, "I'm here for prop-firm challenges". It opens straight on Challenges and keeps Cub/Wild/Apex out of the way until they ask.
-- Later: FTMO presets; the certificate (founder will give design ideas); a browser test of a failing challenge (the rules are unit-tested).
+- Added 5 Dec: Equity Edge commission ($3 per round lot, half on open, half on close; indices free at the firm, Jaguar has no indices). A failing challenge was tested in the browser: trades closed as "Closed: challenge rule broken", account locked. A beginner guide ("New to prop-firm challenges?") explains prop firms, 1-Step vs 2-Step, Legacy/Swift/Flagship, and recommends 2-Step Legacy first.
+- Not copied yet: real spreads (the firm's are "raw" and variable; Jaguar uses its own), the firm's exact news calendar, and the firm's full market list.
+- Later: FTMO presets; the certificate (founder will give design ideas).
 
 ### 6c. The ready certificate (mock-up shown in chat, 5 Dec 2026)
 - Given after 3 passes in a row on one preset. Thin amber bar on top, Jaguar mark, "Challenge practice certificate", ID and date.

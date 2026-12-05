@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkChallenge,
+  commissionPerSide,
   firmDay,
   inNewsWindow,
   londonOffsetHours,
@@ -148,5 +149,15 @@ describe("news window", () => {
     expect(inNewsWindow([at], at - 90_000, 2)).toBe(true);
     expect(inNewsWindow([at], at + 3 * 60_000, 2)).toBe(false);
     expect(inNewsWindow([at], at, 0)).toBe(false);
+  });
+});
+
+describe("commission (Equity Edge: $3 per round lot)", () => {
+  it("charges half on each side, so a full lot costs $3 in and out", () => {
+    expect(commissionPerSide(legacy2, 1)).toBe(1.5);
+    expect(commissionPerSide(legacy2, 0.1) * 2).toBeCloseTo(0.3);
+  });
+  it("Jaguar's own accounts pay none", () => {
+    expect(commissionPerSide(undefined, 1)).toBe(0);
   });
 });

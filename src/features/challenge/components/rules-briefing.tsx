@@ -15,6 +15,7 @@ import {
   Clock,
   Gauge,
   Newspaper,
+  Receipt,
   ShieldAlert,
   Target,
   X,
@@ -141,6 +142,18 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
         <p>
           Set by {preset.firmName}. It decides how much margin a trade holds, not how much you can
           lose: that still comes from your stop and size.
+        </p>
+      ),
+    },
+    {
+      icon: Receipt,
+      title: `Commission: $${preset.commissionPerLot} per lot`,
+      body: (
+        <p>
+          {preset.firmName} charges ${preset.commissionPerLot} for every lot you trade, opening and
+          closing together (indices are free there). It comes off your balance, so it counts toward
+          the loss limits and the target. Example: 0.5 lot in and out costs $
+          {(preset.commissionPerLot / 2).toFixed(2)}. Jaguar charges it the same way here.
         </p>
       ),
     },

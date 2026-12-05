@@ -1,0 +1,238 @@
+"use client";
+/**
+ * "New to prop-firm challenges?": the basics, in plain words, before the
+ * picker. What a prop firm is, what a challenge is, 1-Step vs 2-Step, what
+ * Legacy / Swift / Flagship change, which to start with, what to expect.
+ * Open until you close it (remembered in this browser).
+ */
+import { useLocalPref } from "@/features/trade/use-local-pref";
+import { ChevronDown, GraduationCap } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { PRESETS } from "../rules";
+
+/** One line per challenge, shown on its card in the picker. */
+export const IN_SHORT: Record<string, string> = {
+  "ee-2-legacy":
+    "The most room to make mistakes: 5% a day, 10% in total, and a line that never moves. Best first challenge.",
+  "ee-2-swift": "Cheaper and a smaller first target (8%), but less room: 4% a day, 8% in total.",
+  "ee-2-flagship":
+    "The most expensive. Trade through news, leverage up to 1:100, 10% total room. Needs 3 trading days.",
+  "ee-1-legacy":
+    "One test only (10%), so it can be quicker. But the loss line follows your best point up.",
+  "ee-1-swift":
+    "The cheapest. One 8% test, with the tightest limits of all: 3% a day, 5% trailing.",
+  "ee-1-flagship":
+    "One 10% test, trade through news, leverage up to 1:50. Loss line follows you up.",
+};
+
+export function ChallengesGuide() {
+  const [open, setOpen] = useLocalPref<boolean>("jaguar-challenges-guide-open", true);
+  return (
+    <section className="border-border bg-surface rounded-lg border">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left"
+      >
+        <GraduationCap className="text-brand-ink size-5 shrink-0" />
+        <span className="flex-1">
+          <span className="block text-[14px] font-semibold">New to prop-firm challenges?</span>
+          <span className="text-muted block text-[12px]">
+            What they are, what 1-Step, 2-Step, Legacy, Swift and Flagship mean, and which one to
+            start with.
+          </span>
+        </span>
+        <ChevronDown
+          className={cn("text-muted size-4 transition-transform", open && "rotate-180")}
+        />
+      </button>
+      {open && (
+        <div className="border-border space-y-5 border-t px-4 py-4 text-[13px] leading-relaxed">
+          <Part n={1} title="What is a prop firm?">
+            <p>
+              A prop firm (short for &quot;proprietary trading firm&quot;) gives traders an account
+              to trade with the firm&apos;s money instead of their own. If you make profit, you keep
+              most of it. Equity Edge advertises a 90% split: on $1,000 profit you&apos;d get $900.
+            </p>
+            <p>
+              They don&apos;t give that account to just anyone. First you pay a fee and pass a test
+              to show you can make money <b>without losing too much</b>. That test is the{" "}
+              <b>challenge</b>.
+            </p>
+          </Part>
+
+          <Part n={2} title="What is a challenge?">
+            <p>
+              You get a practice account, for example $10,000. To pass you must reach a{" "}
+              <b>profit target</b> (say +10%, so $11,000) while never breaking two loss limits:
+            </p>
+            <ul className="ml-4 list-disc space-y-1">
+              <li>
+                <b>Max daily loss</b>: how much you may lose in one day (say 5% = $500).
+              </li>
+              <li>
+                <b>Max loss</b>: how much you may lose in total (say 10% = $1,000).
+              </li>
+            </ul>
+            <p>
+              Break either one, even for a second with a trade still open, and the challenge is
+              over. The fee is gone. You can buy a new try. There&apos;s no time limit, and you need
+              a minimum number of trading days.
+            </p>
+            <p className="text-muted">
+              So a challenge isn&apos;t really about making money fast. It tests whether you{" "}
+              <b>control your losses</b>. Most people fail on a loss limit, not by missing the
+              target.
+            </p>
+          </Part>
+
+          <Part n={3} title="1-Step or 2-Step: how many tests">
+            <div className="grid gap-3 md:grid-cols-2">
+              <Box title="2-Step: two tests, more room">
+                <p>
+                  <b>Phase 1:</b> reach +10% (or 8%). Pass, and you get a fresh account for{" "}
+                  <b>Phase 2:</b> reach +5%. Pass both, and you&apos;re funded.
+                </p>
+                <p>
+                  The loss limits are wider (Legacy: 5% a day, 10% in total), and the max-loss line
+                  is <b>static</b>: it stays at the same price for the whole challenge. Slower, but
+                  more forgiving.
+                </p>
+              </Box>
+              <Box title="1-Step: one test, less room">
+                <p>One target (+10% or 8%), and you&apos;re funded. Quicker on paper.</p>
+                <p>
+                  But the limits are tighter (Legacy: 4% a day, 6% in total), and the max-loss line
+                  is <b>trailing</b>: it moves up as your account grows. On $10,000 the line starts
+                  at $9,400. Grow to $10,500 and it moves up to $9,900, so falling back to $9,900
+                  fails the challenge, even though that&apos;s only $100 below where you started.
+                </p>
+              </Box>
+            </div>
+          </Part>
+
+          <Part n={4} title="Legacy, Swift or Flagship: the trade-off">
+            <p className="text-muted">
+              Same idea in each: you pay more for more room or more freedom, or less for less.
+            </p>
+            <div className="border-border overflow-x-auto rounded-md border">
+              <table className="w-full text-[12px]">
+                <thead className="bg-surface-raised text-muted text-left">
+                  <tr>
+                    <th className="px-3 py-2 font-medium"></th>
+                    <th className="px-3 py-2 font-medium">Swift</th>
+                    <th className="px-3 py-2 font-medium">Legacy</th>
+                    <th className="px-3 py-2 font-medium">Flagship</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <Tr label="Price ($10K, 2-Step)" cells={fees2(10_000)} />
+                  <Tr label="Target" cells={["8%, then 5%", "10%, then 5%", "8%, then 5%"]} />
+                  <Tr
+                    label="Room (2-Step)"
+                    cells={["4% a day, 8% total", "5% a day, 10% total", "4% a day, 10% total"]}
+                  />
+                  <Tr
+                    label="News"
+                    cells={[
+                      "No trades 2 min around big news",
+                      "No trades 2 min around big news",
+                      "Trade through news",
+                    ]}
+                  />
+                  <Tr label="Leverage (2-Step)" cells={["1:30", "1:40", "1:100"]} />
+                  <Tr
+                    label="In short"
+                    cells={[
+                      "Cheapest, least room",
+                      "The middle: most room per dollar",
+                      "Most freedom, most expensive",
+                    ]}
+                  />
+                </tbody>
+              </table>
+            </div>
+          </Part>
+
+          <Part n={5} title="Which one to start with?">
+            <p>
+              <b>2-Step Legacy.</b> It has the most room for mistakes (5% a day, 10% in total). Its
+              loss line never moves, which is the easiest to understand. The slightly higher first
+              target (10%) is a fair price for that room.
+            </p>
+            <p>
+              Practise it here until you&apos;ve <b>passed it at least twice</b> in a row, then
+              think about paying for the real one. Already bought a challenge? Practise that exact
+              one here first.
+            </p>
+          </Part>
+
+          <Part n={6} title="What to expect, start to finish">
+            <ol className="ml-4 list-decimal space-y-1">
+              <li>Pick the challenge and size, read the rules, answer the check.</li>
+              <li>
+                Trade it like the real one: same targets, limits, day reset (22:00 London),
+                leverage, news rule and commission ($3 per lot).
+              </li>
+              <li>
+                Break a limit: the trades close and the try ends, just like at the firm. Your trades
+                are in your journal, so you can see exactly what went wrong.
+              </li>
+              <li>
+                Reach the target with enough trading days: on 2-Step, Phase 2 opens; after the last
+                phase, the funded account opens. It has the same loss limits and no target.
+              </li>
+            </ol>
+            <p className="text-muted">
+              The most common ways to fail: one trade risking too much of the daily limit, a losing
+              trade left open past the limit, and on 1-Step, giving back profit after a good run.
+            </p>
+          </Part>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function fees2(size: number): string[] {
+  return ["ee-2-swift", "ee-2-legacy", "ee-2-flagship"].map(
+    (id) => `$${PRESETS.find((p) => p.id === id)?.fees[size] ?? "?"}`,
+  );
+}
+
+function Part({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <span className="bg-surface-raised text-muted flex size-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold">
+        {n}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <h3 className="text-[13.5px] font-semibold">{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Box({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="border-border space-y-1.5 rounded-md border p-3 text-[12.5px]">
+      <p className="font-semibold">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function Tr({ label, cells }: { label: string; cells: string[] }) {
+  return (
+    <tr className="border-border border-t">
+      <td className="text-muted px-3 py-2 font-medium whitespace-nowrap">{label}</td>
+      {cells.map((c, i) => (
+        <td key={i} className="px-3 py-2">
+          {c}
+        </td>
+      ))}
+    </tr>
+  );
+}

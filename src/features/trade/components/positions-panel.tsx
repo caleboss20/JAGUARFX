@@ -24,7 +24,6 @@ import { CoinBadge } from "@/features/market/components/coin-badge";
 import { getLiveTick, useLiveTick } from "@/features/market/live-store";
 import { exitPrice } from "../paper-account";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
-import { FEE_RATE_PER_SIDE } from "../order-math";
 import { confirmAction } from "./confirm-dialog";
 import {
   cancelOrder,
@@ -37,6 +36,7 @@ import {
   type ClosedTrade,
   type PendingOrder,
   type Position,
+  sideFee,
 } from "../paper-engine";
 
 export type PositionsTab = "open" | "pending" | "closed";
@@ -437,10 +437,7 @@ function CloseShare({
 }
 
 function netIfClosed(p: Position, price: number) {
-  return (
-    markPnl(p, price) -
-    (valueUsd(p.symbol, p.size, p.entry) + valueUsd(p.symbol, p.size, price)) * FEE_RATE_PER_SIDE
-  );
+  return markPnl(p, price) - sideFee(p.symbol, p.size, p.entry) - sideFee(p.symbol, p.size, price);
 }
 
 const sizeText = (n: number) => String(Number(n.toPrecision(6)));
@@ -718,6 +715,7 @@ const REASON = {
   "stop-loss": "Stop loss",
   manual: "Closed",
   "stop-out": "Stop out",
+  "rule-break": "Rule broken",
 } as const;
 
 function ClosedRow({

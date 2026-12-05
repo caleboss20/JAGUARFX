@@ -125,7 +125,13 @@ export function OrderPanel({
    * A prop-firm challenge account: only the firm's rules apply. Its daily loss
    * (open trades count), its fixed leverage; no Jaguar guardrails or plan warnings.
    */
-  challenge?: { firm: string; dailyUsed: number; dailyLimit: number; leverage: number };
+  challenge?: {
+    firm: string;
+    dailyUsed: number;
+    dailyLimit: number;
+    leverage: number;
+    commissionPerLot: number;
+  };
 }) {
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
   const storedRiskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
@@ -502,8 +508,15 @@ export function OrderPanel({
           <RiskRewardBar ticket={ticket} />
           <div className="text-muted flex justify-between text-[10.5px]">
             <span className="flex items-center gap-1">
-              Spread cost (no commission)
+              {challenge ? `Spread + ${challenge.firm} commission` : "Spread cost (no commission)"}
               <InfoTip title="Trading costs" align="right">
+                {challenge && (
+                  <p>
+                    <b>In this challenge:</b> {challenge.firm} charges ${challenge.commissionPerLot}{" "}
+                    commission per lot, for opening and closing together (half when you open, half
+                    when you close). Jaguar charges it the same way here, so your results match.
+                  </p>
+                )}
                 <p>
                   Jaguar works like a broker <b>Standard account</b> (e.g. Exness Standard): no
                   commission. Your cost is the <b>spread</b>, the gap between the buy (ask) and sell

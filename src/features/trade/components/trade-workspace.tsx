@@ -384,6 +384,7 @@ export function TradeWorkspace({
     maxRiskPercent: limits.maxRiskPercent, // your plan's rule, or the safe default
     spreadPct: mid ? spreadFor(mid, symbol) / mid : undefined,
     leverageOptions: challenge ? [challenge.preset.leverage] : leverageOptions(symbol),
+    commissionPerLot: challenge?.preset.commissionPerLot,
     centAccount: isCentAccount(account.startingBalance),
   });
 
@@ -1061,6 +1062,7 @@ export function TradeWorkspace({
                   ),
                   dailyLimit: challenge.check.goals.find((g) => g.id === "daily")?.limit ?? 0,
                   leverage: challenge.preset.leverage,
+                  commissionPerLot: challenge.preset.commissionPerLot,
                 }
               }
             />

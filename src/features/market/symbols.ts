@@ -157,6 +157,12 @@ export function forexOpen(now: number): boolean {
   return true;
 }
 
+/** Units in one standard lot: 100,000 for forex, 100 oz for gold, 1 coin for crypto (as on MT5). */
+export function lotUnitsOf(symbol: string | undefined): number {
+  const step = sizeStep(symbol);
+  return step ? step * 100 : 1;
+}
+
 /**
  * The smallest size you can trade, in units. Forex and gold trade in steps of
  * 0.01 lot (a "micro lot": 1,000 currency units, or 1 ounce of gold), like on

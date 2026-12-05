@@ -67,6 +67,7 @@ const EXITS: Record<string, string> = {
   "stop-loss": "Hit stop loss",
   manual: "Closed by you",
   "stop-out": "Stopped out (margin)",
+  "rule-break": "Closed: challenge rule broken",
 };
 
 const marketName = (s: string) => marketInfo(s)?.displayName ?? s;

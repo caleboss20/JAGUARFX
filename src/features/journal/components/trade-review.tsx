@@ -230,7 +230,9 @@ function TradeReviewBody({
                   ? "Stop hit"
                   : trade.reason === "stop-out"
                     ? "Stop out (margin level below 50%)"
-                    : "Closed by hand"}
+                    : trade.reason === "rule-break"
+                      ? "Closed by the firm (challenge rule broken)"
+                      : "Closed by hand"}
             </Row>
           </Group>
           <Group title="Prices">

@@ -26,7 +26,7 @@ import { missedEvents, type MidCandle } from "./catch-up";
 import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
-import { sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
+import { lotUnitsOf, sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
 import {
@@ -76,6 +76,7 @@ import {
   presetById,
   rollDay,
   type ChallengePreset,
+  commissionPerSide,
 } from "@/features/challenge/rules";
 
 export type Position = {
@@ -139,7 +140,8 @@ export type PendingOrder = {
   wrongIf?: string;
 };
 
-export type CloseReason = "take-profit" | "stop-loss" | "manual" | "stop-out";
+/** "rule-break": a prop-firm challenge broke a loss limit and the firm closed everything. */
+export type CloseReason = "take-profit" | "stop-loss" | "manual" | "stop-out" | "rule-break";
 
 export type ClosedTrade = Omit<Position, "id"> & {
   id: string;
@@ -352,6 +354,17 @@ function checkBlown(s: PaperState) {
 }
 
 /** The account that is trading now, with its Wild mode flags. */
+/**
+ * What one side of a trade (opening or closing) costs in commission. Jaguar's
+ * own accounts have none (FEE_RATE_PER_SIDE is 0, you pay the spread). A
+ * prop-firm challenge charges the firm's commission per lot, half on each side.
+ */
+export function sideFee(symbol: string, size: number, price: number): number {
+  const c = activeAccountInfo()?.challenge;
+  if (c) return commissionPerSide(presetById(c.preset), size / lotUnitsOf(symbol));
+  return valueUsd(symbol, size, price) * FEE_RATE_PER_SIDE;
+}
+
 export function activeAccountInfo(): PaperAccountInfo {
   const a = loadAccounts();
   return a.list.find((x) => x.id === a.active) ?? a.list[0];
@@ -699,7 +712,7 @@ function trackChallenge(s: PaperState) {
       let next: PaperState = { ...s, pending: [] };
       for (const p of s.positions) {
         const t = getLiveTick(p.symbol);
-        if (t) next = closeIn(next, p.id, exitPrice(p.side, t.price, p.symbol), "manual", now);
+        if (t) next = closeIn(next, p.id, exitPrice(p.side, t.price, p.symbol), "rule-break", now);
       }
       commit(next);
     } finally {
@@ -1273,7 +1286,7 @@ const splitFields = (o: {
 function openMarket(req: OrderRequest) {
   const s = load();
   const label = `${req.size} ${req.displayName.split("/")[0]}`;
-  const fee = valueUsd(req.symbol, req.size, req.price) * FEE_RATE_PER_SIDE;
+  const fee = sideFee(req.symbol, req.size, req.price);
   const id = uid();
   captureEntry(id, req.symbol); // journal: remember the chart (your drawings) + plan at entry
   clearTicks(); // the next trade starts with a fresh checklist
@@ -1448,8 +1461,8 @@ function closeIn(
   // Split take-profit: parts already closed belong to this same trade.
   const done = (p.parts ?? []).flatMap((x) => (x.done ? [x.done] : []));
   const fullSize = p.startSize ?? p.size;
-  const entryFee = valueUsd(p.symbol, fullSize, p.entry) * FEE_RATE_PER_SIDE;
-  const exitFee = valueUsd(p.symbol, p.size, price) * FEE_RATE_PER_SIDE;
+  const entryFee = sideFee(p.symbol, fullSize, p.entry);
+  const exitFee = sideFee(p.symbol, p.size, price);
   const swap = p.swap ?? 0;
   const partsPnl = done.reduce((a, d) => a + d.pnl, 0);
   const partsFees = done.reduce((a, d) => a + d.fee, 0);
@@ -1473,7 +1486,9 @@ function closeIn(
         ? "Stop loss hit"
         : reason === "stop-out"
           ? "Stop out: margin level fell below 50%"
-          : "Position closed";
+          : reason === "rule-break"
+            ? "Closed: challenge rule broken"
+            : "Position closed";
   emit({
     tone: trade.pnl >= 0 ? "profit" : "loss",
     kind: reason === "take-profit" ? "tp" : reason === "stop-loss" ? "sl" : "closed",
@@ -1530,7 +1545,7 @@ export function closePartial(id: string, share: number, mid: number) {
   const price = exitPrice(p.side, mid, p.symbol);
   const at = Date.now();
   const gross = unrealizedPnl({ ...p, size }, price);
-  const fee = valueUsd(p.symbol, size, price) * FEE_RATE_PER_SIDE;
+  const fee = sideFee(p.symbol, size, price);
   const startSize = p.startSize ?? p.size;
   const pos: Position = {
     ...p,
@@ -1771,7 +1786,7 @@ export function resetAccount(startingBalance = load().startingBalance) {
 
 /** A pending order becomes a position at `fill` (live, or found by catch-up at time `at`). */
 function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.now()): PaperState {
-  const fee = valueUsd(o.symbol, o.size, fill) * FEE_RATE_PER_SIDE;
+  const fee = sideFee(o.symbol, o.size, fill);
   captureEntry(o.id, o.symbol, o.plan); // journal: chart + the plan checklist from when you placed it
   emit({
     tone: "neutral",
@@ -1999,8 +2014,8 @@ export async function repairLateExits(
 /** A closed trade's result if it had exited at `price` instead (same fees and swap rules). */
 export function correctedExit(t: ClosedTrade, price: number) {
   const gross = unrealizedPnl(t, price);
-  const entryFee = valueUsd(t.symbol, t.size, t.entry) * FEE_RATE_PER_SIDE;
-  const exitFee = valueUsd(t.symbol, t.size, price) * FEE_RATE_PER_SIDE;
+  const entryFee = sideFee(t.symbol, t.size, t.entry);
+  const exitFee = sideFee(t.symbol, t.size, price);
   return { pnl: gross - entryFee - exitFee + (t.swap ?? 0), fees: entryFee + exitFee };
 }
 
@@ -2061,7 +2076,7 @@ function takeParts(
     const size = Math.min((pos.startSize ?? pos.size) * part.share, pos.size);
     if (!(size > 0) || size >= pos.size - 1e-12) continue; // the last of it closes at the target
     const gross = unrealizedPnl({ ...pos, size }, part.price);
-    const fee = valueUsd(pos.symbol, size, part.price) * FEE_RATE_PER_SIDE;
+    const fee = sideFee(pos.symbol, size, part.price);
     balance += gross - fee;
     const first = !pos.parts!.some((x) => x.done);
     const parts = pos.parts!.map((x, k) =>

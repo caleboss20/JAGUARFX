@@ -15,6 +15,7 @@ import { startChallenge, switchAccount } from "@/features/trade/paper-engine";
 import { money, PRESETS, sizesFor, type ChallengePreset } from "../rules";
 import { useAllChallenges, type ChallengeView } from "../use-challenge";
 import { RulesCards, RulesCheck } from "./rules-briefing";
+import { ChallengesGuide, IN_SHORT } from "./challenges-guide";
 import { StatusTag } from "./challenge-strip";
 
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
@@ -50,11 +51,13 @@ export function ChallengesPage() {
       <div>
         <h1 className="text-[20px] font-semibold tracking-tight">Challenges</h1>
         <p className="text-muted mt-1 max-w-2xl text-[13px] leading-relaxed">
-          Practise a prop-firm challenge with the firm&apos;s exact rules, as many times as you
-          need. Every failed challenge at a firm costs the fee. Here it costs nothing, so the fee
-          you pay is the last one.
+          Practise a prop-firm challenge with the firm&apos;s exact rules and costs (same targets,
+          loss limits, leverage and commission), as many times as you need. Every failed challenge
+          at a firm costs the fee. Here it costs nothing, so you can learn the rules before you pay.
         </p>
       </div>
+
+      {stage === "pick" && <ChallengesGuide />}
 
       {all.length > 0 && stage === "pick" && (
         <section>
@@ -122,9 +125,16 @@ export function ChallengesPage() {
                     : "border-border hover:border-foreground/30",
                 )}
               >
-                <p className="flex items-center justify-between text-[14px] font-semibold">
-                  {p.name}
-                  {p.id === presetId && <Check className="text-brand-ink size-4" />}
+                <p className="flex items-center justify-between gap-2 text-[14px] font-semibold">
+                  <span className="flex flex-wrap items-center gap-2">
+                    {p.name}
+                    {p.id === "ee-2-legacy" && (
+                      <span className="bg-brand rounded px-1.5 py-px text-[10px] font-semibold text-white">
+                        Best first challenge
+                      </span>
+                    )}
+                  </span>
+                  {p.id === presetId && <Check className="text-brand-ink size-4 shrink-0" />}
                 </p>
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
                   <Fact label="Profit target" value={p.targets.map((t) => `${t}%`).join(" → ")} />
@@ -132,6 +142,7 @@ export function ChallengesPage() {
                   <Fact label="Max loss" value={`${p.maxLossPct}% ${p.maxLossType}`} />
                   <Fact label="Min. trading days" value={String(p.minDays)} />
                   <Fact label="Leverage" value={`1:${p.leverage}`} />
+                  <Fact label="Commission" value={`$${p.commissionPerLot} a lot`} />
                   <Fact
                     label="News"
                     value={
@@ -139,6 +150,9 @@ export function ChallengesPage() {
                     }
                   />
                 </dl>
+                <p className="text-muted border-border mt-3 border-t pt-2 text-[11.5px] leading-snug">
+                  {IN_SHORT[p.id]}
+                </p>
               </button>
             ))}
           </div>

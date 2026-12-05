@@ -87,6 +87,11 @@ export function explainTrade(t: ClosedTrade): Explanation {
       title: "Price reached your target",
       text: `${closeSide} That price reached your take profit at ${formatQuote(t.exit)}, so the trade closed in profit.`,
     });
+  } else if (t.reason === "rule-break") {
+    steps.push({
+      title: "A challenge rule was broken",
+      text: `Your equity (open trades included) reached a loss limit of the challenge, so every trade was closed for you at ${formatQuote(t.exit)} and the challenge ended, like at the firm.`,
+    });
   } else if (t.reason === "stop-out") {
     steps.push({
       title: "Stop out: the account ran low on margin",
@@ -131,7 +136,10 @@ export function explainTrade(t: ClosedTrade): Explanation {
   } else if (t.reason === "take-profit") headline = `Your plan worked: ${signed(t.pnl)}.`;
   else if (t.reason === "stop-loss")
     headline = `Your stop did its job: it kept the loss to ${signed(t.pnl)}.`;
-  else if (t.reason === "stop-out") {
+  else if (t.reason === "rule-break") {
+    headline = `The challenge rule closed it: ${signed(t.pnl)}.`;
+    lesson = "Size every trade so its stop can't reach the daily loss limit.";
+  } else if (t.reason === "stop-out") {
     headline = `The account ran out of room: ${signed(t.pnl)}.`;
     lesson = "Always trade with a stop loss you can afford to hit.";
   } else headline = `You closed it yourself at ${signed(t.pnl)}.`;
