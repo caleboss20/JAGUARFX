@@ -74,6 +74,7 @@ export function PlanPanel({
         now,
         tradesToday: todayStats(account).tradesToday,
         lossToday: todayStats(account).lossUsed,
+        profitToday: Math.max(0, todayStats(account).realizedPnl),
         startingBalance: account.startingBalance,
         streak: lossStreak(account.closed),
       }).filter((w) => w.id !== "risk" && w.level === "warn") // locks show above the Place button

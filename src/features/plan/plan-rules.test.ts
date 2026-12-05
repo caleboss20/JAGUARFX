@@ -25,6 +25,19 @@ describe("checkOrder", () => {
     expect(checkOrder(DEFAULT_RISK, ok)).toEqual([]);
   });
 
+  it("daily profit target: off by default, warns by default, locks if you chose it", () => {
+    expect(checkOrder(DEFAULT_RISK, { ...ok, profitToday: 900 })).toEqual([]);
+    const on = { ...DEFAULT_RISK, dailyProfitPct: 2 }; // $200 on $10,000
+    expect(checkOrder(on, { ...ok, profitToday: 150 })).toEqual([]);
+    expect(checkOrder(on, { ...ok, profitToday: 200 })[0]).toMatchObject({
+      id: "profit",
+      level: "warn",
+    });
+    expect(
+      checkOrder({ ...on, profitMode: "lock" }, { ...ok, profitToday: 250 })[0],
+    ).toMatchObject({ id: "profit", level: "stop" });
+  });
+
   it("warns when risking too much, with a one-click fix", () => {
     const [issue] = checkOrder(DEFAULT_RISK, { ...ok, riskPercent: 3 });
     expect(issue).toMatchObject({ id: "risk", level: "warn", fixRiskPercent: 1 });

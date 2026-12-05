@@ -31,6 +31,10 @@ export type RiskControls = {
   dailyLossPct: number;
   /** When a daily limit is hit: "lock" = no more trades today, "warn" = tell me, let me choose. */
   limitMode: "lock" | "warn";
+  /** Stop for the day after making this % of the starting balance. 0 / missing = off. */
+  dailyProfitPct?: number;
+  /** When the profit target is hit: "lock" = done for today, "warn" = tell me (default). */
+  profitMode?: "lock" | "warn";
   /** Your own guardrails in your words (reminders on the Trade screen, e.g. "No trading on news days"). */
   custom: string[];
   /** Smallest reward : risk you accept (2 = make $2 for every $1 risked). 0 = off. */
@@ -101,12 +105,14 @@ export type OrderContext = {
   tradesToday: number;
   /** Money lost today (positive number). */
   lossToday: number;
+  /** Money made today, closed trades (positive number; 0 when down). */
+  profitToday?: number;
   startingBalance: number;
   streak: { count: number; lastLossAt?: number };
 };
 
 export type RuleIssue = {
-  id: "risk" | "rr" | "stop" | "session" | "break" | "trades" | "loss";
+  id: "risk" | "rr" | "stop" | "session" | "break" | "trades" | "loss" | "profit";
   /** "stop" = a daily limit is hit (trading is locked); "warn" = breaks a rule, you can still choose. */
   level: "stop" | "warn";
   text: string;
@@ -126,6 +132,13 @@ export function checkOrder(risk: RiskControls, o: OrderContext): RuleIssue[] {
       id: "loss",
       level: limitLevel,
       text: `You've hit your daily loss limit (${risk.dailyLossPct}%). Done for today: tomorrow is a fresh start.`,
+    });
+  const profitTarget = (o.startingBalance * (risk.dailyProfitPct ?? 0)) / 100;
+  if (profitTarget > 0 && (o.profitToday ?? 0) >= profitTarget)
+    issues.push({
+      id: "profit",
+      level: risk.profitMode === "lock" ? "stop" : "warn",
+      text: `You've reached your daily profit target (+${risk.dailyProfitPct}%). Your plan says stop here and keep it. Tomorrow is a new day.`,
     });
   if (risk.maxTradesPerDay > 0 && o.tradesToday >= risk.maxTradesPerDay)
     issues.push({

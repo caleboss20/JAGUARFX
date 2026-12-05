@@ -805,6 +805,43 @@ function RulesCard({
           onChange={(v) => onChange({ dailyLossPct: v })}
         />
         <NumberRule
+          label="Daily profit target"
+          tip="Stop for the day once you've made this much. Many traders give back a good day by carrying on. Off by default: switch it on if it suits you."
+          value={risk.dailyProfitPct ?? 0}
+          whenOn={2}
+          suffix="%"
+          step={0.5}
+          min={0.5}
+          max={100}
+          note={risk.dailyProfitPct ? money(risk.dailyProfitPct) : undefined}
+          onChange={(v) => onChange({ dailyProfitPct: v })}
+        />
+        {(risk.dailyProfitPct ?? 0) > 0 && (
+          <div className="bg-foreground/[0.05] grid grid-cols-2 rounded-lg p-0.5">
+            {(
+              [
+                ["warn", "Just tell me"],
+                ["lock", "Stop me for the day"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={(risk.profitMode ?? "warn") === mode}
+                onClick={() => onChange({ profitMode: mode })}
+                className={cn(
+                  "h-7 rounded-md text-[12px] font-medium",
+                  (risk.profitMode ?? "warn") === mode
+                    ? "bg-surface shadow-sm"
+                    : "text-muted hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <NumberRule
           label="Smallest reward : risk"
           tip="The least you aim to make for each $1 risked. Some strategies win often with small targets; set what fits yours."
           value={risk.minRewardRisk}

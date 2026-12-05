@@ -68,6 +68,7 @@ export const RULE_LABELS: Record<RuleIssue["id"], string> = {
   risk: "Risked more than the plan allows",
   rr: "Reward : risk below the plan",
   session: "Traded outside your hours",
+  profit: "Kept trading after the daily profit target",
 };
 
 export type ScoreInput = {

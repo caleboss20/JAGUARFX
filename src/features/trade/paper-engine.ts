@@ -210,6 +210,24 @@ function commit(next: PaperState) {
   listeners.forEach((l) => l());
   checkBlown(next);
   trackWildLine(prev, next);
+  noticeProfitTarget(prev, next);
+}
+
+/** Tell you once, the moment today's closed profit reaches your plan's target. */
+function noticeProfitTarget(prev: PaperState | null, s: PaperState) {
+  if (!prev || prev.closed.length === s.closed.length) return;
+  const { profitTarget, profitLocks } = dailyLimits(s.startingBalance);
+  if (!Number.isFinite(profitTarget)) return;
+  const before = todayStats(prev).realizedPnl;
+  const now = todayStats(s).realizedPnl;
+  if (before >= profitTarget || now < profitTarget) return;
+  emit({
+    tone: "profit",
+    title: `Daily profit target reached: +$${now.toFixed(2)}`,
+    detail: profitLocks
+      ? "You chose to stop here and keep it. Trading resumes tomorrow."
+      : "Your plan says this is a good place to stop and keep it. The choice is yours.",
+  });
 }
 
 /**
@@ -854,6 +872,8 @@ function limitsFor(startingBalance: number, risk: RiskControls | undefined) {
       lossLimit: maxDailyLoss(startingBalance),
       maxRiskPercent: DEFAULT_GUARDRAILS.maxRiskPerTradePercent,
       locks: true,
+      profitTarget: Infinity,
+      profitLocks: false,
       fromPlan: false,
     };
   // Your guardrails: 0 = switched off (no limit).
@@ -864,6 +884,10 @@ function limitsFor(startingBalance: number, risk: RiskControls | undefined) {
     maxRiskPercent: risk.riskPerTradePct > 0 ? risk.riskPerTradePct : 100,
     /** false = "just warn me": the limits show as warnings instead of locking trading. */
     locks: risk.limitMode === "lock",
+    /** Daily profit target in dollars (Infinity = off), and whether reaching it locks. */
+    profitTarget:
+      (risk.dailyProfitPct ?? 0) > 0 ? (startingBalance * risk.dailyProfitPct!) / 100 : Infinity,
+    profitLocks: risk.profitMode === "lock",
     fromPlan: true,
   };
 }
@@ -949,7 +973,10 @@ export function lockReason(s: PaperState): string | null {
     });
     if (block) return block;
   }
-  if (!dailyLimits(s.startingBalance).locks) return null; // "just warn me" (shown on the Trade screen)
+  const limits = dailyLimits(s.startingBalance);
+  if (limits.profitLocks && todayStats(s).realizedPnl >= limits.profitTarget)
+    return `Daily profit target reached (+$${limits.profitTarget.toLocaleString("en-US")}). You chose to stop here and keep it. Trading resumes tomorrow.`;
+  if (!limits.locks) return null; // "just warn me" (shown on the Trade screen)
   const t = todayStats(s);
   if (t.lossUsed >= t.lossLimit)
     return `Daily loss limit reached ($${t.lossLimit.toLocaleString("en-US")}). Trading resumes tomorrow.`;
