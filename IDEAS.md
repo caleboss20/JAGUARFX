@@ -95,6 +95,14 @@ Last updated: 4 Dec 2026.
 ### Hunt on the Dashboard
 - A card **"Your hunt this week"**: setups spotted, trades taken, missed wins, good skips, and the setup you miss most (for example "shorts after a sweep of the high").
 
+### Hunt from a picture (the founder, 5 Dec 2026; not built)
+
+Send Hunt a screenshot of a setup (from YouTube, TikTok, a course, a friend) and Hunt watches for it, the same as a setup remembered on Jaguar's chart. Example: a "how to trade liquidity" video showing a sweep of the high, then a sell down to a target.
+
+- **With AI (needs an Anthropic API key, about 1-2 cents per picture):** Claude reads the picture. It returns the kind of setup (sweep of a high or low, or a shape), the direction, the entry, stop and target if shown, and the candles as numbers. Hunt turns that into a normal setup, and the trader checks it before saving ("Is this what you meant?").
+- **Without AI (free, quicker to build):** the trader uploads the picture and picks what it shows from Hunt's list (Sweep of the high → short, Sweep of the low → long, ...). Hunt uses that trigger and keeps the picture on the setup card.
+- The picture is only stored in the trader's own data. It is never shared.
+
 ### Build order
 1. Remember this setup: **Done** (right-click "Remember this setup" / "I missed this trade", and "Remember this setup" on a journal trade).
 2. Matcher (the sweep event and shape similarity): **Done** (sweep within 3 candles of a 20-candle high or low; shape score 60%+ with a sweep, 82%+ shape only).
