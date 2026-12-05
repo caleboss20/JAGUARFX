@@ -427,12 +427,18 @@ export function TradeWorkspace({
       style: "position",
       title: `${p.side === "buy" ? "Long" : "Short"} ${short(p.size)}`,
     });
+    // Stop at the entry (breakeven): both lines sit on the same price, so the
+    // stop's tag wins and says so; otherwise the stop seems to disappear.
+    const atEntry = p.stopLoss === p.entry;
     chartLines.push({
       id: `${p.id}-sl`,
       price: p.stopLoss,
       kind: "sl",
       style: "position",
-      title: "SL",
+      title: atEntry
+        ? `SL at entry · ${p.side === "buy" ? "Long" : "Short"} ${short(p.size)}`
+        : "SL",
+      ...(atEntry ? { priority: 4 } : {}),
       onMove: (price) => updatePosition(p.id, { stopLoss: price }, livePrice()),
     });
     if (p.takeProfit !== undefined) {

@@ -469,6 +469,13 @@ function PositionRow({
   const tick = useLiveTick(p.symbol);
   const now = useNow();
   const pnl = tick ? markPnl(p, tick.price) : 0;
+  // Where "Undo breakeven" puts the stop: the one saved when it moved, or (for
+  // trades moved before that was saved) the stop the trade opened with.
+  const undoStop =
+    p.stopBeforeBreakeven ??
+    (p.initialStopLoss !== undefined && p.initialStopLoss !== p.entry
+      ? p.initialStopLoss
+      : undefined);
   const pct = (pnl / valueUsd(p.symbol, p.size, p.entry)) * 100;
   return (
     <>
@@ -490,7 +497,12 @@ function PositionRow({
         >
           {tick ? formatQuote(exitPrice(p.side, tick.price, p.symbol)) : "—"}
         </td>
-        <td className={cn(cell, "text-loss")}>{formatQuote(p.stopLoss)}</td>
+        <td className={cn(cell, p.stopLoss === p.entry ? "" : "text-loss")}>
+          {formatQuote(p.stopLoss)}
+          {p.stopLoss === p.entry && (
+            <span className="text-muted block text-[10px] leading-tight">at entry (breakeven)</span>
+          )}
+        </td>
         <td className={cn(cell, "text-profit")}>
           {p.takeProfit ? formatQuote(p.takeProfit) : "—"}
         </td>
@@ -531,20 +543,20 @@ function PositionRow({
           </button>
           {/* Breakeven: move the stop to the entry once the trade is in profit
             (risk-free trade). Once moved, the same button puts the old stop back. */}
-          {p.stopLoss === p.entry && p.stopBeforeBreakeven !== undefined ? (
+          {p.stopLoss === p.entry && undoStop !== undefined ? (
             <button
               type="button"
               disabled={!tick}
               onClick={(e) => {
                 e.stopPropagation(); // the row itself shows the trade on the chart
-                if (!tick || p.stopBeforeBreakeven === undefined) return;
+                if (!tick || undoStop === undefined) return;
                 updatePosition(
                   p.id,
-                  { stopLoss: p.stopBeforeBreakeven, stopBeforeBreakeven: undefined },
+                  { stopLoss: undoStop, stopBeforeBreakeven: undefined },
                   getLiveTick(p.symbol)?.price ?? tick.price,
                 );
               }}
-              title={`Put your stop back at ${formatQuote(p.stopBeforeBreakeven)}`}
+              title={`Put your stop back at ${formatQuote(undoStop)}`}
               className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
             >
               Undo breakeven
@@ -583,13 +595,15 @@ function PositionRow({
                   );
               }}
               title={
-                pnl <= 0
-                  ? "Breakeven works once the trade is in profit"
-                  : "Move stop loss to entry, so this trade can't lose"
+                p.stopLoss === p.entry
+                  ? "Your stop is already at your entry (breakeven). Use Modify to move it."
+                  : pnl <= 0
+                    ? "Breakeven works once the trade is in profit"
+                    : "Move stop loss to entry, so this trade can't lose"
               }
               className="border-border hover:bg-foreground/5 mr-1.5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
             >
-              Breakeven
+              {p.stopLoss === p.entry ? "At breakeven" : "Breakeven"}
             </button>
           )}
           <button

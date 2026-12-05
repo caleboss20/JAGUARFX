@@ -2076,7 +2076,7 @@ function takeParts(
       ...pos,
       size: pos.size - size,
       parts,
-      ...(be ? { stopLoss: pos.entry, levelsAt: at } : {}),
+      ...(be ? { stopLoss: pos.entry, stopBeforeBreakeven: pos.stopLoss, levelsAt: at } : {}),
     };
     emit({
       tone: "profit",
