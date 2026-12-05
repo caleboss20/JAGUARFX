@@ -301,6 +301,8 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 
 **Win card (the founder, 2026-12-05; built):** when a trade closes in profit, a calm card shows what you made in your own currency (cedis etc., or dollars), how many times your risk you made, and why it worked (your plan, your target), then asks how you feel. Serious, not playful: traders want proof that Jaguar makes them better, not confetti. Can be turned off in Settings.
 
+**Apex needs a profit target (the founder, 2026-12-05; not built yet):** after the 30 days in Wild, you graduate only if Wild grew by a target on what it started with (5%, or 8% like prop firms). Below it, you keep trading in Wild until you reach it, and Jaguar tells you where you stand. Suggested with it: no deadline after day 30, a few trading days minimum, and a cap on how far Wild may have dropped, so the target rewards steady trading and not one big gamble.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
