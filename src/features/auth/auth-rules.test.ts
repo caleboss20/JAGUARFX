@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { friendlyError, lockLeft, passwordProblem, passwordStrength } from "./auth-rules";
+
+describe("password rules", () => {
+  it("asks for 8 characters with a letter and a number", () => {
+    expect(passwordProblem("abc1")).toMatch(/8 characters/);
+    expect(passwordProblem("abcdefgh")).toMatch(/letter and one number/);
+    expect(passwordProblem("12345679")).toMatch(/letter and one number/);
+    expect(passwordProblem("goldbar77")).toBeNull();
+  });
+  it("refuses common passwords and your email name", () => {
+    expect(passwordProblem("Password123")).toMatch(/first passwords/);
+    expect(passwordProblem("kwame2026x", "kwame@mail.com")).toMatch(/email name/);
+  });
+  it("rates strength", () => {
+    expect(passwordStrength("goldbar7")).toBe(0);
+    expect(passwordStrength("Goldbar7x")).toBe(1);
+    expect(passwordStrength("Gold-bar-77-up")).toBe(2);
+  });
+});
+
+describe("wrong passwords", () => {
+  it("waits a minute after 5 in a row", () => {
+    expect(lockLeft(4, 1000, 2000)).toBe(0);
+    expect(lockLeft(5, 1000, 31_000)).toBe(30_000);
+    expect(lockLeft(5, 1000, 70_000)).toBe(0);
+  });
+});
+
+describe("errors in plain words", () => {
+  it("translates Supabase messages", () => {
+    expect(friendlyError("Invalid login credentials")).toBe("That email or password isn't right.");
+    expect(friendlyError("User already registered")).toMatch(/already an account/);
+    expect(friendlyError("Email not confirmed")).toMatch(/confirm your email/);
+    expect(friendlyError('Email address "a@example.com" is invalid')).toMatch(/can't receive mail/);
+    expect(friendlyError("weird")).toMatch(/Something went wrong/);
+  });
+});

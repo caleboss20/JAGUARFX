@@ -20,7 +20,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronsUpDown,
-  CircleUserRound,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -28,6 +27,8 @@ import {
   Sun,
   Mountain,
   PawPrint,
+  LogIn,
+  LogOut,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ import { toggleTheme, useIsDark } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { openWildMode } from "@/features/trade/wild";
 import { openApex } from "@/features/trade/apex";
+import { signOut, useAccount } from "@/features/auth/auth-store";
 
 import { SIDEBAR_STORAGE_KEY as STORAGE_KEY } from "@/components/theme/prefs-script";
 
@@ -149,6 +151,7 @@ function AccountMenu({ state }: { state: SidebarState }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const dark = useIsDark();
   const collapsed = state === "collapsed";
+  const account = useAccount();
 
   useEffect(() => {
     if (!open) return;
@@ -181,7 +184,9 @@ function AccountMenu({ state }: { state: SidebarState }) {
             collapsed ? "bottom-0 left-full ml-2" : "bottom-full left-0 mb-2",
           )}
         >
-          <p className="text-muted px-2.5 pt-1 pb-1.5 text-[11px]">Paper trading · this browser</p>
+          <p className="text-muted truncate px-2.5 pt-1 pb-1.5 text-[11px]">
+            {account ? account.email : "Guest: saved in this browser only"}
+          </p>
           <Suspense fallback={null}>
             <SettingsItem onPick={() => setOpen(false)} />
           </Suspense>
@@ -221,18 +226,22 @@ function AccountMenu({ state }: { state: SidebarState }) {
             Hide sidebar
           </button>
           <div className="bg-border mx-1 my-1 h-px" />
-          <span
-            className={cn(
-              ITEM,
-              "text-muted/70 hover:text-muted/70 cursor-default hover:bg-transparent",
-            )}
-          >
-            <CircleUserRound className="size-[15px]" />
-            Profile
-            <span className="bg-foreground/5 ml-auto rounded px-1.5 text-[9.5px] font-semibold tracking-wide uppercase">
-              Soon
-            </span>
-          </span>
+          {account ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={then(() => void signOut())}
+              className={ITEM}
+            >
+              <LogOut className="size-[15px]" />
+              Log out
+            </button>
+          ) : (
+            <Link href="/login" role="menuitem" onClick={() => setOpen(false)} className={ITEM}>
+              <LogIn className="size-[15px]" />
+              Log in or sign up
+            </Link>
+          )}
         </div>
       )}
 
@@ -248,11 +257,15 @@ function AccountMenu({ state }: { state: SidebarState }) {
         )}
       >
         <span className="bg-brand text-brand-foreground grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-bold">
-          {siteConfig.name[0]}
+          {(account?.name[0] ?? siteConfig.name[0]).toUpperCase()}
         </span>
         <span className="sidebar-collapsed:hidden min-w-0 flex-1">
-          <span className="block truncate text-[12.5px] font-semibold">Trader</span>
-          <span className="text-muted block text-[10.5px]">Paper account</span>
+          <span className="block truncate text-[12.5px] font-semibold">
+            {account?.name ?? "Trader"}
+          </span>
+          <span className="text-muted block text-[10.5px]">
+            {account ? "Paper account" : "Guest"}
+          </span>
         </span>
         <ChevronsUpDown className="text-muted sidebar-collapsed:hidden size-3.5 shrink-0" />
       </button>

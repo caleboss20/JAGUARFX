@@ -1,0 +1,76 @@
+"use client";
+/**
+ * Who is signed in, for any component: `useAccount()`.
+ *
+ *   undefined  still checking (first moment after the page loads)
+ *   null       nobody: guest mode, everything stays in this browser
+ *   Account    signed in
+ *
+ * Also tells when you arrive from a "reset your password" email link.
+ */
+import { useSyncExternalStore } from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
+
+export type Account = { id: string; email: string; name: string };
+
+let current: Account | null | undefined = undefined;
+let recovering = false;
+let started = false;
+const listeners = new Set<() => void>();
+
+function toAccount(u: User | null | undefined): Account | null {
+  if (!u) return null;
+  const name = String(u.user_metadata?.name ?? "").trim();
+  return { id: u.id, email: u.email ?? "", name: name || (u.email ?? "").split("@")[0] };
+}
+
+function set(next: Account | null) {
+  const same =
+    current !== undefined &&
+    (current === next || (current && next && current.id === next.id && current.name === next.name));
+  current = next;
+  if (!same) listeners.forEach((l) => l());
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  const sb = supabase();
+  if (!sb) {
+    set(null);
+    return;
+  }
+  void sb.auth.getSession().then(({ data }) => set(toAccount(data.session?.user)));
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") recovering = true;
+    set(toAccount(session?.user));
+  });
+}
+
+function subscribe(l: () => void) {
+  start();
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function useAccount(): Account | null | undefined {
+  return useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => undefined,
+  );
+}
+
+/** True after opening a "reset your password" link (until the new password is saved). */
+export function cameToResetPassword() {
+  return recovering;
+}
+export function doneResetting() {
+  recovering = false;
+}
+
+export async function signOut() {
+  await supabase()?.auth.signOut();
+  set(null);
+}
