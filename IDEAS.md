@@ -292,6 +292,8 @@ To build (best first):
 5. **Notes templates, folders, pinned notes.**
 Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker connection (TradeLocker / cTrader) after accounts.
 
+**Left to match EdgeFlo / TradeZella, free (checked 2026-12-05; accounts, prop-firm challenge and Jaguar School held by the founder):** 1. close part of a trade by hand (25% / 50%); 2. add a trade by hand (no file); 3. daily profit target guardrail (lock or warn); 4. pre-trading routine that can lock trading until ticked (optional); 5. reflection questions in reviews (no AI); 6. colour tags on notes, save a news event; 7. MAE / MFE (best and worst point while open) added up in Reports. Built since: voice journaling, news trade lock, take profit in parts, notes folders.
+
 **Jaguar School is optional (the founder, 2026-12-05):** its own section reached from a "Jaguar School" link; experienced traders never have to go through it; beginners get a BabyPips-like path there.
 
 ## 10. Business
