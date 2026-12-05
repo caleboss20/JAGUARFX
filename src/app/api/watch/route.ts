@@ -16,7 +16,7 @@ import { getForexCandles } from "@/features/market/forex-feed";
 import { BINANCE_REST_URL, isForex } from "@/features/market/symbols";
 import type { MidCandle } from "@/features/trade/catch-up";
 import type { PaperState } from "@/features/trade/paper-engine";
-import { watchFrom, watchMarket } from "@/features/trade/server-watch";
+import { checkFrom, watchAccount, watchFrom } from "@/features/trade/server-watch";
 
 export const maxDuration = 60;
 
@@ -88,7 +88,10 @@ export async function POST(request: Request) {
   const jobs = rows.flatMap((r) => {
     try {
       const state = JSON.parse(r.value) as PaperState;
-      const checkedTo = Math.max(r.checked_to ?? 0, r.heartbeat ? Date.parse(r.heartbeat) : 0);
+      const checkedTo = checkFrom(
+        state,
+        Math.max(r.checked_to ?? 0, r.heartbeat ? Date.parse(r.heartbeat) : 0),
+      );
       return [{ row: r, state, checkedTo }];
     } catch {
       return [];
@@ -118,27 +121,14 @@ export async function POST(request: Request) {
   let filled = 0;
   let saved = 0;
   for (const j of jobs) {
-    let state = j.state;
-    let changed = false;
+    // Stops, targets, pending orders and (for a challenge) the firm's loss limits.
     // Checked up to the end of the last candle every market has (all of them, or none).
-    let upTo = Infinity;
-    const symbols = new Set([...state.positions, ...state.pending].map((x) => x.symbol));
-    for (const symbol of symbols) {
-      const p = prices.get(symbol);
-      if (!p?.candles.length) {
-        upTo = -Infinity;
-        continue;
-      }
-      const r = watchMarket(state, symbol, p.candles, p.barMs, j.checkedTo);
-      if (r.closed.length || r.filled.length) {
-        state = r.state;
-        changed = true;
-        closed += r.closed.length;
-        filled += r.filled.length;
-      }
-      const last = p.candles[p.candles.length - 1];
-      upTo = Math.min(upTo, last.time + p.barMs);
-    }
+    const r = watchAccount(j.state, prices, j.checkedTo, now);
+    const state = r.state;
+    const changed = state !== j.state;
+    closed += r.closed.length;
+    filled += r.filled.length;
+    const upTo = r.upTo;
     const checked = Number.isFinite(upTo) ? Math.max(j.checkedTo, upTo) : j.checkedTo;
     if (checked === j.checkedTo && !changed) continue;
     const { data: ok } = await sb.rpc("watch_save", {

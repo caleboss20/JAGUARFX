@@ -6,9 +6,10 @@ import {
   placeOrder,
   resetAccount,
   type PaperState,
+  type Position,
 } from "./paper-engine";
 import type { MidCandle } from "./catch-up";
-import { watchMarket } from "./server-watch";
+import { watchAccount, watchMarket } from "./server-watch";
 
 const MIN = 60_000;
 afterEach(() => vi.useRealTimers());
@@ -131,5 +132,71 @@ describe("the minute watcher", () => {
       close: 46_000,
     };
     expect(watchMarket(s, "BTCUSDT", [old], MIN, 2000 * MIN).closed).toHaveLength(0);
+  });
+});
+
+describe("the minute watcher on a prop-firm challenge", () => {
+  const T0 = Date.UTC(2026, 11, 7, 10, 0);
+  const pos = (id: string, stopLoss: number): Position => ({
+    id,
+    symbol: "BTCUSDT",
+    side: "buy",
+    size: 1,
+    entry: 40_000,
+    stopLoss,
+    openedAt: T0 - MIN,
+  });
+  const challenge = {
+    preset: "ee-2-legacy",
+    phase: 1,
+    tryNo: 1,
+    since: T0 - MIN,
+    dayKey: "2026-12-07",
+    dayBase: 10_000,
+    high: 10_000,
+    checkedAt: T0,
+  };
+  const bar = (i: number, low: number, close: number): MidCandle => ({
+    time: T0 + i * MIN,
+    open: close,
+    high: Math.max(close, low),
+    low,
+    close,
+  });
+
+  it("fails the challenge at the minute equity touched the daily limit, and closes everything", () => {
+    const s: PaperState = {
+      startingBalance: 10_000,
+      balance: 10_000,
+      positions: [pos("a", 38_000)],
+      pending: [],
+      closed: [],
+      challenge,
+    };
+    const candles = [bar(0, 39_900, 39_950), bar(1, 39_400, 39_800), bar(2, 39_900, 40_000)];
+    const r = watchAccount(s, new Map([["BTCUSDT", { candles, barMs: MIN }]]), T0, T0 + 10 * MIN);
+    expect(r.failed).toBe(true);
+    expect(r.state.challenge?.failRule).toBe("daily");
+    expect(r.state.challenge?.failedAt).toBe(T0 + MIN);
+    expect(r.state.positions).toHaveLength(0);
+    expect(r.state.closed[0].reason).toBe("rule-break");
+    // Commission: $3 per lot, so 1 lot in and out costs $3.
+    expect(r.state.closed[0].fees).toBeCloseTo(3);
+  });
+
+  it("a stop that closed the trade first means no fail", () => {
+    const s: PaperState = {
+      startingBalance: 10_000,
+      balance: 10_000,
+      positions: [pos("a", 39_700)],
+      pending: [],
+      closed: [],
+      challenge,
+    };
+    const candles = [bar(0, 39_650, 39_700), bar(1, 39_000, 39_100)];
+    const r = watchAccount(s, new Map([["BTCUSDT", { candles, barMs: MIN }]]), T0, T0 + 10 * MIN);
+    expect(r.failed).toBe(false);
+    expect(r.state.closed[0].reason).toBe("stop-loss");
+    expect(r.state.challenge?.checkedAt).toBe(T0 + 2 * MIN);
   });
 });

@@ -23,6 +23,7 @@
  */
 import { newsLockEvent, newsLockMessage, readNewsLock } from "@/features/news/news-lock";
 import { missedEvents, type MidCandle } from "./catch-up";
+import { watchAccount, watchFrom } from "./server-watch";
 import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
@@ -170,6 +171,13 @@ export type PaperState = {
   positions: Position[];
   pending: PendingOrder[];
   closed: ClosedTrade[];
+  /**
+   * A prop-firm challenge account: a copy of its challenge info (the account
+   * list holds the real one). It travels with the account's data so the
+   * server's minute watcher can apply the firm's rules while the app is closed;
+   * a failure it finds comes back to the account list when the app loads.
+   */
+  challenge?: ChallengeInfo;
 };
 
 /** Something worth telling the trader about (shown as a toast). */
@@ -458,6 +466,8 @@ export type ChallengeInfo = {
   dayBase?: number;
   /** Highest balance or equity reached (trailing max loss). */
   high?: number;
+  /** Last moment the rules were checked live (catch-up replays from here). */
+  checkedAt?: number;
   failedAt?: number;
   failRule?: "daily" | "max";
   failFloor?: number;
@@ -696,11 +706,74 @@ let checkingChallenge = false;
  * and the high-water mark, fail it the moment equity touches a floor (every
  * trade closed at market, like the firm), or mark the phase passed.
  */
+/** Save without the commit side effects (used to keep the challenge copy in step). */
+function saveQuiet(next: PaperState) {
+  state = next;
+  try {
+    localStorage.setItem(keyFor(loadAccounts().active), JSON.stringify(next));
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
+/** Keep the account data's copy of the challenge equal to the account list's. */
+function syncChallengeCopy() {
+  const c = activeAccountInfo()?.challenge;
+  const s = load();
+  if (c && JSON.stringify(s.challenge) !== JSON.stringify(c)) saveQuiet({ ...s, challenge: c });
+}
+
 function trackChallenge(s: PaperState) {
   if (checkingChallenge) return;
   const info = activeAccountInfo();
   const c = info?.challenge;
-  if (!c || c.failedAt || c.passedAt) return;
+  if (!c) return;
+  // The server's watcher moved the day or the trailing high on while the app was closed.
+  const away = s.challenge;
+  if (
+    away &&
+    !c.failedAt &&
+    ((away.dayKey ?? "") > (c.dayKey ?? "") || (away.high ?? 0) > (c.high ?? 0))
+  )
+    patchAccount(info.id, (x) => ({
+      ...x,
+      challenge: {
+        ...x.challenge!,
+        ...((away.dayKey ?? "") > (x.challenge!.dayKey ?? "")
+          ? { dayKey: away.dayKey, dayBase: away.dayBase }
+          : {}),
+        high: Math.max(away.high ?? 0, x.challenge!.high ?? 0) || undefined,
+        checkedAt: Math.max(away.checkedAt ?? 0, x.challenge!.checkedAt ?? 0) || undefined,
+      },
+    }));
+  // The server's watcher found a broken limit while the app was closed.
+  if (away?.failedAt && !c.failedAt) {
+    patchAccount(info.id, (x) => ({
+      ...x,
+      challenge: {
+        ...x.challenge!,
+        dayKey: away.dayKey,
+        dayBase: away.dayBase,
+        high: away.high,
+        failedAt: away.failedAt,
+        failRule: away.failRule,
+        failFloor: away.failFloor,
+        failEquity: away.failEquity,
+      },
+    }));
+    const preset = presetById(c.preset);
+    emit({
+      tone: "loss",
+      title: `Challenge failed while you were away: ${away.failRule === "daily" ? "Max daily loss" : "Max loss"} broken`,
+      detail: `At ${new Date(away.failedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} equity reached ${money(away.failEquity ?? 0)}, the limit was ${money(away.failFloor ?? 0)}. ${preset?.firmName ?? "The firm"} watches even when your laptop is off, so Jaguar does too.`,
+      link: { href: `/challenges/${info.id}`, label: "See what happened" },
+    });
+    syncChallengeCopy();
+    return;
+  }
+  if (c.failedAt || c.passedAt) {
+    syncChallengeCopy();
+    return;
+  }
   const now = Date.now();
   const r = challengeCheck(s, info, now);
   if (!r) return;
@@ -736,6 +809,7 @@ function trackChallenge(s: PaperState) {
       detail: `Equity reached ${money(check.broken.equity)}, the limit was ${money(check.broken.floor)}. Open trades were closed and this account is now read-only, like at ${preset.firmName}.`,
       link: { href: `/challenges/${info.id}`, label: "See what happened" },
     });
+    syncChallengeCopy();
     return;
   }
   if (check.passed) {
@@ -749,10 +823,19 @@ function trackChallenge(s: PaperState) {
           : "Every goal is met. Your funded account is ready to open.",
       link: { href: `/challenges/${info.id}`, label: "Open the next step" },
     });
+    syncChallengeCopy();
     return;
   }
-  if (day.dayKey !== c.dayKey || day.dayBase !== c.dayBase || day.high !== c.high)
-    patchAccount(info.id, (x) => ({ ...x, challenge: { ...x.challenge!, ...day } }));
+  // Checked live up to now (saved once a minute: catch-up replays from here).
+  const checkedAt = now - (c.checkedAt ?? 0) > 60_000 ? now : c.checkedAt;
+  if (
+    day.dayKey !== c.dayKey ||
+    day.dayBase !== c.dayBase ||
+    day.high !== c.high ||
+    checkedAt !== c.checkedAt
+  )
+    patchAccount(info.id, (x) => ({ ...x, challenge: { ...x.challenge!, ...day, checkedAt } }));
+  syncChallengeCopy();
 }
 
 /** Why a challenge account can't trade right now (null = it can, or not a challenge). */
@@ -1876,6 +1959,8 @@ export async function catchUpMissed(
     to: number,
   ) => Promise<{ candles: MidCandle[]; barMs: number }>,
 ): Promise<number> {
+  const c = activeAccountInfo()?.challenge;
+  if (c && !c.failedAt && !c.passedAt) return catchUpChallenge(fetchCandles);
   const now = Date.now();
   const start = load();
   const symbols = new Set([...start.positions, ...start.pending].map((x) => x.symbol));
@@ -1939,6 +2024,70 @@ export async function catchUpMissed(
     if (done.length) lastLive.set(symbol, Math.max(live, done[done.length - 1].time + got.barMs));
   }
   return changes;
+}
+
+/**
+ * Catch-up for a challenge account: the same replay as the server's minute
+ * watcher (server-watch.ts), so stops, targets and the firm's loss limits are
+ * applied in the order they happened. If a limit was touched while Jaguar
+ * wasn't watching (tab asleep, another account open), the challenge fails at
+ * that minute, like at the firm.
+ */
+async function catchUpChallenge(
+  fetchCandles: (
+    symbol: string,
+    from: number,
+    to: number,
+  ) => Promise<{ candles: MidCandle[]; barMs: number }>,
+): Promise<number> {
+  syncChallengeCopy();
+  const now = Date.now();
+  const s0 = load();
+  const symbols = [...new Set([...s0.positions, ...s0.pending].map((x) => x.symbol))];
+  if (!symbols.length) return 0;
+  // From the last live check of this account (prices seen while another account
+  // was open don't count), else from the last live price of each market.
+  const checkedTo =
+    activeAccountInfo()?.challenge?.checkedAt ??
+    Math.min(...symbols.map((x) => lastLive.get(x) ?? 0));
+  const w = watchFrom(s0, checkedTo);
+  const prices = new Map<string, { candles: MidCandle[]; barMs: number }>();
+  for (const symbol of symbols) {
+    const from = Math.min(
+      ...[...w.positions, ...w.orders].filter((x) => x.symbol === symbol).map((x) => x.from),
+    );
+    if (!Number.isFinite(from) || now - from < 2 * 60_000) continue; // live prices cover it
+    try {
+      const got = await fetchCandles(symbol, from, now);
+      prices.set(symbol, {
+        candles: got.candles.filter((x) => x.time + got.barMs <= now),
+        barMs: got.barMs,
+      });
+    } catch {
+      return 0; // try again next time
+    }
+  }
+  if (!prices.size) return 0;
+  // Markets with nothing to catch up on are covered by live prices.
+  for (const symbol of symbols)
+    if (!prices.has(symbol)) prices.set(symbol, { candles: [], barMs: 60_000 });
+  const r = watchAccount(s0, prices, checkedTo, now);
+  if (load() !== s0) return 0; // something changed meanwhile: next time
+  for (const [symbol, p] of prices) {
+    const last = p.candles.at(-1);
+    if (last) lastLive.set(symbol, Math.max(lastLive.get(symbol) ?? 0, last.time + p.barMs));
+  }
+  if (r.state !== s0)
+    commit({ ...r.state, closed: [...r.state.closed].sort((a, b) => b.closedAt - a.closedAt) });
+  for (const t of r.closed)
+    if (t.reason !== "rule-break")
+      emit({
+        tone: "neutral",
+        title: "Closed while Jaguar wasn't watching",
+        detail: `${t.reason === "stop-loss" ? "Stop loss" : "Take profit"} hit at ${new Date(t.closedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}, just like a broker would have closed it.`,
+        link: { href: `/journal/${t.id}`, label: "See the trade" },
+      });
+  return r.closed.length + r.filled.length + (r.failed ? 1 : 0);
 }
 
 /**

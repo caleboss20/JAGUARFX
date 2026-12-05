@@ -12,11 +12,34 @@
  */
 import { missedEvents, type MidCandle } from "./catch-up";
 import { FEE_RATE_PER_SIDE, positionPnl } from "./order-math";
-import { brokerQuote } from "./paper-account";
-import { valueUsd } from "@/features/market/symbols";
+import { brokerQuote, exitPrice } from "./paper-account";
+import { lotUnitsOf, valueUsd } from "@/features/market/symbols";
+import { commissionPerSide, presetById } from "@/features/challenge/rules";
+import { findBreach, type ReplayTrade } from "@/features/challenge/replay";
 import type { ClosedTrade, PaperState, Position } from "./paper-engine";
 
+/**
+ * Commission for one side of a trade: none in Jaguar's own accounts; a
+ * challenge pays the firm's per-lot commission (the same as the app's sideFee).
+ */
+export function stateFee(s: PaperState, symbol: string, size: number, price: number) {
+  if (s.challenge)
+    return commissionPerSide(presetById(s.challenge.preset), size / lotUnitsOf(symbol));
+  return valueUsd(symbol, size, price) * FEE_RATE_PER_SIDE;
+}
+
 export type WatchedTrade = ClosedTrade;
+
+/**
+ * Where checking starts for this account. A challenge goes back to its own
+ * last check: an open tab may have been watching a different account meanwhile.
+ */
+export function checkFrom(s: PaperState, checkedTo: number): number {
+  const c = s.challenge;
+  return c?.checkedAt !== undefined && !c.failedAt && !c.passedAt
+    ? Math.min(checkedTo, c.checkedAt)
+    : checkedTo;
+}
 
 /** Where each open trade / pending order starts being checked (ms). */
 export function watchFrom(s: PaperState, checkedTo: number) {
@@ -65,7 +88,7 @@ export function watchMarket(
     if (e.kind === "fill") {
       const o = state.pending.find((x) => x.id === e.id);
       if (!o) continue;
-      const fee = valueUsd(o.symbol, o.size, e.price) * FEE_RATE_PER_SIDE;
+      const fee = stateFee(state, o.symbol, o.size, e.price);
       const pos: Position = {
         id: o.id,
         symbol: o.symbol,
@@ -97,7 +120,7 @@ export function watchMarket(
     } else {
       const p = state.positions.find((x) => x.id === e.id);
       if (!p) continue;
-      const r = closePosition(p, e.price, e.reason, e.at);
+      const r = closePosition(state, p, e.price, e.reason, e.at);
       state = {
         ...state,
         balance: state.balance + r.balanceChange,
@@ -111,7 +134,8 @@ export function watchMarket(
 }
 
 /** The engine's closeIn maths (split parts included), without the browser bits. */
-function closePosition(
+export function closePosition(
+  s: PaperState,
   p: Position,
   price: number,
   reason: ClosedTrade["reason"],
@@ -120,8 +144,8 @@ function closePosition(
   const gross = positionPnl(p, price);
   const done = (p.parts ?? []).flatMap((x) => (x.done ? [x.done] : []));
   const fullSize = p.startSize ?? p.size;
-  const entryFee = valueUsd(p.symbol, fullSize, p.entry) * FEE_RATE_PER_SIDE;
-  const exitFee = valueUsd(p.symbol, p.size, price) * FEE_RATE_PER_SIDE;
+  const entryFee = stateFee(s, p.symbol, fullSize, p.entry);
+  const exitFee = stateFee(s, p.symbol, p.size, price);
   const swap = p.swap ?? 0;
   const partsPnl = done.reduce((a, d) => a + d.pnl, 0);
   const partsFees = done.reduce((a, d) => a + d.fee, 0);
@@ -142,4 +166,132 @@ function closePosition(
     },
     balanceChange: gross - exitFee + swap,
   };
+}
+
+type Prices = Map<string, { candles: MidCandle[]; barMs: number }>;
+
+/** Every market of one account, in turn (stops, targets, pending orders). */
+function replayAll(s: PaperState, prices: Prices, checkedTo: number, before = Infinity) {
+  let state = s;
+  const closed: WatchedTrade[] = [];
+  const filled: string[] = [];
+  let upTo = Infinity;
+  const symbols = new Set([...s.positions, ...s.pending].map((x) => x.symbol));
+  for (const symbol of symbols) {
+    const p = prices.get(symbol);
+    const candles = p?.candles.filter((c) => c.time < before) ?? [];
+    if (!p || !p.candles.length) {
+      upTo = -Infinity;
+      continue;
+    }
+    const r = watchMarket(state, symbol, candles, p.barMs, checkedTo);
+    state = r.state;
+    closed.push(...r.closed);
+    filled.push(...r.filled);
+    const last = p.candles[p.candles.length - 1];
+    upTo = Math.min(upTo, last.time + p.barMs);
+  }
+  return { state, closed, filled, upTo };
+}
+
+/**
+ * One account, everything a broker (and, for a challenge, the firm) would
+ * have done while nobody watched: stops, targets and pending orders, and for
+ * a challenge the first moment a loss limit was touched. Then the challenge
+ * fails right there: every trade still open closes at that candle's worst
+ * price, pending orders are cancelled, and the account copy is marked failed
+ * (the app makes it read-only when it loads it).
+ */
+export function watchAccount(
+  s: PaperState,
+  prices: Prices,
+  checkedTo: number,
+  now: number,
+): { state: PaperState; closed: WatchedTrade[]; filled: string[]; upTo: number; failed: boolean } {
+  checkedTo = checkFrom(s, checkedTo);
+  const run = replayAll(s, prices, checkedTo);
+  const c = s.challenge;
+  const preset = c && presetById(c.preset);
+  if (!c || !preset || c.failedAt || c.passedAt) return { ...run, failed: false };
+
+  // The trades as they were over the window: the ones open at the start, and
+  // pending orders that filled; each until it closed (if it did).
+  const closedAt = new Map(run.closed.map((t) => [t.id, t.closedAt]));
+  const opened = [
+    ...s.positions,
+    ...run.filled.flatMap((id) => {
+      const p = run.state.positions.find((x) => x.id === id) ?? run.closed.find((x) => x.id === id);
+      return p ? [p] : [];
+    }),
+  ];
+  const trades: ReplayTrade[] = opened.map((p) => ({
+    symbol: p.symbol,
+    side: p.side,
+    openedAt: p.openedAt,
+    closedAt: closedAt.get(p.id),
+    pnlAt: (mid) => positionPnl(p, exitPrice(p.side, mid, p.symbol)),
+  }));
+  const candles: Record<string, MidCandle[]> = {};
+  let barMs = 60_000;
+  for (const [sym, p] of prices) {
+    candles[sym] = p.candles;
+    barMs = p.barMs;
+  }
+  const { breach, day } = findBreach({
+    preset,
+    startingBalance: s.startingBalance,
+    balance: s.balance,
+    balanceSteps: run.closed.map((t) => ({ at: t.closedAt, change: t.pnl })),
+    trades,
+    candles,
+    barMs,
+    from: checkedTo,
+    to: Number.isFinite(run.upTo) ? run.upTo : now,
+    day: c,
+  });
+  if (!breach) {
+    const checkedAt = Number.isFinite(run.upTo)
+      ? Math.max(run.upTo, c.checkedAt ?? 0)
+      : c.checkedAt;
+    const changed =
+      day.dayKey !== c.dayKey ||
+      day.dayBase !== c.dayBase ||
+      day.high !== c.high ||
+      checkedAt !== c.checkedAt;
+    return {
+      ...run,
+      state: changed ? { ...run.state, challenge: { ...c, ...day, checkedAt } } : run.state,
+      failed: false,
+    };
+  }
+
+  // Replay only up to the breach, then the firm closes everything.
+  const cut = replayAll(s, prices, checkedTo, breach.at);
+  let state = cut.state;
+  const closed = [...cut.closed];
+  for (const p of state.positions) {
+    const mid = breach.prices[p.symbol] ?? prices.get(p.symbol)?.candles.at(-1)?.close ?? p.entry;
+    const r = closePosition(state, p, exitPrice(p.side, mid, p.symbol), "rule-break", breach.at);
+    state = {
+      ...state,
+      balance: state.balance + r.balanceChange,
+      closed: [r.trade, ...state.closed],
+    };
+    closed.push(r.trade);
+  }
+  state = {
+    ...state,
+    positions: [],
+    pending: [],
+    closed: state.closed.slice(0, 500),
+    challenge: {
+      ...c,
+      ...day,
+      failedAt: breach.at,
+      failRule: breach.rule,
+      failFloor: breach.floor,
+      failEquity: breach.equity,
+    },
+  };
+  return { state, closed, filled: cut.filled, upTo: run.upTo, failed: true };
 }
