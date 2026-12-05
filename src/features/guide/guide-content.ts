@@ -216,6 +216,11 @@ export const WORDS: { word: string; simple: string }[] = [
       'Moving your stop loss to the price you entered, so the trade ends at about $0 if it turns. "About", because spread and slippage can move it a few cents.',
   },
   {
+    word: "Take profit in parts",
+    simple:
+      "Closing one trade in pieces: for example half when you've made what you risked (1R), the rest at your target. You bank some profit early and still catch the big move. The order ticket works it out on your own order before you place it.",
+  },
+  {
     word: "Lot",
     simple:
       "How big a forex or gold trade is. 1 lot is big; 0.01 is small. Jaguar works out the size for you from your risk.",
@@ -279,6 +284,10 @@ export const CONFUSED: { q: string; a: string }[] = [
   {
     q: "What is a cent account, and why do my trades say 0.0003 lots?",
     a: "Forex is bought in big blocks called lots. The smallest normal size is 0.01 lot, which is 1,000 euros of EUR/USD. With a stop loss 20 pips away, that smallest trade risks about $2. If you have $65, the 2% rule lets you risk only $1.30, so with normal lots the trade would be impossible: even the smallest one is too big. Real brokers fix this with a cent account, where everything is 100 times smaller: the smallest trade is 10 euros instead of 1,000. Jaguar does the same for every account under $1,000, by itself. So when Jaguar says 0.0003 lots, it means a tiny trade of 30 euros, sized so that hitting your stop loss costs you exactly what you chose to risk. Nothing to switch on. At $1,000 and above, sizes go back to normal lots.",
+  },
+  {
+    q: 'What does "take profit in parts" do to my trade?',
+    a: "Say you buy Bitcoin at 100,000 with your stop at 99,000 (you risk $100) and your target at 102,000. With \"Half at 1R\": when price reaches 101,000, half the trade closes and you bank +$50, and your stop moves to 100,000, so the rest can't lose any more. If price then reaches 102,000, the other half closes for +$100: +$150 in total, one trade in your journal. If price turns back after 101,000 instead, you still keep the +$50. With one target you'd make +$200 at the top, but lose $100 if price turns first. The order ticket shows this with your own numbers before you place the order.",
   },
   {
     q: "Is any of this real money?",

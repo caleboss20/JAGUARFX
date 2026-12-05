@@ -882,3 +882,22 @@ body {
   filter: blur(6px);
   user-select: none;
 }
+
+/* Take profit in parts: the price line draws itself (order ticket picture). */
+@keyframes split-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.split-draw {
+  stroke-dasharray: 1;
+  animation: split-draw 2.4s ease-in-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-draw {
+    animation: none;
+  }
+}

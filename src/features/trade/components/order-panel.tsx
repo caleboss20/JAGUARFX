@@ -18,8 +18,15 @@
  * order, warnings only inform. Placing the order arrives with the
  * paper-trading engine (paper-engine.ts) via `onPlace`.
  */
+import { SplitPicture } from "./split-picture";
 import { useLocalPref } from "../use-local-pref";
-import { SPLIT_BE_PREF, SPLIT_PLANS, SPLIT_PREF, type SplitPlan } from "../split-targets";
+import {
+  SPLIT_BE_PREF,
+  SPLIT_PLANS,
+  SPLIT_PREF,
+  splitParts,
+  type SplitPlan,
+} from "../split-targets";
 import { usePaperAccount } from "../paper-engine";
 import { useNow } from "@/features/plan/use-now";
 import { orderNote, type MirrorTrade } from "@/features/mirror/mirror";
@@ -330,7 +337,14 @@ export function OrderPanel({
               onChange={(v) => onFieldsChange({ takeProfit: v })}
             />
           </div>
-          <SplitTargets />
+          <SplitTargets
+            side={side}
+            entry={entry}
+            stop={parseLevel(fields.stopLoss)}
+            target={parseLevel(fields.takeProfit)}
+            loss={ticket.lossAtStop}
+            reward={ticket.rewardAtTarget}
+          />
         </Section>
 
         {/* ---- Size: risk in, size out ---- */}
@@ -912,7 +926,22 @@ function MirrorNote({ riskUsd }: { riskUsd: number }) {
  * Take profit in parts: one trade, closed in pieces (half at 1R, or thirds at
  * 1R and 2R), the rest running to the take profit. Optional, remembered.
  */
-function SplitTargets() {
+function SplitTargets({
+  side,
+  entry,
+  stop,
+  target,
+  loss,
+  reward,
+}: {
+  side: Side;
+  entry: number | undefined;
+  stop: number | undefined;
+  target: number | undefined;
+  /** Dollars lost at the stop (1R) and made at the target, for the whole order. */
+  loss: number;
+  reward: number | undefined;
+}) {
   const [plan, setPlan] = useLocalPref<string>(SPLIT_PREF, "none");
   const [be, setBe] = useLocalPref<boolean>(SPLIT_BE_PREF, true);
   const current = SPLIT_PLANS.find((p) => p.value === plan) ?? SPLIT_PLANS[0];
@@ -947,6 +976,107 @@ function SplitTargets() {
           Move my stop to breakeven after the first part
         </label>
       )}
+      {plan !== "none" && entry !== undefined && stop !== undefined && loss > 0 && (
+        <SplitExample
+          plan={plan as SplitPlan}
+          side={side}
+          entry={entry}
+          stop={stop}
+          target={target}
+          loss={loss}
+          reward={reward}
+          be={be}
+        />
+      )}
     </div>
+  );
+}
+
+const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 2 : 5 });
+
+/**
+ * The split worked out on THIS order, step by step, in money: what each part
+ * makes, what's left if price turns after the first part, and the same order
+ * with one target, so the trade-off is plain before you press Place.
+ */
+function SplitExample(props: {
+  plan: SplitPlan;
+  side: Side;
+  entry: number;
+  stop: number;
+  target: number | undefined;
+  loss: number;
+  reward: number | undefined;
+  be: boolean;
+}) {
+  const { plan, side, entry, stop, target, loss, reward, be } = props;
+  const parts = splitParts(plan, side, entry, stop, target);
+  if (!parts.length)
+    return (
+      <p className="text-muted mt-2 text-[11px] leading-snug">
+        Your take profit is closer than 1R, so there&apos;s no room for parts: the whole trade
+        closes at your target. Move it further to use parts.
+      </p>
+    );
+  const r = Math.abs(entry - stop);
+  const made = parts.map((p) => loss * p.share * (Math.abs(p.price - entry) / r));
+  const restShare = 1 - parts.reduce((a, p) => a + p.share, 0);
+  const rest = reward !== undefined ? reward * restShare : undefined;
+  const firstOnly = made[0];
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  return (
+    <details
+      open
+      className="bg-foreground/[0.03] border-border mt-2 rounded-md border px-2.5 py-2 text-[11px] leading-snug"
+    >
+      <summary className="cursor-pointer font-semibold">How it works with this order</summary>
+      <SplitPicture side={side} entry={entry} stop={stop} parts={parts} target={target} be={be} />
+      <ol className="mt-1.5 space-y-1">
+        {parts.map((p, i) => (
+          <li key={i}>
+            <span className="font-semibold">{i + 1}.</span> Price reaches {px(p.price)} (
+            {Math.round(Math.abs(p.price - entry) / r)}R): {pct(p.share)} closes,{" "}
+            <span className="text-profit font-semibold">+{formatMoney(made[i])}</span> banked.
+            {i === 0 && be && (
+              <> Your stop moves to your entry ({px(entry)}): the rest can&apos;t lose any more.</>
+            )}
+          </li>
+        ))}
+        <li>
+          <span className="font-semibold">{parts.length + 1}.</span>{" "}
+          {rest !== undefined && target !== undefined ? (
+            <>
+              Price reaches your target ({px(target)}): the last {pct(restShare)} closes,{" "}
+              <span className="text-profit font-semibold">+{formatMoney(rest)}</span>.
+            </>
+          ) : (
+            <>The last {pct(restShare)} runs until your stop, or until you close it.</>
+          )}
+        </li>
+      </ol>
+      <p className="mt-1.5">
+        {rest !== undefined && (
+          <>
+            All the way:{" "}
+            <span className="text-profit font-semibold">
+              +{formatMoney(made.reduce((a, b) => a + b, 0) + rest)}
+            </span>
+            , one trade in your journal.{" "}
+          </>
+        )}
+        If price turns after part 1: you keep{" "}
+        <span className="text-profit font-semibold">+{formatMoney(firstOnly)}</span>
+        {be
+          ? " and the rest closes at your entry (about $0)."
+          : ", and the rest can still reach your stop."}
+      </p>
+      {reward !== undefined && (
+        <p className="text-muted mt-1">
+          With one target instead: <span className="text-profit">+{formatMoney(reward)}</span> if it
+          gets there, but <span className="text-loss">−{formatMoney(loss)}</span> if price turns
+          before it. Parts make a little less at the top, and lose much less when price turns.
+        </p>
+      )}
+    </details>
   );
 }
