@@ -36,7 +36,7 @@ export function Hero() {
 
       <Container className="text-center">
         <h1 className="mx-auto mt-10 max-w-5xl text-[clamp(2.9rem,8.4vw,6.6rem)] leading-[1] font-semibold tracking-[-0.035em] text-balance md:mt-16">
-          Become the trader
+          <span className="raised">Become the trader</span>
           <br />
           <span className="dim">you know you can be.</span>
         </h1>
