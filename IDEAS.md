@@ -318,6 +318,8 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 10. Apex certificate: a private page with your verified record.
 Build order suggestion: 1, 2, 9 first.
 
+**Jaguar user guide PDF (the founder, 2026-12-05; not made yet):** one full beginner document covering every feature (what it does, how to use it, step by step, with screenshots), good enough to hand to a beginner who then uses Jaguar perfectly. Start from the in-app guide (src/features/guide) and keep both in step.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
