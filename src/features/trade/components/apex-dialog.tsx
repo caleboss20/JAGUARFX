@@ -500,24 +500,24 @@ function OnApex() {
           <div className="min-w-0">
             <p className="text-[13px] font-semibold">Stops only get tighter</p>
             <p className="text-muted mt-0.5 text-[12px] leading-relaxed">
-              {w.looseStops
-                ? "Off: you can move a stop further away, and Jaguar warns you each time. A real broker works like this."
-                : "On: a stop can move toward safety, never further away. Real brokers don't force this. It's a habit Jaguar helps you build."}
+              {w.looseStops === false
+                ? "On: a stop can move toward safety, never further away. Real brokers don't force this; it's a lock you chose."
+                : "Off (like a real broker): you can move a stop further away. Jaguar shows the extra risk first, never past 2%, and notes it in your journal."}
             </p>
           </div>
           <div className="bg-foreground/[0.06] flex shrink-0 rounded-md p-0.5 text-[12px] font-medium">
             {[
-              { on: true, label: "On" },
               { on: false, label: "Off, warn me" },
+              { on: true, label: "On, lock it" },
             ].map((o) => (
               <button
                 key={o.label}
                 type="button"
-                aria-pressed={!w.looseStops === o.on}
+                aria-pressed={(w.looseStops === false) === o.on}
                 onClick={() => setApexStopRule(info.id, o.on)}
                 className={cn(
                   "rounded px-2.5 py-1",
-                  !w.looseStops === o.on ? "bg-surface text-foreground" : "text-muted",
+                  (w.looseStops === false) === o.on ? "bg-surface text-foreground" : "text-muted",
                 )}
               >
                 {o.label}

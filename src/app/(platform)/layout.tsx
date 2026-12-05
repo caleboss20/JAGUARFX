@@ -25,6 +25,7 @@ import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
 import { ApexDialog } from "@/features/trade/components/apex-dialog";
 import { MissedPrices, ToastsOffTrade } from "@/features/trade/components/missed-prices";
 import { WinCard } from "@/features/trade/components/win-card";
+import { WidenStopConfirm } from "@/features/trade/components/widen-stop-confirm";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -51,6 +52,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <MissedPrices />
         {/* A trade closed in profit: what you made, in your currency, and why it worked */}
         <WinCard />
+        {/* Apex: a wider stop shows its extra risk first */}
+        <WidenStopConfirm />
         <Suspense fallback={null}>
           <ToastsOffTrade />
         </Suspense>

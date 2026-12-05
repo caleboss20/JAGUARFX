@@ -29,7 +29,7 @@ import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
-import { APEX_LINE_PERCENT, APEX_LINE_WARN_PERCENT, APEX_TARGET_PERCENT,
+import { APEX_MAX_RISK_PERCENT, APEX_LINE_PERCENT, APEX_LINE_WARN_PERCENT, APEX_TARGET_PERCENT,
   apexAccess,
   apexOrderBlock,
   APEX_BLOWN_SHARE,
@@ -75,6 +75,8 @@ export type Position = {
   stopLoss: number;
   /** The stop when the trade opened (the stop may be moved later). Sets what 1R is. */
   initialStopLoss?: number;
+  /** Each time the stop was moved further away: when, from, to, and the extra dollars at risk. */
+  stopMoves?: StopMove[];
   /** The stop before you pressed Breakeven, so "Undo breakeven" can put it back. */
   stopBeforeBreakeven?: number;
   takeProfit?: number;
@@ -331,6 +333,25 @@ export function setApexStopRule(id: string, tighterOnly: boolean) {
 // Only the ACTIVE account trades live; the others keep their positions as
 // they are until you switch back.
 // ---------------------------------------------------------------------------
+
+/** A stop moved further from safety (journal, Mirror, mistakes ledger). */
+export type StopMove = { at: number; from: number; to: number; extra: number };
+
+/** A stop move waiting for "Yes, move it" (Apex shows the extra risk first). */
+export type WidenRequest = {
+  id: string;
+  symbol: string;
+  patch: { stopLoss?: number; takeProfit?: number; stopBeforeBreakeven?: number };
+  price: number;
+  lossBefore: number;
+  lossAfter: number;
+  balance: number;
+};
+let widenAsker: ((r: WidenRequest) => void) | null = null;
+/** The confirm dialog registers itself here (widen-stop-confirm.tsx). */
+export function setWidenAsker(f: ((r: WidenRequest) => void) | null) {
+  widenAsker = f;
+}
 
 /** Wild mode flags (see wild.ts). */
 export type WildInfo = {
@@ -1206,6 +1227,7 @@ export function updatePosition(
   id: string,
   patch: { stopLoss?: number; takeProfit?: number; stopBeforeBreakeven?: number },
   price: number,
+  opts: { confirmed?: boolean } = {},
 ): string | null {
   const s = load();
   const p = s.positions.find((x) => x.id === id);
@@ -1213,13 +1235,19 @@ export function updatePosition(
   const buy = p.side === "buy";
   let error: string | null = null;
   const apexInfo = activeAccountInfo().wild;
-  const widened =
-    patch.stopLoss !== undefined &&
-    !!apexInfo?.apex &&
-    !stopMoveAllowed(p.side, p.stopLoss, patch.stopLoss);
-  if (widened && !apexInfo?.looseStops)
+  // Moved further from safety (any account): recorded on the trade.
+  const widenedAny =
+    patch.stopLoss !== undefined && !stopMoveAllowed(p.side, p.stopLoss, patch.stopLoss);
+  const widened = widenedAny && !!apexInfo?.apex;
+  const lossBefore = Math.max(0, -unrealizedPnl(p, p.stopLoss));
+  const lossAfter =
+    patch.stopLoss !== undefined ? Math.max(0, -unrealizedPnl(p, patch.stopLoss)) : lossBefore;
+  const maxRisk = (s.balance * APEX_MAX_RISK_PERCENT) / 100;
+  if (widened && apexInfo?.looseStops === false)
     error =
-      "Apex: stops only get tighter. You can move it closer to safety, never further away. That's the habit that saves real accounts. You can switch this rule off on the Apex screen.";
+      "Apex: you turned on \"stops only get tighter\". You can move it closer to safety, never further away. Switch it off on the Apex screen to move stops freely, with a warning.";
+  else if (widened && lossAfter > maxRisk + 0.005)
+    error = `That stop would risk $${lossAfter.toFixed(2)} (${((lossAfter / s.balance) * 100).toFixed(1)}% of your balance). Apex allows ${APEX_MAX_RISK_PERCENT}% a trade ($${maxRisk.toFixed(2)}). Move it closer, or close part of the trade.`;
   else if (
     patch.stopLoss !== undefined &&
     (buy ? patch.stopLoss >= price : patch.stopLoss <= price)
@@ -1234,13 +1262,21 @@ export function updatePosition(
     emit({ tone: "loss", title: "Level not moved", detail: error });
     return error;
   }
+  // Apex: show the extra risk and wait for "Yes, move it".
+  if (widened && !opts.confirmed && widenAsker) {
+    widenAsker({ id, symbol: p.symbol, patch, price, lossBefore, lossAfter, balance: s.balance });
+    return null;
+  }
   if (widened)
     emit({
       tone: "loss",
       title: "Stop moved further away",
-      detail:
-        'This trade can now lose more than you planned. Moving a stop "just a bit" again and again is how small losses become big ones.',
+      detail: `This trade can now lose $${lossAfter.toFixed(2)} instead of $${lossBefore.toFixed(2)}. It's noted in your journal. Moving a stop "just a bit" again and again is how small losses become big ones.`,
     });
+  const move: StopMove | undefined =
+    widenedAny && patch.stopLoss !== undefined
+      ? { at: Date.now(), from: p.stopLoss, to: patch.stopLoss, extra: lossAfter - lossBefore }
+      : undefined;
   commit({
     ...s,
     positions: s.positions.map((x) =>
@@ -1251,6 +1287,7 @@ export function updatePosition(
             ...(patch.stopLoss !== undefined || patch.takeProfit !== undefined
               ? { levelsAt: Date.now() }
               : {}),
+            ...(move ? { stopMoves: [...(x.stopMoves ?? []), move] } : {}),
           }
         : x,
     ),

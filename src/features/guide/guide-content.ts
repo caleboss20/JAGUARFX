@@ -137,11 +137,11 @@ export const APEX_RULES_SIMPLE: Rule[] = [
     kind: "training",
   },
   {
-    title: "Stops only get tighter",
+    title: "A wider stop shows its cost first",
     simple:
-      "You can move your stop loss closer to safety, but never further away. It's on by default; you can switch it off on the Apex screen, and then Jaguar warns you instead.",
+      "Like a real broker, you can move your stop further away. But first Jaguar shows how many more dollars you could lose and asks you to confirm. It can never go past 2% of your balance, and every move is noted in your journal.",
     example:
-      'You bought at 100 with a stop at 95. Price falls to 96. You want to move the stop to 90 to "give it room". Apex says no. You can move it to 97 or 98, but not lower than 95.',
+      'You bought at 100 with a stop at 95, risking $20. Price falls to 96 and you drag the stop to 92. Jaguar asks: "This trade can now lose $32 instead of $20. Move it?" You decide, and the journal remembers.',
     why: "People hold losing trades hoping they come back, and they lose far more than planned. A stop you can't move away stops that habit. A real broker lets you move your stop anywhere, so the habit you build here is what protects you there.",
     kind: "training",
   },
@@ -262,8 +262,8 @@ export const CONFUSED: { q: string; a: string }[] = [
     a: "One of these is probably true: you reached your daily loss limit (wait until tomorrow), you're in the 15-minute cool-off after a loss (Apex), you reached your trades for today, or the account is blown. The Trade screen tells you which one.",
   },
   {
-    q: "Why won't Apex let me move my stop? Is it the same at a real broker?",
-    a: 'No, a real broker lets you move your stop anywhere, even further away. That freedom is exactly how many traders lose big: the price comes near the stop, they move it "just a bit", then again, and a small loss becomes a big one. So Apex has a training rule: stops only get tighter, toward safety, never further away. Practise it here, and when you trade real money, you keep doing it by yourself, with no one forcing you. You choose: switch the rule off on the Apex screen, and Jaguar only warns you.',
+    q: "Can I move my stop further away in Apex? Is it the same at a real broker?",
+    a: 'No, a real broker lets you move your stop anywhere, even further away. That freedom is exactly how many traders lose big: the price comes near the stop, they move it "just a bit", then again, and a small loss becomes a big one. So Apex works like a real broker but makes the cost visible: before a stop moves further away you see the extra dollars at risk and confirm, it can never pass 2% of your balance, and the journal notes every move. Want a hard lock? Turn on "stops only get tighter" on the Apex screen.',
   },
   {
     q: "Why did my Apex order take a second?",

@@ -16,7 +16,8 @@
  *                     Money comes in only from a monthly deposit set once.
  *   While trading     type the dollars you could lose, 2% max per trade, 5% a
  *                     day max, 15 minutes off after a loss, market orders take
- *                     a moment to fill, news costs more, stops only tighten.
+ *                     a moment to fill, news costs more, a wider stop shows
+ *                     its cost first (never past 2%).
  *   Blown (30% down)  on your record, streak gone, back to Wild, Apex closed
  *                     for 30 days.
  *
@@ -92,8 +93,8 @@ export const APEX_RULES = [
     why: 'After a loss, people rush to "win it back" (the "break-even effect"). That is revenge trading, the fastest way to blow an account.',
   },
   {
-    title: "Stops only get tighter",
-    text: "You can move your stop closer to safety, never further away. You can't remove it. On by default; switch it off on this screen and Jaguar warns you instead.",
+    title: "Moving a stop further shows you the cost",
+    text: `Like a real broker, you can move a stop further away, but first Jaguar shows the extra dollars you could lose and asks you to confirm. It can never go past ${APEX_MAX_RISK_PERCENT}% of your balance, and every move is noted in your journal. Want a hard lock instead? Turn on "stops only get tighter" on this screen.`,
     why: 'People hold losing trades hoping they come back, and cut winners early (the "disposition effect"). A stop you can\'t widen stops that.',
   },
   {
@@ -149,7 +150,11 @@ export const APEX_QUIZ = [
   },
   {
     q: "Price is getting close to your stop. Can you move the stop further away?",
-    options: ["Yes, to give it room", "No, stops only get tighter", "Yes, or remove it"],
+    options: [
+      "Yes, and nothing is recorded",
+      `Yes, after Jaguar shows the extra risk, never past ${APEX_MAX_RISK_PERCENT}%, and it's noted in my journal`,
+      "Yes, or remove it",
+    ],
     answer: 1,
   },
 ] as const;
