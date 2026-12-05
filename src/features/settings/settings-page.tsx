@@ -27,6 +27,7 @@ import { Switch } from "@/features/plan/components/plan-page";
 import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-account";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
+import { WIN_CARD_PREF } from "@/features/trade/components/win-card";
 import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
 import { LevelCard } from "./level-card";
 import { ProfileCard } from "./profile-card";
@@ -47,6 +48,7 @@ export function SettingsPage() {
   );
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
   const [feelingCheck, setFeelingCheck] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
+  const [winCard, setWinCard] = useLocalPref<boolean>(WIN_CARD_PREF, true);
   const [newsHeadsUp, setNewsHeadsUp] = useLocalPref<boolean>(NEWS_HEADS_UP_PREF, true);
   const [newsLock, setNewsLock] = useLocalPref<string>(NEWS_LOCK_PREF, "warn");
   const [newsLockMin, setNewsLockMin] = useLocalPref<number>(NEWS_LOCK_MIN_PREF, 10);
@@ -138,6 +140,12 @@ export function SettingsPage() {
           hint="A quick emoji pick when a trade closes, saved to your journal. Helps you spot revenge trading early."
         >
           <Switch on={feelingCheck} onChange={setFeelingCheck} />
+        </Row>
+        <Row
+          label="Show a card when I win"
+          hint="When a trade closes in profit: what you made, in your currency, and why it worked (your plan, your target, how many times your risk)."
+        >
+          <Switch on={winCard} onChange={setWinCard} />
         </Row>
         <Row
           label="Big news heads-up"

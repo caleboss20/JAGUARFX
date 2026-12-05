@@ -24,6 +24,7 @@ import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
 import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
 import { ApexDialog } from "@/features/trade/components/apex-dialog";
 import { MissedPrices, ToastsOffTrade } from "@/features/trade/components/missed-prices";
+import { WinCard } from "@/features/trade/components/win-card";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -48,6 +49,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <ApexDialog />
         {/* Stops, targets and pending orders keep working while Jaguar isn't watching */}
         <MissedPrices />
+        {/* A trade closed in profit: what you made, in your currency, and why it worked */}
+        <WinCard />
         <Suspense fallback={null}>
           <ToastsOffTrade />
         </Suspense>

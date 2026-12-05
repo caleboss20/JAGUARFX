@@ -299,6 +299,8 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 
 **Jaguar School is optional (the founder, 2026-12-05):** its own section reached from a "Jaguar School" link; experienced traders never have to go through it; beginners get a BabyPips-like path there.
 
+**Win card (the founder, 2026-12-05; built):** when a trade closes in profit, a calm card shows what you made in your own currency (cedis etc., or dollars), how many times your risk you made, and why it worked (your plan, your target), then asks how you feel. Serious, not playful: traders want proof that Jaguar makes them better, not confetti. Can be turned off in Settings.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.

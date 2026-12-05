@@ -15,20 +15,26 @@ import { onEngineEvent } from "@/features/trade/paper-engine";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELINGS, updateReview } from "../journal-store";
 
+/** Same key as WIN_CARD_PREF in win-card.tsx (kept here to avoid an import loop). */
+const WIN_CARD_PREF = "jaguar-win-card";
+
 export const FEELING_CHECK_PREF = "jaguar-feeling-check";
 
 type Ask = { tradeId: string; title: string; detail: string };
 
 export function FeelingCheck() {
   const [enabled, setEnabled] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
+  const [winCard] = useLocalPref<boolean>(WIN_CARD_PREF, true);
   const [ask, setAsk] = useState<Ask | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     return onEngineEvent((e) => {
+      // Wins: the win card asks this question itself (one card, not two).
+      if (winCard && e.tone === "profit") return;
       if (e.tradeId) setAsk({ tradeId: e.tradeId, title: e.title, detail: e.detail });
     });
-  }, [enabled]);
+  }, [enabled, winCard]);
 
   // Escape = skip
   useEffect(() => {
