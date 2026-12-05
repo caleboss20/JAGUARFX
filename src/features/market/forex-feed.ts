@@ -1,5 +1,10 @@
 /**
- * Where Jaguar's FOREX prices come from (server side). No accounts or keys.
+ * Where Jaguar's FOREX prices come from (server side).
+ *
+ *   Every pair and metal, when PYTH_API_KEY is set (pyth-feed.ts)
+ *       Pyth Pro: real prices from 20+ firms and exchanges per pair, history
+ *       and live from the same place. The sources below are only the fallback
+ *       (Pyth down, or older history than Pyth keeps).
  *
  *   EUR/USD, GBP/USD, AUD/USD, USD/CAD
  *       Kraken, a regulated exchange that trades these pairs: chart history
@@ -25,6 +30,7 @@
  */
 import "server-only";
 import { FOREX_SYMBOLS, TRADE_INTERVALS, type TradeInterval } from "./symbols";
+import { pythCandles, pythLatest, pythOn, pythOpens } from "./pyth-feed";
 
 /** What traders see when forex prices can't load. Starts with "Forex" so the chart shows it as is. */
 export const FOREX_UNAVAILABLE =
@@ -257,6 +263,14 @@ export async function getForexCandles(
   interval: TradeInterval,
   opts: { limit: number; from?: number; to?: number },
 ): Promise<KlineRow[]> {
+  if (pythOn()) {
+    try {
+      const rows = await pythCandles(instrument, interval, opts, mergeRows);
+      if (rows) return rows;
+    } catch (error) {
+      console.error(`[forex] Pyth candles ${instrument}:`, error);
+    }
+  }
   if (instrument === "XAU_USD") return goldCandles(interval, opts);
   if (KRAKEN_PAIRS[instrument]) {
     const rows = await krakenCandles(instrument, interval, opts);
@@ -407,6 +421,20 @@ async function krakenLatest() {
 }
 
 export async function getForexPrices(): Promise<ForexPrices> {
+  if (pythOn()) {
+    try {
+      const all = FOREX_SYMBOLS.map((m) => m.symbol);
+      const [latest, opens] = await Promise.all([pythLatest(all), pythOpens(all)]);
+      const prices: ForexPrice[] = [...latest].map(([s, p]) => ({
+        s,
+        ...withSpread(s, p.mid),
+        t: p.at,
+      }));
+      if (prices.length) return { prices, opens };
+    } catch (error) {
+      console.error("[forex] Pyth prices:", error);
+    }
+  }
   const others = FOREX_SYMBOLS.filter((m) => !KRAKEN_PAIRS[m.symbol]);
   const [fromKraken, ...rest] = await Promise.allSettled([
     krakenLatest(),
