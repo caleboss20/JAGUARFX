@@ -70,6 +70,8 @@ import {
   type TradeSelection,
 } from "./positions-panel";
 import { RoutineBanner } from "./routine-banner";
+import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
+import { useActiveChallenge } from "@/features/challenge/use-challenge";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { addPriceAlert, movePriceAlert, removePriceAlert, usePriceAlerts } from "../price-alerts";
@@ -270,12 +272,18 @@ export function TradeWorkspace({
     "jaguar-leverage-forex",
     DEFAULT_LEVERAGE.forex,
   );
-  const leverage = isForex(symbol) ? forexLeverage : cryptoLeverage;
+  // A challenge uses the firm's leverage; it can't be changed.
+  const challenge = useActiveChallenge();
+  const leverage = challenge
+    ? challenge.preset.leverage
+    : isForex(symbol)
+      ? forexLeverage
+      : cryptoLeverage;
   const setLeverage = isForex(symbol) ? setForexLeverage : setCryptoLeverage;
   // Accounts live in this browser, so the server can't know if trading is
   // locked: decide it once the page is running (no hydration mismatch).
   const hydrated = useNow() > 0;
-  const locked = hydrated ? lockReason(account) : null;
+  const locked = hydrated ? lockReason(account, symbol) : null;
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
   // for every market) to keep the ticket usable instantly.
@@ -375,7 +383,7 @@ export function TradeWorkspace({
     freeMargin: freeMargin(account, openPnl),
     maxRiskPercent: limits.maxRiskPercent, // your plan's rule, or the safe default
     spreadPct: mid ? spreadFor(mid, symbol) / mid : undefined,
-    leverageOptions: leverageOptions(symbol),
+    leverageOptions: challenge ? [challenge.preset.leverage] : leverageOptions(symbol),
     centAccount: isCentAccount(account.startingBalance),
   });
 
@@ -735,7 +743,7 @@ export function TradeWorkspace({
               </>
             )}
             .
-            {rrWarning(ticket.lossAtStop, ticket.rewardAtTarget) && (
+            {!challenge && rrWarning(ticket.lossAtStop, ticket.rewardAtTarget) && (
               <span className="text-loss mt-2 block">
                 {rrWarning(ticket.lossAtStop, ticket.rewardAtTarget)}
               </span>
@@ -818,7 +826,7 @@ export function TradeWorkspace({
           )
         }
       />
-      <RoutineBanner />
+      {challenge ? <ChallengeStrip /> : <RoutineBanner />}
 
       {/* Panels float on a soft grey canvas with thin gaps (like TradingView):
           the chart gets its own clean card instead of sharing borders. */}
@@ -1038,6 +1046,17 @@ export function TradeWorkspace({
               balance={account.balance}
               leverage={leverage}
               onLeverageChange={setLeverage}
+              challenge={
+                challenge && {
+                  firm: challenge.preset.firmName,
+                  dailyUsed: Math.max(
+                    0,
+                    challenge.check.goals.find((g) => g.id === "daily")?.used ?? 0,
+                  ),
+                  dailyLimit: challenge.check.goals.find((g) => g.id === "daily")?.limit ?? 0,
+                  leverage: challenge.preset.leverage,
+                }
+              }
             />
           </aside>
         )}

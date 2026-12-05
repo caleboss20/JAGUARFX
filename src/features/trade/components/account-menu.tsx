@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Trash2,
+  Trophy,
   Upload,
 } from "lucide-react";
 import Link from "next/link";
@@ -123,13 +124,27 @@ export function AccountMenu() {
               <p className="text-muted px-2 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
                 Paper trading accounts
               </p>
-              {list
-                .filter((a) => !a.imported)
-                .map((a) => {
-                  const isActive = a.id === active;
-                  return (
+              {[
+                ...list.filter((a) => !a.imported && !a.challenge),
+                ...list.filter((a) => a.challenge && !a.challenge.failedAt),
+              ].map((a, i, all) => {
+                const isActive = a.id === active;
+                const firstChallenge = a.challenge && !all[i - 1]?.challenge;
+                return (
+                  <div key={a.id}>
+                    {firstChallenge && (
+                      <p className="text-muted mt-1.5 flex items-center justify-between px-2 pt-1 pb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
+                        Challenges
+                        <Link
+                          href="/challenges"
+                          onClick={close}
+                          className="text-brand-ink font-medium normal-case hover:underline"
+                        >
+                          All challenges
+                        </Link>
+                      </p>
+                    )}
                     <div
-                      key={a.id}
                       className={cn(
                         "group flex items-center gap-2 rounded-md px-2 py-1.5",
                         isActive ? "bg-foreground/5" : "hover:bg-foreground/5",
@@ -144,6 +159,12 @@ export function AccountMenu() {
                         className="flex min-w-0 flex-1 items-center gap-2 text-left"
                       >
                         <Check className={cn("size-3.5 shrink-0", !isActive && "invisible")} />
+                        {a.challenge && (
+                          <Trophy
+                            className="text-brand-ink size-3 shrink-0"
+                            aria-label="Challenge"
+                          />
+                        )}
                         <span className="truncate font-medium">{a.name}</span>
                         {a.imported && (
                           <History
@@ -169,20 +190,23 @@ export function AccountMenu() {
                           {formatMoney(peekBalance(a.id))}
                         </span>
                       </button>
-                      {!isActive && !a.wild?.lockedAt && (
-                        <button
-                          type="button"
-                          onClick={() => void remove(a.id, a.name)}
-                          aria-label={`Delete ${a.name}`}
-                          title="Delete this account"
-                          className="text-muted hover:text-loss grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
+                      {!isActive &&
+                        !a.wild?.lockedAt &&
+                        !(a.challenge && !a.challenge.failedAt && !a.challenge.passedAt) && (
+                          <button
+                            type="button"
+                            onClick={() => void remove(a.id, a.name)}
+                            aria-label={`Delete ${a.name}`}
+                            title="Delete this account"
+                            className="text-muted hover:text-loss grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        )}
                     </div>
-                  );
-                })}
+                  </div>
+                );
+              })}
               <div className="border-border my-1.5 border-t" />
               <button
                 type="button"
@@ -191,7 +215,18 @@ export function AccountMenu() {
               >
                 <Plus className="size-3.5" /> Create account…
               </button>
-              {current.wild?.lockedAt ? (
+              <Link
+                href="/challenges"
+                onClick={close}
+                className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 font-medium"
+              >
+                <Trophy className="text-brand-ink size-3.5" /> Start a prop-firm challenge…
+              </Link>
+              {current.challenge ? (
+                <p className="text-muted flex items-center gap-2 px-2 py-1.5">
+                  <Lock className="size-3.5" /> Challenges can&apos;t be reset, like at the firm
+                </p>
+              ) : current.wild?.lockedAt ? (
                 <p className="text-muted flex items-center gap-2 px-2 py-1.5">
                   <Lock className="size-3.5" /> {current.name} is locked: no reset
                 </p>

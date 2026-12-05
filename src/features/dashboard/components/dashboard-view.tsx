@@ -14,6 +14,7 @@
  * Journal write to, so it updates as you trade.
  */
 import { SideCard } from "./side-card";
+import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { LevelBanner } from "./level-banner";
 import { HuntCard } from "@/features/hunt/components/hunt-card";
 import Link from "next/link";
@@ -150,6 +151,8 @@ export function DashboardView() {
   const risk = activePlan?.risk;
   const losses = lossStreak(account.closed);
   const ticked = activePlan ? (ticks[activePlan.id] ?? []).length : 0;
+  // In a prop-firm challenge only the firm's rules apply, so no Jaguar plan nudges.
+  const inChallenge = !!accounts.list.find((x) => x.id === accounts.active)?.challenge;
   const todo = attention({
     toReview: account.closed.filter((t) => {
       const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
@@ -160,10 +163,10 @@ export function DashboardView() {
     lossUsed: today.lossUsed,
     lossLimit: limits.lossLimit,
     onBreakUntil: risk && now ? breakEndsAt(risk, losses, now) : undefined,
-    hasPlan: !!activePlan,
+    hasPlan: !!activePlan || inChallenge,
     planHasHours: !!risk && risk.sessions.length > 0,
     openWithoutTarget: account.positions.filter((p) => p.takeProfit === undefined).length,
-    boxesLeft: activePlan ? Math.max(0, activePlan.criteria.length - ticked) : 0,
+    boxesLeft: activePlan && !inChallenge ? Math.max(0, activePlan.criteria.length - ticked) : 0,
   });
 
   const curve = useMemo(
@@ -173,14 +176,20 @@ export function DashboardView() {
 
   return (
     <div className={cn("space-y-4", hideMoney && "hide-money")}>
-      {/* Where you are on the path: Cub, Wild or Apex */}
-      <LevelBanner
-        info={accounts.list.find((x) => x.id === accounts.active)}
-        now={now}
-        balance={account.balance}
-        start={account.startingBalance}
-        tradeTimes={account.closed.map((t) => t.openedAt)}
-      />
+      {/* A challenge account shows the firm's goals; others show where you are: Cub, Wild or Apex */}
+      {accounts.list.find((x) => x.id === accounts.active)?.challenge ? (
+        <div className="border-border overflow-hidden rounded-lg border">
+          <ChallengeStrip />
+        </div>
+      ) : (
+        <LevelBanner
+          info={accounts.list.find((x) => x.id === accounts.active)}
+          now={now}
+          balance={account.balance}
+          start={account.startingBalance}
+          tradeTimes={account.closed.map((t) => t.openedAt)}
+        />
+      )}
 
       {/* Your money, big and clear; the period buttons drive everything below */}
       <AccountHero

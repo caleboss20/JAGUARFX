@@ -17,7 +17,7 @@ import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check"
 import { FEELINGS, updateReview, useCapture } from "@/features/journal/journal-store";
 import { resultR, riskUsd } from "@/features/journal/trade-story";
 import { marketInfo } from "@/features/market/symbols";
-import { getPaperState, onEngineEvent, type ClosedTrade } from "../paper-engine";
+import { activeAccountInfo, getPaperState, onEngineEvent, type ClosedTrade } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
 import {
   callName,
@@ -237,6 +237,7 @@ export function WinCard() {
     if (!enabled) return;
     return onEngineEvent((e) => {
       if (!e.tradeId || e.tone !== "profit") return;
+      if (activeAccountInfo().challenge) return; // challenges: only what the firm shows
       const id = e.tradeId;
       // The engine announces a close just before it saves it: look once it's saved.
       window.setTimeout(() => {

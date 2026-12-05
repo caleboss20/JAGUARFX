@@ -69,6 +69,14 @@ import {
   type PlanSnapshot,
 } from "@/features/plan/plan-store";
 import type { RiskControls } from "@/features/plan/plan-rules";
+import {
+  checkChallenge,
+  inNewsWindow,
+  money,
+  presetById,
+  rollDay,
+  type ChallengePreset,
+} from "@/features/challenge/rules";
 
 export type Position = {
   id: string;
@@ -222,11 +230,13 @@ function commit(next: PaperState) {
   checkBlown(next);
   trackWildLine(prev, next);
   noticeProfitTarget(prev, next);
+  trackChallenge(next);
 }
 
 /** Tell you once, the moment today's closed profit reaches your plan's target. */
 function noticeProfitTarget(prev: PaperState | null, s: PaperState) {
   if (!prev || prev.closed.length === s.closed.length) return;
+  if (activeAccountInfo()?.challenge) return; // challenges follow the firm's rules only
   const { profitTarget, profitLocks } = dailyLimits(s.startingBalance);
   if (!Number.isFinite(profitTarget)) return;
   const before = todayStats(prev).realizedPnl;
@@ -417,10 +427,38 @@ export type WildInfo = {
   /** Apex: "stops only get tighter" switched off by the trader (Jaguar warns instead). */
   looseStops?: boolean;
 };
+/**
+ * A prop-firm challenge account (see features/challenge/rules.ts). Each try
+ * and each phase is its own account, like at the firm; a failed one stays
+ * read-only.
+ */
+export type ChallengeInfo = {
+  /** Preset id, e.g. "ee-2-legacy". */
+  preset: string;
+  /** 1 or 2 = evaluation phase, 0 = funded. */
+  phase: number;
+  /** Which try this is for this preset and size (1, 2, 3...). */
+  tryNo: number;
+  since: number;
+  /** The firm's day (22:00 London) and the higher of balance or equity when it began. */
+  dayKey?: string;
+  dayBase?: number;
+  /** Highest balance or equity reached (trailing max loss). */
+  high?: number;
+  failedAt?: number;
+  failRule?: "daily" | "max";
+  failFloor?: number;
+  failEquity?: number;
+  passedAt?: number;
+  /** The account for the next phase, once opened; and the one before. */
+  nextId?: string;
+  prevId?: string;
+};
 export type PaperAccountInfo = {
   id: string;
   name: string;
   wild?: WildInfo;
+  challenge?: ChallengeInfo;
   /** A history-only account: your real trades imported from another platform. */
   imported?: {
     source: string;
@@ -535,10 +573,15 @@ export function createAccount(
   addAccount(name, startingBalance, wild ? { since: now, lockedAt: now, ...origin } : undefined);
 }
 
-function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
+function addAccount(
+  name: string,
+  startingBalance: number,
+  flags?: WildInfo,
+  challenge?: ChallengeInfo,
+): string {
   const a = loadAccounts();
   const id = uid();
-  const clean = name.trim().slice(0, 24) || `Account ${a.list.length + 1}`;
+  const clean = name.trim().slice(0, challenge ? 40 : 24) || `Account ${a.list.length + 1}`;
   try {
     localStorage.setItem(
       keyFor(id),
@@ -547,7 +590,10 @@ function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
   } catch {}
   commitAccounts({
     active: id,
-    list: [...a.list, { id, name: clean, ...(flags ? { wild: flags } : {}) }],
+    list: [
+      ...a.list,
+      { id, name: clean, ...(flags ? { wild: flags } : {}), ...(challenge ? { challenge } : {}) },
+    ],
   });
   reloadActive();
   emit({
@@ -555,6 +601,169 @@ function addAccount(name: string, startingBalance: number, flags?: WildInfo) {
     title: `${clean} created`,
     detail: `Starting balance $${startingBalance.toLocaleString("en-US", { maximumFractionDigits: 2 })}.`,
   });
+  return id;
+}
+
+// ---------------------------------------------------------------------------
+// Prop-firm challenges (rules in features/challenge/rules.ts)
+// ---------------------------------------------------------------------------
+
+const challengeName = (p: ChallengePreset, size: number, phase: number, tryNo: number) =>
+  `${p.firmName} ${p.name} $${size >= 1000 ? `${size / 1000}K` : size} · ${phase === 0 ? "Funded" : `Phase ${phase}`} · Try ${tryNo}`;
+
+/** Start a new try of a challenge: a fresh account at the firm's size, switched to. */
+export function startChallenge(presetId: string, size: number): string | null {
+  const p = presetById(presetId);
+  if (!p || !p.fees[size]) return null;
+  const tries = loadAccounts().list.filter(
+    (x) =>
+      x.challenge?.preset === presetId &&
+      x.challenge.phase === 1 &&
+      peekAccount(x.id).startingBalance === size,
+  ).length;
+  const tryNo = tries + 1;
+  return addAccount(challengeName(p, size, 1, tryNo), size, undefined, {
+    preset: presetId,
+    phase: 1,
+    tryNo,
+    since: Date.now(),
+  });
+}
+
+/** After passing a phase: open the next one (Phase 2, or the funded account). */
+export function openNextPhase(id: string): string | null {
+  const info = loadAccounts().list.find((x) => x.id === id);
+  const c = info?.challenge;
+  const p = c && presetById(c.preset);
+  if (!info || !c || !p || !c.passedAt) return null;
+  if (c.nextId && loadAccounts().list.some((x) => x.id === c.nextId)) {
+    switchAccount(c.nextId);
+    return c.nextId;
+  }
+  const size = peekAccount(id).startingBalance;
+  const phase = c.phase < p.steps ? c.phase + 1 : 0;
+  const nextId = addAccount(challengeName(p, size, phase, c.tryNo), size, undefined, {
+    preset: c.preset,
+    phase,
+    tryNo: c.tryNo,
+    since: Date.now(),
+    prevId: id,
+  });
+  patchAccount(id, (x) => ({ ...x, challenge: { ...x.challenge!, nextId } }));
+  return nextId;
+}
+
+/** The active challenge's rules check right now (undefined for other accounts). */
+export function challengeCheck(s: PaperState, info: PaperAccountInfo, now = Date.now()) {
+  const c = info.challenge;
+  const preset = c && presetById(c.preset);
+  if (!c || !preset) return undefined;
+  const equity = s.balance + (info.id === loadAccounts().active ? openPnlNow(s) : 0);
+  const day = c.failedAt || c.passedAt ? c : rollDay(c, now, s.balance, equity, s.startingBalance);
+  return {
+    preset,
+    equity,
+    check: checkChallenge({
+      preset,
+      phase: c.phase,
+      startingBalance: s.startingBalance,
+      balance: s.balance,
+      equity,
+      openTrades: s.positions.length,
+      dayBase: day.dayBase ?? s.startingBalance,
+      high: day.high ?? s.startingBalance,
+      openTimes: [...s.positions, ...s.closed].map((t) => t.openedAt),
+    }),
+  };
+}
+
+let checkingChallenge = false;
+/**
+ * Watch the active challenge on every change and price: keep the day's base
+ * and the high-water mark, fail it the moment equity touches a floor (every
+ * trade closed at market, like the firm), or mark the phase passed.
+ */
+function trackChallenge(s: PaperState) {
+  if (checkingChallenge) return;
+  const info = activeAccountInfo();
+  const c = info?.challenge;
+  if (!c || c.failedAt || c.passedAt) return;
+  const now = Date.now();
+  const r = challengeCheck(s, info, now);
+  if (!r) return;
+  const day = rollDay(c, now, s.balance, r.equity, s.startingBalance);
+  const { check, preset } = r;
+  if (check.broken) {
+    checkingChallenge = true;
+    try {
+      let next: PaperState = { ...s, pending: [] };
+      for (const p of s.positions) {
+        const t = getLiveTick(p.symbol);
+        if (t) next = closeIn(next, p.id, exitPrice(p.side, t.price, p.symbol), "manual", now);
+      }
+      commit(next);
+    } finally {
+      checkingChallenge = false;
+    }
+    patchAccount(info.id, (x) => ({
+      ...x,
+      challenge: {
+        ...x.challenge!,
+        ...day,
+        failedAt: now,
+        failRule: check.broken!.rule,
+        failFloor: check.broken!.floor,
+        failEquity: check.broken!.equity,
+      },
+    }));
+    const time = new Date(now).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    emit({
+      tone: "loss",
+      title: `Challenge failed: ${check.broken.rule === "daily" ? "Max daily loss" : "Max loss"} broken at ${time}`,
+      detail: `Equity reached ${money(check.broken.equity)}, the limit was ${money(check.broken.floor)}. Open trades were closed and this account is now read-only, like at ${preset.firmName}.`,
+      link: { href: `/challenges/${info.id}`, label: "See what happened" },
+    });
+    return;
+  }
+  if (check.passed) {
+    patchAccount(info.id, (x) => ({ ...x, challenge: { ...x.challenge!, ...day, passedAt: now } }));
+    emit({
+      tone: "profit",
+      title: `Phase ${c.phase} passed`,
+      detail:
+        c.phase < preset.steps
+          ? `Every goal is met. Open Phase ${c.phase + 1} when you're ready.`
+          : "Every goal is met. Your funded account is ready to open.",
+      link: { href: `/challenges/${info.id}`, label: "Open the next step" },
+    });
+    return;
+  }
+  if (day.dayKey !== c.dayKey || day.dayBase !== c.dayBase || day.high !== c.high)
+    patchAccount(info.id, (x) => ({ ...x, challenge: { ...x.challenge!, ...day } }));
+}
+
+/** Why a challenge account can't trade right now (null = it can, or not a challenge). */
+function challengeLock(info: PaperAccountInfo, symbol?: string, now = Date.now()): string | null {
+  const c = info.challenge;
+  if (!c) return null;
+  if (c.failedAt)
+    return "This challenge failed, so the account is read-only, like at the firm. Start a new try from Challenges.";
+  if (c.passedAt)
+    return c.phase === 0
+      ? "This account is closed."
+      : "You passed this phase. Open the next one from the challenge panel.";
+  const p = presetById(c.preset);
+  if (symbol && p && p.newsMinutesEachSide > 0) {
+    const times = bigEventsSoon(
+      getCalendarEvents(),
+      now - p.newsMinutesEachSide * 60_000,
+      currenciesFor(symbol),
+      2 * p.newsMinutesEachSide * 60_000,
+    ).map((e) => e.at);
+    if (inNewsWindow(times, now, p.newsMinutesEachSide))
+      return `${p.firmName} ${p.name}: no opening or closing trades ${p.newsMinutesEachSide} minutes before and after big news for this market. Try again in a few minutes.`;
+  }
+  return null;
 }
 
 /**
@@ -780,6 +989,8 @@ export function deleteAccount(id: string) {
   const a = loadAccounts();
   if (id === a.active || a.list.length <= 1) return;
   if (a.list.find((x) => x.id === id)?.wild?.lockedAt) return; // locked Wild accounts stay forever
+  const c = a.list.find((x) => x.id === id)?.challenge;
+  if (c && !c.failedAt && !c.passedAt) return; // a challenge in progress stays until it ends
   try {
     localStorage.removeItem(keyFor(id));
   } catch {}
@@ -874,7 +1085,28 @@ const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDat
  * Jaguar's safe defaults when no plan is active.
  */
 export function dailyLimits(startingBalance: number) {
+  const c = activeAccountInfo()?.challenge;
+  if (c) return challengeLimits(startingBalance, c);
   return limitsFor(startingBalance, getActivePlan()?.risk);
+}
+
+/**
+ * In a challenge only the firm's rules count: its daily loss for the panels,
+ * and none of Jaguar's own caps (trades per day, risk per trade, locks).
+ */
+function challengeLimits(startingBalance: number, c: ChallengeInfo) {
+  const p = presetById(c.preset);
+  const lossPercent = p?.dailyLossPct ?? 0;
+  return {
+    maxTrades: Infinity,
+    lossPercent,
+    lossLimit: (startingBalance * lossPercent) / 100,
+    maxRiskPercent: 100,
+    locks: false,
+    profitTarget: Infinity,
+    profitLocks: false,
+    fromPlan: false,
+  };
 }
 
 /** The limits for these guardrails (undefined = no plan: Jaguar's safe defaults). */
@@ -911,8 +1143,11 @@ export function useDailyLimits() {
   // Read the plan from the store snapshot (not storage directly), so the first
   // render matches the server's and hydration doesn't break.
   const { plans, activeId } = usePlans();
+  const accounts = useAccounts();
+  const start = usePaperAccount().startingBalance;
   const risk = plans.find((p) => p.id === activeId)?.risk;
-  return limitsFor(usePaperAccount().startingBalance, risk);
+  const c = accounts.list.find((x) => x.id === accounts.active)?.challenge;
+  return c ? challengeLimits(start, c) : limitsFor(start, risk);
 }
 
 /** Today's numbers for the guardrails. Pure: pass the state in. */
@@ -969,7 +1204,9 @@ export function freeMargin(s: PaperState, openPnl = openPnlNow(s)) {
 }
 
 /** Why trading is locked right now, or null when it's open. */
-export function lockReason(s: PaperState): string | null {
+export function lockReason(s: PaperState, symbol?: string): string | null {
+  // Challenges: only the firm's rules apply (no Jaguar guardrails or plan locks).
+  if (activeAccountInfo().challenge) return challengeLock(activeAccountInfo(), symbol);
   if (activeAccountInfo().imported)
     return "This account holds the history you imported. Study it in the Journal and Dashboard; place new trades on a practice account.";
   if (activeAccountInfo().wild?.graduatedAt)
@@ -1115,11 +1352,18 @@ function apexMarketFill(req: OrderRequest) {
 /** Returns an error message, or null when the order was accepted. */
 export function placeOrder(req: OrderRequest): string | null {
   const s = load();
-  const locked = lockReason(s);
+  const locked = lockReason(s, req.symbol);
   if (locked) return locked;
+  const challenge = activeAccountInfo().challenge;
+  // Firms ban hedging: no buy and sell open on the same market at once.
+  if (
+    challenge &&
+    [...s.positions, ...s.pending].some((p) => p.symbol === req.symbol && p.side !== req.side)
+  )
+    return "Hedging isn't allowed in this challenge: you already have a trade the other way on this market. Close it first.";
   // Your own news lock (Settings): no new orders around big news for this market.
   const nl = readNewsLock();
-  if (nl.lock) {
+  if (nl.lock && !challenge) {
     const e = newsLockEvent(getCalendarEvents(), Date.now(), req.symbol, nl.minutes);
     if (e) return newsLockMessage(e, nl.minutes);
   }
@@ -1253,7 +1497,18 @@ function closeIn(
 /** Close at market: `mid` is the live price; longs fill at the bid, shorts at the ask. */
 export function closePosition(id: string, mid: number) {
   const p = load().positions.find((x) => x.id === id);
+  if (p && challengeCloseBlocked(p.symbol)) return;
   if (p) commit(closeIn(load(), id, exitPrice(p.side, mid, p.symbol), "manual"));
+}
+
+/** Challenges: no closing by hand inside the firm's news window (stops and targets still work). */
+function challengeCloseBlocked(symbol: string): boolean {
+  const info = activeAccountInfo();
+  if (!info.challenge || info.challenge.failedAt) return false;
+  const why = challengeLock(info, symbol);
+  if (!why || !why.includes("news")) return false;
+  emit({ tone: "loss", title: "Not closed: news window", detail: why });
+  return true;
 }
 
 /**
@@ -1266,6 +1521,7 @@ export function closePartial(id: string, share: number, mid: number) {
   const s = load();
   const p = s.positions.find((x) => x.id === id);
   if (!p) return;
+  if (challengeCloseBlocked(p.symbol)) return;
   const step = sizeStep(p.symbol);
   let size = p.size * Math.min(1, Math.max(0, share));
   size = step ? Math.floor(size / step + 1e-9) * step : Number(size.toFixed(8));
@@ -1308,6 +1564,7 @@ export function closePartial(id: string, share: number, mid: number) {
 export function closeAll(priceFor: (symbol: string) => number | undefined) {
   let s = load();
   for (const p of s.positions) {
+    if (challengeCloseBlocked(p.symbol)) continue;
     const price = priceFor(p.symbol);
     if (price !== undefined) s = closeIn(s, p.id, exitPrice(p.side, price, p.symbol), "manual");
   }
@@ -1470,6 +1727,14 @@ export function cancelOrder(id: string) {
 /** Start a fresh paper account (clears positions, orders and history). */
 export function resetAccount(startingBalance = load().startingBalance) {
   const info = activeAccountInfo();
+  if (info.challenge) {
+    emit({
+      tone: "loss",
+      title: "Challenges can't be reset",
+      detail: "Like at the firm, each try is its own account. Start a new try from Challenges.",
+    });
+    return;
+  }
   if (info.wild?.lockedAt) {
     emit({
       tone: "loss",
@@ -1845,7 +2110,7 @@ export function onPrice(symbol: string, mid: number) {
     // Limit: your price or better. Stop: the market price once triggered (see order-math.ts).
     const fill = pendingFill(o, { bid, ask });
     if (fill === null) continue;
-    if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
+    if (lockReason(s, o.symbol)) continue; // guardrails still apply when a pending order triggers
     s = fillPendingIn(s, o, fill);
     changed = true;
   }
@@ -1878,6 +2143,7 @@ export function onPrice(symbol: string, mid: number) {
   }
 
   if (changed) commit(s);
+  else trackChallenge(s); // equity moves with every price: check the floors
 }
 
 /**

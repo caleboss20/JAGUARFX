@@ -13,7 +13,7 @@ import { getLiveTick, onLiveTicks } from "@/features/market/live-store";
 import { marketInfo } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
 import { alertForPrice, stopAlarm } from "../alerts";
-import { getPaperState, usePaperAccount, type Position } from "../paper-engine";
+import { activeAccountInfo, getPaperState, usePaperAccount, type Position } from "../paper-engine";
 import { dueNearTarget, TARGET_NEAR_AT_PREF, TARGET_NEAR_PREF } from "../target-near";
 import { useLocalPref } from "../use-local-pref";
 
@@ -53,6 +53,7 @@ export function TargetNearWatcher() {
   useEffect(() => {
     if (!watching) return;
     return onLiveTicks(() => {
+      if (activeAccountInfo().challenge) return; // challenges: only what the firm shows
       const open = getPaperState().positions;
       const told = readTold();
       const due = dueNearTarget(open, (s) => getLiveTick(s)?.price, at, told);

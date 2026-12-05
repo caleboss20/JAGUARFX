@@ -294,6 +294,15 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - Name firms only to describe the rules: "Matches Equity Edge's 2-Step Legacy rules (as of 5 Dec 2026)". Always "Not affiliated with or endorsed by Equity Edge, FTMO or MetaQuotes."
 - Rules are facts: copy the numbers, but explain them in our own words with our own examples.
 
+### 6b-3. Built: Equity Edge challenges (5 Dec 2026)
+
+- **Challenges** page (sidebar, right under Trade): pick 1-Step or 2-Step, Legacy, Swift or Flagship, and the size, with the real fee shown. Then the rules, worked out for that size; then a short check (every answer right, plus a tick) before it starts.
+- Each try and each phase is its own account. Failed accounts become read-only, like at the firm. Pass Phase 1 → Phase 2 → Funded.
+- Trade screen: the firm's goals live (Profit target, Trading days, Daily loss, Max loss) and the 22:00 London reset clock. Leverage is fixed by the firm, hedging is blocked, and the news window is applied. Jaguar's own plan, guardrails and nudges are off.
+- Status page per challenge: goals, balance against the target and max-loss lines, daily summary, rules.
+- **Some people come only for challenges** (founder's friends). They don't want Cub, Wild or Apex. Done so far: the Dashboard shows the challenge instead of the level banner, and drops plan nudges, when a challenge account is active. **Next:** a first-visit choice, "I'm here for prop-firm challenges". It opens straight on Challenges and keeps Cub/Wild/Apex out of the way until they ask.
+- Later: FTMO presets; the certificate (founder will give design ideas); a browser test of a failing challenge (the rules are unit-tested).
+
 ### 6c. The ready certificate (mock-up shown in chat, 5 Dec 2026)
 - Given after 3 passes in a row on one preset. Thin amber bar on top, Jaguar mark, "Challenge practice certificate", ID and date.
 - Name in a serif, then: *"passed the FTMO-style 2-Step rules on a $100,000 practice account, 3 times in a row, without breaking a single rule."*

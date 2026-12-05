@@ -18,6 +18,7 @@ import {
   Landmark,
   ScanFace,
   Upload,
+  Trophy,
 } from "lucide-react";
 
 export const siteConfig = {
@@ -50,6 +51,7 @@ export const PLAN_SECTION = "Strategy";
 export const platformNav = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Trade", href: "/trade", icon: ChartCandlestick },
+  { label: "Challenges", href: "/challenges", icon: Trophy },
   { label: "Backtesting", href: "/backtest", icon: FlaskConical },
   { label: "Hunt", href: "/hunt", icon: Eye },
   { label: PLAN_SECTION, href: "/plan", icon: Target },

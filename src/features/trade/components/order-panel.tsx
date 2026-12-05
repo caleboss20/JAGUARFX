@@ -96,6 +96,7 @@ export function OrderPanel({
   balance,
   leverage,
   onLeverageChange,
+  challenge,
 }: {
   symbol: string;
   onSymbolChange: (symbol: string) => void;
@@ -120,9 +121,15 @@ export function OrderPanel({
   balance: number;
   leverage: number;
   onLeverageChange: (leverage: number) => void;
+  /**
+   * A prop-firm challenge account: only the firm's rules apply. Its daily loss
+   * (open trades count), its fixed leverage; no Jaguar guardrails or plan warnings.
+   */
+  challenge?: { firm: string; dailyUsed: number; dailyLimit: number; leverage: number };
 }) {
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
-  const riskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
+  const storedRiskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
+  const riskSet = challenge ? true : storedRiskSet;
   const market = marketInfo(symbol)!;
   const asset = market.displayName.split("/")[0];
   // Forex counts size in lots (1 lot = 100,000 units; gold: 100 ounces).
@@ -179,7 +186,8 @@ export function OrderPanel({
                 Trading open
               </span>
               <span className="text-muted flex items-center gap-1">
-                <Check className="size-3.5" /> Within guardrails
+                <Check className="size-3.5" />{" "}
+                {challenge ? `${challenge.firm} rules apply` : "Within guardrails"}
               </span>
             </span>
           )}
@@ -189,8 +197,44 @@ export function OrderPanel({
           </span>
         </div>
 
+        {/* Challenge: the firm's max daily loss, open trades included */}
+        {challenge && (
+          <div className="-mt-2">
+            <div className="text-muted flex items-center justify-between text-[10.5px]">
+              <span className="flex items-center gap-1">
+                Max daily loss
+                <InfoTip title="Max daily loss">
+                  <p>
+                    The firm&apos;s rule: today&apos;s losses, <b>open trades included</b>, may not
+                    reach {formatMoney(challenge.dailyLimit)}. Touch it and the challenge fails.
+                  </p>
+                </InfoTip>
+              </span>
+              <span className="tabular">
+                <span
+                  className={cn(
+                    "font-semibold",
+                    challenge.dailyUsed > 0 ? "text-loss" : "text-foreground",
+                  )}
+                >
+                  {formatMoney(challenge.dailyUsed)}
+                </span>{" "}
+                / {formatMoney(challenge.dailyLimit)}
+              </span>
+            </div>
+            <div className="bg-surface-raised mt-1.5 h-1 overflow-hidden rounded-full">
+              <div
+                className="bg-loss h-full rounded-full transition-[width]"
+                style={{
+                  width: `${Math.min(100, (challenge.dailyUsed / challenge.dailyLimit) * 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Daily loss guardrail (hidden when you switched it off in your plan) */}
-        {Number.isFinite(dailyLossLimit) && (
+        {!challenge && Number.isFinite(dailyLossLimit) && (
           <div className="-mt-2">
             <div className="text-muted flex items-center justify-between text-[10.5px]">
               <span className="flex items-center gap-1">
@@ -238,12 +282,14 @@ export function OrderPanel({
           </div>
         )}
 
-        {/* ---- Your active plan: checklist + rule warnings ---- */}
-        <PlanPanel
-          riskPercent={parseLevel(fields.riskPercent) ?? 0}
-          rewardRisk={ticket.riskReward}
-          hasStop={Number(fields.stopLoss) > 0}
-        />
+        {/* ---- Your active plan: checklist + rule warnings (not in a challenge) ---- */}
+        {!challenge && (
+          <PlanPanel
+            riskPercent={parseLevel(fields.riskPercent) ?? 0}
+            rewardRisk={ticket.riskReward}
+            hasStop={Number(fields.stopLoss) > 0}
+          />
+        )}
 
         {/* ---- Market ---- */}
         <MarketPicker symbol={symbol} onChange={onSymbolChange} />
@@ -416,29 +462,38 @@ export function OrderPanel({
                 <span className="text-foreground font-semibold">{formatMoney(ticket.margin)}</span>
               </span>
             </div>
-            <div
-              role="radiogroup"
-              aria-label="Leverage"
-              className="bg-surface-raised mt-1.5 grid grid-cols-5 rounded-lg p-1"
-            >
-              {leverageOptions(symbol).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  role="radio"
-                  aria-checked={l === leverage}
-                  onClick={() => onLeverageChange(l)}
-                  className={cn(
-                    "tabular h-7 rounded-md text-[12px] font-medium transition-colors",
-                    l === leverage
-                      ? "bg-surface text-foreground shadow-sm"
-                      : "text-muted hover:text-foreground",
-                  )}
-                >
-                  {l}:1
-                </button>
-              ))}
-            </div>
+            {challenge ? (
+              <p className="bg-surface-raised text-muted mt-1.5 rounded-lg px-3 py-2 text-[11px]">
+                <span className="text-foreground tabular font-semibold">
+                  1:{challenge.leverage}
+                </span>{" "}
+                set by {challenge.firm} for this challenge.
+              </p>
+            ) : (
+              <div
+                role="radiogroup"
+                aria-label="Leverage"
+                className="bg-surface-raised mt-1.5 grid grid-cols-5 rounded-lg p-1"
+              >
+                {leverageOptions(symbol).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    role="radio"
+                    aria-checked={l === leverage}
+                    onClick={() => onLeverageChange(l)}
+                    className={cn(
+                      "tabular h-7 rounded-md text-[12px] font-medium transition-colors",
+                      l === leverage
+                        ? "bg-surface text-foreground shadow-sm"
+                        : "text-muted hover:text-foreground",
+                    )}
+                  >
+                    {l}:1
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </Section>
 
@@ -517,8 +572,10 @@ export function OrderPanel({
             Set your risk management above to start trading.
           </p>
         )}
-        {!locked && riskSet !== false && <PlanPlaceHint />}
-        {!locked && riskSet !== false && ticket.ok && <MirrorNote riskUsd={ticket.lossAtStop} />}
+        {!locked && riskSet !== false && !challenge && <PlanPlaceHint />}
+        {!locked && riskSet !== false && !challenge && ticket.ok && (
+          <MirrorNote riskUsd={ticket.lossAtStop} />
+        )}
         <button
           type="button"
           disabled={!ticket.ok || Boolean(locked) || riskSet === false}
