@@ -7,8 +7,10 @@
  * trader in plain words (the Apex screen and Settings), so nothing feels
  * random.
  *
- *   Getting in        earned: a Wild account alive 30 days and not below
- *                     where it started, and a short check that you understand.
+ *   Getting in        earned: 30 days in a row in Wild without going below
+ *                     the line (10% under its start), ending at least 5% up,
+ *                     and a short check that you understand. The target and
+ *                     the line never move (see wildRound).
  *                     You graduate: the Wild money moves in, nothing more.
  *   From the start    locked for good. No reset, top-up, delete or way out.
  *                     Money comes in only from a monthly deposit set once.
@@ -26,6 +28,12 @@ const DAY = 86_400_000;
 
 /** Days your Wild account must have been alive (not blown) to open Apex. */
 export const APEX_WILD_DAYS = 30;
+/** Wild must end the 30 days at least this % above its start. */
+export const APEX_TARGET_PERCENT = 5;
+/** The line: going this % below Wild's start stops the 30-day count. */
+export const APEX_LINE_PERCENT = 10;
+/** A heads-up when Wild gets this % below its start (before the line). */
+export const APEX_LINE_WARN_PERCENT = 7;
 /** After a blown Apex account, days before you can open a new one. */
 export const APEX_COOLDOWN_DAYS = 30;
 /** Apex is blown at 30% down: this share of the start left (and nothing open). */
@@ -50,7 +58,7 @@ export const APEX_MONTHLY_OPTIONS = [0, 5, 10, 25, 50, 100, 250] as const;
 export const APEX_RULES = [
   {
     title: "You earn your way in",
-    text: `Your Wild account has to stay alive ${APEX_WILD_DAYS} days and not be below where it started. Then you graduate: its money moves into Apex. Exactly what you grew, no more, no less.`,
+    text: `In Wild: ${APEX_WILD_DAYS} days in a row without falling ${APEX_LINE_PERCENT}% below your start (the line), ending at least ${APEX_TARGET_PERCENT}% up (the target). Fall below the line and the count starts again once you're back above it. Then you graduate: its money moves into Apex. Exactly what you grew, no more, no less.`,
     why: "People take crazy risks with money they didn't earn (the \"house money effect\"). That's why free paper money feels fake. Every dollar in Apex is one you earned.",
   },
   {
@@ -108,6 +116,15 @@ export const APEX_RULES = [
 /** The short check before Apex opens: you must get every one right. */
 export const APEX_QUIZ = [
   {
+    q: "Your Wild account started at $1,000 and fell to $850. What happens on the way to Apex?",
+    options: [
+      "My target drops to match",
+      "My 30-day count pauses; it starts again once I'm back above $900, and the target stays $1,050",
+      "Nothing changes",
+    ],
+    answer: 1,
+  },
+  {
     q: "You lose 30% of your Apex money. What happens?",
     options: [
       "I reset it and try again",
@@ -144,6 +161,59 @@ export const APEX_QUIZ = [
 export type ApexAccess =
   { ok: true; amount: number } | { ok: false; reason: string; daysLeft?: number };
 
+export type WildRound = {
+  /** Days counted so far in this run (0 while below the line). */
+  days: number;
+  daysLeft: number;
+  /** Where Wild must end (start + 5%) and must never fall below (start - 10%). */
+  target: number;
+  line: number;
+  /** Heads-up level (start - 7%). */
+  warnAt: number;
+  /** Growth so far, % of the start (can be negative). */
+  pct: number;
+  belowLine: boolean;
+  nearLine: boolean;
+  timeDone: boolean;
+  targetHit: boolean;
+};
+
+/**
+ * Where a Wild account stands on its way to Apex. Pure (tested).
+ * The target and the line always come from what Wild started with, so
+ * nobody graduates below what they put in. `cleanSince` is when the account
+ * last climbed back above the line (the count starts again then).
+ */
+export function wildRound(o: {
+  since: number;
+  cleanSince?: number;
+  belowLineAt?: number;
+  start: number;
+  balance: number;
+  now: number;
+}): WildRound {
+  const target = o.start * (1 + APEX_TARGET_PERCENT / 100);
+  const line = o.start * (1 - APEX_LINE_PERCENT / 100);
+  const warnAt = o.start * (1 - APEX_LINE_WARN_PERCENT / 100);
+  const belowLine = o.balance < line - 0.005 || !!o.belowLineAt;
+  const from = Math.max(o.since, o.cleanSince ?? 0);
+  const days = belowLine ? 0 : Math.max(0, Math.floor((o.now - from) / DAY));
+  return {
+    days,
+    daysLeft: Math.max(0, APEX_WILD_DAYS - days),
+    target,
+    line,
+    warnAt,
+    pct: o.start > 0 ? ((o.balance - o.start) / o.start) * 100 : 0,
+    belowLine,
+    nearLine: !belowLine && o.balance < warnAt,
+    timeDone: days >= APEX_WILD_DAYS,
+    targetHit: o.balance >= target - 0.005,
+  };
+}
+
+const usd = (n: number) => `$${n.toFixed(2)}`;
+
 /**
  * Can you graduate to Apex now? Pure: pass in your Wild account (if any), its
  * start and balance, its open trades and orders, when your last Apex account
@@ -151,7 +221,7 @@ export type ApexAccess =
  * The answer's `amount` is what Apex starts with: your Wild balance.
  */
 export function apexAccess(opts: {
-  wild?: { since: number; blownAt?: number };
+  wild?: { since: number; blownAt?: number; cleanSince?: number; belowLineAt?: number };
   wildStart: number;
   wildBalance: number;
   /** Open positions + pending orders on the Wild account. */
@@ -172,19 +242,23 @@ export function apexAccess(opts: {
   }
   if (!wild || wild.blownAt)
     return { ok: false, reason: "First you need a Wild account that's still alive." };
-  const alive = Math.floor((now - wild.since) / DAY);
-  if (alive < APEX_WILD_DAYS) {
-    const daysLeft = APEX_WILD_DAYS - alive;
+  const r = wildRound({ ...wild, start: wildStart, balance: wildBalance, now });
+  if (r.belowLine)
     return {
       ok: false,
-      reason: `Keep your Wild account alive ${daysLeft} more day${daysLeft === 1 ? "" : "s"}.`,
-      daysLeft,
+      reason: `You're below your line (${usd(r.line)}), so your 30-day count is paused. Get back above ${usd(r.line)} to start it again. Your target stays ${usd(r.target)}.`,
+      daysLeft: APEX_WILD_DAYS,
     };
-  }
-  if (wildBalance < wildStart - 0.005)
+  if (!r.timeDone)
     return {
       ok: false,
-      reason: `Your Wild account is below where it started ($${wildBalance.toFixed(2)} of $${wildStart.toFixed(2)}). Grow it back first: Apex is earned by surviving and by not losing.`,
+      reason: `Day ${r.days} of ${APEX_WILD_DAYS}: ${r.daysLeft} more day${r.daysLeft === 1 ? "" : "s"} above your line (${usd(r.line)}), then end at ${usd(r.target)} or more.`,
+      daysLeft: r.daysLeft,
+    };
+  if (!r.targetHit)
+    return {
+      ok: false,
+      reason: `Your ${APEX_WILD_DAYS} days are done. You're at ${r.pct >= 0 ? "+" : ""}${r.pct.toFixed(1)}%; Apex opens at +${APEX_TARGET_PERCENT}% (${usd(r.target)}). Keep trading in Wild, no rush: steady wins this.`,
     };
   if (wildOpen > 0)
     return {

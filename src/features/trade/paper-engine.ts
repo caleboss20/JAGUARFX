@@ -29,7 +29,7 @@ import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
-import {
+import { APEX_LINE_PERCENT, APEX_LINE_WARN_PERCENT, APEX_TARGET_PERCENT,
   apexAccess,
   apexOrderBlock,
   APEX_BLOWN_SHARE,
@@ -196,6 +196,7 @@ function load(): PaperState {
 }
 
 function commit(next: PaperState) {
+  const prev = state;
   state = next;
   try {
     localStorage.setItem(keyFor(loadAccounts().active), JSON.stringify(next));
@@ -204,6 +205,58 @@ function commit(next: PaperState) {
   }
   listeners.forEach((l) => l());
   checkBlown(next);
+  trackWildLine(prev, next);
+}
+
+/**
+ * Wild's road to Apex (apex.ts wildRound): the target and the line come from
+ * what Wild started with and never move. Falling below the line pauses the
+ * 30-day count; climbing back above it starts the count again from day 1.
+ * A heads-up comes first, when the balance nears the line.
+ */
+function trackWildLine(prev: PaperState | null, s: PaperState) {
+  const info = activeAccountInfo();
+  const w = info.wild;
+  if (!w || w.apex || w.blownAt || w.graduatedAt) return;
+  const start = s.startingBalance;
+  const line = start * (1 - APEX_LINE_PERCENT / 100);
+  const warnAt = start * (1 - APEX_LINE_WARN_PERCENT / 100);
+  const target = start * (1 + APEX_TARGET_PERCENT / 100);
+  const money = (n: number) => `$${n.toFixed(2)}`;
+  const now = Date.now();
+  if (s.balance < line - 0.005 && !w.belowLineAt) {
+    patchAccount(info.id, (x) => ({ ...x, wild: { ...x.wild!, belowLineAt: now } }));
+    emit({
+      tone: "loss",
+      title: `Below your line (${money(line)}): your 30-day count is paused`,
+      detail: `Get back above ${money(line)} and the count starts again from day 1. Your target stays ${money(target)}: it never moves. Smaller trades are the way back.`,
+      link: { href: "/dashboard", label: "See where you stand" },
+    });
+    return;
+  }
+  if (s.balance >= line - 0.005 && w.belowLineAt) {
+    patchAccount(info.id, (x) => ({
+      ...x,
+      wild: { ...x.wild!, belowLineAt: undefined, cleanSince: now },
+    }));
+    emit({
+      tone: "neutral",
+      title: "Back above your line: day 1 starts today",
+      detail: `Stay above ${money(line)} for 30 days in a row and end at ${money(target)} or more to earn Apex.`,
+    });
+    return;
+  }
+  const wasAbove = !prev || prev.balance >= warnAt;
+  if (s.balance < warnAt && s.balance >= line && wasAbove && !w.lineWarnedAt) {
+    patchAccount(info.id, (x) => ({ ...x, wild: { ...x.wild!, lineWarnedAt: now } }));
+    emit({
+      tone: "neutral",
+      title: `You're ${money(s.balance - line)} from your line`,
+      detail: `Below ${money(line)}, your 30-day count to Apex pauses. Take smaller trades or a short break.`,
+    });
+  } else if (s.balance >= start && w.lineWarnedAt) {
+    patchAccount(info.id, (x) => ({ ...x, wild: { ...x.wild!, lineWarnedAt: undefined } }));
+  }
 }
 
 /**
@@ -291,6 +344,12 @@ export type WildInfo = {
   apex?: boolean;
   /** Apex: what this money would be in your life, e.g. "my rent for a year". */
   meaning?: string;
+  /** Wild: last time the balance climbed back above the line (the 30-day count restarted). */
+  cleanSince?: number;
+  /** Wild: below the line (10% under its start) since then; the 30-day count is paused. */
+  belowLineAt?: number;
+  /** Wild: already warned about getting close to the line (cleared once well above it). */
+  lineWarnedAt?: number;
   /** Wild: graduated to Apex (its money moved there). A win on your record. */
   graduatedAt?: number;
   /** Apex: the monthly deposit, set once when it opened (never changes). */

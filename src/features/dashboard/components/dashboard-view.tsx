@@ -171,7 +171,12 @@ export function DashboardView() {
   return (
     <div className={cn("space-y-4", hideMoney && "hide-money")}>
       {/* Where you are on the path: Cub, Wild or Apex */}
-      <LevelBanner info={accounts.list.find((x) => x.id === accounts.active)} now={now} />
+      <LevelBanner
+        info={accounts.list.find((x) => x.id === accounts.active)}
+        now={now}
+        balance={account.balance}
+        start={account.startingBalance}
+      />
 
       {/* Your money, big and clear; the period buttons drive everything below */}
       <AccountHero

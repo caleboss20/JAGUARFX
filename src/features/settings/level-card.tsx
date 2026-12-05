@@ -54,7 +54,7 @@ const LEVELS = [
     points: [
       {
         icon: GraduationCap,
-        text: `Earned: Wild alive ${APEX_WILD_DAYS} days, not below its start`,
+        text: `Earned: ${APEX_WILD_DAYS} days in Wild above your line, ending 5% up`,
       },
       { icon: Wallet, text: "Your Wild money moves in. No free money" },
       { icon: Lock, text: "Locked from the first second, strict rules" },

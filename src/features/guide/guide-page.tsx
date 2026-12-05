@@ -110,7 +110,7 @@ export function GuidePage() {
             },
             {
               title: "Survive in Wild",
-              text: "Keep your Wild account alive for 30 days and don't let it fall below what you started with. Blow it, and you start a new one from day 1.",
+              text: "Stay above your line (10% under your start) for 30 days in a row and end at least 5% up. Fall below the line and the count starts again once you're back above it.",
             },
             {
               title: "Graduate to Apex",

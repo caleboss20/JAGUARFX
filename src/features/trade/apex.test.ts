@@ -8,6 +8,7 @@ import {
   lossInLife,
   monthlyStatements,
   stopMoveAllowed,
+  wildRound,
 } from "./apex";
 
 const DAY = 86_400_000;
@@ -30,11 +31,38 @@ describe("Apex: getting in (graduating from Wild)", () => {
     expect(apexAccess({ ...base, wild })).toEqual({ ok: true, amount: 65 });
   });
 
-  it("refuses a Wild account below where it started ($100 down to $15)", () => {
-    const r = apexAccess({ ...base, wild, wildStart: 100, wildBalance: 15 });
+  it("needs the 5% target after 30 days: $1,000 must end at $1,050", () => {
+    const r = apexAccess({ ...base, wild, wildStart: 1000, wildBalance: 1021 });
     expect(r).toMatchObject({ ok: false });
-    expect(!r.ok && r.reason).toMatch(/below where it started/);
-    expect(apexAccess({ ...base, wild, wildStart: 100, wildBalance: 100 }).ok).toBe(true);
+    expect(!r.ok && r.reason).toMatch(/\+2\.1%.*\$1050\.00/);
+    expect(apexAccess({ ...base, wild, wildStart: 1000, wildBalance: 1050 }).ok).toBe(true);
+  });
+
+  it("pauses the count below the line, and restarts it from day 1 above it", () => {
+    // Fell to $850 (below $900): paused, whatever the balance later.
+    const below = apexAccess({
+      ...base,
+      wild: { ...wild, belowLineAt: now - 5 * DAY },
+      wildStart: 1000,
+      wildBalance: 1060,
+    });
+    expect(below).toMatchObject({ ok: false, daysLeft: 30 });
+    // Back above 12 days ago: day 12, target still $1,050 (never lowered).
+    const back = wildRound({
+      since: now - 60 * DAY,
+      cleanSince: now - 12 * DAY,
+      start: 1000,
+      balance: 1060,
+      now,
+    });
+    expect(back).toMatchObject({ days: 12, target: 1050, line: 900, timeDone: false });
+  });
+
+  it("warns near the line ($930) before the line ($900)", () => {
+    const r = (balance: number) => wildRound({ since: 0, start: 1000, balance, now });
+    expect(r(925)).toMatchObject({ nearLine: true, belowLine: false });
+    expect(r(899)).toMatchObject({ belowLine: true, days: 0 });
+    expect(r(1000)).toMatchObject({ nearLine: false });
   });
 
   it("needs nothing open in Wild (its money moves over)", () => {

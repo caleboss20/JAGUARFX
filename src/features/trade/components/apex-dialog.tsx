@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/features/plan/use-now";
-import {
+import { APEX_TARGET_PERCENT, wildRound,
   APEX_COOL_OFF_MIN,
   APEX_DAILY_LOSS_PERCENT,
   APEX_MONTHLY_OPTIONS,
@@ -40,7 +40,6 @@ import {
 } from "../paper-engine";
 import { recordLine, useWildRecord } from "../wild";
 
-const DAY = 86_400_000;
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const whole = (n: number) => formatMoney(n).replace(".00", "");
@@ -204,8 +203,11 @@ function GetIn() {
     (x) => x.wild && !x.wild.apex && !x.wild.blownAt && !x.wild.graduatedAt,
   );
   const ws = wild ? peekAccount(wild.id) : undefined;
-  const daysAlive = wild?.wild && now ? Math.floor((now - wild.wild.since) / DAY) : 0;
-  const notBelow = !!ws && ws.balance >= ws.startingBalance - 0.005;
+  const round =
+    wild?.wild && ws && now
+      ? wildRound({ ...wild.wild, start: ws.startingBalance, balance: ws.balance, now })
+      : undefined;
+  const daysAlive = round?.days ?? 0;
   const nothingOpen = !!ws && ws.positions.length + ws.pending.length === 0;
 
   const [step, setStep] = useState<"look" | "quiz" | "setup">("look");
@@ -233,7 +235,7 @@ function GetIn() {
           <li>
             <Need
               done={daysAlive >= APEX_WILD_DAYS}
-              text={`Keep it alive ${APEX_WILD_DAYS} days (${Math.min(daysAlive, APEX_WILD_DAYS)} so far)`}
+              text={`${APEX_WILD_DAYS} days in a row above your line${round ? ` (${formatMoney(round.line)})` : ""}: ${Math.min(daysAlive, APEX_WILD_DAYS)} so far${round?.belowLine ? ", paused while below it" : ""}`}
             />
             <div className="bg-foreground/10 mt-1.5 ml-6 h-1.5 overflow-hidden rounded-full">
               <div
@@ -243,11 +245,11 @@ function GetIn() {
             </div>
           </li>
           <Need
-            done={notBelow}
+            done={!!round?.targetHit}
             text={
-              ws
-                ? `Not below where it started (${formatMoney(ws.balance)} of ${formatMoney(ws.startingBalance)})`
-                : "Not below where it started"
+              round && ws
+                ? `End at least ${APEX_TARGET_PERCENT}% up: ${formatMoney(round.target)} (now ${formatMoney(ws.balance)})`
+                : `End at least ${APEX_TARGET_PERCENT}% up`
             }
           />
           <Need done={nothingOpen} text="No open trades or orders in Wild" />

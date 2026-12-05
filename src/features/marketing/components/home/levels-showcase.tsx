@@ -63,7 +63,7 @@ const LEVELS = [
     points: [
       {
         icon: GraduationCap,
-        text: "Graduate after 30 days alive in Wild, not below where you started. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
+        text: "Graduate after 30 days in a row in Wild above your line, ending at least 5% up. Your Wild money moves in, and new money comes only from a monthly deposit you set once",
       },
       {
         icon: ShieldCheck,
