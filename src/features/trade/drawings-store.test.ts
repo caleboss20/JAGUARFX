@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getDrawings,
+  placeCopy,
   redoDrawings,
   saveDrawings,
   undoDrawings,
@@ -110,5 +111,39 @@ describe("visibleOn (Settings > Visibility)", () => {
   });
   it("hidden always wins", () => {
     expect(visibleOn({ hidden: true }, "5m")).toBe(false);
+  });
+});
+
+describe("placeCopy", () => {
+  it("moves a drawing to a new point and keeps its shape in percent", () => {
+    const d = {
+      id: "x",
+      type: "trend",
+      a: { time: 100, price: 40000 },
+      b: { time: 200, price: 44000 },
+      locked: true,
+    } as Drawing;
+    const c = placeCopy(d, { time: 1000, price: 1.1 }) as Drawing & {
+      b: { time: number; price: number };
+    };
+    expect(c.id).not.toBe("x");
+    expect(c.locked).toBe(false);
+    expect(c.a).toEqual({ time: 1000, price: 1.1 });
+    expect(c.b.time).toBe(1100);
+    expect(c.b.price).toBeCloseTo(1.21);
+  });
+
+  it("moves a position box's stop and target too", () => {
+    const d = {
+      id: "p",
+      type: "long",
+      a: { time: 0, price: 100 },
+      b: { time: 10, price: 100 },
+      sl: 90,
+      tp: 120,
+    } as Drawing;
+    const c = placeCopy(d, { time: 5, price: 200 }) as Drawing & { sl: number; tp: number };
+    expect(c.sl).toBe(180);
+    expect(c.tp).toBe(240);
   });
 });

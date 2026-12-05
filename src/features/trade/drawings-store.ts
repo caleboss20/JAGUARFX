@@ -105,6 +105,8 @@ export type Drawing =
     | { id: string; type: "pricenote"; a: DrawingPoint; b: DrawingPoint }
     /** One-click marks: arrow up / down, flag, price label. */
     | { id: string; type: "arrowup" | "arrowdown" | "flag" | "pricelabel"; a: DrawingPoint }
+    /** An emoji sticker stuck on the chart at `a`. */
+    | { id: string; type: "emoji"; a: DrawingPoint; text: string }
     /** A pinned note: a dot at `a` with a text bubble. */
     | { id: string; type: "note"; a: DrawingPoint; text: string }
     /** Freehand brush / highlighter, and a click-by-click path (`a` = first point). */
@@ -304,3 +306,62 @@ export function useDrawings(symbol: string): [Drawing[], (list: Drawing[]) => vo
 }
 
 export const newDrawingId = () => Math.random().toString(36).slice(2, 10);
+
+// ---- Copy / paste: a drawing copied on one chart can be pasted on any chart ----
+const CLIP_KEY = "jaguar-drawing-clipboard";
+
+/** Remember a drawing to paste later (on this chart or another market's). */
+export function copyDrawing(symbol: string, d: Drawing) {
+  const raw = JSON.stringify({ from: symbol, drawing: d });
+  try {
+    localStorage.setItem(CLIP_KEY, raw);
+  } catch {
+    memory.set(CLIP_KEY, raw);
+  }
+}
+
+/** The drawing you copied last, if any. */
+export function copiedDrawing(): { from: string; drawing: Drawing } | null {
+  let raw: string | null | undefined;
+  try {
+    raw = localStorage.getItem(CLIP_KEY);
+  } catch {
+    raw = memory.get(CLIP_KEY);
+  }
+  try {
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A copy of `d` moved so its first point lands at `at`. Prices scale by the
+ * ratio of the two prices, so a drawing copied from BTC keeps its shape on
+ * EUR/USD (a line 1% tall stays 1% tall).
+ */
+export function placeCopy(d: Drawing, at: DrawingPoint): Drawing {
+  const dt = at.time - d.a.time;
+  const k = d.a.price > 0 && at.price > 0 ? at.price / d.a.price : 1;
+  const move = (p: DrawingPoint): DrawingPoint => ({ time: p.time + dt, price: p.price * k });
+  const src = d as Drawing & {
+    b?: DrawingPoint;
+    c?: DrawingPoint;
+    points?: DrawingPoint[];
+    sl?: number;
+    tp?: number;
+  };
+  const out: Record<string, unknown> = {
+    ...src,
+    id: newDrawingId(),
+    locked: false,
+    hidden: false,
+    a: move(src.a),
+  };
+  if (src.b) out.b = move(src.b);
+  if (src.c) out.c = move(src.c);
+  if (src.points) out.points = src.points.map(move);
+  if (src.sl !== undefined) out.sl = src.sl * k;
+  if (src.tp !== undefined) out.tp = src.tp * k;
+  return out as Drawing;
+}

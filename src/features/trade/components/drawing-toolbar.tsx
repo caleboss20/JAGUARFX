@@ -18,6 +18,8 @@ import {
   EyeOff,
   Lock,
   Magnet,
+  PenLine,
+  Smile,
   Star,
   Trash2,
   Unlock,
@@ -433,6 +435,12 @@ const GROUPS: Group[] = [
         hint: "Click a candle to flag it",
         icon: FlagIcon,
       },
+      {
+        tool: "emoji",
+        label: "Emoji sticker",
+        hint: "Pick an emoji, then click the chart to stick it there",
+        icon: Smile,
+      },
     ],
   },
   {
@@ -624,6 +632,8 @@ export function DrawingToolbar({
   onCursorStyleChange,
   magnet,
   onMagnetChange,
+  keepDrawing,
+  onKeepDrawingChange,
   locked,
   onLockedChange,
   hidden,
@@ -644,6 +654,9 @@ export function DrawingToolbar({
   onFavoritesShownChange: (on: boolean) => void;
   magnet: boolean;
   onMagnetChange: (on: boolean) => void;
+  /** Keep drawing: a tool stays on after each drawing, until Esc or the cursor. */
+  keepDrawing: boolean;
+  onKeepDrawingChange: (on: boolean) => void;
   locked: boolean;
   onLockedChange: (on: boolean) => void;
   hidden: boolean;
@@ -725,6 +738,17 @@ export function DrawingToolbar({
           onClick={() => onMagnetChange(!magnet)}
         >
           <Magnet className="size-[18px]" strokeWidth={1.4} />
+        </ToolButton>
+        <ToolButton
+          label={
+            keepDrawing
+              ? "Keep drawing on: the tool stays on after each drawing (Esc to stop)"
+              : "Keep drawing: draw several lines in a row without picking the tool again"
+          }
+          active={keepDrawing}
+          onClick={() => onKeepDrawingChange(!keepDrawing)}
+        >
+          <PenLine className="size-[18px]" strokeWidth={1.4} />
         </ToolButton>
         <ToolButton
           label={locked ? "Unlock drawings" : "Lock drawings (prevents moving them by accident)"}

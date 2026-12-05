@@ -21,8 +21,12 @@ import { BringToFront, Check, Copy, Lock, SendToBack, Settings2, Unlock } from "
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
+import { useLocalPref } from "../use-local-pref";
 import {
+  copiedDrawing,
+  copyDrawing,
   getDrawings,
+  placeCopy,
   isPattern,
   newDrawingId,
   PATTERN_POINTS,
@@ -133,6 +137,25 @@ const STYLEABLE = new Set([
   "gannfan",
 ]);
 const STYLE_KEY = "jaguar-draw-style";
+/** Stickers for the emoji tool, like TradingView's. */
+const EMOJIS = [
+  "🚀",
+  "🔥",
+  "💰",
+  "🎯",
+  "👀",
+  "⚠️",
+  "✅",
+  "❌",
+  "📈",
+  "📉",
+  "🐂",
+  "🐻",
+  "💡",
+  "⏰",
+  "🛑",
+  "⭐",
+];
 /** Supply and demand zones: their own default colours, a colour choice, no line style. */
 const ZONE_TYPES = new Set(["zone", "supply"]);
 export const ZONE_DEFAULT: Record<string, string> = { supply: "#f23645", zone: "#787b86" };
@@ -235,6 +258,7 @@ export function DrawingLayer({
   riskAmount = 50,
   snapshot,
   interval,
+  keepTool = false,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -257,6 +281,8 @@ export function DrawingLayer({
    * journal uses it to show a trade's chart exactly as it was at entry.
    */
   snapshot?: Drawing[];
+  /** Keep drawing: the tool stays on after each drawing (Esc to stop). */
+  keepTool?: boolean;
 }) {
   const [stored, setStored] = useDrawings(symbol);
   const drawings = snapshot ?? stored;
@@ -282,6 +308,7 @@ export function DrawingLayer({
   const [hovered, setHovered] = useState<string | null>(null);
   /** The text note being typed / edited (inline editor over the chart). */
   const [textEdit, setTextEdit] = useState<{ id: string; value: string } | null>(null);
+  const [emoji, setEmoji] = useLocalPref<string>("jaguar-draw-emoji", EMOJIS[0]);
   /** Drawing whose Settings window is open, and which tab. */
   const [settings, setSettings] = useState<{
     id: string;
@@ -352,6 +379,24 @@ export function DrawingLayer({
       } else if (e.key === "Enter" && CLICK_PATHS.has(draftRef.current?.type ?? "")) {
         // Same as a double-click on the chart: finishes the path.
         rootRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selectedId) {
+        const d = getDrawings(symbol).find((x) => x.id === selectedId);
+        if (d) copyDrawing(symbol, d);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+        const clip = copiedDrawing();
+        const series = getApis()?.series;
+        const data = (series?.data() ?? []) as unknown as Bar[];
+        if (!clip || data.length < 2) return;
+        e.preventDefault();
+        const gap = data[data.length - 1].time - data[data.length - 2].time;
+        // Same market: a little to the right of the original. Another: at the latest candle.
+        const at =
+          clip.from === symbol
+            ? { time: clip.drawing.a.time + gap * 5, price: clip.drawing.a.price }
+            : { time: data[data.length - 1].time, price: data[data.length - 1].close };
+        const copy = placeCopy(clip.drawing, at);
+        setDrawings([...getDrawings(symbol), copy]);
+        onSelect(copy.id);
       } else if (e.key === "Escape") {
         setDraft(null);
         setMeasure(null);
@@ -361,7 +406,7 @@ export function DrawingLayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [symbol, selectedId, locked, tool, onSelect, onToolChange, setDrawings, setMeasure]);
+  }, [symbol, selectedId, locked, tool, onSelect, onToolChange, setDrawings, setMeasure, getApis]);
 
   const apis = ready ? getApis() : null;
   if (!apis || hidden)
@@ -545,8 +590,10 @@ export function DrawingLayer({
       };
     }
     setDrawings([...getDrawings(symbol), d]); // latest saved list, never a stale copy
-    onSelect(d.id);
-    onToolChange("cursor");
+    if (!keepTool || d.type === "callout") {
+      onSelect(d.id);
+      onToolChange("cursor");
+    }
     if (d.type === "callout" && !d.text) setTextEdit({ id: d.id, value: "" });
   }
 
@@ -575,6 +622,7 @@ export function DrawingLayer({
       return add({ id: newDrawingId(), type: tool, a: pt });
     if (tool === "arrowup" || tool === "arrowdown" || tool === "flag" || tool === "pricelabel")
       return add({ id: newDrawingId(), type: tool, a: pt });
+    if (tool === "emoji") return add({ id: newDrawingId(), type: "emoji", a: pt, text: emoji });
     if (tool === "note") {
       const note: Drawing = { id: newDrawingId(), type: "note", a: pt, text: "" };
       add(note);
@@ -739,6 +787,11 @@ export function DrawingLayer({
   function startDrag(e: React.PointerEvent, d: Drawing, mode: Drag["mode"]) {
     e.stopPropagation();
     e.preventDefault();
+    // Right-click: select it, so the chart's menu can copy it or draw another.
+    if (e.button === 2) {
+      onSelect(d.id);
+      return;
+    }
     if (tool === "eraser") {
       // Eraser: clicking a drawing deletes it.
       setDrawings(getDrawings(symbol).filter((x) => x.id !== d.id));
@@ -1258,6 +1311,46 @@ export function DrawingLayer({
             const selected = d.id === selectedId || d.id === draft?.id;
             const a = xy(d.a);
             if (a.y === null) return null;
+
+            if (d.type === "emoji") {
+              if (a.x === null) return null;
+              return (
+                <g key={d.id}>
+                  {selected && (
+                    <circle
+                      cx={a.x}
+                      cy={a.y}
+                      r={20}
+                      fill="none"
+                      stroke="#2962ff"
+                      strokeDasharray="3 3"
+                      style={{ pointerEvents: "none" }}
+                    />
+                  )}
+                  <text
+                    x={a.x}
+                    y={a.y}
+                    fontSize={26}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    style={{ pointerEvents: "none" }}
+                  >
+                    {d.text}
+                  </text>
+                  <circle
+                    cx={a.x}
+                    cy={a.y}
+                    r={17}
+                    fill="transparent"
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                </g>
+              );
+            }
 
             if (d.type === "text") {
               if (textEdit?.id === d.id || a.x === null) return null; // the editor shows instead
@@ -3518,6 +3611,29 @@ export function DrawingLayer({
             </div>
           );
         })()}
+      {tool === "emoji" && (
+        // The emoji to stick: pick one, then click the chart.
+        <div
+          role="radiogroup"
+          aria-label="Emoji to stick on the chart"
+          onPointerDown={(e) => e.stopPropagation()}
+          className="border-border bg-surface absolute top-2 left-1/2 z-10 flex -translate-x-1/2 flex-wrap justify-center gap-0.5 rounded-lg border p-1 shadow-md"
+          style={{ cursor: "default", maxWidth: 360 }}
+        >
+          {EMOJIS.map((em) => (
+            <button
+              key={em}
+              type="button"
+              role="radio"
+              aria-checked={em === emoji}
+              onClick={() => setEmoji(em)}
+              className={`grid size-8 place-items-center rounded-md text-[18px] ${em === emoji ? "bg-brand/15 ring-brand ring-1" : "hover:bg-foreground/5"}`}
+            >
+              {em}
+            </button>
+          ))}
+        </div>
+      )}
       {textEdit &&
         (() => {
           const note = drawings.find((d) => d.id === textEdit.id);

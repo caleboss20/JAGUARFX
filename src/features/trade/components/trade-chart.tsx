@@ -80,11 +80,14 @@ import {
   saveDrawings,
   undoDrawings,
   useDrawingHistory,
+  copiedDrawing,
+  copyDrawing,
+  placeCopy,
 } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
-import { DrawingToolbar, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
+import { ALL_TOOLS, DrawingToolbar, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
@@ -390,8 +393,14 @@ export function TradeChart({
   const [favPosRaw, setFavPosRaw] = useLocalPref<string>("jaguar-draw-favorites-pos", "");
   const favPos = favPosRaw ? (JSON.parse(favPosRaw) as { x: number; y: number }) : null;
   const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
+  const [keepDrawing, setKeepDrawing] = useLocalPref<boolean>("jaguar-draw-keep", false);
   const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
   const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+  // Read by the right-click menu (a right-click on a drawing selects it just before).
+  const selectedRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedRef.current = selectedDrawing;
+  }, [selectedDrawing]);
   const [treeOpen, setTreeOpen] = useState(false);
   /** Right-click menu: where it opened and the price under the pointer. */
   const [menu, setMenu] = useState<{
@@ -399,6 +408,9 @@ export function TradeChart({
     y: number;
     price: number;
     drawings: number;
+    /** The drawing you right-clicked (selected), if any. */
+    drawingId: string | null;
+    canPaste: boolean;
     /** Open time (ms) of the candle under the pointer, if any. */
     time: number | null;
   } | null>(null);
@@ -1159,6 +1171,8 @@ export function TradeChart({
       y: e.clientY,
       price: Number(price.toFixed(priceDecimals(price))),
       drawings: getDrawings(symbol).length,
+      drawingId: selectedRef.current,
+      canPaste: copiedDrawing() !== null,
     });
   }
   function menuAction(a: ChartMenuAction) {
@@ -1201,6 +1215,27 @@ export function TradeChart({
             : { text: "Pick a candle with some history before it." },
         );
         window.setTimeout(() => setHuntSaved(null), 3500);
+        return;
+      }
+      case "copy-drawing": {
+        const d = getDrawings(symbol).find((x) => x.id === menu.drawingId);
+        if (d) copyDrawing(symbol, d);
+        return;
+      }
+      case "draw-again": {
+        const d = getDrawings(symbol).find((x) => x.id === menu.drawingId);
+        if (d) {
+          setSelectedDrawing(null);
+          setDrawTool(d.type);
+        }
+        return;
+      }
+      case "paste-drawing": {
+        const clip = copiedDrawing();
+        if (!clip || menu.time === null) return;
+        const copy = placeCopy(clip.drawing, { time: menu.time / 1000, price: menu.price });
+        saveDrawings(symbol, [...getDrawings(symbol), copy]);
+        setSelectedDrawing(copy.id);
         return;
       }
       case "to-strategy":
@@ -1468,6 +1503,8 @@ export function TradeChart({
               onCursorStyleChange={setCursorStyle}
               magnet={magnet}
               onMagnetChange={setMagnet}
+              keepDrawing={keepDrawing}
+              onKeepDrawingChange={setKeepDrawing}
               locked={drawLocked}
               onLockedChange={setDrawLocked}
               hidden={drawHidden}
@@ -1535,6 +1572,15 @@ export function TradeChart({
               canRemember={menu.time !== null}
               alertCount={removable.filter((l) => l.kind === "alert").length}
               drawingCount={menu.drawings}
+              drawingName={
+                menu.drawingId
+                  ? (ALL_TOOLS.find(
+                      (t) =>
+                        t.tool === getDrawings(symbol).find((d) => d.id === menu.drawingId)?.type,
+                    )?.label ?? "Drawing")
+                  : undefined
+              }
+              canPaste={menu.canPaste && menu.time !== null}
               fullscreen={fullscreen}
               onAction={menuAction}
               onClose={() => setMenu(null)}
@@ -1576,9 +1622,13 @@ export function TradeChart({
             hidden={drawHidden}
             interval={interval}
             selectedId={selectedDrawing}
-            onSelect={setSelectedDrawing}
+            onSelect={(id) => {
+              selectedRef.current = id;
+              setSelectedDrawing(id);
+            }}
             onUseLevels={onUseLevels}
             riskAmount={riskAmount}
+            keepTool={keepDrawing}
           />
 
           {/* Bar replay, "select bar": a scissors line follows the mouse and the

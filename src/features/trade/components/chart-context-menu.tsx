@@ -8,6 +8,8 @@ import {
   BellPlus,
   BellOff,
   BookmarkPlus,
+  ClipboardPaste,
+  PenLine,
   ImagePlus,
   Eye,
   Camera,
@@ -40,7 +42,10 @@ export type ChartMenuAction =
   | "remember"
   | "missed-long"
   | "missed-short"
-  | "to-strategy";
+  | "to-strategy"
+  | "copy-drawing"
+  | "draw-again"
+  | "paste-drawing";
 
 export function ChartContextMenu({
   x,
@@ -52,6 +57,8 @@ export function ChartContextMenu({
   canRemember,
   alertCount,
   drawingCount,
+  drawingName,
+  canPaste,
   fullscreen,
   onAction,
   onClose,
@@ -69,6 +76,10 @@ export function ChartContextMenu({
   canRemember: boolean;
   alertCount: number;
   drawingCount: number;
+  /** The drawing you right-clicked (it's selected), e.g. "Trend line". */
+  drawingName?: string;
+  /** A copied drawing is waiting to be pasted. */
+  canPaste: boolean;
   fullscreen: boolean;
   onAction: (a: ChartMenuAction) => void;
   onClose: () => void;
@@ -201,6 +212,34 @@ export function ChartContextMenu({
           onClick={run("fullscreen")}
         />
       </Group>
+      {(drawingName || canPaste) && (
+        <Group>
+          {drawingName && (
+            <>
+              <Item
+                icon={<PenLine />}
+                label={`Draw another ${drawingName.toLowerCase()}`}
+                hint="Same tool, same style"
+                onClick={run("draw-again")}
+              />
+              <Item
+                icon={<Copy />}
+                label="Copy this drawing"
+                hint="Paste it here or on another chart (Ctrl+C)"
+                onClick={run("copy-drawing")}
+              />
+            </>
+          )}
+          {canPaste && (
+            <Item
+              icon={<ClipboardPaste />}
+              label="Paste drawing here"
+              hint="Ctrl+V"
+              onClick={run("paste-drawing")}
+            />
+          )}
+        </Group>
+      )}
       {(alertCount > 0 || drawingCount > 0) && (
         <Group>
           {alertCount > 0 && (
