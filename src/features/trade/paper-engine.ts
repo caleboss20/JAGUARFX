@@ -26,7 +26,7 @@ import { missedEvents, type MidCandle } from "./catch-up";
 import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
-import { marketInfo, valueUsd } from "@/features/market/symbols";
+import { sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
 import { APEX_MAX_RISK_PERCENT, APEX_LINE_PERCENT, APEX_LINE_WARN_PERCENT, APEX_TARGET_PERCENT,
@@ -95,6 +95,8 @@ export type Position = {
     price: number;
     share: number;
     done?: { at: number; price: number; size: number; pnl: number; fee: number };
+    /** Closed by hand (25% / 50%...), not by reaching a take-profit level. */
+    manual?: boolean;
   }[];
   /** Move the stop to entry once the first part has closed. */
   beAfterFirst?: boolean;
@@ -1205,6 +1207,54 @@ function closeIn(
 export function closePosition(id: string, mid: number) {
   const p = load().positions.find((x) => x.id === id);
   if (p) commit(closeIn(load(), id, exitPrice(p.side, mid, p.symbol), "manual"));
+}
+
+/**
+ * Close part of a position by hand (25%, 50%, 75%). The part banks its profit
+ * or loss now, like a split take-profit part; the rest keeps running with
+ * its stop and target, and the journal still shows one trade. `share` of
+ * 1 (or a part too small to leave anything) closes it all.
+ */
+export function closePartial(id: string, share: number, mid: number) {
+  const s = load();
+  const p = s.positions.find((x) => x.id === id);
+  if (!p) return;
+  const step = sizeStep(p.symbol);
+  let size = p.size * Math.min(1, Math.max(0, share));
+  size = step ? Math.floor(size / step + 1e-9) * step : Number(size.toFixed(8));
+  if (!(size > 0)) return;
+  if (size >= p.size - (step ?? 1e-8) / 2) return closePosition(id, mid);
+  const price = exitPrice(p.side, mid, p.symbol);
+  const at = Date.now();
+  const gross = unrealizedPnl({ ...p, size }, price);
+  const fee = valueUsd(p.symbol, size, price) * FEE_RATE_PER_SIDE;
+  const startSize = p.startSize ?? p.size;
+  const pos: Position = {
+    ...p,
+    size: p.size - size,
+    startSize,
+    parts: [
+      ...(p.parts ?? []),
+      {
+        price,
+        share: size / startSize,
+        manual: true,
+        done: { at, price, size, pnl: gross - fee, fee },
+      },
+    ],
+  };
+  const net = gross - fee;
+  emit({
+    tone: net >= 0 ? "profit" : "loss",
+    kind: "closed",
+    title: `${Math.round(share * 100)}% closed: ${net >= 0 ? "+" : "-"}$${Math.abs(net).toFixed(2)}`,
+    detail: `${marketInfo(p.symbol)?.displayName ?? p.symbol}: the rest is still running with your stop and target.`,
+  });
+  commit({
+    ...s,
+    balance: s.balance + net,
+    positions: s.positions.map((x) => (x.id === id ? pos : x)),
+  });
 }
 
 /** Close every open position at its symbol's current price. */

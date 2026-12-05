@@ -27,6 +27,7 @@ import { confirmAction } from "./confirm-dialog";
 import {
   cancelOrder,
   closeAll,
+  closePartial,
   closePosition,
   markPnl,
   updatePosition,
@@ -382,6 +383,56 @@ function SideCell({ side }: { side: "buy" | "sell" }) {
 }
 
 /** What closing now would add to the balance: P&L minus entry + exit fees. */
+/**
+ * Inside the Close confirmation: how much to close (25%, 50%, 75% or all) and
+ * what that locks in. The rest keeps its stop and target.
+ */
+function CloseShare({
+  p,
+  price,
+  choice,
+}: {
+  p: Position;
+  price: number;
+  choice: { share: number };
+}) {
+  const [share, setShare] = useState(1);
+  const net = netIfClosed({ ...p, size: p.size * share }, price);
+  return (
+    <>
+      <span className="bg-foreground/[0.06] mb-3 flex w-fit rounded-md p-0.5 text-[12px] font-medium">
+        {[0.25, 0.5, 0.75, 1].map((x) => (
+          <button
+            key={x}
+            type="button"
+            aria-pressed={share === x}
+            onClick={() => {
+              setShare(x);
+              choice.share = x;
+            }}
+            className={cn(
+              "rounded px-3 py-1",
+              share === x ? "bg-surface text-foreground" : "text-muted hover:text-foreground",
+            )}
+          >
+            {x === 1 ? "All" : `${x * 100}%`}
+          </button>
+        ))}
+      </span>
+      {share === 1 ? "It closes now" : `${share * 100}% closes now`} at about{" "}
+      <b>{formatQuote(exitPrice(p.side, price, p.symbol))}</b>, locking in{" "}
+      <b className={net >= 0 ? "text-profit" : "text-loss"}>
+        {net >= 0 ? "+" : "−"}
+        {formatMoney(Math.abs(net))}
+      </b>{" "}
+      after fees.{" "}
+      {share === 1
+        ? "Your stop loss and take profit are still active if you keep it."
+        : "The rest keeps running with your stop loss and take profit."}
+    </>
+  );
+}
+
 function netIfClosed(p: Position, price: number) {
   return (
     markPnl(p, price) -
@@ -542,25 +593,18 @@ function PositionRow({
             e.stopPropagation(); // the row itself shows the trade on the chart
             if (!tick) return;
             const net = netIfClosed(p, tick.price);
+            const choice = { share: 1 };
             const ok = await confirmAction({
               title: `Close your ${marketInfo(p.symbol)?.displayName ?? p.symbol} ${p.side === "buy" ? "long" : "short"}?`,
-              body: (
-                <>
-                  It closes now at about{" "}
-                  <b>{formatQuote(exitPrice(p.side, tick.price, p.symbol))}</b>, locking in{" "}
-                  <b className={net >= 0 ? "text-profit" : "text-loss"}>
-                    {net >= 0 ? "+" : "−"}
-                    {formatMoney(Math.abs(net))}
-                  </b>{" "}
-                  after fees. Your stop loss and take profit are still active if you keep it.
-                </>
-              ),
-              confirmLabel: "Close position",
+              body: <CloseShare p={p} price={tick.price} choice={choice} />,
+              confirmLabel: "Close",
               cancelLabel: "Keep it open",
               tone: net >= 0 ? "profit" : "loss",
             });
             const latest = getLiveTick(p.symbol)?.price;
-            if (ok && latest) closePosition(p.id, latest);
+            if (ok && latest)
+              if (choice.share >= 1) closePosition(p.id, latest);
+              else closePartial(p.id, choice.share, latest);
           }}
           className="border-border hover:bg-foreground/5 h-7 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
         >
