@@ -284,6 +284,17 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 
 **For Jaguar:** the challenge strip on the Trade screen becomes this Prop widget (goal cards with In progress / Passed / Failed, daily loss left with reset countdown), plus a full "Challenge status" page like theirs. Order tabs, SL/TP box with points/%/$ and the lot +/− card should match too.
 
+**Telling the user about the different screen**
+- First time a challenge opens, a short card: *"This screen is laid out like the trading platforms prop firms use (MT5 and Match-Trader). The buttons, goals and limits sit where they will in your real challenge, so nothing feels new on the day you pay."* Buttons: "Show me around" / "Start trading".
+- "Show me around": a 4-step tour: goal cards (In progress / Passed / Failed), daily loss left and the reset clock, the quick buy/sell card with lots, the positions tabs.
+- A small "Why does this look different?" link on the strip that reopens the card. Leaving the challenge account puts the normal Jaguar screen back.
+
+**Staying on the right side of copyright and trademarks** (not legal advice; ask a lawyer before naming firms publicly)
+- Copy *layout and how things work* (where buttons sit, goal cards, tabs): that's generally not protected.
+- Never copy their logo, icons, pictures, exact colours and look, or their text word for word. Draw everything in Jaguar's own style.
+- Name firms only to describe the rules: "Matches Equity Edge's 2-Step Legacy rules (as of 5 Dec 2026)". Always "Not affiliated with or endorsed by Equity Edge, FTMO or MetaQuotes."
+- Rules are facts: copy the numbers, but explain them in our own words with our own examples.
+
 ### 6c. The ready certificate (mock-up shown in chat, 5 Dec 2026)
 - Given after 3 passes in a row on one preset. Thin amber bar on top, Jaguar mark, "Challenge practice certificate", ID and date.
 - Name in a serif, then: *"passed the FTMO-style 2-Step rules on a $100,000 practice account, 3 times in a row, without breaking a single rule."*
