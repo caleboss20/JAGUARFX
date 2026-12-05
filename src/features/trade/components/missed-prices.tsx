@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { EngineToasts } from "./engine-toasts";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { isForex } from "@/features/market/symbols";
 import {
   announceClosedWhileAway,
   catchUpMissed,
@@ -23,14 +24,18 @@ type Row = [number, string, string, string, string, string];
 const MIN = 60_000;
 
 /** Candles from `from` to `to`: 1-minute for short gaps, bigger ones for long absences. */
-async function missedCandles(symbol: string, from: number, to: number) {
+async function missedCandles(symbol: string, from: number, to: number, fine?: boolean) {
   const gap = to - from;
+  // After a slow connection: 1-second candles for crypto (Binance has them), so a
+  // stop and a target touched a few seconds apart are replayed in the right order.
   const [interval, barMs] =
-    gap <= 16 * 60 * MIN
-      ? ["1m", MIN]
-      : gap <= 10 * 1440 * MIN
-        ? ["15m", 15 * MIN]
-        : ["1h", 60 * MIN];
+    fine && !isForex(symbol) && gap <= 30 * MIN
+      ? ["1s", 1000]
+      : gap <= 16 * 60 * MIN
+        ? ["1m", MIN]
+        : gap <= 10 * 1440 * MIN
+          ? ["15m", 15 * MIN]
+          : ["1h", 60 * MIN];
   // Start at the candle that contains `from`; catch-up skips any that began before it.
   let start = Math.floor(from / barMs) * barMs;
   const candles: MidCandle[] = [];

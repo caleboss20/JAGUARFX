@@ -72,6 +72,7 @@ import {
 import { RoutineBanner } from "./routine-banner";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { commissionText, leverageFor, marketGroup } from "@/features/challenge/rules";
+import { setViewedSymbol } from "@/features/market/feed-health";
 import { useActiveChallenge } from "@/features/challenge/use-challenge";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
@@ -120,6 +121,11 @@ export function TradeWorkspace({
   huntMatchId?: string;
 }) {
   const [symbol, setSymbol] = useState<string>(initialSymbol ?? TICKER_SYMBOLS[0].symbol);
+  // The connection screen watches this market's price feed (connection-pause.tsx).
+  useEffect(() => {
+    setViewedSymbol(symbol);
+    return () => setViewedSymbol(null);
+  }, [symbol]);
   // Your last timeframe comes back next visit (e.g. stay on 1m).
   const [savedInterval, setInterval] = useLocalPref<string>("jaguar-chart-interval", "5m");
   // Seconds charts are crypto only: forex falls back to 1 minute.

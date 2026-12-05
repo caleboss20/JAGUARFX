@@ -60,7 +60,15 @@ const RES: Record<string, { r: string; ms: number; merge?: boolean }> = {
   "1M": { r: "M", ms: 30 * DAY },
 };
 
-type Udf = { s: string; t?: number[]; o?: number[]; h?: number[]; l?: number[]; c?: number[]; v?: number[] };
+type Udf = {
+  s: string;
+  t?: number[];
+  o?: number[];
+  h?: number[];
+  l?: number[];
+  c?: number[];
+  v?: number[];
+};
 
 /**
  * Candles for one market, newest `limit` inside the window, in Binance's row
@@ -88,7 +96,8 @@ export async function pythCandles(
     to: String(Math.ceil(to / 1000)),
   });
   const d = await pyth<Udf>(`/${CHANNEL}/history?${q}`);
-  if (d.s !== "ok" || !d.t?.length) return opts.from !== undefined || opts.to !== undefined ? null : [];
+  if (d.s !== "ok" || !d.t?.length)
+    return opts.from !== undefined || opts.to !== undefined ? null : [];
   const rows: KlineRow[] = d.t.map((t, i) => [
     t * 1000,
     String(d.o![i]),
@@ -117,10 +126,17 @@ function idMap() {
   return ids;
 }
 
-type PythPrice = { price_feed_id: number; price?: number | null; exponent: number; publish_time: number };
+type PythPrice = {
+  price_feed_id: number;
+  price?: number | null;
+  exponent: number;
+  publish_time: number;
+};
 
 /** The latest mid price of each instrument (missing ones are left out). */
-export async function pythLatest(instruments: string[]): Promise<Map<string, { mid: number; at: number }>> {
+export async function pythLatest(
+  instruments: string[],
+): Promise<Map<string, { mid: number; at: number }>> {
   const map = await idMap();
   const wanted = instruments.flatMap((s) => {
     const id = map.get(pythSymbol(s));

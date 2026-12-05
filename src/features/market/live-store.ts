@@ -23,6 +23,15 @@
  */
 import { useSyncExternalStore } from "react";
 import { BINANCE_WS_URL, FOREX_SYMBOLS, TICKER_SYMBOLS } from "./symbols";
+import {
+  feedConnected,
+  feedMessage,
+  markGap,
+  setOnline,
+  sourceSlowSince,
+  updateFeeds,
+  type FeedSource,
+} from "./feed-health";
 
 /** Kraken's public WebSocket and the pairs it prices live (its name -> ours). */
 const KRAKEN_WS_URL = "wss://ws.kraken.com/v2";
@@ -62,7 +71,7 @@ export type LiveTick = {
 type StreamMessage = {
   data:
     | { e: "24hrMiniTicker"; E: number; s: string; c: string; o: string; q: string }
-    | { e: "trade"; s: string; p: string; T: number };
+    | { e: "trade"; s: string; p: string; T: number; t: number };
 };
 
 const ticks = new Map<string, LiveTick>();
@@ -83,6 +92,10 @@ const opens = new Map<string, number>();
 const volumes = new Map<string, number>();
 /** Time of the newest trade seen per symbol: an older ticker price never overwrites it. */
 const tradeTimes = new Map<string, number>();
+/** Last trade number per symbol: Binance numbers trades, so a jump = trades missed. */
+const tradeIds = new Map<string, number>();
+/** Arrival time of the last trade per symbol (where a hole starts). */
+const tradeSeenAt = new Map<string, number>();
 let pending: ReturnType<typeof setTimeout> | null = null;
 
 function notify() {
@@ -138,14 +151,18 @@ function setForexPrice(symbol: string, mid: number, at: number) {
 function connectKraken() {
   const ws = new WebSocket(KRAKEN_WS_URL);
   krakenSocket = ws;
-  ws.onopen = () =>
+  ws.onopen = () => {
+    feedConnected("kraken", true);
     ws.send(
       JSON.stringify({
         method: "subscribe",
         params: { channel: "ticker", symbol: Object.keys(KRAKEN_LIVE), event_trigger: "bbo" },
       }),
     );
+  };
   ws.onmessage = (event) => {
+    // Every message counts, Kraken's once-a-second heartbeat too: silence = hung.
+    feedMessage("kraken", Date.now());
     const m = JSON.parse(event.data) as {
       channel?: string;
       data?: { symbol: string; bid: number; ask: number }[];
@@ -158,6 +175,7 @@ function connectKraken() {
   };
   ws.onclose = () => {
     if (krakenSocket !== ws) return; // closed on purpose
+    feedConnected("kraken", false);
     krakenSocket = null;
     setTimeout(() => {
       if (listeners.size > 0 && !krakenSocket) connectKraken();
@@ -173,10 +191,31 @@ function connect() {
     }),
     `${GOLD_STREAM.toLowerCase()}@trade`,
   ].join("/");
-  socket = new WebSocket(`${BINANCE_WS_URL}?streams=${streams}`);
+  const ws = new WebSocket(`${BINANCE_WS_URL}?streams=${streams}`);
+  socket = ws;
+  ws.onopen = () => feedConnected("binance", true);
+  ws.onclose = () => {
+    if (socket !== ws) return; // closed on purpose
+    feedConnected("binance", false);
+    socket = null;
+    setTimeout(() => {
+      if (listeners.size > 0 && !socket) connect();
+    }, 2000);
+  };
 
-  socket.onmessage = (event) => {
+  ws.onmessage = (event) => {
     const { data } = JSON.parse(event.data) as StreamMessage;
+    const now = Date.now();
+    // How late is it? Trades carry their own time, the summary its event time.
+    feedMessage("binance", now, data.e === "trade" ? data.T : data.E);
+    if (data.e === "trade" && data.t !== undefined) {
+      const prev = tradeIds.get(data.s);
+      const sym = data.s === GOLD_STREAM ? "XAU_USD" : data.s;
+      // Trades missed in between: prices since the last one must be replayed.
+      if (prev !== undefined && data.t > prev + 1) markGap(sym, tradeSeenAt.get(sym) ?? now);
+      if (prev === undefined || data.t > prev) tradeIds.set(data.s, data.t);
+      tradeSeenAt.set(sym, now);
+    }
     if (data.s === GOLD_STREAM) {
       if (data.e === "trade") setForexPrice("XAU_USD", Number(data.p), data.T);
       return;
@@ -246,9 +285,62 @@ async function pollForex(run: number) {
   forex = setTimeout(() => pollForex(run), FOREX_POLL_MS);
 }
 
+/** Which feed prices each market: crypto and gold on Binance, the forex pairs on Kraken. */
+export function sourceOf(symbol: string): FeedSource {
+  return Object.values(KRAKEN_LIVE).includes(symbol) ? "kraken" : "binance";
+}
+const symbolsOf = (s: FeedSource) =>
+  s === "kraken" ? Object.values(KRAKEN_LIVE) : [...TICKER_SYMBOLS.map((m) => m.symbol), "XAU_USD"];
+
+/** Feed health: which sources are slow right now (a new object only when it changes). */
+let health: { slow: FeedSource[]; at: number } = { slow: [], at: 0 };
+const healthListeners = new Set<() => void>();
+let healthTimer: ReturnType<typeof setInterval> | null = null;
+
+function checkHealth() {
+  const now = Date.now();
+  if (typeof navigator !== "undefined") setOnline(navigator.onLine);
+  if (updateFeeds(now, symbolsOf)) {
+    health = {
+      slow: (["binance", "kraken"] as const).filter((s) => sourceSlowSince(s) !== undefined),
+      at: now,
+    };
+    healthListeners.forEach((l) => l());
+  }
+  // Hung for a while: a fresh connection is often quicker than waiting.
+  const b = sourceSlowSince("binance");
+  if (b !== undefined && now - b > 10_000 && socket && now - lastReconnect > 10_000) {
+    lastReconnect = now;
+    const old = socket;
+    socket = null;
+    old.close();
+    connect();
+  }
+}
+let lastReconnect = 0;
+
+function subscribeHealth(listener: () => void) {
+  healthListeners.add(listener);
+  const off = subscribe(() => {});
+  return () => {
+    healthListeners.delete(listener);
+    off();
+  };
+}
+
+/** Which price feeds are slow right now (for the "connection is slow" screen). */
+export function useFeedHealth() {
+  return useSyncExternalStore(
+    subscribeHealth,
+    () => health,
+    () => health,
+  );
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!socket) connect();
+  if (!healthTimer && typeof window !== "undefined") healthTimer = setInterval(checkHealth, 1000);
   if (forex === null && typeof window !== "undefined") {
     forex = setTimeout(() => pollForex(forexRun), 0);
   }
@@ -258,8 +350,11 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     // Last subscriber gone (e.g. user navigated away): close the connections.
     if (listeners.size === 0) {
-      socket?.close();
+      const b = socket;
       socket = null;
+      b?.close();
+      if (healthTimer) clearInterval(healthTimer);
+      healthTimer = null;
       if (forex !== null) clearTimeout(forex);
       forex = null;
       const k = krakenSocket;

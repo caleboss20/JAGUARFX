@@ -26,8 +26,9 @@ import { missedEvents, type MidCandle } from "./catch-up";
 import { watchAccount, watchFrom } from "./server-watch";
 import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
-import { getLiveTick } from "@/features/market/live-store";
-import { lotUnitsOf, sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
+import { getLiveTick, sourceOf } from "@/features/market/live-store";
+import { clearGap, gapFrom, sourceSlowNow, sourceSlowSince } from "@/features/market/feed-health";
+import { isForex, lotUnitsOf, sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
 import {
@@ -1460,8 +1461,19 @@ function apexMarketFill(req: OrderRequest) {
 }
 
 /** Returns an error message, or null when the order was accepted. */
+/** Prices are late (slow connection): no trading by hand until they're live again. */
+const SLOW_TEXT =
+  "Your connection is slow, so prices are late. Jaguar waits until they're live again, so you never trade at an old price.";
+function slowBlocked(symbol: string, say = true): boolean {
+  const now = Date.now();
+  if (!sourceSlowNow(sourceOf(symbol), now) && gapFrom(symbol) === undefined) return false;
+  if (say) emit({ tone: "loss", title: "Waiting for live prices", detail: SLOW_TEXT });
+  return true;
+}
+
 export function placeOrder(req: OrderRequest): string | null {
   const s = load();
+  if (slowBlocked(req.symbol, false)) return SLOW_TEXT;
   const locked = lockReason(s, req.symbol);
   if (locked) return locked;
   const challenge = activeAccountInfo().challenge;
@@ -1609,7 +1621,7 @@ function closeIn(
 /** Close at market: `mid` is the live price; longs fill at the bid, shorts at the ask. */
 export function closePosition(id: string, mid: number) {
   const p = load().positions.find((x) => x.id === id);
-  if (p && challengeCloseBlocked(p.symbol)) return;
+  if (p && (slowBlocked(p.symbol) || challengeCloseBlocked(p.symbol))) return;
   if (p) commit(closeIn(load(), id, exitPrice(p.side, mid, p.symbol), "manual"));
 }
 
@@ -1676,7 +1688,7 @@ export function closePartial(id: string, share: number, mid: number) {
 export function closeAll(priceFor: (symbol: string) => number | undefined) {
   let s = load();
   for (const p of s.positions) {
-    if (challengeCloseBlocked(p.symbol)) continue;
+    if (slowBlocked(p.symbol) || challengeCloseBlocked(p.symbol)) continue;
     const price = priceFor(p.symbol);
     if (price !== undefined) s = closeIn(s, p.id, exitPrice(p.side, price, p.symbol), "manual");
   }
@@ -1939,6 +1951,29 @@ export function setCatchUpRunner(run: (() => void) | null) {
 
 /** True while this market has trades or orders whose recent prices haven't been checked yet. */
 export function waitingForCatchUp(s: PaperState, symbol: string, now: number): boolean {
+  // A slow connection left a hole: replay it from real candles first.
+  const gap = gapFrom(symbol);
+  if (gap !== undefined) {
+    const busy =
+      s.positions.some((p) => p.symbol === symbol) || s.pending.some((o) => o.symbol === symbol);
+    if (!busy) {
+      clearGap(symbol, now);
+    } else {
+      const since = gapSince.get(symbol) ?? now;
+      gapSince.set(symbol, since);
+      // No candles for 5 minutes (they come over the same connection): go live again.
+      if (now - since > GAP_WAIT_MAX) {
+        clearGap(symbol, now);
+        gapSince.delete(symbol);
+        return false;
+      }
+      if (now - lastAsk > 3000) {
+        lastAsk = now;
+        catchUpRunner?.();
+      }
+      return true;
+    }
+  }
   const live = lastLive.get(symbol) ?? 0;
   let oldest = Infinity;
   for (const p of s.positions)
@@ -1971,6 +2006,8 @@ export async function catchUpMissed(
     symbol: string,
     from: number,
     to: number,
+    /** A short gap from a slow connection: the finest candles there are. */
+    fine?: boolean,
   ) => Promise<{ candles: MidCandle[]; barMs: number }>,
 ): Promise<number> {
   const c = activeAccountInfo()?.challenge;
@@ -1980,7 +2017,8 @@ export async function catchUpMissed(
   const symbols = new Set([...start.positions, ...start.pending].map((x) => x.symbol));
   let changes = 0;
   for (const symbol of symbols) {
-    const live = lastLive.get(symbol) ?? 0;
+    const gap = gapFrom(symbol);
+    const live = gapStart(symbol, gap);
     const st = load();
     const positions = st.positions
       .filter((p) => p.symbol === symbol)
@@ -2003,15 +2041,22 @@ export async function catchUpMissed(
         from: Math.max(o.createdAt, live),
       }));
     const from = Math.min(...positions.map((p) => p.from), ...orders.map((o) => o.from));
-    if (!Number.isFinite(from) || now - from < 2 * 60_000) continue; // live prices cover it
+    if (!Number.isFinite(from)) {
+      if (gap !== undefined) clearGap(symbol, now);
+      continue;
+    }
+    if (gap === undefined && now - from < 2 * 60_000) continue; // live prices cover it
     let got: { candles: MidCandle[]; barMs: number };
     try {
-      got = await fetchCandles(symbol, from, now);
+      got = await fetchCandles(symbol, from, now, gap !== undefined);
     } catch {
       continue; // try again next time
     }
-    // Only finished candles, starting after the moment each item was last checked.
-    const done = got.candles.filter((c) => c.time + got.barMs <= now);
+    // Finished candles, starting after the moment each item was last checked. After a
+    // slow connection the candle still forming counts too: its high and low are real.
+    const done = got.candles.filter((c) =>
+      gap !== undefined ? c.time < now : c.time + got.barMs <= now,
+    );
     const events = missedEvents(done, got.barMs, orders, positions, (mid) =>
       brokerQuote(mid, symbol),
     );
@@ -2026,8 +2071,11 @@ export async function catchUpMissed(
         if (t)
           emit({
             tone: "neutral",
-            title: "Closed while Jaguar wasn't watching",
-            detail: `${e.reason === "stop-loss" ? "Stop loss" : "Take profit"} hit at ${new Date(e.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}, just like a broker would have closed it.`,
+            title:
+              gap !== undefined
+                ? "Closed while your connection was slow"
+                : "Closed while Jaguar wasn't watching",
+            detail: `${e.reason === "stop-loss" ? "Stop loss" : "Take profit"} hit at ${new Date(e.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: gap !== undefined ? "2-digit" : undefined })}, just like a broker would have closed it.`,
             link: { href: `/journal/${e.id}`, label: "See the trade" },
           });
       }
@@ -2035,9 +2083,27 @@ export async function catchUpMissed(
     }
     if (events.length)
       commit({ ...s, closed: [...s.closed].sort((a, b) => b.closedAt - a.closedAt) });
-    if (done.length) lastLive.set(symbol, Math.max(live, done[done.length - 1].time + got.barMs));
+    if (gap !== undefined) {
+      // Checked up to now from real candles: live prices count again.
+      lastLive.set(symbol, now);
+      clearGap(symbol, now);
+      gapSince.delete(symbol);
+    } else if (done.length)
+      lastLive.set(symbol, Math.max(live, done[done.length - 1].time + got.barMs));
   }
   return changes;
+}
+
+/**
+ * Where a replay after a slow connection starts: the last good moment,
+ * rounded down to the candle it falls in (1 second for crypto, 1 minute for
+ * forex), since prices before it were watched live.
+ */
+function gapStart(symbol: string, gap: number | undefined): number {
+  const live = lastLive.get(symbol) ?? 0;
+  if (gap === undefined) return live;
+  const bar = isForex(symbol) ? 60_000 : 1000;
+  return Math.floor(Math.min(gap, live || gap) / bar) * bar;
 }
 
 /**
@@ -2052,6 +2118,7 @@ async function catchUpChallenge(
     symbol: string,
     from: number,
     to: number,
+    fine?: boolean,
   ) => Promise<{ candles: MidCandle[]; barMs: number }>,
 ): Promise<number> {
   syncChallengeCopy();
@@ -2061,20 +2128,24 @@ async function catchUpChallenge(
   if (!symbols.length) return 0;
   // From the last live check of this account (prices seen while another account
   // was open don't count), else from the last live price of each market.
-  const checkedTo =
+  const gaps = symbols.filter((x) => gapFrom(x) !== undefined);
+  const checkedTo = Math.min(
     activeAccountInfo()?.challenge?.checkedAt ??
-    Math.min(...symbols.map((x) => lastLive.get(x) ?? 0));
+      Math.min(...symbols.map((x) => lastLive.get(x) ?? 0)),
+    ...gaps.map((x) => gapStart(x, gapFrom(x))),
+  );
   const w = watchFrom(s0, checkedTo);
   const prices = new Map<string, { candles: MidCandle[]; barMs: number }>();
   for (const symbol of symbols) {
     const from = Math.min(
       ...[...w.positions, ...w.orders].filter((x) => x.symbol === symbol).map((x) => x.from),
     );
-    if (!Number.isFinite(from) || now - from < 2 * 60_000) continue; // live prices cover it
+    const gap = gaps.includes(symbol);
+    if (!Number.isFinite(from) || (!gap && now - from < 2 * 60_000)) continue; // live covers it
     try {
-      const got = await fetchCandles(symbol, from, now);
+      const got = await fetchCandles(symbol, from, now, gap);
       prices.set(symbol, {
-        candles: got.candles.filter((x) => x.time + got.barMs <= now),
+        candles: got.candles.filter((x) => (gap ? x.time < now : x.time + got.barMs <= now)),
         barMs: got.barMs,
       });
     } catch {
@@ -2089,7 +2160,11 @@ async function catchUpChallenge(
   if (load() !== s0) return 0; // something changed meanwhile: next time
   for (const [symbol, p] of prices) {
     const last = p.candles.at(-1);
-    if (last) lastLive.set(symbol, Math.max(lastLive.get(symbol) ?? 0, last.time + p.barMs));
+    if (gaps.includes(symbol)) {
+      lastLive.set(symbol, now);
+      clearGap(symbol, now);
+      gapSince.delete(symbol);
+    } else if (last) lastLive.set(symbol, Math.max(lastLive.get(symbol) ?? 0, last.time + p.barMs));
   }
   if (r.state !== s0)
     commit({ ...r.state, closed: [...r.state.closed].sort((a, b) => b.closedAt - a.closedAt) });
@@ -2273,6 +2348,10 @@ function takeParts(
  */
 export function onPrice(symbol: string, mid: number) {
   const now = Date.now();
+  // Late or stalled prices (slow connection) aren't the market now: don't trade on them.
+  // Still marked slow = just back, and the missed time isn't a gap to replay yet.
+  const src = sourceOf(symbol);
+  if (sourceSlowNow(src, now) || sourceSlowSince(src) !== undefined) return;
   // Missed prices first: replay the gap from candles, then go live again.
   if (waitingForCatchUp(load(), symbol, now)) return;
   lastLive.set(symbol, now); // prices seen live: catch-up never re-checks them
