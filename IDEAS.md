@@ -305,7 +305,7 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 
 **Apex stops: flexible, not locked (the founder, 2026-12-05; not built):** real brokers let you move a stop further away, so Apex should too. Planned: you may widen a stop, but Jaguar warns first with the new risk in dollars and percent ("this trade now risks $31, 3.1%: over your 2% limit"); widening past the 2% per-trade limit is still blocked; every widened stop is noted in the journal and Mirror.
 
-**Suggested by Claude (2026-12-05), for the founder to pick from; nothing built:**
+**Suggested by Claude (2026-12-05); the founder approved all 10 to build (not built yet):**
 1. Mistakes cost ledger: dollars lost to each tagged mistake per month.
 2. "What if you'd left it alone?": what the original plan would have made on trades you touched (closed early, moved stop).
 3. Your best and worst hours, from your own results, on the chart's time axis.
@@ -316,7 +316,7 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 8. Sunday letter: one thing done well, one to fix, one rule to try, checked next week.
 9. Ready for real money?: an honest readiness check from Apex survival, consistency, discipline.
 10. Apex certificate: a private page with your verified record.
-Claude's top 3: 1, 2, 9.
+Build order suggestion: 1, 2, 9 first.
 
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
