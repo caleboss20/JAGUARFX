@@ -12,6 +12,8 @@ export type Note = {
   title: string;
   body: string;
   pinned: boolean;
+  /** The folder it lives in ("Strategies", "Reviews"...); none = loose. */
+  folder?: string;
   /** Added to the journal on this day ("2026-12-03"); shows on that calendar day. */
   journalDay?: string;
   /** Which template it started from ("blank", "weekly"...), for its icon. */
@@ -93,6 +95,12 @@ export function updateNote(id: string, patch: Partial<Pick<Note, "title" | "body
 /** Show a note on a journal day (or take it off with undefined). */
 export function setJournalDay(id: string, day: string | undefined) {
   commit(getNotes().map((n) => (n.id === id ? { ...n, journalDay: day } : n)));
+}
+
+/** Put a note in a folder (a new name makes a new folder), or take it out. */
+export function setNoteFolder(id: string, folder: string | undefined) {
+  const name = folder?.trim().slice(0, 30) || undefined;
+  commit(getNotes().map((n) => (n.id === id ? { ...n, folder: name } : n)));
 }
 
 export function togglePin(id: string) {

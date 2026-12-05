@@ -21,7 +21,9 @@
  *     Stops, targets and pending orders trigger on the correct side of the spread.
  *   - No leverage: positions can't be bigger than the balance.
  */
+import { newsLockEvent, newsLockMessage, readNewsLock } from "@/features/news/news-lock";
 import { missedEvents, type MidCandle } from "./catch-up";
+import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
 import { getLiveTick } from "@/features/market/live-store";
 import { marketInfo, valueUsd } from "@/features/market/symbols";
@@ -85,6 +87,15 @@ export type Position = {
   swapNights?: number;
   /** When the stop / target were last moved (catch-up only checks prices after it). */
   levelsAt?: number;
+  /** Split take-profit: the size it opened with, its parts, and what each part did. */
+  startSize?: number;
+  parts?: {
+    price: number;
+    share: number;
+    done?: { at: number; price: number; size: number; pnl: number; fee: number };
+  }[];
+  /** Move the stop to entry once the first part has closed. */
+  beAfterFirst?: boolean;
 };
 
 export type PendingOrder = {
@@ -100,6 +111,9 @@ export type PendingOrder = {
   createdAt: number;
   /** The plan checklist when the order was placed (recorded in the journal on fill). */
   plan?: PlanSnapshot;
+  /** Split take-profit, carried to the position when the order fills. */
+  parts?: { price: number; share: number }[];
+  beAfterFirst?: boolean;
 };
 
 export type CloseReason = "take-profit" | "stop-loss" | "manual" | "stop-out";
@@ -872,7 +886,20 @@ export type OrderRequest = {
   stopLoss: number;
   takeProfit?: number;
   leverage: number;
+  /** Split take-profit (see split-targets.ts). */
+  parts?: { price: number; share: number }[];
+  beAfterFirst?: boolean;
 };
+
+/** Split fields for a new position (none when the order has no parts). */
+const splitFields = (o: {
+  size: number;
+  parts?: { price: number; share: number }[];
+  beAfterFirst?: boolean;
+}) =>
+  o.parts?.length
+    ? { startSize: o.size, parts: o.parts.map((x) => ({ ...x })), beAfterFirst: o.beAfterFirst }
+    : {};
 
 /** Open a market position now, at req.price. */
 function openMarket(req: OrderRequest) {
@@ -898,6 +925,7 @@ function openMarket(req: OrderRequest) {
         takeProfit: req.takeProfit,
         leverage: req.leverage,
         openedAt: Date.now(),
+        ...splitFields(req),
       },
     ],
   });
@@ -955,6 +983,12 @@ export function placeOrder(req: OrderRequest): string | null {
   const s = load();
   const locked = lockReason(s);
   if (locked) return locked;
+  // Your own news lock (Settings): no new orders around big news for this market.
+  const nl = readNewsLock();
+  if (nl.lock) {
+    const e = newsLockEvent(getCalendarEvents(), Date.now(), req.symbol, nl.minutes);
+    if (e) return newsLockMessage(e, nl.minutes);
+  }
   if (valueUsd(req.symbol, req.size, req.price) / req.leverage > freeMargin(s))
     return "Not enough free margin for this position.";
   if (activeAccountInfo().wild?.apex) {
@@ -997,6 +1031,8 @@ export function placeOrder(req: OrderRequest): string | null {
           leverage: req.leverage,
           createdAt: Date.now(),
           plan: planSnapshot(),
+          parts: req.parts,
+          beAfterFirst: req.beAfterFirst,
         },
       ],
     });
@@ -1030,17 +1066,26 @@ function closeIn(
   if (!p) return s;
   captureExit(id, p.symbol); // journal: add what you drew while the trade was open
   const gross = unrealizedPnl(p, price);
-  const entryFee = valueUsd(p.symbol, p.size, p.entry) * FEE_RATE_PER_SIDE;
+  // Split take-profit: parts already closed belong to this same trade.
+  const done = (p.parts ?? []).flatMap((x) => (x.done ? [x.done] : []));
+  const fullSize = p.startSize ?? p.size;
+  const entryFee = valueUsd(p.symbol, fullSize, p.entry) * FEE_RATE_PER_SIDE;
   const exitFee = valueUsd(p.symbol, p.size, price) * FEE_RATE_PER_SIDE;
   const swap = p.swap ?? 0;
+  const partsPnl = done.reduce((a, d) => a + d.pnl, 0);
+  const partsFees = done.reduce((a, d) => a + d.fee, 0);
+  const avgExit = done.length
+    ? (done.reduce((a, d) => a + d.price * d.size, 0) + price * p.size) / fullSize
+    : price;
   const trade: ClosedTrade = {
     ...p,
-    exit: price,
+    size: fullSize,
+    exit: avgExit,
     closedAt: at,
     reason,
-    fees: entryFee + exitFee,
+    fees: entryFee + exitFee + partsFees,
     swap,
-    pnl: gross - entryFee - exitFee + swap,
+    pnl: gross - entryFee - exitFee + swap + partsPnl,
   };
   const word =
     reason === "take-profit"
@@ -1260,6 +1305,7 @@ function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.n
         takeProfit: o.takeProfit,
         leverage: o.leverage,
         openedAt: at,
+        ...splitFields(o),
       },
     ],
   };
@@ -1348,6 +1394,54 @@ export async function catchUpMissed(
 }
 
 /**
+ * Close the parts of a split take-profit that price has reached (in order).
+ * Each part banks its profit now; the trade stays one trade (see closeIn).
+ */
+function takeParts(
+  s: PaperState,
+  id: string,
+  quote: { bid: number; ask: number },
+  at = Date.now(),
+): PaperState {
+  const p = s.positions.find((x) => x.id === id);
+  if (!p?.parts) return s;
+  let pos = p;
+  let balance = s.balance;
+  for (let i = 0; i < pos.parts!.length; i++) {
+    const part = pos.parts![i];
+    if (part.done || !partHit(pos.side, part.price, quote)) continue;
+    const size = Math.min((pos.startSize ?? pos.size) * part.share, pos.size);
+    if (!(size > 0) || size >= pos.size - 1e-12) continue; // the last of it closes at the target
+    const gross = unrealizedPnl({ ...pos, size }, part.price);
+    const fee = valueUsd(pos.symbol, size, part.price) * FEE_RATE_PER_SIDE;
+    balance += gross - fee;
+    const first = !pos.parts!.some((x) => x.done);
+    const parts = pos.parts!.map((x, k) =>
+      k === i ? { ...x, done: { at, price: part.price, size, pnl: gross - fee, fee } } : x,
+    );
+    // Stop to breakeven after the first part, if you asked (only ever tighter).
+    const be =
+      first &&
+      !!pos.beAfterFirst &&
+      (pos.side === "buy" ? pos.stopLoss < pos.entry : pos.stopLoss > pos.entry);
+    pos = {
+      ...pos,
+      size: pos.size - size,
+      parts,
+      ...(be ? { stopLoss: pos.entry, levelsAt: at } : {}),
+    };
+    emit({
+      tone: "profit",
+      kind: "tp",
+      title: `Part ${i + 1} taken: +$${(gross - fee).toFixed(2)}`,
+      detail: `${marketInfo(pos.symbol)?.displayName ?? pos.symbol}: ${Math.round(part.share * 100)}% closed at ${part.price.toLocaleString("en-US", { maximumFractionDigits: 5 })}.${be ? " Stop moved to breakeven." : ""} The rest is still running.`,
+    });
+  }
+  if (pos === p) return s;
+  return { ...s, balance, positions: s.positions.map((x) => (x.id === id ? pos : x)) };
+}
+
+/**
  * Feed a new price for one symbol: fills pending orders that were reached
  * and closes positions whose stop or target was hit.
  */
@@ -1368,6 +1462,16 @@ export function onPrice(symbol: string, mid: number) {
     if (lockReason(s)) continue; // guardrails still apply when a pending order triggers
     s = fillPendingIn(s, o, fill);
     changed = true;
+  }
+
+  // ---- Split take-profit: parts that price has reached ----
+  for (const p of s.positions) {
+    if (p.symbol !== symbol || !p.parts?.length) continue;
+    const next = takeParts(s, p.id, { bid, ask });
+    if (next !== s) {
+      s = next;
+      changed = true;
+    }
   }
 
   // ---- Stops and targets ----

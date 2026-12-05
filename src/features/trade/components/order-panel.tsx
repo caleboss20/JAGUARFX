@@ -18,6 +18,8 @@
  * order, warnings only inform. Placing the order arrives with the
  * paper-trading engine (paper-engine.ts) via `onPlace`.
  */
+import { useLocalPref } from "../use-local-pref";
+import { SPLIT_BE_PREF, SPLIT_PLANS, SPLIT_PREF, type SplitPlan } from "../split-targets";
 import { usePaperAccount } from "../paper-engine";
 import { useNow } from "@/features/plan/use-now";
 import { orderNote, type MirrorTrade } from "@/features/mirror/mirror";
@@ -328,6 +330,7 @@ export function OrderPanel({
               onChange={(v) => onFieldsChange({ takeProfit: v })}
             />
           </div>
+          <SplitTargets />
         </Section>
 
         {/* ---- Size: risk in, size out ---- */}
@@ -901,6 +904,49 @@ function MirrorNote({ riskUsd }: { riskUsd: number }) {
       >
         Got it
       </button>
+    </div>
+  );
+}
+
+/**
+ * Take profit in parts: one trade, closed in pieces (half at 1R, or thirds at
+ * 1R and 2R), the rest running to the take profit. Optional, remembered.
+ */
+function SplitTargets() {
+  const [plan, setPlan] = useLocalPref<string>(SPLIT_PREF, "none");
+  const [be, setBe] = useLocalPref<boolean>(SPLIT_BE_PREF, true);
+  const current = SPLIT_PLANS.find((p) => p.value === plan) ?? SPLIT_PLANS[0];
+  return (
+    <div className="mt-3">
+      <span className="text-muted text-[10.5px] font-medium">Take profit in parts</span>
+      <div className="bg-foreground/[0.05] mt-1 grid grid-cols-3 gap-0.5 rounded-md p-0.5">
+        {SPLIT_PLANS.map((p) => (
+          <button
+            key={p.value}
+            type="button"
+            aria-pressed={plan === p.value}
+            onClick={() => setPlan(p.value as SplitPlan)}
+            className={cn(
+              "rounded px-1 py-1 text-[11px] font-medium",
+              plan === p.value ? "bg-surface text-foreground" : "text-muted hover:text-foreground",
+            )}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-muted mt-1 text-[10.5px] leading-snug">{current.hint}</p>
+      {plan !== "none" && (
+        <label className="mt-1 flex items-center gap-1.5 text-[11px]">
+          <input
+            type="checkbox"
+            checked={be}
+            onChange={(e) => setBe(e.target.checked)}
+            className="accent-brand"
+          />
+          Move my stop to breakeven after the first part
+        </label>
+      )}
     </div>
   );
 }

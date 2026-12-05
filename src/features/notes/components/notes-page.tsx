@@ -23,6 +23,7 @@ import {
   PinOff,
   Plus,
   Search,
+  Folder,
   Trash2,
   X,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import {
   deleteNote,
   getNotes,
   setJournalDay,
+  setNoteFolder,
   togglePin,
   updateNote,
   useNotes,
@@ -64,6 +66,9 @@ export function NotesPage() {
   const [openId, setOpenId] = useState<string | null>(linked);
   const [query, setQuery] = useState("");
   const [choosing, setChoosing] = useState(false);
+  /** The folder you're looking at ("all" = every note). */
+  const [folder, setFolder] = useState<string>("all");
+  const folders = [...new Set(notes.map((n) => n.folder).filter((f): f is string => !!f))].sort();
   // Fold the list away for a wide page to write and draw on.
   const [listHidden, setListHidden] = useLocalPref<boolean>("jaguar-notes-list-hidden", false);
   const listToggle = (
@@ -79,6 +84,7 @@ export function NotesPage() {
   const q = query.trim().toLowerCase();
   const shown = notes
     .filter((n) => !q || `${n.title}\n${htmlToText(n.body)}`.toLowerCase().includes(q))
+    .filter((n) => folder === "all" || n.folder === folder)
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const pinned = shown.filter((n) => n.pinned);
   const rest = shown.filter((n) => !n.pinned);
@@ -91,7 +97,9 @@ export function NotesPage() {
       reviews,
       (s) => marketInfo(s)?.displayName ?? s,
     );
-    setOpenId(createNote({ ...n, body: plainToHtml(n.body) }));
+    const id = createNote({ ...n, body: plainToHtml(n.body) });
+    if (folder !== "all") setNoteFolder(id, folder); // new notes land in the folder you're in
+    setOpenId(id);
     setChoosing(false);
   }
 
@@ -124,6 +132,33 @@ export function NotesPage() {
           <Plus className="size-3.5" /> New note
         </button>
 
+        {folders.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1" role="tablist" aria-label="Folders">
+            {["all", ...folders].map((f) => (
+              <button
+                key={f}
+                type="button"
+                role="tab"
+                aria-selected={folder === f}
+                onClick={() => setFolder(f)}
+                className={cn(
+                  "flex h-6 items-center gap-1 rounded-full border px-2 text-[11.5px]",
+                  folder === f
+                    ? "border-brand bg-brand/10 text-foreground font-medium"
+                    : "border-border text-muted hover:text-foreground",
+                )}
+              >
+                {f === "all" ? (
+                  "All"
+                ) : (
+                  <>
+                    <Folder className="size-3" aria-hidden /> {f}
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {pinned.length > 0 && <Heading>Pinned</Heading>}
         {pinned.map((n) => (
           <NoteItem
@@ -340,6 +375,7 @@ function Editor({
           )}
         </button>
         <JournalButton note={note} />
+        <FolderPicker note={note} />
         <Tool label={note.pinned ? "Unpin" : "Pin to the top"} onClick={() => togglePin(id)}>
           {note.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
         </Tool>
@@ -527,5 +563,63 @@ function JournalButton({ note }: { note: Note }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Which folder this note is in: pick one, make a new one, or none. */
+function FolderPicker({ note }: { note: Note }) {
+  const folders = [
+    ...new Set(
+      getNotes()
+        .map((n) => n.folder)
+        .filter((f): f is string => !!f),
+    ),
+  ].sort();
+  const [making, setMaking] = useState(false);
+  const [name, setName] = useState("");
+  if (making)
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) setNoteFolder(note.id, name);
+          setMaking(false);
+          setName("");
+        }}
+        className="flex items-center gap-1"
+      >
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => setMaking(false)}
+          placeholder="Folder name"
+          maxLength={30}
+          aria-label="New folder name"
+          className="border-border focus:border-brand h-8 w-32 rounded-md border bg-transparent px-2 text-[12.5px] outline-none"
+        />
+      </form>
+    );
+  return (
+    <label className="text-muted flex items-center gap-1 text-[12px]" title="Folder">
+      <Folder className="size-4" aria-hidden />
+      <select
+        value={note.folder ?? ""}
+        onChange={(e) => {
+          if (e.target.value === "__new") setMaking(true);
+          else setNoteFolder(note.id, e.target.value || undefined);
+        }}
+        aria-label="Folder"
+        className="border-border bg-surface text-foreground h-8 max-w-32 rounded-md border px-1.5 text-[12.5px]"
+      >
+        <option value="">No folder</option>
+        {folders.map((f) => (
+          <option key={f} value={f}>
+            {f}
+          </option>
+        ))}
+        <option value="__new">New folder…</option>
+      </select>
+    </label>
   );
 }

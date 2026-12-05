@@ -11,6 +11,7 @@
  * "Saved". Pictures (insert, paste or drop) are shrunk first so they fit in
  * this browser's storage.
  */
+import { VoiceButton } from "@/components/ui/voice-button";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -196,6 +197,7 @@ function Toolbar({ editor }: { editor: Editor }) {
 
   return (
     <div className="border-border bg-surface sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b px-2 py-1.5">
+      <VoiceButton className="mr-1" onText={(t) => c().insertContent(`${t} `).run()} />
       <Btn label="Undo (Ctrl+Z)" disabled={!s.canUndo} onClick={() => c().undo().run()}>
         <Undo2 />
       </Btn>

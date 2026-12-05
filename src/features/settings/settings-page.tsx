@@ -10,6 +10,7 @@
  *   Help & tips     bring back the beginner explainers you closed
  *   Your data       where it lives
  */
+import { NEWS_LOCK_CHOICES, NEWS_LOCK_MIN_PREF, NEWS_LOCK_PREF } from "@/features/news/news-lock";
 import { CURRENCIES } from "@/features/currency/currency";
 import {
   useCurrencyPref,
@@ -46,6 +47,8 @@ export function SettingsPage() {
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
   const [feelingCheck, setFeelingCheck] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
   const [newsHeadsUp, setNewsHeadsUp] = useLocalPref<boolean>(NEWS_HEADS_UP_PREF, true);
+  const [newsLock, setNewsLock] = useLocalPref<string>(NEWS_LOCK_PREF, "warn");
+  const [newsLockMin, setNewsLockMin] = useLocalPref<number>(NEWS_LOCK_MIN_PREF, 10);
   const [tipsBack, setTipsBack] = useState(false);
 
   function bringTipsBack() {
@@ -138,6 +141,49 @@ export function SettingsPage() {
           hint="On the Trade screen, a note when a big report for your market is due in the next 30 minutes."
         >
           <Switch on={newsHeadsUp} onChange={setNewsHeadsUp} />
+        </Row>
+        <Row
+          label="Around big news"
+          hint={
+            newsLock === "lock"
+              ? `No new orders from ${newsLockMin} minutes before a big report for your market until ${newsLockMin} minutes after. Open trades keep running.`
+              : "Jaguar only warns you. Choose Lock to stop new orders around big news, like a pro's rule."
+          }
+        >
+          <div className="flex items-center gap-2">
+            {newsLock === "lock" && (
+              <select
+                value={newsLockMin}
+                onChange={(e) => setNewsLockMin(Number(e.target.value))}
+                aria-label="Minutes before and after the news"
+                className="border-border bg-surface h-8 rounded-md border px-2 text-[12.5px]"
+              >
+                {NEWS_LOCK_CHOICES.map((m) => (
+                  <option key={m} value={m}>
+                    {m} min
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="bg-foreground/[0.05] flex rounded-full p-0.5">
+              {(["warn", "lock"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={newsLock === v}
+                  onClick={() => setNewsLock(v)}
+                  className={cn(
+                    "flex h-7 items-center rounded-full px-3 text-[12px] font-medium",
+                    newsLock === v
+                      ? "bg-surface text-foreground shadow-sm"
+                      : "text-muted hover:text-foreground",
+                  )}
+                >
+                  {v === "warn" ? "Just warn me" : "Lock new orders"}
+                </button>
+              ))}
+            </div>
+          </div>
         </Row>
         <Row label="Volume bars on the chart" hint="How much was traded in each candle.">
           <Switch on={showVolume} onChange={setShowVolume} />

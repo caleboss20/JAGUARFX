@@ -16,6 +16,7 @@
  *
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
+import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
 import { useNow } from "@/features/plan/use-now";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
 import { useEffect, useRef, useState } from "react";
@@ -730,6 +731,15 @@ export function TradeWorkspace({
       stopLoss: parse(fields.stopLoss)!,
       takeProfit: parse(fields.takeProfit),
       leverage,
+      // Take profit in parts (order ticket): levels from this order's entry and stop.
+      parts: splitParts(
+        (localStorage.getItem(SPLIT_PREF) as SplitPlan | null) ?? "none",
+        side,
+        entry,
+        parse(fields.stopLoss)!,
+        parse(fields.takeProfit),
+      ),
+      beAfterFirst: localStorage.getItem(SPLIT_BE_PREF) !== "false",
     });
     if (error) {
       window.alert(error);

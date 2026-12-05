@@ -12,6 +12,7 @@
  * you to the next trade still waiting for a review.
  */
 import { useScope } from "@/features/real/scope";
+import { VoiceButton } from "@/components/ui/voice-button";
 import { lotsText } from "@/features/trade/order-math";
 import {
   ArrowDown,
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isForex, marketInfo } from "@/features/market/symbols";
@@ -416,6 +417,7 @@ function ReviewForm({
   review: Review;
   nextToReview?: string;
 }) {
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const journalBase = useScope().journal;
   const router = useRouter();
   // "Saved" flashes after every change, so you can see nothing is lost.
@@ -521,7 +523,17 @@ function ReviewForm({
         </Field>
       </div>
       <Field label="Notes" className="mt-5">
+        <VoiceButton
+          className="mb-1.5"
+          onText={(t) => {
+            const el = noteRef.current;
+            if (!el) return;
+            el.value = el.value ? `${el.value.trimEnd()} ${t}` : t;
+            save({ note: el.value });
+          }}
+        />
         <textarea
+          ref={noteRef}
           defaultValue={review.note}
           onChange={(e) => save({ note: e.target.value })}
           rows={4}
