@@ -10,6 +10,28 @@ import { cn } from "@/lib/utils";
 
 const W = 300;
 const H = 150;
+/** Smallest gap between two labels on the left, in picture units. */
+const LABEL_GAP = 10;
+
+/**
+ * Spreads labels so none overlap: sorted top to bottom, each one is pushed
+ * down at least LABEL_GAP below the one above, then the whole stack is moved
+ * back up if it runs off the bottom. Returns the y for each label, in order.
+ */
+export function spreadLabels(ys: number[], min: number, max: number, gap = LABEL_GAP): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  const out = order.map((o) => Math.max(o.y, min));
+  for (let k = 1; k < out.length; k++) out[k] = Math.max(out[k], out[k - 1] + gap);
+  const over = out.length ? out[out.length - 1] - max : 0;
+  if (over > 0)
+    for (let k = out.length - 1; k >= 0; k--) {
+      out[k] = Math.min(out[k] - over, k < out.length - 1 ? out[k + 1] - gap : Infinity);
+    }
+  const res = new Array<number>(ys.length);
+  order.forEach((o, k) => (res[o.i] = out[k]));
+  return res;
+}
+
 const px = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 2 : 5 });
 
 export function SplitPicture({
@@ -57,22 +79,39 @@ export function SplitPicture({
     .join(" ");
   const endR = pathR[pathR.length - 1][1];
 
-  const line = (rr: number, label: string, cls: string, dashed = false, from = 0) => (
-    <g>
-      <line
-        x1={x(from)}
-        x2={W - 4}
-        y1={y(rr)}
-        y2={y(rr)}
-        className={cls}
-        strokeWidth={1}
-        strokeDasharray={dashed ? "3 3" : undefined}
-      />
-      <text x={4} y={y(rr) + 3} className="fill-muted" fontSize={8.5}>
-        {label}
-      </text>
-    </g>
+  const line = (rr: number, cls: string, dashed = false) => (
+    <line
+      x1={x(0)}
+      x2={W - 4}
+      y1={y(rr)}
+      y2={y(rr)}
+      className={cls}
+      strokeWidth={1}
+      strokeDasharray={dashed ? "3 3" : undefined}
+    />
   );
+
+  // Labels on the left, spread apart when lines are close (e.g. part 2 near the target).
+  const labels = [
+    ...(target !== undefined ? [{ rr: rOf(target), text: `Target ${px(target)}` }] : []),
+    ...parts.map((p, i) => ({ rr: rOf(p.price), text: `Part ${i + 1}` })),
+    { rr: 0, text: `Entry ${px(entry)}` },
+    { rr: -1, text: `Stop ${px(stop)}` },
+  ];
+  const labelY = spreadLabels(
+    labels.map((l) => y(l.rr) + 3),
+    9,
+    H - 3,
+  );
+  // "part N closes" sits above its dot, or below when the next line up is too close.
+  const levelsAbove = (rr: number) =>
+    [...parts.map((p) => rOf(p.price)), ...(target !== undefined ? [rOf(target)] : [])].filter(
+      (o) => o > rr,
+    );
+  const partLabelBelow = parts.map((p) => {
+    const py = y(rOf(p.price));
+    return levelsAbove(rOf(p.price)).some((o) => py - y(o) < 14);
+  });
 
   return (
     <div className="mt-2">
@@ -98,11 +137,16 @@ export function SplitPicture({
         role="img"
         aria-label="A picture of this order closing in parts"
       >
-        {target !== undefined && line(rOf(target), `Target ${px(target)}`, "stroke-profit")}
+        {target !== undefined && line(rOf(target), "stroke-profit")}
         {parts.map((p, i) => (
-          <Fragment key={i}>{line(rOf(p.price), `Part ${i + 1}`, "stroke-profit/60", true)}</Fragment>
+          <Fragment key={i}>{line(rOf(p.price), "stroke-profit/60", true)}</Fragment>
         ))}
-        {line(0, `Entry ${px(entry)}`, "stroke-foreground/40")}
+        {line(0, "stroke-foreground/40")}
+        {labels.map((l, i) => (
+          <text key={l.text} x={4} y={labelY[i]} className="fill-muted" fontSize={8.5}>
+            {l.text}
+          </text>
+        ))}
         {/* The stop: where it starts, and (after part 1) at entry */}
         <line
           x1={x(0)}
@@ -112,9 +156,6 @@ export function SplitPicture({
           className="stroke-loss"
           strokeWidth={1.2}
         />
-        <text x={4} y={y(-1) + 3} className="fill-muted" fontSize={8.5}>
-          Stop {px(stop)}
-        </text>
         {be && (
           <>
             <line
@@ -152,10 +193,13 @@ export function SplitPicture({
         {parts.map((p, i) => (
           <g key={i}>
             <circle cx={x(partT[i])} cy={y(rOf(p.price))} r={3.5} className="fill-profit" />
+            {/* Crowded (a line just above): beside the dot instead of over it */}
             <text
-              x={x(partT[i]) - 2}
-              y={y(rOf(p.price)) - 6}
-              className="fill-profit"
+              x={x(partT[i]) - (partLabelBelow[i] ? 7 : 2)}
+              y={y(rOf(p.price)) + (partLabelBelow[i] ? 3 : -6)}
+              className="fill-profit stroke-surface"
+              strokeWidth={3}
+              paintOrder="stroke"
               fontSize={8.5}
               fontWeight={600}
               textAnchor="end"
@@ -173,7 +217,9 @@ export function SplitPicture({
         <text
           x={x(0.9)}
           y={y(endR) + (ending === "target" ? -6 : 12)}
-          className={ending === "target" ? "fill-profit" : "fill-muted"}
+          className={cn(ending === "target" ? "fill-profit" : "fill-muted", "stroke-surface")}
+          strokeWidth={3}
+          paintOrder="stroke"
           fontSize={8.5}
           fontWeight={600}
           textAnchor="end"

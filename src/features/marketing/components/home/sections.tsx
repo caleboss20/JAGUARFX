@@ -238,7 +238,7 @@ export function TakeProfitParts() {
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
           <div className="rise-in order-2 lg:order-1">
             <Screenshot
-              src="/home/app/take-profit.webp"
+              src="/home/app/take-profit-parts.webp"
               width={1440}
               height={1230}
               alt="The Trade screen with Take profit in parts set to thirds: a picture of the order shows part 1 closing at 1R, part 2 at 2R and the rest at the target, with the stop moving to entry"
