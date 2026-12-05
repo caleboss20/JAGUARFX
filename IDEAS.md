@@ -329,6 +329,11 @@ The founder sold BTC after a liquidity sweep, moved the stop further, and lost $
 - **Missed a long or a short (built):** right-click a candle and say which way you missed it, so Hunt saves the right direction.
 - **Wild needs 10 trading days (built):** 30 days above the line is not enough on its own; you must trade on 10 different days in the round, so one lucky trade can't graduate.
 
+- **Win card that talks your way (built):** in Settings pick what Jaguar calls you (Bro, Sis, Boss, Champ, your name or nothing) and how it talks (Calm, Mentor, Friend, Buddy). Mentor and Buddy add a quote from top traders and mindset voices; you can add your own quotes.
+- **Take profit is close (built):** a card when price is 70-95% of the way to your take profit, so you don't need to set an alert.
+- **Emoji stickers and copy/paste drawings (built):** real Noto emoji on the chart; copy a drawing and paste it on another chart; keep drawing the same tool.
+- **One Hunt match per moment (built):** the same candle never shows twice; only your closest setup is shown.
+
 ## 9i. What beginner traders complain about (research, 2026-12-05)
 Sources: trading forums, journal-app reviews, prop-firm failure write-ups, Ghana/Nigeria finance press. Mostly anecdotes and vendor blogs, no independent survey: treat as direction, not data.
 
