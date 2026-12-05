@@ -132,6 +132,10 @@ export type ClosedTrade = Omit<Position, "id"> & {
   imported?: { from: string; rawSymbol: string; lots?: number };
   /** Checked once for a stop or target that closed late (see repairLateExits). */
   lateChecked?: boolean;
+  /** Closed by Jaguar's server while no Jaguar tab was open (see /api/watch). */
+  closedWhileAway?: boolean;
+  /** You've been told about it. */
+  awaySeen?: boolean;
 };
 
 export type PaperState = {
@@ -1510,6 +1514,43 @@ export function correctedExit(t: ClosedTrade, price: number) {
   const entryFee = valueUsd(t.symbol, t.size, t.entry) * FEE_RATE_PER_SIDE;
   const exitFee = valueUsd(t.symbol, t.size, price) * FEE_RATE_PER_SIDE;
   return { pnl: gross - entryFee - exitFee + (t.swap ?? 0), fees: entryFee + exitFee };
+}
+
+/**
+ * Trades the server watcher closed (or orders it filled) while Jaguar wasn't
+ * open: tell you once, when you come back.
+ */
+export function announceClosedWhileAway(): number {
+  const s = load();
+  const fresh = s.closed.filter((t) => t.closedWhileAway && !t.awaySeen);
+  if (!fresh.length) return 0;
+  for (const t of fresh.slice(0, 3)) {
+    const when = new Date(t.closedAt).toLocaleString(undefined, {
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    emit({
+      tone: t.pnl >= 0 ? "profit" : "loss",
+      kind: t.reason === "take-profit" ? "tp" : t.reason === "stop-loss" ? "sl" : "closed",
+      title: `Closed while you were away: ${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}`,
+      detail: `${marketInfo(t.symbol)?.displayName ?? t.symbol}: ${t.reason === "take-profit" ? "take profit" : "stop loss"} hit at ${when}. Jaguar's server closed it right on time, like a broker would.`,
+      link: { href: `/journal/${t.id}`, label: "See the trade" },
+      tradeId: t.id,
+    });
+  }
+  if (fresh.length > 3)
+    emit({
+      tone: "neutral",
+      title: `${fresh.length - 3} more trades closed while you were away`,
+      detail: "They're all in your journal.",
+      link: { href: "/journal", label: "Open the journal" },
+    });
+  commit({
+    ...s,
+    closed: s.closed.map((t) => (t.closedWhileAway && !t.awaySeen ? { ...t, awaySeen: true } : t)),
+  });
+  return fresh.length;
 }
 
 /**

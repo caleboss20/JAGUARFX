@@ -43,3 +43,6 @@ next-env.d.ts
 
 # claude code (local, per-developer settings)
 .claude/settings.local.json
+
+# Supabase CLI (local link details)
+supabase/.temp/

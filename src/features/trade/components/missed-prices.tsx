@@ -9,7 +9,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { EngineToasts } from "./engine-toasts";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { catchUpMissed, repairLateExits, setCatchUpRunner } from "../paper-engine";
+import {
+  announceClosedWhileAway,
+  catchUpMissed,
+  repairLateExits,
+  setCatchUpRunner,
+} from "../paper-engine";
+import { useAccount } from "@/features/auth/auth-store";
+import { pullNow, runCloudSync } from "@/features/cloud/cloud-sync";
 import type { MidCandle } from "../catch-up";
 
 type Row = [number, string, string, string, string, string];
@@ -43,11 +50,23 @@ async function missedCandles(symbol: string, from: number, to: number) {
 
 export function MissedPrices() {
   const running = useRef(false);
+  const account = useAccount();
+
+  // Cloud save for logged-in accounts (cloud-sync.ts); guests stay in this browser.
+  useEffect(() => {
+    if (account === undefined) return;
+    runCloudSync(account?.id ?? null);
+    announceClosedWhileAway();
+  }, [account]);
+
   useEffect(() => {
     const run = () => {
       if (running.current || document.visibilityState !== "visible") return;
       running.current = true;
-      void catchUpMissed(missedCandles)
+      // Newer data from the account first (the server may have closed trades),
+      // then replay any prices still missed.
+      void pullNow()
+        .then((reloading) => (reloading ? undefined : catchUpMissed(missedCandles)))
         .then(() => repairLateExits(missedCandles))
         .finally(() => {
           running.current = false;

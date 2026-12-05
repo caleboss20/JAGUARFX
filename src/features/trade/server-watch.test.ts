@@ -1,0 +1,135 @@
+/** The server watcher closes trades exactly like the app does. */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  catchUpMissed,
+  getPaperState,
+  placeOrder,
+  resetAccount,
+  type PaperState,
+} from "./paper-engine";
+import type { MidCandle } from "./catch-up";
+import { watchMarket } from "./server-watch";
+
+const MIN = 60_000;
+afterEach(() => vi.useRealTimers());
+
+function candlesFrom(opened: number, back: number, drop: number): MidCandle[] {
+  const out: MidCandle[] = [];
+  for (let t = Math.ceil(opened / (15 * MIN)) * 15 * MIN; t < back; t += 15 * MIN)
+    out.push(
+      t < drop
+        ? { time: t, open: 48_000, high: 48_300, low: 47_600, close: 48_000 }
+        : { time: t, open: 47_900, high: 47_950, low: 43_500, close: 44_000 },
+    );
+  return out;
+}
+
+describe("the minute watcher", () => {
+  it("closes a stop at the stop, the same as the app's catch-up", async () => {
+    vi.useFakeTimers();
+    const opened = new Date(2026, 11, 4, 20, 44).getTime();
+    vi.setSystemTime(opened);
+    resetAccount(10_000);
+    placeOrder({
+      symbol: "BTCUSDT",
+      displayName: "BTC/USD",
+      side: "buy",
+      type: "market",
+      price: 48_189.92,
+      size: 0.04521,
+      stopLoss: 47_073.15,
+      takeProfit: 51_674.52,
+      leverage: 10,
+    });
+    const before: PaperState = JSON.parse(JSON.stringify(getPaperState()));
+    const back = opened + 11 * 60 * MIN;
+    const drop = new Date(2026, 11, 4, 23, 0).getTime();
+    const candles = candlesFrom(opened, back, drop);
+
+    // Server.
+    const server = watchMarket(before, "BTCUSDT", candles, 15 * MIN, 0);
+    expect(server.closed).toHaveLength(1);
+    expect(server.closed[0].closedWhileAway).toBe(true);
+
+    // App.
+    vi.setSystemTime(back);
+    await catchUpMissed(async () => ({ candles, barMs: 15 * MIN }));
+    const app = getPaperState();
+
+    expect(server.state.positions).toHaveLength(0);
+    expect(server.state.balance).toBeCloseTo(app.balance, 9);
+    const [s, a] = [server.state.closed[0], app.closed[0]];
+    expect(s.exit).toBe(a.exit);
+    expect(s.closedAt).toBe(a.closedAt);
+    expect(s.pnl).toBeCloseTo(a.pnl, 9);
+  });
+
+  it("fills a pending order, then closes it at its target", () => {
+    const t0 = new Date(2026, 11, 5, 1, 0).getTime();
+    const s: PaperState = {
+      startingBalance: 10_000,
+      balance: 10_000,
+      positions: [],
+      closed: [],
+      pending: [
+        {
+          id: "o1",
+          symbol: "BTCUSDT",
+          side: "buy",
+          type: "limit",
+          price: 47_000,
+          size: 0.01,
+          stopLoss: 46_000,
+          takeProfit: 49_000,
+          createdAt: t0,
+        },
+      ],
+    };
+    const c = (i: number, low: number, high: number): MidCandle => ({
+      time: t0 + i * MIN,
+      open: (low + high) / 2,
+      high,
+      low,
+      close: (low + high) / 2,
+    });
+    const r = watchMarket(
+      s,
+      "BTCUSDT",
+      [c(1, 47_500, 48_000), c(2, 46_900, 47_600), c(3, 47_800, 49_200)],
+      MIN,
+      0,
+    );
+    expect(r.filled).toEqual(["o1"]);
+    expect(r.closed[0].reason).toBe("take-profit");
+    expect(r.closed[0].exit).toBe(49_000);
+    expect(r.state.pending).toHaveLength(0);
+  });
+
+  it("checks nothing it already checked", () => {
+    const s: PaperState = {
+      startingBalance: 10_000,
+      balance: 10_000,
+      pending: [],
+      closed: [],
+      positions: [
+        {
+          id: "p",
+          symbol: "BTCUSDT",
+          side: "buy",
+          size: 0.01,
+          entry: 48_000,
+          stopLoss: 47_000,
+          openedAt: 0,
+        },
+      ],
+    };
+    const old: MidCandle = {
+      time: 1000 * MIN,
+      open: 46_000,
+      high: 46_500,
+      low: 45_000,
+      close: 46_000,
+    };
+    expect(watchMarket(s, "BTCUSDT", [old], MIN, 2000 * MIN).closed).toHaveLength(0);
+  });
+});

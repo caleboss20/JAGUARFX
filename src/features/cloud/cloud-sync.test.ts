@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { fingerprint, pullDecision, syncable } from "./cloud-sync";
+
+describe("cloud save: what a pull does", () => {
+  it("brings in a change made elsewhere (another device or the watcher)", () => {
+    const base = fingerprint("v1");
+    expect(pullDecision("v1", "v2", base)).toBe("take");
+  });
+  it("never undoes a newer change made here that hasn't gone up yet", () => {
+    const base = fingerprint("v1");
+    expect(pullDecision("v2-local", "v1", base)).toBe("keep");
+  });
+  it("on a new device, the account's data comes in", () => {
+    expect(pullDecision(null, "v1", undefined)).toBe("take");
+    expect(pullDecision("guest stuff", "account stuff", undefined)).toBe("take");
+  });
+  it("both changed: the cloud wins", () => {
+    expect(pullDecision("v2-local", "v2-cloud", fingerprint("v1"))).toBe("take");
+  });
+  it("syncs data, not device settings or its own notes", () => {
+    expect(syncable("jaguar-paper-v1")).toBe(true);
+    expect(syncable("jaguar-theme")).toBe(false);
+    expect(syncable("jaguar-sync-base")).toBe(false);
+    expect(syncable("sb-abc-auth-token")).toBe(false);
+  });
+});
