@@ -303,6 +303,8 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 
 **Apex needs a profit target (the founder, 2026-12-05; not built yet):** after the 30 days in Wild, you graduate only if Wild grew by a target on what it started with (5%, or 8% like prop firms). Below it, you keep trading in Wild until you reach it, and Jaguar tells you where you stand. Suggested with it: no deadline after day 30, a few trading days minimum, and a cap on how far Wild may have dropped, so the target rewards steady trading and not one big gamble. Proposed (2026-12-05, fixed after the founder spotted that a new round from a lower balance would let you graduate below what you started with): the target ($1,050 on $1,000) and the line ($900) never move, always from what Wild started with. You need 30 days in a row without going below the line, and at least the target at the end. Going below the line stops the 30-day count; it starts again from day 1 once you are back above the line. A warning when you get close to the line.
 
+**Apex stops: flexible, not locked (the founder, 2026-12-05; not built):** real brokers let you move a stop further away, so Apex should too. Planned: you may widen a stop, but Jaguar warns first with the new risk in dollars and percent ("this trade now risks $31, 3.1%: over your 2% limit"); widening past the 2% per-trade limit is still blocked; every widened stop is noted in the journal and Mirror.
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
