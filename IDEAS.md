@@ -282,12 +282,11 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - **Account performance:** profit curve, win rate, profitable trades, average win and loss, monthly returns.
 - Dark theme by default.
 
-**For Jaguar:** the challenge strip on the Trade screen becomes this Prop widget (goal cards with In progress / Passed / Failed, daily loss left with reset countdown), plus a full "Challenge status" page like theirs. Order tabs, SL/TP box with points/%/$ and the lot +/− card should match too.
-
-**Telling the user about the different screen**
-- First time a challenge opens, a short card: *"This screen is laid out like the trading platforms prop firms use (MT5 and Match-Trader). The buttons, goals and limits sit where they will in your real challenge, so nothing feels new on the day you pay."* Buttons: "Show me around" / "Start trading".
-- "Show me around": a 4-step tour: goal cards (In progress / Passed / Failed), daily loss left and the reset clock, the quick buy/sell card with lots, the positions tabs.
-- A small "Why does this look different?" link on the strip that reopens the card. Leaving the challenge account puts the normal Jaguar screen back.
+**Decision (5 Dec 2026): keep Jaguar's own layout and colours.** Looking like Match-Trader doesn't teach the rules. Familiarity comes from the rules briefing, the same numbers and the same words the firms use (Profit target, Max daily loss, Max loss, Trading days, Phase, Funded), and practising until passing feels normal. So the screens above are reference only; take ideas, not looks.
+- **Trade screen in a challenge:** Jaguar's normal Trade screen plus a challenge panel: one card per goal with a bar and **In progress / Passed / Failed**, "Max daily loss: $412 left, resets in 3h 12m", phase and day. "Rules" link to the briefing.
+- **Challenge status page:** the full view (goals, balance chart with the target and max loss lines, daily summary, try history), in Jaguar's style.
+- **Use the firm's words and numbers exactly**; everything else is Jaguar.
+- No special tour needed: the rules briefing before the first trade already explains each card, and the panel's "Rules" link reopens it.
 
 **Staying on the right side of copyright and trademarks** (not legal advice; ask a lawyer before naming firms publicly)
 - Copy *layout and how things work* (where buttons sit, goal cards, tabs): that's generally not protected.
