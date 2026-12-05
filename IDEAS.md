@@ -354,6 +354,31 @@ New ideas from it (not built):
 3. **Strategy hopping check:** switching your active plan after a few trades shows how many trades the old plan had and suggests 20+ before judging (fits idea 7, two-week experiments).
 4. **Scam red flags lesson:** a short guide card: guaranteed returns, "send money to my account manager", broadcast-only channels, screenshots of wins only.
 
+## 9j. Make it feel like real money: research round 2 (the founder asked, 2026-12-05; not built)
+**Why Jaguar exists, in the founder's words:** Brad Goh says to treat trading like a university course and master the skill before chasing money. He has written that he opened a live account about 60 days after he started learning, over-leveraged, forced trades, failed 6 funding challenges and blew 7 accounts. Jaguar is the place to do those years of learning without paying for them in real money.
+
+**What the research says (direction, not proof):**
+- People take more risk with money they were *given* than money they *earned* by effort (windfall vs earned-money experiments; Stanford GSB "working hard money decreases risk tolerance"). Play money is the ultimate windfall.
+- Things you built yourself feel more valuable, but only if you finish them (IKEA effect, Norton, Mochon and Ariely 2012).
+- With real rewards, people become more careful straight after a loss than with pretend rewards (balloon-task brain study).
+- After a loss you *closed*, people take less risk; while a loss is still *open*, they take more and chase (the realization effect).
+- Money feels real when paying is tightly coupled to what you give up (cash vs card "pain of paying").
+- Stakes plus a referee work best: stickK reports about 61% success with money on the line and a referee, against 14.5% with neither (the company's own numbers).
+- Pilots trained under stress in a simulator did better under stress in a real aircraft (stress inoculation research).
+- Losing time hurts more than losing money, because time can't be made back.
+
+**Ideas, best first:**
+1. **Earn your Wild money:** Wild's starting balance isn't typed in, it's *earned* in Cub. Each proof of skill pays a "deposit" into your Wild savings (e.g. 10 trades with a stop and plan kept, a week inside your daily limit, a journal review streak). You built that money, so you'll guard it. Trader freedom: you can still open Wild with any amount, but it's marked "given, not earned".
+2. **Losing costs time, not just money:** if Apex or Wild is blown, the money comes back only after the time it took you to save it (from the "how long did it take you to save?" answer when Wild opened). "This $500 took you 3 months to save. You can trade it again on 5 March." Cub stays open meanwhile.
+3. **The trading degree (Brad Goh's university idea):** a path in semesters: Cub (learn the rules), Wild (survive), Apex (prove it), each with a minimum time and a transcript graded on discipline, not profit. A "Too early?" card when you want to rush: most people who go live in their first months blow accounts. Fits Jaguar School later (build only when asked).
+4. **Pay yourself (withdrawals):** in Apex you can withdraw profit. Withdrawn money leaves the account for good, takes 1 to 3 days like a real broker, and goes into "Money you kept", which you can never trade again. The balance stops being a score and becomes money you protect.
+5. **Chasing watch:** while one trade is losing and still open, opening another one, adding to it, or moving its stop away gets a warning ("You're down $40 and still open. People take bigger risks right now."). Lock or warn, your choice.
+6. **Broker realism in Apex:** an account number, a monthly statement (PDF), overnight swap fees, wider spreads at rollover and news, weekend gaps, a margin-call email-style alert, and real fills (limit fills only through the price, slippage on fast candles). Every small cost a real broker takes, so nothing about Apex feels like a game.
+7. **A pledge with a price you choose (stickK style):** before a week starts, pledge one rule ("no trades after a 2-loss day"). Break it and the price you picked happens: Apex locks for 24 hours, or your referee is told (after accounts), or the break is pinned to your record for a month. A small "your referee can see this" line on the order ticket.
+8. **Bad-day drills (stress inoculation):** optional drills in Wild and Apex that throw a real-life problem at you during a trade: a news spike, a sudden gap, a fill worse than expected. You practise staying calm before it happens with real money. Scored on what you did, not profit.
+
+Sources: x.com/Bradgohtrades (his own posts), theubj.com profile, Stanford GSB, Springer J. Risk Uncertainty 2023 (windfall gains), Harvard DASH (IKEA effect), PMC4935847 (real vs hypothetical rewards), ResearchGate (realization effect), APA 2008 and INSEAD (pain of paying), PMC5316505 and stickK (commitment contracts), aviation stress-training dissertation (archive.org).
+
 ## 10. Business
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
