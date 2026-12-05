@@ -345,6 +345,7 @@ export function OrderPanel({
             loss={ticket.lossAtStop}
             reward={ticket.rewardAtTarget}
           />
+          <WrongIf />
         </Section>
 
         {/* ---- Size: risk in, size out ---- */}
@@ -919,6 +920,30 @@ function MirrorNote({ riskUsd }: { riskUsd: number }) {
         Got it
       </button>
     </div>
+  );
+}
+
+/** Draft of "I'm wrong if..." for the next order (cleared once it's placed). */
+export const WRONG_IF_PREF = "jaguar-wrong-if-draft";
+
+/**
+ * "I'm wrong if...": one optional sentence before entering, saying what would
+ * prove the idea wrong. It stays with the trade and comes back in the review.
+ */
+function WrongIf() {
+  const [text, setText] = useLocalPref<string>(WRONG_IF_PREF, "");
+  return (
+    <label className="mt-3 block">
+      <span className="text-muted text-[10.5px] font-medium">
+        I&apos;m wrong if... <span className="font-normal">(optional)</span>
+      </span>
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value.slice(0, 140))}
+        placeholder="e.g. price closes back above the high it swept"
+        className="border-border bg-surface mt-1 h-8 w-full rounded-md border px-2.5 text-[12px]"
+      />
+    </label>
   );
 }
 

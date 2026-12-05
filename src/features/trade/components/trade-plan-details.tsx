@@ -126,6 +126,11 @@ export function TradePlanDetails({ p, livePnl }: { p: Position; livePnl: number 
             </div>
           </div>
         )}
+        {p.wrongIf && (
+          <p>
+            You said you&apos;re wrong if: <b>{p.wrongIf}</b>
+          </p>
+        )}
         {capture?.plan && (
           <p>
             Plan: <b>{capture.plan.name}</b>, {capture.plan.ticked} of {capture.plan.total} boxes

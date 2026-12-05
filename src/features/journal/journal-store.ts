@@ -39,6 +39,8 @@ export type Execution = "Great" | "Good" | "Okay" | "Poor";
 
 export type Review = {
   followedPlan?: boolean;
+  /** Did what you wrote in "I'm wrong if..." happen? */
+  wrongIfHappened?: boolean;
   /** Which of your plans (Strategy) you meant to follow. "none" = no plan. */
   planId?: string;
   setup?: SetupGrade;

@@ -396,3 +396,26 @@ export function recordLine(rec: SetupRecord): string | undefined {
   const r = rec.avgR ?? 0;
   return `${rec.wins} of ${decided} reached the target (${Math.round(rec.winRate * 100)}%), average ${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}R`;
 }
+
+/**
+ * Several of your setups can match the same candle (you remembered similar
+ * moments). Hunt shows that moment once: the closest match per market,
+ * timeframe, candle and direction, and none already shown for it.
+ */
+export function onePerMoment(
+  found: HuntMatch[],
+  existing: HuntMatch[],
+  setups: HuntSetup[],
+): HuntMatch[] {
+  const dir = (m: HuntMatch) => setups.find((s) => s.id === m.setupId)?.direction ?? "";
+  const key = (m: HuntMatch) => `${m.symbol}|${m.interval}|${m.time}|${dir(m)}`;
+  const shown = new Set(existing.map(key));
+  const best = new Map<string, HuntMatch>();
+  for (const m of found) {
+    const k = key(m);
+    if (shown.has(k)) continue;
+    const cur = best.get(k);
+    if (!cur || m.score > cur.score) best.set(k, m);
+  }
+  return [...best.values()];
+}

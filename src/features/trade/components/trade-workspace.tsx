@@ -62,7 +62,7 @@ import { AccountBar } from "./account-bar";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
 import { FeelingCheck } from "@/features/journal/components/feeling-check";
-import { OrderPanel, type TicketFields } from "./order-panel";
+import { OrderPanel, WRONG_IF_PREF, type TicketFields } from "./order-panel";
 import {
   PositionsPanel,
   POSITIONS_STRIP_HEIGHT,
@@ -141,6 +141,7 @@ export function TradeWorkspace({
   const [preview, setPreview] = useState<Side | null>(null);
   // ---- Multi-chart layout: the ACTIVE pane uses symbol / interval above ----
   const [chartCount, setChartCount] = useLocalPref<number>("jaguar-chart-layout", 1);
+  const [wrongIf, setWrongIf] = useLocalPref<string>(WRONG_IF_PREF, "");
   // The chart's top bar can be hidden for more room; its timeframes then sit in the header.
   const [chartBarHidden, setChartBarHidden] = useLocalPref<boolean>(
     "jaguar-chart-bar-hidden",
@@ -773,11 +774,13 @@ export function TradeWorkspace({
         parse(fields.takeProfit),
       ),
       beAfterFirst: localStorage.getItem(SPLIT_BE_PREF) !== "false",
+      wrongIf: wrongIf.trim() || undefined,
     });
     if (error) {
       window.alert(error);
       return;
     }
+    setWrongIf(""); // the sentence belongs to this trade
     // Show the new trade, and start the next ticket from fresh levels.
     setPositionsTab(orderType === "market" ? "open" : "pending");
     setPositionsOpen(true);

@@ -108,6 +108,8 @@ export type Position = {
   }[];
   /** Move the stop to entry once the first part has closed. */
   beAfterFirst?: boolean;
+  /** "I'm wrong if...": what would prove this trade wrong, written before entering. */
+  wrongIf?: string;
 };
 
 export type PendingOrder = {
@@ -126,6 +128,7 @@ export type PendingOrder = {
   /** Split take-profit, carried to the position when the order fills. */
   parts?: { price: number; share: number }[];
   beAfterFirst?: boolean;
+  wrongIf?: string;
 };
 
 export type CloseReason = "take-profit" | "stop-loss" | "manual" | "stop-out";
@@ -1015,6 +1018,8 @@ export type OrderRequest = {
   /** Split take-profit (see split-targets.ts). */
   parts?: { price: number; share: number }[];
   beAfterFirst?: boolean;
+  /** "I'm wrong if..." (optional). */
+  wrongIf?: string;
 };
 
 /** Split fields for a new position (none when the order has no parts). */
@@ -1054,6 +1059,7 @@ function openMarket(req: OrderRequest) {
         leverage: req.leverage,
         openedAt: Date.now(),
         ...splitFields(req),
+        ...(req.wrongIf ? { wrongIf: req.wrongIf } : {}),
       },
     ],
   });
@@ -1161,6 +1167,7 @@ export function placeOrder(req: OrderRequest): string | null {
           plan: planSnapshot(),
           parts: req.parts,
           beAfterFirst: req.beAfterFirst,
+          ...(req.wrongIf ? { wrongIf: req.wrongIf } : {}),
         },
       ],
     });
@@ -1527,6 +1534,7 @@ function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.n
         leverage: o.leverage,
         openedAt: at,
         ...splitFields(o),
+        ...(o.wrongIf ? { wrongIf: o.wrongIf } : {}),
       },
     ],
   };

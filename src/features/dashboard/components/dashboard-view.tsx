@@ -256,7 +256,12 @@ export function DashboardView() {
                     ? "No losses"
                     : figures.profitFactor.toFixed(2)
               }
-              tip="Money won divided by money lost. Above 1 means you made more than you lost; 2 means twice as much."
+              sub={
+                figures.profitFactor !== undefined && figures.profitFactor !== Infinity
+                  ? `$${figures.profitFactor.toFixed(2)} won for every $1 lost`
+                  : undefined
+              }
+              tip="It isn't out of anything: it's the money you won divided by the money you lost. 2.63 means you won $2.63 for every $1 you lost. Below 1 you lose money overall, above 1 you make money, and above 1.5 is strong."
             />
             <Figure
               label="Time in trade"
@@ -437,11 +442,14 @@ function Figure({
   value,
   className,
   tip,
+  sub,
 }: {
   label: string;
   value: string;
   className?: string;
   tip?: string;
+  /** A plain line under the number ("$2.63 won for every $1 lost"). */
+  sub?: string;
 }) {
   return (
     <div className="bg-surface p-4">
@@ -452,6 +460,7 @@ function Figure({
       <p className={cn("mt-1.5 text-lg font-semibold tracking-tight tabular-nums", className)}>
         {value}
       </p>
+      {sub && <p className="text-muted mt-0.5 text-[11.5px] leading-snug">{sub}</p>}
     </div>
   );
 }

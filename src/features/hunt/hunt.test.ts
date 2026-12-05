@@ -4,6 +4,7 @@ import {
   learnedMin,
   makeSetup,
   matchSetup,
+  onePerMoment,
   MIN_SCORE_SHAPE,
   recordLine,
   resolveShadow,
@@ -146,5 +147,21 @@ describe("Hunt learns per setup", () => {
     ]);
     expect(rec).toMatchObject({ spotted: 3, wins: 1, losses: 1, same: 1 });
     expect(recordLine(rec)).toBe("1 of 2 reached the target (50%), average +0.5R");
+  });
+});
+
+describe("one prey per moment", () => {
+  const s = (id: string, direction: "long" | "short") =>
+    ({ id, direction }) as unknown as HuntSetup;
+  const m = (id: string, setupId: string, score: number, time = 1) =>
+    ({ id, setupId, score, time, symbol: "BTCUSDT", interval: "1m" }) as HuntMatch;
+  const setups = [s("a", "long"), s("b", "long"), s("c", "short")];
+  it("keeps the closest of several setups on the same candle", () => {
+    const out = onePerMoment([m("1", "a", 64), m("2", "b", 72), m("3", "c", 70)], [], setups);
+    expect(out.map((x) => x.id).sort()).toEqual(["2", "3"]);
+  });
+  it("never shows the same candle twice", () => {
+    expect(onePerMoment([m("4", "b", 90)], [m("1", "a", 64)], setups)).toEqual([]);
+    expect(onePerMoment([m("5", "b", 90, 2)], [m("1", "a", 64)], setups)).toHaveLength(1);
   });
 });

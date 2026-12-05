@@ -11,6 +11,7 @@ import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
 import {
   AFTER,
   makeSetup,
+  onePerMoment,
   WINDOW,
   type Bar,
   type Direction,
@@ -131,8 +132,8 @@ export function removeSetup(id: string) {
 /** Adds matches not seen before (same setup + same candle = seen). Returns the new ones. */
 export function addMatches(found: HuntMatch[]): HuntMatch[] {
   const h = getHunt();
-  const seen = new Set(h.matches.map((m) => `${m.setupId}|${m.time}`));
-  const fresh = found.filter((m) => !seen.has(`${m.setupId}|${m.time}`));
+  // One per moment: the closest of your setups, never the same candle twice.
+  const fresh = onePerMoment(found, h.matches, h.setups);
   if (fresh.length) save({ ...h, matches: [...fresh, ...h.matches].slice(0, KEEP_MATCHES) });
   return fresh;
 }

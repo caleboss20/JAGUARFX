@@ -397,7 +397,12 @@ function TradeReviewBody({
             )}
           </section>
 
-          <ReviewForm tradeId={trade.id} review={review} nextToReview={nextToReview} />
+          <ReviewForm
+            tradeId={trade.id}
+            review={review}
+            nextToReview={nextToReview}
+            wrongIf={trade.wrongIf}
+          />
         </div>
       </div>
     </div>
@@ -412,10 +417,13 @@ function ReviewForm({
   tradeId,
   review,
   nextToReview,
+  wrongIf,
 }: {
   tradeId: string;
   review: Review;
   nextToReview?: string;
+  /** What you wrote before entering: "I'm wrong if...". */
+  wrongIf?: string;
 }) {
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const journalBase = useScope().journal;
@@ -461,6 +469,32 @@ function ReviewForm({
       </div>
 
       <div className="mt-4 grid gap-5 md:grid-cols-2">
+        {wrongIf && (
+          <div className="border-border rounded-lg border px-3 py-2.5 md:col-span-2">
+            <p className="text-muted text-[12px]">
+              Before entering you wrote: I&apos;m wrong if...
+            </p>
+            <p className="mt-0.5 text-[13.5px] font-medium">{wrongIf}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-[12.5px]">Did it happen?</span>
+              <Chips
+                options={["Yes, it happened", "No"]}
+                selected={
+                  review.wrongIfHappened === undefined
+                    ? []
+                    : [review.wrongIfHappened ? "Yes, it happened" : "No"]
+                }
+                onPick={(v) => save({ wrongIfHappened: v !== "No" })}
+              />
+            </div>
+            {review.wrongIfHappened === true && (
+              <p className="text-muted mt-1.5 text-[12px]">
+                Then the trade told you it was wrong. Next time, closing right there keeps the loss
+                small.
+              </p>
+            )}
+          </div>
+        )}
         <Field label="Which plan were you following?" hint="From your plans in Strategy">
           <PlanPicker value={review.planId} onChange={(planId) => save({ planId })} />
         </Field>

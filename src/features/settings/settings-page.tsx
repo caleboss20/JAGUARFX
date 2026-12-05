@@ -34,10 +34,15 @@ import {
   TARGET_NEAR_STEPS,
 } from "@/features/trade/target-near";
 import {
+  callName,
   GREETINGS,
+  TONES,
   WIN_GREETING_PREF,
   WIN_NAME_PREF,
+  WIN_QUOTES_PREF,
+  WIN_TONE_PREF,
   type Greeting,
+  type Tone,
 } from "@/features/trade/win-greeting";
 import { LOST_SETUP_PREF } from "@/features/hunt/lost-setups";
 import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
@@ -332,16 +337,24 @@ function TargetNearRow() {
   );
 }
 
-/** How the win card greets you: "Bro, you cashed out", your name, or plain. */
+/** How the win card talks to you: greeting, tone, and your own quotes. */
 function GreetingRow() {
   const [greeting, setGreeting] = useLocalPref<Greeting>(WIN_GREETING_PREF, "unset");
   const [name, setName] = useLocalPref<string>(WIN_NAME_PREF, "");
+  const [tone, setTone] = useLocalPref<Tone>(WIN_TONE_PREF, "calm");
+  const [quotes, setQuotes] = useLocalPref<string>(WIN_QUOTES_PREF, "");
+  const example = TONES.find((t) => t.value === tone)!.example;
+  const who = callName(greeting, name);
   return (
-    <Row
-      label="How the win card greets you"
-      hint={'"Bro, you cashed out GH₵1,050", your name, or plain "You cashed out".'}
-    >
-      <div className="flex items-center gap-2">
+    <div className="space-y-3 py-3">
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] font-medium">What Jaguar calls you</p>
+          <p className="text-muted text-[12px] leading-snug">
+            &ldquo;{who ? `${who}, you` : "You"} cashed out GH&#8373;1,050&rdquo;. Only what you
+            pick here, never a guess.
+          </p>
+        </div>
         {greeting === "name" && (
           <input
             value={name}
@@ -354,7 +367,7 @@ function GreetingRow() {
         <select
           value={greeting === "unset" ? "plain" : greeting}
           onChange={(e) => setGreeting(e.target.value as Greeting)}
-          aria-label="Greeting"
+          aria-label="What Jaguar calls you"
           className="border-border bg-surface h-8 rounded-md border px-2 text-[12.5px]"
         >
           {GREETINGS.map((g) => (
@@ -364,7 +377,49 @@ function GreetingRow() {
           ))}
         </select>
       </div>
-    </Row>
+      <div>
+        <p className="text-[13px] font-medium">How Jaguar talks to you</p>
+        <div
+          role="radiogroup"
+          aria-label="Tone"
+          className="bg-foreground/[0.04] mt-1.5 grid grid-cols-4 gap-1 rounded-lg p-1"
+        >
+          {TONES.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="radio"
+              aria-checked={tone === t.value}
+              onClick={() => setTone(t.value)}
+              className={`h-8 rounded-md text-[12.5px] font-medium ${tone === t.value ? "bg-surface shadow-sm" : "text-muted hover:text-foreground"}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-muted mt-1.5 text-[12px]">
+          Like this: &ldquo;
+          {who && tone !== "calm" ? example.replace(/^Bro, /, `${who}, `) : example}&rdquo;
+          {(tone === "mentor" || tone === "buddy") &&
+            " Plus a quote from top traders and mindset voices."}
+        </p>
+      </div>
+      {(tone === "mentor" || tone === "buddy") && (
+        <div>
+          <p className="text-[13px] font-medium">Your own quotes</p>
+          <p className="text-muted text-[12px]">
+            One per line, like: Plan the trade, trade the plan - Your mentor
+          </p>
+          <textarea
+            value={quotes}
+            onChange={(e) => setQuotes(e.target.value.slice(0, 3000))}
+            rows={3}
+            aria-label="Your own quotes"
+            className="border-border bg-surface mt-1.5 w-full rounded-md border px-2.5 py-1.5 text-[12.5px]"
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -12,8 +12,7 @@
 import { ArrowRight, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CURRENCIES } from "@/features/currency/currency";
-import { useCurrencyPref, useLocalMoney } from "@/features/currency/use-local-money";
+import { useLocalMoney } from "@/features/currency/use-local-money";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { FEELINGS, updateReview, useCapture } from "@/features/journal/journal-store";
 import { resultR, riskUsd } from "@/features/journal/trade-story";
@@ -24,10 +23,13 @@ import {
   callName,
   cashedOutTitle,
   cheerLine,
-  GREETINGS,
+  quoteFor,
   WIN_GREETING_PREF,
   WIN_NAME_PREF,
+  WIN_QUOTES_PREF,
+  WIN_TONE_PREF,
   type Greeting,
+  type Tone,
 } from "../win-greeting";
 
 export const WIN_CARD_PREF = "jaguar-win-card"; // also read in feeling-check.tsx
@@ -80,12 +82,13 @@ function whyItWorked(
 
 function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) {
   const local = useLocalMoney();
-  const [currencyPref, setCurrencyPref] = useCurrencyPref();
   const capture = useCapture(trade.id);
   const [feelingOn] = useLocalPref<boolean>(FEELING_CHECK_PREF, true);
   const [, setWinOn] = useLocalPref<boolean>(WIN_CARD_PREF, true);
-  const [greeting, setGreeting] = useLocalPref<Greeting>(WIN_GREETING_PREF, "unset");
+  const [greeting] = useLocalPref<Greeting>(WIN_GREETING_PREF, "unset");
   const [myName] = useLocalPref<string>(WIN_NAME_PREF, "");
+  const [tone] = useLocalPref<Tone>(WIN_TONE_PREF, "calm");
+  const [ownQuotes] = useLocalPref<string>(WIN_QUOTES_PREF, "");
   const who = callName(greeting, myName);
   const shown = useCountUp(trade.pnl);
   const r = resultR(trade);
@@ -93,6 +96,14 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
   const away = !!trade.closedWhileAway;
   const name = marketInfo(trade.symbol)?.displayName ?? trade.symbol;
   const balance = getPaperState().balance;
+  // Wins in a row, this one included (for "3 in a row").
+  let streak = 0;
+  for (const c of [...getPaperState().closed].sort((x, y) => y.closedAt - x.closedAt)) {
+    if (c.pnl > 0) streak++;
+    else break;
+  }
+  const cheer = cheerLine(who, trade.id, { reason: trade.reason, r, streak }, tone);
+  const quote = quoteFor(trade.id, tone, ownQuotes);
 
   // Without the feeling question, the card leaves on its own (not while you hover it).
   const hovered = useRef(false);
@@ -132,55 +143,23 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
           </button>
         </div>
 
-        <p className="text-muted mt-4 text-[12.5px]">{cashedOutTitle(who)}</p>
+        <p className="text-muted mt-4 text-[12.5px]">{cashedOutTitle(who, tone, r)}</p>
         <p className="text-profit tabular text-[34px] leading-tight font-semibold tracking-tight">
           {local ? local(shown) : usd(shown)}
         </p>
         <p className="text-muted tabular text-[12px]">
           {local ? `${usd(trade.pnl)} · ` : ""}balance now {usd(balance)}
         </p>
-        {who && (
-          <p className="mt-2 text-[13px] font-medium">
-            {cheerLine(who, trade.id, { reason: trade.reason, r })}
-          </p>
-        )}
-        {!local && currencyPref === "auto" && (
-          // We couldn't tell your currency from this device: ask once.
-          <label className="text-muted mt-3 flex items-center gap-2 text-[11.5px]">
-            See it in your money too:
-            <select
-              value=""
-              onChange={(e) => setCurrencyPref(e.target.value)}
-              className="border-border bg-surface text-foreground h-7 rounded-md border px-1.5 text-[11.5px]"
-            >
-              <option value="" disabled>
-                Pick
-              </option>
-              {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-              <option value="off">Dollars are fine</option>
-            </select>
-          </label>
-        )}
-        {greeting === "unset" && (
-          <div className="mt-3">
-            <p className="text-muted text-[11.5px]">How should Jaguar cheer you?</p>
-            <div className="mt-1 flex flex-wrap gap-1">
-              {GREETINGS.filter((g) => g.value !== "name").map((g) => (
-                <button
-                  key={g.value}
-                  type="button"
-                  onClick={() => setGreeting(g.value)}
-                  className="border-border hover:bg-foreground/5 h-7 rounded-full border px-2.5 text-[11.5px] font-medium"
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-          </div>
+        {cheer && <p className="mt-2 text-[13px] font-medium">{cheer}</p>}
+        {quote && (
+          <figure className="border-brand mt-2.5 border-l-2 pl-2.5">
+            <blockquote className="text-[12.5px] leading-snug italic">
+              &ldquo;{quote.text}&rdquo;
+            </blockquote>
+            {quote.by && (
+              <figcaption className="text-muted mt-0.5 text-[11px]">{quote.by}</figcaption>
+            )}
+          </figure>
         )}
 
         <ul className="mt-4 space-y-1.5 text-[12.5px] leading-snug">

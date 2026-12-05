@@ -10,6 +10,7 @@ import {
   BarChart3,
   Bot,
   Landmark,
+  LayoutDashboard,
   BookOpenCheck,
   CandlestickChart,
   Eye,
@@ -23,6 +24,13 @@ import { cn } from "@/lib/utils";
 import { SectionHeading, Screenshot } from "./parts";
 
 const TABS = [
+  {
+    icon: LayoutDashboard,
+    title: "Dashboard",
+    text: "Your balance in dollars and your own currency, what needs your attention today, your streak, your guardrails and how you really trade.",
+    src: "/home/dashboard.webp",
+    alt: "The Dashboard: balance, results for the last 30 days, what needs your attention and open trades",
+  },
   {
     icon: CandlestickChart,
     title: "Trade",
