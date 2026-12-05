@@ -162,6 +162,24 @@ export function updatePlan(id: string, patch: Partial<Plan>) {
   commit({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 }
 
+/** Chart pictures a strategy keeps ("What a good setup looks like"). */
+export const MAX_EXAMPLES = 4;
+
+/**
+ * One tap from the chart: add a picture of it to your active strategy (or
+ * your only one). Says which strategy, or why it couldn't.
+ */
+export function addExample(
+  src: string,
+): { ok: true; plan: Plan } | { ok: false; reason: "no-plan" | "full"; plan?: Plan } {
+  const s = getPlanState();
+  const plan = s.plans.find((p) => p.id === s.activeId) ?? s.plans[0];
+  if (!plan) return { ok: false, reason: "no-plan" };
+  if (plan.examples.length >= MAX_EXAMPLES) return { ok: false, reason: "full", plan };
+  updatePlan(plan.id, { examples: [...plan.examples, src] });
+  return { ok: true, plan };
+}
+
 /** Change some guardrails, merged with the SAVED ones (so quick changes never undo each other). */
 export function updateRisk(id: string, patch: Partial<RiskControls>) {
   const s = getPlanState();

@@ -69,6 +69,7 @@ import { ChartLoader } from "./chart-loader";
 import { ChartContextMenu, type ChartMenuAction } from "./chart-context-menu";
 import type { Bar } from "@/features/hunt/hunt";
 import { rememberMoment } from "@/features/hunt/hunt-store";
+import { addExample, MAX_EXAMPLES } from "@/features/plan/plan-store";
 import { HuntEye } from "@/features/hunt/components/hunt-eye";
 import { ObjectTree } from "./object-tree";
 import { type ChartType } from "../chart-studies";
@@ -402,7 +403,9 @@ export function TradeChart({
     time: number | null;
   } | null>(null);
   /** "Saved to Hunt" note after remembering a setup. */
-  const [huntSaved, setHuntSaved] = useState<string | null>(null);
+  const [huntSaved, setHuntSaved] = useState<{ text: string; href?: string; link?: string } | null>(
+    null,
+  );
 
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
@@ -1193,11 +1196,15 @@ export function TradeChart({
           a === "missed-long" ? "long" : a === "missed-short" ? "short" : undefined,
         );
         setHuntSaved(
-          setup ? `Saved to Hunt: ${setup.name}` : "Pick a candle with some history before it.",
+          setup
+            ? { text: `Saved to Hunt: ${setup.name}`, href: "/hunt", link: "Open Hunt" }
+            : { text: "Pick a candle with some history before it." },
         );
         window.setTimeout(() => setHuntSaved(null), 3500);
         return;
       }
+      case "to-strategy":
+        return addToStrategy();
       case "remove-drawings":
         if (menu.drawings === 1) return saveDrawings(symbol, []);
         setSelectedDrawing(null);
@@ -1235,6 +1242,29 @@ export function TradeChart({
     link.href = canvas.toDataURL("image/png");
     link.download = "jaguar-" + displayName.replace("/", "") + "-" + interval + ".png";
     link.click();
+  }
+  /** One tap: a picture of this chart goes into your strategy's example pictures. */
+  function addToStrategy() {
+    const shot = chartRef.current?.takeScreenshot();
+    if (!shot) return;
+    const scale = Math.min(1, 900 / shot.width);
+    const small = document.createElement("canvas");
+    small.width = Math.round(shot.width * scale);
+    small.height = Math.round(shot.height * scale);
+    small.getContext("2d")?.drawImage(shot, 0, 0, small.width, small.height);
+    const res = addExample(small.toDataURL("image/jpeg", 0.72));
+    setHuntSaved(
+      res.ok
+        ? { text: `Added to ${res.plan.name}`, href: "/plan", link: "See it" }
+        : res.reason === "full"
+          ? {
+              text: `${res.plan!.name} already has ${MAX_EXAMPLES} pictures. Remove one first.`,
+              href: "/plan",
+              link: "Open strategy",
+            }
+          : { text: "Make a strategy first.", href: "/plan", link: "Open Strategy" },
+    );
+    window.setTimeout(() => setHuntSaved(null), 4000);
   }
   function toggleFullscreen() {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -1473,7 +1503,12 @@ export function TradeChart({
               </button>
             ))}
           {status === "ready" && !backtestMode && !replay && (
-            <HuntEye symbol={symbol} interval={interval} getBars={getChartBars} />
+            <HuntEye
+              symbol={symbol}
+              interval={interval}
+              getBars={getChartBars}
+              onAddToStrategy={addToStrategy}
+            />
           )}
           {huntSaved && (
             <div
@@ -1481,10 +1516,10 @@ export function TradeChart({
               className="bg-foreground text-background animate-fade-up absolute top-3 left-1/2 z-[8] flex -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-1.5 text-[12px] font-medium"
             >
               <Eye className="size-3.5" />
-              {huntSaved}
-              {huntSaved.startsWith("Saved") && (
-                <a href="/hunt" className="underline underline-offset-2">
-                  Open Hunt
+              {huntSaved.text}
+              {huntSaved.href && (
+                <a href={huntSaved.href} className="underline underline-offset-2">
+                  {huntSaved.link}
                 </a>
               )}
             </div>

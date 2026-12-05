@@ -36,6 +36,7 @@ import { breakEndsAt, lossStreak, SESSIONS, type RiskControls } from "../plan-ru
 import {
   createPlan,
   deletePlan,
+  MAX_EXAMPLES,
   setActivePlan,
   updatePlan,
   updateRisk,
@@ -642,7 +643,7 @@ function EditableList({
 function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const MAX = 4;
+  const MAX = MAX_EXAMPLES;
 
   async function addFiles(files: FileList | null) {
     if (!files) return;

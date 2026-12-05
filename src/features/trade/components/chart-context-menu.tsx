@@ -8,6 +8,7 @@ import {
   BellPlus,
   BellOff,
   BookmarkPlus,
+  ImagePlus,
   Eye,
   Camera,
   Check,
@@ -38,7 +39,8 @@ export type ChartMenuAction =
   | "remove-drawings"
   | "remember"
   | "missed-long"
-  | "missed-short";
+  | "missed-short"
+  | "to-strategy";
 
 export function ChartContextMenu({
   x,
@@ -162,6 +164,12 @@ export function ChartContextMenu({
             label="I missed a short (sell) here"
             hint="Price went down after this candle"
             onClick={run("missed-short")}
+          />
+          <Item
+            icon={<ImagePlus />}
+            label="Add this chart to my strategy"
+            hint="Saved as a picture of a good setup"
+            onClick={run("to-strategy")}
           />
         </Group>
       )}

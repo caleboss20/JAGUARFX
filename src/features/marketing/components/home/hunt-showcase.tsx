@@ -16,11 +16,11 @@ const STEPS = [
   },
   {
     title: "The jaguar watches",
-    text: "While Jaguar is open, Hunt checks every new candle for the same story playing out again.",
+    text: "While Jaguar is open, Hunt checks every new candle for the same story playing out again. It follows each one to its target or stop, and learns from your answers, so it gets sharper the more it sees.",
   },
   {
     title: "There's prey out there",
-    text: "An alarm and your moment next to the chart right now. One click fills the order. And if a setup you lost on comes back, Jaguar shows you both charts before you press Place.",
+    text: "An alarm and your moment next to the chart right now. One click fills the order, another saves it to your strategy. And if a setup you lost on comes back, Jaguar shows you both charts before you press Place.",
   },
 ] as const;
 

@@ -661,25 +661,6 @@ body {
   color: color-mix(in srgb, var(--color-foreground) 42%, transparent);
 }
 
-/* Hero headline: raised letters, like lettering drawn in 3D. A solid edge
-   below each letter (the "side" of the raised letter), then a soft shadow
-   on the page beneath it. Not a glow: everything falls down and to the right. */
-.site-public .raised {
-  --raise-edge: color-mix(in srgb, var(--color-foreground) 34%, var(--color-background));
-  --raise-drop: rgb(0 0 0 / 0.55);
-  text-shadow:
-    0.006em 0.008em 0 var(--raise-edge),
-    0.012em 0.016em 0 var(--raise-edge),
-    0.018em 0.024em 0 var(--raise-edge),
-    0.024em 0.032em 0 var(--raise-edge),
-    0.03em 0.04em 0 var(--raise-edge),
-    0.05em 0.08em 0.08em var(--raise-drop);
-}
-.light .site-public .raised {
-  --raise-edge: color-mix(in srgb, var(--color-foreground) 38%, var(--color-background));
-  --raise-drop: rgb(0 0 0 / 0.18);
-}
-
 /* A product screenshot fades in and rises as it scrolls into view (CSS only). */
 @supports (animation-timeline: view()) {
   .site-public .rise-in {

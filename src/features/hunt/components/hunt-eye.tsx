@@ -7,7 +7,8 @@
  *   prey found       amber: "Prey: <setup>", opens it in Hunt
  * Small and in the corner, so it never covers the candles.
  */
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, ImagePlus } from "lucide-react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { intervalSpec } from "@/features/market/symbols";
@@ -23,11 +24,14 @@ export function HuntEye({
   symbol,
   interval,
   getBars,
+  onAddToStrategy,
 }: {
   symbol: string;
   interval: string;
   /** The chart's candles, oldest first (the last one may still be forming). */
   getBars: () => Bar[];
+  /** One tap: save a picture of this chart to your strategy. */
+  onAddToStrategy?: () => void;
 }) {
   const { setups, matches, on } = useHunt();
   const here = setups.filter((s) => s.symbol === symbol && s.interval === interval);
@@ -65,21 +69,41 @@ export function HuntEye({
   const preySetup = prey && setups.find((s) => s.id === prey.setupId);
 
   const base =
-    "absolute bottom-9 left-2 z-[6] flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors";
+    "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors";
+  // Next to a spotted or forming setup: save it to your strategy in one tap.
+  const wrap = (chip: ReactNode, offerAdd: boolean) => (
+    <div className="absolute bottom-9 left-2 z-[6] flex items-center gap-1.5">
+      {chip}
+      {offerAdd && onAddToStrategy && (
+        <button
+          type="button"
+          onClick={onAddToStrategy}
+          title="Save a picture of this chart to your strategy, under What a good setup looks like"
+          className={cn(
+            base,
+            "border-border bg-surface/90 text-muted hover:text-foreground hover:border-foreground/30",
+          )}
+        >
+          <ImagePlus className="size-3.5" /> Add to my strategy
+        </button>
+      )}
+    </div>
+  );
 
   if (prey && preySetup)
-    return (
+    return wrap(
       <Link
         href={`/hunt?match=${encodeURIComponent(prey.id)}`}
         className={cn(base, "border-brand bg-brand text-white")}
         title="Hunt spotted your setup on this chart. Open it."
       >
         <Eye className="size-3.5" /> Prey: {preySetup.name}
-      </Link>
+      </Link>,
+      true,
     );
 
   if (!here.length || !watchable(interval))
-    return (
+    return wrap(
       <Link
         href="/hunt"
         aria-label="Hunt"
@@ -91,18 +115,20 @@ export function HuntEye({
         className={cn(base, "border-border bg-surface/90 text-muted hover:text-foreground px-1.5")}
       >
         <Eye className="size-3.5 opacity-60" />
-      </Link>
+      </Link>,
+      false,
     );
 
   if (!on)
-    return (
+    return wrap(
       <Link href="/hunt" className={cn(base, "border-border bg-surface/90 text-muted")}>
         <EyeOff className="size-3.5" /> Hunt is resting
-      </Link>
+      </Link>,
+      false,
     );
 
   const forming = best && best.score >= FORMING;
-  return (
+  return wrap(
     <Link
       href="/hunt"
       title={
@@ -124,6 +150,7 @@ export function HuntEye({
       ) : (
         <>Watching {here.length}</>
       )}
-    </Link>
+    </Link>,
+    !!forming,
   );
 }

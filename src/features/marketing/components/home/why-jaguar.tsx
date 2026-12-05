@@ -196,7 +196,7 @@ function PlanCard() {
           <Title
             title="Your plan,"
             dim="on the chart"
-            text="Tick your entry checklist before you trade. Jaguar records how many boxes you ticked."
+            text="Tick your entry checklist before you trade. Mid-trade, click it to see what you risked and planned to make. About to close a winner early? Jaguar shows how your last early closes ended."
           />
         </SoftCard>
         <HoverArt

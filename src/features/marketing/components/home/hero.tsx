@@ -11,6 +11,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
 import { CountUp } from "./count-up";
 import { HeroGem } from "./hero-gem";
+import { HeroTitle } from "./hero-title";
 import { Screenshot } from "./parts";
 import { ScrollTilt } from "./scroll-tilt";
 
@@ -35,11 +36,7 @@ export function Hero() {
       </div>
 
       <Container className="text-center">
-        <h1 className="mx-auto mt-10 max-w-5xl text-[clamp(2.9rem,8.4vw,6.6rem)] leading-[1] font-semibold tracking-[-0.035em] text-balance md:mt-16">
-          <span className="raised">Become the trader</span>
-          <br />
-          <span className="dim">you know you can be.</span>
-        </h1>
+        <HeroTitle />
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
           Jaguar is where you get better at trading. Practise on live prices with virtual money,
           learn from every trade, and build the discipline real money demands.
