@@ -13,6 +13,7 @@
  * Everything is read from the same stores the Trade screen, Strategy and
  * Journal write to, so it updates as you trade.
  */
+import { SideCard } from "./side-card";
 import { HuntCard } from "@/features/hunt/components/hunt-card";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -278,6 +279,8 @@ export function DashboardView() {
         <RuleBreaks data={periodBreaks} trades={inPeriod.length} streak={streak} />
         <RecentTrades trades={inPeriod} />
       </div>
+
+      <SideCard trades={inPeriod} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">

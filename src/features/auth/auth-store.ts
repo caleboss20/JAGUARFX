@@ -11,6 +11,7 @@
 import { useSyncExternalStore } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { GUEST, switchDataOwner } from "./data-owner";
 
 export type Account = { id: string; email: string; name: string; avatar: string | null };
 
@@ -37,7 +38,28 @@ function set(next: Account | null) {
         current.name === next.name &&
         current.avatar === next.avatar));
   current = next;
+  if (giveDataTo(next?.id ?? GUEST)) return; // the page reloads with the right data
   if (!same) listeners.forEach((l) => l());
+}
+
+/** Pages where a full page load follows anyway (after logging in). */
+const AUTH_PAGES = ["/login", "/signup", "/reset-password"];
+
+/**
+ * Put the right account's practice data in this browser (data-owner.ts).
+ * When it changed, reload so every screen shows that account's data (except on
+ * the log in pages, where a full page load follows). True when reloading.
+ */
+function giveDataTo(owner: string): boolean {
+  let result;
+  try {
+    result = switchDataOwner(window.localStorage, owner);
+  } catch {
+    return false; // storage blocked or full: keep going with what's there
+  }
+  if (result !== "switched" || AUTH_PAGES.includes(window.location.pathname)) return false;
+  window.location.reload();
+  return true;
 }
 
 function start() {

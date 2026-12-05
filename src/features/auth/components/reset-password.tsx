@@ -6,7 +6,6 @@
  */
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, KeyRound } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,6 @@ import { Field, inputClass, StrengthMeter } from "./auth-screen";
 
 export function ResetPassword() {
   const account = useAccount();
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +32,7 @@ export function ResetPassword() {
     setBusy(false);
     if (!res || res.error) return setError(friendlyError(res?.error?.message));
     doneResetting();
-    router.push("/dashboard");
+    window.location.assign("/dashboard");
   };
 
   return (

@@ -20,7 +20,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, Check, Eye, EyeOff, Info, LogOut, MailCheck, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { SiteThemeToggle } from "@/components/theme/theme-toggle";
@@ -95,7 +95,6 @@ function readFails(): { n: number; at: number } {
 
 function Form({ mode }: { mode: Mode }) {
   const signup = mode === "signup";
-  const router = useRouter();
   const next = useNext();
   const account = useAccount();
   const [name, setName] = useState("");
@@ -169,7 +168,7 @@ function Form({ mode }: { mode: Mode }) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email: mail }),
           }).catch(() => {});
-        if (data.session) router.push(next);
+        if (data.session) window.location.assign(next);
         else setCheckEmail(mail);
       } else {
         const { error } = await sb.auth.signInWithPassword({ email: mail, password });
@@ -182,7 +181,7 @@ function Form({ mode }: { mode: Mode }) {
         try {
           sessionStorage.removeItem(FAILS_KEY);
         } catch {}
-        router.push(next);
+        window.location.assign(next);
       }
     } catch (err) {
       setFormError(friendlyError(err instanceof Error ? err.message : undefined));
