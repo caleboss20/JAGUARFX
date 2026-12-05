@@ -369,7 +369,13 @@ function checkBlown(s: PaperState) {
  */
 export function sideFee(symbol: string, size: number, price: number): number {
   const c = activeAccountInfo()?.challenge;
-  if (c) return commissionPerSide(presetById(c.preset), size / lotUnitsOf(symbol));
+  if (c)
+    return commissionPerSide(
+      presetById(c.preset),
+      symbol,
+      size / lotUnitsOf(symbol),
+      valueUsd(symbol, size, price),
+    );
   return valueUsd(symbol, size, price) * FEE_RATE_PER_SIDE;
 }
 
@@ -682,7 +688,8 @@ export function challengeCheck(s: PaperState, info: PaperAccountInfo, now = Date
   const preset = c && presetById(c.preset);
   if (!c || !preset) return undefined;
   const equity = s.balance + (info.id === loadAccounts().active ? openPnlNow(s) : 0);
-  const day = c.failedAt || c.passedAt ? c : rollDay(c, now, s.balance, equity, s.startingBalance);
+  const day =
+    c.failedAt || c.passedAt ? c : rollDay(c, now, s.balance, equity, s.startingBalance, preset);
   return {
     preset,
     equity,
@@ -696,6 +703,7 @@ export function challengeCheck(s: PaperState, info: PaperAccountInfo, now = Date
       dayBase: day.dayBase ?? s.startingBalance,
       high: day.high ?? s.startingBalance,
       openTimes: [...s.positions, ...s.closed].map((t) => t.openedAt),
+      closed: s.closed,
     }),
   };
 }
@@ -777,7 +785,7 @@ function trackChallenge(s: PaperState) {
   const now = Date.now();
   const r = challengeCheck(s, info, now);
   if (!r) return;
-  const day = rollDay(c, now, s.balance, r.equity, s.startingBalance);
+  const day = rollDay(c, now, s.balance, r.equity, s.startingBalance, r.preset);
   const { check, preset } = r;
   if (check.broken) {
     checkingChallenge = true;
@@ -849,15 +857,21 @@ function challengeLock(info: PaperAccountInfo, symbol?: string, now = Date.now()
       ? "This account is closed."
       : "You passed this phase. Open the next one from the challenge panel.";
   const p = presetById(c.preset);
-  if (symbol && p && p.newsMinutesEachSide > 0) {
+  // FTMO: news is free during the challenge, restricted on the funded account.
+  const mins = p
+    ? c.phase === 0
+      ? (p.newsMinutesFunded ?? p.newsMinutesEachSide)
+      : p.newsMinutesEachSide
+    : 0;
+  if (symbol && p && mins > 0) {
     const times = bigEventsSoon(
       getCalendarEvents(),
-      now - p.newsMinutesEachSide * 60_000,
+      now - mins * 60_000,
       currenciesFor(symbol),
-      2 * p.newsMinutesEachSide * 60_000,
+      2 * mins * 60_000,
     ).map((e) => e.at);
-    if (inNewsWindow(times, now, p.newsMinutesEachSide))
-      return `${p.firmName} ${p.name}: no opening or closing trades ${p.newsMinutesEachSide} minutes before and after big news for this market. Try again in a few minutes.`;
+    if (inNewsWindow(times, now, mins))
+      return `${p.firmName} ${p.name}${c.phase === 0 ? " (funded)" : ""}: no opening or closing trades ${mins} minutes before and after big news for this market. Try again in a few minutes.`;
   }
   return null;
 }

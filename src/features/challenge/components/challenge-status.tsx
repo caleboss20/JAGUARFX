@@ -8,7 +8,15 @@ import Link from "next/link";
 import { ArrowLeft, Clock, Trophy, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openNextPhase, switchAccount } from "@/features/trade/paper-engine";
-import { firmDay, money, nextReset, type Goal } from "../rules";
+import {
+  feeText,
+  firmDay,
+  leverageText,
+  money,
+  nextReset,
+  type ChallengePreset,
+  type Goal,
+} from "../rules";
 import { useAllChallenges, useSecond, type ChallengeView } from "../use-challenge";
 import { StatusTag } from "./challenge-strip";
 import { RulesCards } from "./rules-briefing";
@@ -63,7 +71,7 @@ export function ChallengeStatus({ id }: { id: string }) {
               {v.c.failedAt ? when(v.c.failedAt) : ""}. Equity reached {money(v.c.failEquity ?? 0)};
               the limit was {money(v.c.failFloor ?? 0)}. Open trades were closed and the account is
               read-only, as at the firm. At {v.preset.firmName} this try would have cost{" "}
-              {money(v.preset.fees[v.state.startingBalance] ?? 0)}.
+              {feeText(v.preset, v.state.startingBalance)}.
             </p>
           </div>
         </div>
@@ -104,10 +112,10 @@ export function ChallengeStatus({ id }: { id: string }) {
                 label={`Max loss line (${v.preset.maxLossType})`}
                 value={money(v.check.maxFloor)}
               />
-              <ResetRow />
+              <ResetRow preset={v.preset} />
             </>
           )}
-          <Row label="Leverage" value={`1:${v.preset.leverage}`} />
+          <Row label="Leverage" value={leverageText(v.preset)} />
         </div>
       </section>
 
@@ -190,19 +198,23 @@ function Actions({ v }: { v: ChallengeView }) {
 
 function GoalTile({ g, v }: { g: Goal; v: ChallengeView }) {
   const share = g.limit > 0 ? Math.min(1, g.used / g.limit) : 0;
-  const isLoss = g.id === "daily" || g.id === "max";
+  const isLoss = g.id === "daily" || g.id === "max" || g.id === "consistency";
   const big =
     g.id === "days"
       ? `${g.used} / ${g.limit}`
-      : isLoss
-        ? money(round(Math.max(0, g.limit - g.used)))
-        : `${money(round(g.used))}`;
+      : g.id === "consistency"
+        ? `${g.used}%`
+        : isLoss
+          ? money(round(Math.max(0, g.limit - g.used)))
+          : `${money(round(g.used))}`;
   const small =
     g.id === "days"
       ? "days with a trade opened"
-      : isLoss
-        ? `left of ${money(g.limit)}`
-        : `of ${money(g.limit)} (balance ${money(v.check.targetBalance ?? 0)})`;
+      : g.id === "consistency"
+        ? `best day's share of your profit (max ${g.limit}%)`
+        : isLoss
+          ? `left of ${money(g.limit)}`
+          : `of ${money(g.limit)} (balance ${money(v.check.targetBalance ?? 0)})`;
   return (
     <div className="border-border bg-surface rounded-lg border p-4">
       <div className="flex items-center justify-between gap-2">
@@ -233,10 +245,10 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ResetRow() {
+function ResetRow({ preset }: { preset: ChallengePreset }) {
   const now = useSecond();
   if (!now) return null;
-  const left = Math.max(0, nextReset(now) - now);
+  const left = Math.max(0, nextReset(now, preset) - now);
   const h = Math.floor(left / 3_600_000);
   const m = Math.floor((left % 3_600_000) / 60_000);
   return (
@@ -338,11 +350,11 @@ function BalanceChart({ v }: { v: ChallengeView }) {
   );
 }
 
-/** Each firm day (22:00 to 22:00 London): trades and result. */
+/** Each firm day (22:00 London, or 00:00 Prague for FTMO): trades and result. */
 function DailySummary({ v }: { v: ChallengeView }) {
   const days = new Map<string, { trades: number; pnl: number }>();
   for (const t of v.state.closed) {
-    const k = firmDay(t.closedAt);
+    const k = firmDay(t.closedAt, v.preset);
     const d = days.get(k) ?? { trades: 0, pnl: 0 };
     d.trades += 1;
     d.pnl += t.pnl;

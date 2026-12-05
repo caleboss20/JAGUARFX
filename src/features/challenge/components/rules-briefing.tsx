@@ -16,12 +16,20 @@ import {
   Gauge,
   Newspaper,
   Receipt,
+  Scale,
   ShieldAlert,
   Target,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { money, type ChallengePreset } from "../rules";
+import {
+  commissionText,
+  feeText,
+  leverageText,
+  money,
+  resetText,
+  type ChallengePreset,
+} from "../rules";
 
 const pct = (size: number, p: number) => (size * p) / 100;
 
@@ -61,8 +69,11 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
       body: (
         <>
           <p>
-            Each day starts at <b>22:00 London time</b>. Your limit for the day is the higher of
-            your balance or equity at that moment, minus {money(daily)}.
+            Each day starts at <b>{resetText(preset)}</b>. Your limit for the day is{" "}
+            {preset.dayBaseFrom === "balance"
+              ? "your balance at that moment (open trades don't count for the base)"
+              : "the higher of your balance or equity at that moment"}
+            , minus {money(daily)}.
           </p>
           <p>
             <b>Open trades count.</b> If your equity touches the limit, even for a second, the
@@ -93,28 +104,68 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
         ) : (
           <>
             <p>
-              The line <b>follows your highest balance or equity</b>, {money(max)} below it. It only
-              goes up, never down. It starts at {money(size - max)}.
+              The line{" "}
+              <b>
+                {preset.trailFrom === "day-end-balance"
+                  ? `follows your highest balance at ${resetText(preset)}`
+                  : "follows your highest balance or equity"}
+              </b>
+              , {money(max)} below it. It only goes up, never down. It starts at {money(size - max)}
+              .
+              {preset.trailFrom === "day-end-balance" &&
+                " It moves once a day, when the day ends, not while you trade."}
             </p>
             <p className="text-muted">
-              Example: you grow to {money(grown)}. The line rises to <b>{money(grown - max)}</b>, so
-              giving back {money(max)} from your best point ends the challenge.
+              Example:{" "}
+              {preset.trailFrom === "day-end-balance"
+                ? `a day ends with your balance at ${money(grown)}.`
+                : `you grow to ${money(grown)}.`}{" "}
+              The line rises to <b>{money(grown - max)}</b>, so giving back {money(max)} from there
+              ends the challenge.
             </p>
           </>
         ),
     },
-    {
-      icon: CalendarDays,
-      title: `Minimum trading days: ${preset.minDays}`,
-      body: (
-        <p>
-          You need at least {preset.minDays} different days with a trade opened
-          {preset.steps === 2 ? ", in each phase" : ""}. A day runs from 22:00 to 22:00 London time.
-          Reaching the target in one day isn&apos;t enough: you pass once you have {preset.minDays}{" "}
-          days.
-        </p>
-      ),
-    },
+    preset.minDays > 0
+      ? {
+          icon: CalendarDays,
+          title: `Minimum trading days: ${preset.minDays}`,
+          body: (
+            <p>
+              You need at least {preset.minDays} different days with a trade opened
+              {preset.steps === 2 ? ", in each phase" : ""}. A day starts at {resetText(preset)}.
+              Reaching the target in one day isn&apos;t enough: you pass once you have{" "}
+              {preset.minDays} days.
+            </p>
+          ),
+        }
+      : {
+          icon: CalendarDays,
+          title: "Minimum trading days: none",
+          body: <p>You can pass on your first day, if every other goal is met.</p>,
+        },
+    ...(preset.consistencyPct
+      ? [
+          {
+            icon: Scale,
+            title: `Consistency: best day at most ${preset.consistencyPct}% of your profit`,
+            body: (
+              <>
+                <p>
+                  Your most profitable day (closed trades) may be at most {preset.consistencyPct}%
+                  of your total profit. It isn&apos;t a broken rule: if one day is too big, you just
+                  keep trading until it&apos;s {preset.consistencyPct}% or less.
+                </p>
+                <p className="text-muted">
+                  Example: you make {money(pct(size, 6))} on day 1 and {money(pct(size, 4))} over
+                  the next days, {money(pct(size, 10))} in total. Day 1 is 60%, so you need{" "}
+                  {money(pct(size, 12))} in total to pass.
+                </p>
+              </>
+            ),
+          },
+        ]
+      : []),
     {
       icon: Newspaper,
       title:
@@ -130,14 +181,16 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
           </p>
         ) : (
           <p>
-            You may trade through news during the challenge. (Once funded, {preset.firmName} adds a
-            10-minute window.)
+            You may trade through news during the challenge.{" "}
+            {preset.newsMinutesFunded
+              ? `Once funded, no orders ${preset.newsMinutesFunded} minutes before and after selected big news (stops and targets included).`
+              : `(Once funded, ${preset.firmName} adds a 10-minute window.)`}
           </p>
         ),
     },
     {
       icon: Gauge,
-      title: `Leverage 1:${preset.leverage}`,
+      title: `Leverage ${leverageText(preset)}`,
       body: (
         <p>
           Set by {preset.firmName}. It decides how much margin a trade holds, not how much you can
@@ -147,8 +200,18 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
     },
     {
       icon: Receipt,
-      title: `Commission: $${preset.commissionPerLot} per lot`,
-      body: (
+      title: `Commission: ${commissionText(preset)}`,
+      body: preset.commissionPct ? (
+        <p>
+          {preset.firmName} charges ${preset.commissionPerLot} per lot on forex, and a share of the
+          trade&apos;s value on gold and crypto (
+          {commissionText(preset).split(", ").slice(1).join(", ")}), opening and closing together.
+          It comes off your balance, so it counts toward the loss limits and the target. Example: 1
+          BTC at $90,000 in and out costs about $
+          {((90_000 * (preset.commissionPct.crypto ?? 0)) / 100).toFixed(2)}. Jaguar charges it the
+          same way here.
+        </p>
+      ) : (
         <p>
           {preset.firmName} charges ${preset.commissionPerLot} for every lot you trade, opening and
           closing together (indices are free there). It comes off your balance, so it counts toward
@@ -162,14 +225,30 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
       title: "Not allowed",
       body: (
         <>
-          <p>
-            Hedging (a buy and a sell open on the same market), martingale, robots, copy trading,
-            high-frequency trading and arbitrage.
-          </p>
-          <p>
-            Their &quot;gambling&quot; policy: putting your whole daily loss on one trade, or adding
-            risk right into news, can get profits removed after review.
-          </p>
+          {preset.firm === "ftmo" ? (
+            <>
+              <p>
+                Robots (EAs) and holding over the weekend are allowed in the challenge. A stop loss
+                isn&apos;t required, though wise.
+              </p>
+              <p>
+                Forbidden: anything that couldn&apos;t work on a real account, like exploiting price
+                delays or errors, arbitrage, hedging across accounts and high-frequency trading.
+                FTMO can remove such trades or close the account.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                Hedging (a buy and a sell open on the same market), martingale, robots, copy
+                trading, high-frequency trading and arbitrage.
+              </p>
+              <p>
+                Their &quot;gambling&quot; policy: putting your whole daily loss on one trade, or
+                adding risk right into news, can get profits removed after review.
+              </p>
+            </>
+          )}
         </>
       ),
     },
@@ -190,7 +269,7 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
         <p className="mt-1">
           Break a loss limit and the challenge ends at once: open trades close and the account
           becomes read-only, like at the firm. At {preset.firmName} that try would have cost{" "}
-          <b>{money(preset.fees[size] ?? 0)}</b>. Here you can try again for free.{" "}
+          <b>{feeText(preset, size)}</b>. Here you can try again for free.{" "}
           {preset.steps === 2
             ? "Pass Phase 1 and Phase 2 opens; pass Phase 2 and the funded account opens."
             : "Pass and the funded account opens."}{" "}
@@ -212,7 +291,7 @@ function questions(preset: ChallengePreset, size: number): Question[] {
       q: `You ended yesterday at ${money(y)}. Where is today's max daily loss limit?`,
       options: [money(y - daily), money(size - daily), money(y - pct(y, preset.dailyLossPct))],
       right: 0,
-      why: `The higher of balance or equity at the start of the day (${money(y)}), minus ${preset.dailyLossPct}% of the starting balance (${money(daily)}).`,
+      why: `${preset.dayBaseFrom === "balance" ? "Your balance" : "The higher of balance or equity"} at the start of the day (${money(y)}), minus ${preset.dailyLossPct}% of the starting balance (${money(daily)}).`,
     },
     {
       q: `No losses closed today, but one open trade is down ${money(daily)}. What happens?`,
@@ -231,10 +310,13 @@ function questions(preset: ChallengePreset, size: number): Question[] {
     const max = pct(size, preset.maxLossPct);
     const best = size + pct(size, 4);
     qs.push({
-      q: `Your best point was ${money(best)}. Where is your max loss line now?`,
+      q:
+        preset.trailFrom === "day-end-balance"
+          ? `Your best balance at the end of a day was ${money(best)}. Where is your max loss line now?`
+          : `Your best point was ${money(best)}. Where is your max loss line now?`,
       options: [money(best - max), money(size - max)],
       right: 0,
-      why: `It's trailing: ${money(max)} below your highest balance or equity, and it never comes back down.`,
+      why: `It's trailing: ${money(max)} below your highest ${preset.trailFrom === "day-end-balance" ? "end-of-day balance" : "balance or equity"}, and it never comes back down.`,
     });
   }
   // Move the right answer around, so it isn't always the first button.

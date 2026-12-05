@@ -21,10 +21,34 @@
  *   - No time limit. Hedging, martingale, robots and copy trading are banned.
  *   - Commission: $3 per round lot on every market except indices
  *     (equityedge.io/general/commission-fees, checked 5 Dec 2026).
+ *
+ * FTMO (ftmo.com/en/trading-objectives, /en/2-step-challenge, /en/symbols and
+ * /en/faq/can-i-trade-news), checked on 5 Dec 2026:
+ *   - The trading day runs 00:00 to 23:59:59 Prague time (CE(S)T).
+ *   - Daily loss: equity may not fall below the BALANCE at 00:00 Prague
+ *     minus X% of the initial capital (day 1: the initial capital).
+ *   - Max loss: 2-Step static (initial capital minus 10%). 1-Step trails at
+ *     end of day: the highest balance at 00:00 of any earlier day (or the
+ *     initial capital, if higher) minus 10%. It only rises.
+ *   - Profit target on the balance with all positions closed.
+ *   - Minimum trading days: 4 on each 2-Step phase; none on 1-Step.
+ *   - 1-Step Consistency (orders from 12 Oct 2026): the best day's closed
+ *     profit may be at most 50% of the total profit. Not a breach: you keep
+ *     trading until it's met.
+ *   - News: free during the challenge; on the funded Standard account no
+ *     order may execute 2 minutes before or after selected news.
+ *   - Leverage (Standard): forex 1:100, gold 1:50, crypto 1:3.33.
+ *   - Commission: forex $5 per lot; gold 0.0014% and crypto 0.065% of the
+ *     trade's value (Jaguar reads both as per round trip, like the $5).
+ *   - Fees in euros. The 2-Step fee is refunded with the first reward; the
+ *     1-Step fee isn't.
  */
+import { isForex, valueUsd } from "@/features/market/symbols";
 
-export type FirmId = "equity-edge";
-export type ChallengeStyle = "legacy" | "swift" | "flagship";
+export type FirmId = "equity-edge" | "ftmo";
+export type ChallengeStyle = "legacy" | "swift" | "flagship" | "standard";
+/** Jaguar's market groups, for firms that price them differently. */
+export type MarketGroup = "forex" | "gold" | "crypto";
 
 export type ChallengePreset = {
   id: string;
@@ -49,8 +73,29 @@ export type ChallengePreset = {
   newsMinutesEachSide: number;
   /** Commission per round lot (open and close together), in dollars. Indices are free at Equity Edge; Jaguar has none. */
   commissionPerLot: number;
-  /** One-time fee per account size, as on the firm's page (dollars). */
+  /** Markets charged a % of the trade's value per round trip instead (FTMO gold and crypto). */
+  commissionPct?: Partial<Record<MarketGroup, number>>;
+  /** Leverage per market group, where the firm differs from `leverage`. */
+  leverageByGroup?: Partial<Record<MarketGroup, number>>;
+  /** One-time fee per account size, as on the firm's page (in feeCurrency). */
   fees: Record<number, number>;
+  /** Currency of the fee: Equity Edge dollars, FTMO euros. */
+  feeCurrency?: "USD" | "EUR";
+  /** The fee comes back with the first reward (FTMO 2-Step). */
+  feeRefunded?: boolean;
+  /**
+   * Hours added to London time so the firm's day starts at midnight:
+   * 2 = 22:00 London (Equity Edge), 1 = 00:00 Prague (FTMO).
+   */
+  dayShiftHours?: number;
+  /** The daily limit's base: higher of balance or equity (Equity Edge), or the balance (FTMO). */
+  dayBaseFrom?: "higher" | "balance";
+  /** Trailing max loss follows every high (Equity Edge) or the balance at each day's end (FTMO). */
+  trailFrom?: "peak" | "day-end-balance";
+  /** Best day may be at most this % of total profit to pass (FTMO 1-Step). */
+  consistencyPct?: number;
+  /** News window on the funded account, when it differs from the challenge (FTMO: 2). */
+  newsMinutesFunded?: number;
   /** When the rules were copied from the firm's official pages. */
   checked: string;
   source: string;
@@ -177,7 +222,93 @@ export const PRESETS: ChallengePreset[] = [
   },
 ];
 
+const FTMO_SOURCE = "ftmo.com (trading objectives, challenge, symbols and news pages)";
+const FTMO_CHECKED = "5 Dec 2026";
+const FTMO = {
+  firm: "ftmo" as const,
+  firmName: "FTMO",
+  style: "standard" as const,
+  leverage: 100,
+  leverageByGroup: { forex: 100, gold: 50, crypto: 3.33 },
+  newsMinutesEachSide: 0,
+  newsMinutesFunded: 2,
+  commissionPerLot: 5,
+  commissionPct: { gold: 0.0014, crypto: 0.065 },
+  feeCurrency: "EUR" as const,
+  dayShiftHours: 1,
+  dayBaseFrom: "balance" as const,
+  trailFrom: "day-end-balance" as const,
+  checked: FTMO_CHECKED,
+  source: FTMO_SOURCE,
+};
+
+/** FTMO's two challenges (Standard account; Instant has no challenge). */
+PRESETS.push(
+  {
+    ...FTMO,
+    id: "ftmo-2",
+    name: "2-Step",
+    steps: 2,
+    targets: [10, 5],
+    dailyLossPct: 5,
+    maxLossPct: 10,
+    maxLossType: "static",
+    minDays: 4,
+    fees: { 10000: 89, 25000: 250, 50000: 345, 100000: 540, 200000: 1080 },
+    feeRefunded: true,
+  },
+  {
+    ...FTMO,
+    id: "ftmo-1",
+    name: "1-Step",
+    steps: 1,
+    targets: [10],
+    dailyLossPct: 3,
+    maxLossPct: 10,
+    maxLossType: "trailing",
+    minDays: 0,
+    consistencyPct: 50,
+    fees: { 10000: 79, 25000: 199, 50000: 319, 100000: 499, 200000: 999 },
+  },
+);
+
 export const presetById = (id: string) => PRESETS.find((p) => p.id === id);
+export const firmsOf = () => [...new Set(PRESETS.map((p) => p.firm))];
+
+/** forex, gold (XAU) or crypto. */
+export function marketGroup(symbol: string): MarketGroup {
+  if (symbol.startsWith("XAU") || symbol.startsWith("PAXG")) return "gold";
+  return isForex(symbol) ? "forex" : "crypto";
+}
+
+/** The firm's leverage on this market. */
+export function leverageFor(p: ChallengePreset, symbol?: string): number {
+  return (symbol && p.leverageByGroup?.[marketGroup(symbol)]) || p.leverage;
+}
+
+/** "1:100" or "1:100 forex, 1:50 gold, 1:3.33 crypto". */
+export function leverageText(p: ChallengePreset): string {
+  const g = p.leverageByGroup;
+  if (!g) return `1:${p.leverage}`;
+  return (Object.entries(g) as [MarketGroup, number][]).map(([k, v]) => `1:${v} ${k}`).join(", ");
+}
+
+/** "$3 a lot" or "$5 a lot forex, 0.0014% gold, 0.065% crypto". */
+export function commissionText(p: ChallengePreset): string {
+  const pct = p.commissionPct;
+  if (!pct) return `$${p.commissionPerLot} a lot`;
+  return [
+    `$${p.commissionPerLot} a lot forex`,
+    ...(Object.entries(pct) as [MarketGroup, number][]).map(([k, v]) => `${v}% ${k}`),
+  ].join(", ");
+}
+
+/** "$59" or "€89". */
+export function feeText(p: ChallengePreset, size: number): string {
+  const fee = p.fees[size] ?? 0;
+  const n = fee.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return p.feeCurrency === "EUR" ? `€${n}` : `$${n}`;
+}
 export const sizesFor = (p: ChallengePreset) =>
   Object.keys(p.fees)
     .map(Number)
@@ -200,25 +331,58 @@ export function londonOffsetHours(now: number): number {
   return now >= lastSunday(2) && now < lastSunday(9) ? 1 : 0;
 }
 
-/** Shifted London clock: the firm's day starts at 22:00 London, so add 2 hours. */
-const firmClock = (now: number) => new Date(now + (londonOffsetHours(now) + 2) * HOUR);
+type DayRule = Pick<ChallengePreset, "dayShiftHours"> | undefined;
+const shiftOf = (p: DayRule) => p?.dayShiftHours ?? 2;
+
+/**
+ * Shifted London clock, so the firm's day starts at midnight on it: Equity
+ * Edge (22:00 London) adds 2 hours, FTMO (00:00 Prague, always London + 1)
+ * adds 1. Europe changes its clocks at the same moment as the UK.
+ */
+const firmClock = (now: number, p?: DayRule) =>
+  new Date(now + (londonOffsetHours(now) + shiftOf(p)) * HOUR);
 
 /** The firm's trading day this moment belongs to, e.g. "2026-12-05". */
-export function firmDay(now: number): string {
-  return firmClock(now).toISOString().slice(0, 10);
+export function firmDay(now: number, p?: DayRule): string {
+  return firmClock(now, p).toISOString().slice(0, 10);
 }
 
-/** When the current firm day ends (the next 22:00 London), in ms. */
-export function nextReset(now: number): number {
-  const c = firmClock(now);
+/** When the current firm day ends (22:00 London, or 00:00 Prague for FTMO), in ms. */
+export function nextReset(now: number, p?: DayRule): number {
+  const c = firmClock(now, p);
   const midnight = Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), c.getUTCDate() + 1);
+  const shift = shiftOf(p);
   // Back from the shifted clock to real time (offset taken at that moment).
-  return midnight - (londonOffsetHours(midnight - 2 * HOUR) + 2) * HOUR;
+  return midnight - (londonOffsetHours(midnight - shift * HOUR) + shift) * HOUR;
+}
+
+/** "22:00 London" or "00:00 Prague": when the firm's day resets. */
+export function resetText(p?: DayRule): string {
+  return shiftOf(p) === 1 ? "00:00 Prague time" : "22:00 London time";
 }
 
 /** Days with at least one trade opened (the firm's days). */
-export function tradingDays(openTimes: number[]): number {
-  return new Set(openTimes.map(firmDay)).size;
+export function tradingDays(openTimes: number[], p?: DayRule): number {
+  return new Set(openTimes.map((t) => firmDay(t, p))).size;
+}
+
+/**
+ * FTMO's Consistency: the best day's closed profit as a % of the total
+ * profit (closed trades, by the firm's day). Met when total profit is above
+ * zero and the best day is at most `pct` of it.
+ */
+export function consistency(
+  closed: { closedAt: number; pnl: number }[],
+  p?: DayRule,
+): { bestDay: number; total: number; share: number } {
+  const byDay = new Map<string, number>();
+  for (const t of closed) {
+    const k = firmDay(t.closedAt, p);
+    byDay.set(k, (byDay.get(k) ?? 0) + t.pnl);
+  }
+  const total = [...byDay.values()].reduce((a, b) => a + b, 0);
+  const bestDay = Math.max(0, ...byDay.values());
+  return { bestDay, total, share: total > 0 ? (bestDay / total) * 100 : 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +392,7 @@ export function tradingDays(openTimes: number[]): number {
 export type GoalStatus = "in-progress" | "passed" | "failed";
 
 export type Goal = {
-  id: "target" | "days" | "daily" | "max";
+  id: "target" | "days" | "daily" | "max" | "consistency";
   label: string;
   status: GoalStatus;
   /** Plain numbers for the card: e.g. "$412 left" or "$650 / $1,000". */
@@ -268,6 +432,8 @@ export type ChallengeInput = {
   high: number;
   /** When each trade was opened (closed and open). */
   openTimes: number[];
+  /** Closed trades (for the Consistency rule). */
+  closed?: { closedAt: number; pnl: number }[];
 };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
@@ -299,7 +465,7 @@ export function checkChallenge(i: ChallengeInput): ChallengeCheck {
       ? { rule: "daily" as const, floor: dFloor, equity: i.equity }
       : undefined;
 
-  const days = tradingDays(i.openTimes);
+  const days = tradingDays(i.openTimes, i.preset);
   const funded = i.phase === 0;
   const targetPct = funded ? undefined : i.preset.targets[i.phase - 1];
   const targetBalance =
@@ -319,7 +485,7 @@ export function checkChallenge(i: ChallengeInput): ChallengeCheck {
       used: Math.max(0, profit),
       limit: targetAmount,
     });
-  if (!funded)
+  if (!funded && i.preset.minDays > 0)
     goals.push({
       id: "days",
       label: "Minimum trading days",
@@ -327,6 +493,19 @@ export function checkChallenge(i: ChallengeInput): ChallengeCheck {
       used: days,
       limit: i.preset.minDays,
     });
+  const cons = i.preset.consistencyPct;
+  const consOk = (() => {
+    if (!cons || funded) return true;
+    const c = consistency(i.closed ?? [], i.preset);
+    goals.push({
+      id: "consistency",
+      label: "Consistency",
+      status: c.total > 0 && c.share <= cons + 1e-9 ? "passed" : "in-progress",
+      used: Math.round(c.share * 10) / 10,
+      limit: cons,
+    });
+    return c.total > 0 && c.share <= cons + 1e-9;
+  })();
   goals.push({
     id: "daily",
     label: "Max daily loss",
@@ -342,7 +521,7 @@ export function checkChallenge(i: ChallengeInput): ChallengeCheck {
     limit: maxAmount,
   });
 
-  const passed = !broken && !funded && targetHit && daysDone;
+  const passed = !broken && !funded && targetHit && daysDone && consOk;
   if (passed) for (const g of goals) if (g.id === "daily" || g.id === "max") g.status = "passed";
 
   return {
@@ -365,16 +544,28 @@ export function rollDay(
   balance: number,
   equity: number,
   startingBalance: number,
+  p?: Pick<ChallengePreset, "dayShiftHours" | "dayBaseFrom" | "trailFrom">,
 ): { dayKey: string; dayBase: number; high: number } {
-  const key = firmDay(now);
+  const key = firmDay(now, p);
   const top = Math.max(balance, equity);
+  const newDay = prev.dayKey !== undefined && prev.dayKey !== key;
   const dayBase =
     prev.dayKey === key && prev.dayBase !== undefined
       ? prev.dayBase
       : prev.dayKey === undefined
         ? startingBalance // day 1: the starting balance
-        : top;
-  return { dayKey: key, dayBase, high: Math.max(prev.high ?? startingBalance, top) };
+        : p?.dayBaseFrom === "balance"
+          ? balance
+          : top;
+  const was = prev.high ?? startingBalance;
+  // FTMO trails the balance at each day's end; Equity Edge every high.
+  const high =
+    p?.trailFrom === "day-end-balance"
+      ? newDay
+        ? Math.max(was, balance)
+        : was
+      : Math.max(was, top);
+  return { dayKey: key, dayBase, high };
 }
 
 /** Big news within `minutes` either side of now? (Firm news window.) */
@@ -387,7 +578,29 @@ export function inNewsWindow(eventTimes: number[], now: number, minutes: number)
 export const money = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-/** Commission for one side of a trade (half the round-lot price), in dollars. */
-export function commissionPerSide(preset: ChallengePreset | undefined, lots: number): number {
-  return preset ? (Math.abs(lots) * preset.commissionPerLot) / 2 : 0;
+/**
+ * Commission for one side of a trade (half the round trip), in dollars:
+ * per lot, or a % of the trade's value where the firm charges that.
+ */
+export function commissionPerSide(
+  preset: ChallengePreset | undefined,
+  symbol: string,
+  lots: number,
+  value: number,
+): number {
+  if (!preset) return 0;
+  const pct = preset.commissionPct?.[marketGroup(symbol)];
+  if (pct !== undefined) return (Math.abs(value) * pct) / 100 / 2;
+  return (Math.abs(lots) * preset.commissionPerLot) / 2;
+}
+
+/** Round-trip commission of a trade (for the order ticket's cost). */
+export function commissionRound(
+  preset: ChallengePreset | undefined,
+  symbol: string,
+  size: number,
+  price: number,
+  lotUnits: number,
+): number {
+  return 2 * commissionPerSide(preset, symbol, size / lotUnits, valueUsd(symbol, size, price));
 }

@@ -21,7 +21,7 @@ export function challengeView(info: PaperAccountInfo, s: PaperState, equity: num
   const preset = c && presetById(c.preset);
   if (!c || !preset) return undefined;
   const ended = !!(c.failedAt || c.passedAt);
-  const day = ended || !now ? c : rollDay(c, now, s.balance, equity, s.startingBalance);
+  const day = ended || !now ? c : rollDay(c, now, s.balance, equity, s.startingBalance, preset);
   const check = checkChallenge({
     preset,
     phase: c.phase,
@@ -32,6 +32,7 @@ export function challengeView(info: PaperAccountInfo, s: PaperState, equity: num
     dayBase: day.dayBase ?? s.startingBalance,
     high: day.high ?? s.startingBalance,
     openTimes: [...s.positions, ...s.closed].map((t) => t.openedAt),
+    closed: s.closed,
   });
   const status: "active" | "failed" | "passed" | "funded" = c.failedAt
     ? "failed"

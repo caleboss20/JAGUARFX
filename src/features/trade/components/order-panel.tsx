@@ -130,7 +130,8 @@ export function OrderPanel({
     dailyUsed: number;
     dailyLimit: number;
     leverage: number;
-    commissionPerLot: number;
+    /** e.g. "$3 a lot", or "$5 a lot forex, 0.065% crypto". */
+    commission: string;
   };
 }) {
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
@@ -512,9 +513,10 @@ export function OrderPanel({
               <InfoTip title="Trading costs" align="right">
                 {challenge && (
                   <p>
-                    <b>In this challenge:</b> {challenge.firm} charges ${challenge.commissionPerLot}{" "}
-                    commission per lot, for opening and closing together (half when you open, half
-                    when you close). Jaguar charges it the same way here, so your results match.
+                    <b>In this challenge:</b> {challenge.firm} charges commission of{" "}
+                    {challenge.commission}, for opening and closing together (half when you open,
+                    half when you close). Jaguar charges it the same way here, so your results
+                    match.
                   </p>
                 )}
                 <p>

@@ -23,6 +23,10 @@ export const IN_SHORT: Record<string, string> = {
     "The cheapest. One 8% test, with the tightest limits of all: 3% a day, 5% trailing.",
   "ee-1-flagship":
     "One 10% test, trade through news, leverage up to 1:50. Loss line follows you up.",
+  "ftmo-2":
+    "The classic: 10% then 5%, 5% a day, 10% in total on a line that never moves. 4 trading days a phase. Fee refunded with your first reward.",
+  "ftmo-1":
+    "One 10% test, but only 3% a day, and the 10% line follows your end-of-day balance up. Your best day can be at most half your profit.",
 };
 
 export function ChallengesGuide() {
@@ -39,8 +43,8 @@ export function ChallengesGuide() {
         <span className="flex-1">
           <span className="block text-[14px] font-semibold">New to prop-firm challenges?</span>
           <span className="text-muted block text-[12px]">
-            What they are, what 1-Step, 2-Step, Legacy, Swift and Flagship mean, and which one to
-            start with.
+            What they are, what 1-Step, 2-Step, Legacy, Swift and Flagship mean, how FTMO differs,
+            and which one to start with.
           </span>
         </span>
         <ChevronDown
@@ -168,12 +172,47 @@ export function ChallengesGuide() {
             </p>
           </Part>
 
-          <Part n={6} title="What to expect, start to finish">
+          <Part n={6} title="FTMO: the same idea, a few different details">
+            <p>
+              FTMO is the oldest well-known firm (since 2015). It has one 2-Step and one 1-Step
+              challenge, sizes $10K to $200K, priced in euros.
+            </p>
+            <ul className="ml-4 list-disc space-y-1">
+              <li>
+                <b>The day resets at midnight Prague time</b> (Equity Edge: 22:00 London). The daily
+                limit starts from your <b>balance</b> at midnight; open profit then doesn&apos;t
+                raise it.
+              </li>
+              <li>
+                <b>2-Step:</b> 10% then 5%, 5% a day, 10% in total on a line that never moves, at
+                least 4 trading days a phase. Pass, and the fee comes back with your first reward.
+              </li>
+              <li>
+                <b>1-Step:</b> one 10% test and no minimum days, but only 3% a day. The 10% line
+                follows your best end-of-day balance up. And your best day may be at most half your
+                total profit (Consistency), so one lucky day isn&apos;t enough.
+              </li>
+              <li>
+                <b>Costs:</b> $5 a lot on forex, a small % on gold and crypto. Leverage 1:100 on
+                forex, 1:50 gold, only 1:3.33 on crypto.
+              </li>
+              <li>
+                <b>News:</b> free during the challenge; once funded, no trades 2 minutes either side
+                of big news.
+              </li>
+            </ul>
+            <p className="text-muted">
+              Which first? FTMO 2-Step: more room per day, a line that never moves, and the fee back
+              if you make it.
+            </p>
+          </Part>
+
+          <Part n={7} title="What to expect, start to finish">
             <ol className="ml-4 list-decimal space-y-1">
               <li>Pick the challenge and size, read the rules, answer the check.</li>
               <li>
-                Trade it like the real one: same targets, limits, day reset (22:00 London),
-                leverage, news rule and commission ($3 per lot).
+                Trade it like the real one: same targets, limits, day reset, leverage, news rule and
+                commission as the firm.
               </li>
               <li>
                 Break a limit: the trades close and the try ends, just like at the firm. Your trades

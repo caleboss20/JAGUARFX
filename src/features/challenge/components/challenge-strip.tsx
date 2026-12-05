@@ -10,7 +10,7 @@ import Link from "next/link";
 import { Check, Clock, FileText, Trophy, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openNextPhase } from "@/features/trade/paper-engine";
-import { money, nextReset, type Goal } from "../rules";
+import { money, nextReset, type ChallengePreset, type Goal } from "../rules";
 import { useActiveChallenge, useSecond, type ChallengeView } from "../use-challenge";
 
 export function ChallengeStrip() {
@@ -36,7 +36,7 @@ export function ChallengeStrip() {
           {v.check.goals.map((g) => (
             <GoalCard key={g.id} g={g} />
           ))}
-          <ResetClock />
+          <ResetClock preset={v.preset} />
         </>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1 pl-2">
@@ -63,6 +63,7 @@ const SHORT: Record<Goal["id"], string> = {
   days: "Trading days",
   daily: "Daily loss",
   max: "Max loss",
+  consistency: "Best day",
 };
 
 function GoalCard({ g }: { g: Goal }) {
@@ -71,9 +72,11 @@ function GoalCard({ g }: { g: Goal }) {
   const value =
     g.id === "days"
       ? `${g.used} / ${g.limit} days`
-      : isLoss
-        ? `${money(Math.max(0, g.limit - g.used))} left`
-        : `${money(Math.round(g.used * 100) / 100)} / ${money(g.limit)}`;
+      : g.id === "consistency"
+        ? `${g.used}% (max ${g.limit}%)`
+        : isLoss
+          ? `${money(Math.max(0, g.limit - g.used))} left`
+          : `${money(Math.round(g.used * 100) / 100)} / ${money(g.limit)}`;
   return (
     <div
       title={`${g.label}: ${value}`}
@@ -118,10 +121,10 @@ export function StatusTag({ status }: { status: Goal["status"] }) {
   );
 }
 
-function ResetClock() {
+function ResetClock({ preset }: { preset: ChallengePreset }) {
   const now = useSecond();
   if (!now) return null;
-  const left = Math.max(0, nextReset(now) - now);
+  const left = Math.max(0, nextReset(now, preset) - now);
   const h = Math.floor(left / 3_600_000);
   const m = Math.floor((left % 3_600_000) / 60_000);
   const s = Math.floor((left % 60_000) / 1000);

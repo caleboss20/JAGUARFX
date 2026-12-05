@@ -24,7 +24,12 @@ import type { ClosedTrade, PaperState, Position } from "./paper-engine";
  */
 export function stateFee(s: PaperState, symbol: string, size: number, price: number) {
   if (s.challenge)
-    return commissionPerSide(presetById(s.challenge.preset), size / lotUnitsOf(symbol));
+    return commissionPerSide(
+      presetById(s.challenge.preset),
+      symbol,
+      size / lotUnitsOf(symbol),
+      valueUsd(symbol, size, price),
+    );
   return valueUsd(symbol, size, price) * FEE_RATE_PER_SIDE;
 }
 

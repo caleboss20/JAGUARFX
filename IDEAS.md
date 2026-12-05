@@ -312,7 +312,8 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - **Some people come only for challenges** (founder's friends). They don't want Cub, Wild or Apex. Done so far: the Dashboard shows the challenge instead of the level banner, and drops plan nudges, when a challenge account is active. **Next:** a first-visit choice, "I'm here for prop-firm challenges". It opens straight on Challenges and keeps Cub/Wild/Apex out of the way until they ask.
 - Added 5 Dec: Equity Edge commission ($3 per round lot, half on open, half on close; indices free at the firm, Jaguar has no indices). A failing challenge was tested in the browser: trades closed as "Closed: challenge rule broken", account locked. A beginner guide ("New to prop-firm challenges?") explains prop firms, 1-Step vs 2-Step, Legacy/Swift/Flagship, and recommends 2-Step Legacy first.
 - Not copied yet: real spreads (the firm's are "raw" and variable; Jaguar uses its own), the firm's exact news calendar, and the firm's full market list.
-- Later: FTMO presets; the certificate (founder will give design ideas).
+- FTMO presets: **Built (5 Dec 2026)**: 2-Step and 1-Step from ftmo.com (day at 00:00 Prague, daily limit from the midnight balance, 1-Step end-of-day trailing line and 50% Consistency, commission and leverage per market, fees in euros, news free until funded).
+- Later: the certificate (founder will give design ideas).
 
 ### 6c. The ready certificate (mock-up shown in chat, 5 Dec 2026)
 - Given after 3 passes in a row on one preset. Thin amber bar on top, Jaguar mark, "Challenge practice certificate", ID and date.

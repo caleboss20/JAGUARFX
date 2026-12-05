@@ -48,6 +48,8 @@ export type TicketInput = {
   leverageOptions?: readonly number[];
   /** A prop-firm challenge's commission per round lot (dollars); none in Jaguar's own accounts. */
   commissionPerLot?: number;
+  /** Or a % of the trade's value per round trip (FTMO gold and crypto); wins over per lot. */
+  commissionPct?: number;
   /** A small account sized like a broker's cent account: steps 100 times smaller. */
   centAccount?: boolean;
 };
@@ -221,7 +223,9 @@ export function computeTicket(input: TicketInput): Ticket {
   const lotUnits = lot ? lot * 100 : 1;
   const estimatedFees =
     notional * ((input.spreadPct ?? CRYPTO_SPREAD_PCT) + FEE_RATE_PER_SIDE * 2) +
-    (size / lotUnits) * (input.commissionPerLot ?? 0);
+    (input.commissionPct !== undefined
+      ? (notional * input.commissionPct) / 100
+      : (size / lotUnits) * (input.commissionPerLot ?? 0));
 
   // ---- Guardrails and sanity checks ----
   if (size <= 0) {

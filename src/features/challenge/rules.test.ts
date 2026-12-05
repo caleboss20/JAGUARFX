@@ -154,10 +154,10 @@ describe("news window", () => {
 
 describe("commission (Equity Edge: $3 per round lot)", () => {
   it("charges half on each side, so a full lot costs $3 in and out", () => {
-    expect(commissionPerSide(legacy2, 1)).toBe(1.5);
-    expect(commissionPerSide(legacy2, 0.1) * 2).toBeCloseTo(0.3);
+    expect(commissionPerSide(legacy2, "EUR_USD", 1, 100_000)).toBe(1.5);
+    expect(commissionPerSide(legacy2, "BTCUSDT", 0.1, 9_000) * 2).toBeCloseTo(0.3);
   });
   it("Jaguar's own accounts pay none", () => {
-    expect(commissionPerSide(undefined, 1)).toBe(0);
+    expect(commissionPerSide(undefined, "EUR_USD", 1, 100_000)).toBe(0);
   });
 });

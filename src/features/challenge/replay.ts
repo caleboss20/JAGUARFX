@@ -63,6 +63,7 @@ export function findBreach(o: {
   for (const [sym, cs] of Object.entries(o.candles))
     byTime[sym] = new Map(cs.map((c) => [c.time, c]));
   const lastClose: Record<string, number> = {};
+  const dayEnd = o.preset.trailFrom === "day-end-balance";
   let prevEquity: number | undefined;
 
   for (const t of times) {
@@ -73,11 +74,15 @@ export function findBreach(o: {
       (x) => x.openedAt < end && (x.closedAt === undefined || x.closedAt >= end),
     );
     // A new firm day (22:00 London): it starts from the higher of balance or equity then.
-    const key = firmDay(t);
+    const key = firmDay(t, o.preset);
     if (dayKey === undefined) dayKey = key;
     else if (key !== dayKey) {
       dayKey = key;
-      dayBase = Math.max(balance, prevEquity ?? balance);
+      // Equity Edge: higher of balance or equity. FTMO: the balance.
+      dayBase =
+        o.preset.dayBaseFrom === "balance" ? balance : Math.max(balance, prevEquity ?? balance);
+      // FTMO's trailing line moves only at the day's end, with the balance.
+      if (dayEnd) high = Math.max(high, balance);
     }
     let worst = balance;
     let closeEq = balance;
@@ -110,8 +115,8 @@ export function findBreach(o: {
       const c = m.get(t);
       if (c) lastClose[sym] = c.close;
     }
-    high = Math.max(high, balance, closeEq);
+    if (!dayEnd) high = Math.max(high, balance, closeEq);
     prevEquity = closeEq;
   }
-  return { day: { dayKey: dayKey ?? firmDay(o.to), dayBase, high } };
+  return { day: { dayKey: dayKey ?? firmDay(o.to, o.preset), dayBase, high } };
 }

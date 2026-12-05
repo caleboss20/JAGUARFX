@@ -12,7 +12,16 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { startChallenge, switchAccount } from "@/features/trade/paper-engine";
-import { money, PRESETS, sizesFor, type ChallengePreset } from "../rules";
+import {
+  commissionText,
+  feeText,
+  leverageText,
+  money,
+  PRESETS,
+  sizesFor,
+  type ChallengePreset,
+  type FirmId,
+} from "../rules";
 import { useAllChallenges, type ChallengeView } from "../use-challenge";
 import { RulesCards, RulesCheck } from "./rules-briefing";
 import { ChallengesGuide, IN_SHORT } from "./challenges-guide";
@@ -20,9 +29,26 @@ import { StatusTag } from "./challenge-strip";
 
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
 
+/** The firms, in the order shown, with the challenge each opens on. */
+const FIRMS: { id: FirmId; name: string; first: string }[] = [
+  { id: "equity-edge", name: "Equity Edge", first: "ee-2-legacy" },
+  { id: "ftmo", name: "FTMO", first: "ftmo-2" },
+];
+
+/** "€89 and $59": fees not paid, per currency. */
+function feesTotal(views: ChallengeView[]): string {
+  const sum = { USD: 0, EUR: 0 };
+  for (const v of views)
+    sum[v.preset.feeCurrency ?? "USD"] += v.preset.fees[v.state.startingBalance] ?? 0;
+  return [sum.USD ? money(sum.USD) : "", sum.EUR ? `€${sum.EUR.toLocaleString("en-US")}` : ""]
+    .filter(Boolean)
+    .join(" and ");
+}
+
 export function ChallengesPage() {
   const all = useAllChallenges();
   const [steps, setSteps] = useState<1 | 2>(2);
+  const [firm, setFirm] = useState<FirmId>("equity-edge");
   const [presetId, setPresetId] = useState("ee-2-legacy");
   const [size, setSize] = useState(10_000);
   const [stage, setStage] = useState<"pick" | "rules" | "check">("pick");
@@ -31,7 +57,7 @@ export function ChallengesPage() {
   const router = useRouter();
   const preset = PRESETS.find((p) => p.id === presetId)!;
   const sizes = sizesFor(preset);
-  const fee = preset.fees[size];
+  const fee = feeText(preset, size);
 
   const choose = (p: ChallengePreset) => {
     setPresetId(p.id);
@@ -44,7 +70,7 @@ export function ChallengesPage() {
   };
 
   const failed = all.filter((v) => v.status === "failed");
-  const notPaid = failed.reduce((sum, v) => sum + (v.preset.fees[v.state.startingBalance] ?? 0), 0);
+  const notPaid = feesTotal(failed);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -63,11 +89,11 @@ export function ChallengesPage() {
         <section>
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[14px] font-semibold">Your challenges</h2>
-            {failed.length > 0 && notPaid > 0 && (
+            {failed.length > 0 && notPaid && (
               <p className="text-muted text-[12px]">
                 {failed.length} {failed.length === 1 ? "try" : "tries"} failed here. At the firm
-                that&apos;s <b className="text-foreground">{money(notPaid)}</b> in fees you
-                didn&apos;t pay to learn it.
+                that&apos;s <b className="text-foreground">{notPaid}</b> in fees you didn&apos;t pay
+                to learn it.
               </p>
             )}
           </div>
@@ -82,13 +108,28 @@ export function ChallengesPage() {
       {stage === "pick" && (
         <section>
           <h2 className="text-[14px] font-semibold">Start a challenge</h2>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="bg-foreground text-background rounded-md px-3 py-1.5 text-[12.5px] font-semibold">
-              Equity Edge
-            </span>
-            <span className="text-muted rounded-md border border-dashed px-3 py-1.5 text-[12.5px]">
-              FTMO next
-            </span>
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Firm">
+            {FIRMS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={firm === f.id}
+                onClick={() => {
+                  setFirm(f.id);
+                  const first = PRESETS.find((p) => p.id === f.first)!;
+                  setSteps(first.steps);
+                  choose(first);
+                }}
+                className={cn(
+                  "rounded-md border px-3 py-1.5 text-[12.5px] font-semibold transition-colors",
+                  firm === f.id
+                    ? "bg-foreground text-background border-foreground"
+                    : "border-border hover:bg-foreground/5",
+                )}
+              >
+                {f.name}
+              </button>
+            ))}
           </div>
 
           <div className="bg-surface-raised mt-4 inline-grid grid-cols-2 rounded-lg p-1">
@@ -98,7 +139,10 @@ export function ChallengesPage() {
                 type="button"
                 onClick={() => {
                   setSteps(n);
-                  const first = PRESETS.find((p) => p.steps === n && p.style === preset.style);
+                  const first =
+                    PRESETS.find(
+                      (p) => p.firm === firm && p.steps === n && p.style === preset.style,
+                    ) ?? PRESETS.find((p) => p.firm === firm && p.steps === n);
                   if (first) choose(first);
                 }}
                 className={cn(
@@ -112,7 +156,7 @@ export function ChallengesPage() {
           </div>
 
           <div className="mt-3 grid gap-3 md:grid-cols-3">
-            {PRESETS.filter((p) => p.steps === steps).map((p) => (
+            {PRESETS.filter((p) => p.firm === firm && p.steps === steps).map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -128,7 +172,7 @@ export function ChallengesPage() {
                 <p className="flex items-center justify-between gap-2 text-[14px] font-semibold">
                   <span className="flex flex-wrap items-center gap-2">
                     {p.name}
-                    {p.id === "ee-2-legacy" && (
+                    {(p.id === "ee-2-legacy" || p.id === "ftmo-2") && (
                       <span className="bg-brand rounded px-1.5 py-px text-[10px] font-semibold text-white">
                         Best first challenge
                       </span>
@@ -140,15 +184,23 @@ export function ChallengesPage() {
                   <Fact label="Profit target" value={p.targets.map((t) => `${t}%`).join(" → ")} />
                   <Fact label="Max daily loss" value={`${p.dailyLossPct}%`} />
                   <Fact label="Max loss" value={`${p.maxLossPct}% ${p.maxLossType}`} />
-                  <Fact label="Min. trading days" value={String(p.minDays)} />
-                  <Fact label="Leverage" value={`1:${p.leverage}`} />
-                  <Fact label="Commission" value={`$${p.commissionPerLot} a lot`} />
+                  <Fact label="Min. trading days" value={p.minDays ? String(p.minDays) : "None"} />
+                  {p.consistencyPct && (
+                    <Fact label="Best day" value={`max ${p.consistencyPct}% of profit`} />
+                  )}
+                  <Fact label="Leverage" value={leverageText(p)} />
+                  <Fact label="Commission" value={commissionText(p)} />
                   <Fact
                     label="News"
                     value={
-                      p.newsMinutesEachSide ? `${p.newsMinutesEachSide} min each side` : "Free"
+                      p.newsMinutesEachSide
+                        ? `${p.newsMinutesEachSide} min each side`
+                        : p.newsMinutesFunded
+                          ? `Free (${p.newsMinutesFunded} min each side once funded)`
+                          : "Free"
                     }
                   />
+                  <Fact label="Fee back" value={p.feeRefunded ? "With 1st reward" : "No"} />
                 </dl>
                 <p className="text-muted border-border mt-3 border-t pt-2 text-[11.5px] leading-snug">
                   {IN_SHORT[p.id]}
@@ -171,9 +223,7 @@ export function ChallengesPage() {
                 )}
               >
                 <span className="tabular text-[13px] font-semibold">{short(n)}</span>
-                <span className="text-muted tabular text-[10.5px]">
-                  fee {money(preset.fees[n])}
-                </span>
+                <span className="text-muted tabular text-[10.5px]">fee {feeText(preset, n)}</span>
               </button>
             ))}
           </div>
@@ -184,8 +234,10 @@ export function ChallengesPage() {
                 {preset.firmName} {preset.name}, {money(size)}
               </p>
               <p className="text-muted mt-0.5">
-                At {preset.firmName} this costs {money(fee)} each try. Here: free, as often as you
-                need. Next you&apos;ll read the rules, worked out for {money(size)}.
+                At {preset.firmName} this costs {fee} each try
+                {preset.feeRefunded ? " (refunded with your first reward if you pass)" : ""}. Here:
+                free, as often as you need. Next you&apos;ll read the rules, worked out for{" "}
+                {money(size)}.
               </p>
             </div>
             <button
@@ -273,8 +325,8 @@ export function ChallengesPage() {
 
       <p className="text-muted border-border border-t pt-4 text-[11.5px] leading-relaxed">
         Rules as of {preset.checked}, copied from {preset.source}. Not affiliated with or endorsed
-        by Equity Edge. Practice with simulated money; passing here is not a guarantee of passing at
-        the firm. Always check the firm&apos;s official page before you pay.
+        by {preset.firmName}. Practice with simulated money; passing here is not a guarantee of
+        passing at the firm. Always check the firm&apos;s official page before you pay.
       </p>
     </div>
   );
@@ -338,7 +390,7 @@ function TryCard({ v }: { v: ChallengeView }) {
           </div>
           <p className="text-muted mt-1 text-[11px]">
             {money(Math.round(target.used * 100) / 100)} of {money(target.limit)} target ·{" "}
-            {v.check.days}/{v.preset.minDays} days
+            {v.preset.minDays ? `${v.check.days}/${v.preset.minDays} days` : `${v.check.days} days`}
           </p>
         </div>
       )}

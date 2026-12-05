@@ -71,6 +71,7 @@ import {
 } from "./positions-panel";
 import { RoutineBanner } from "./routine-banner";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
+import { commissionText, leverageFor, marketGroup } from "@/features/challenge/rules";
 import { useActiveChallenge } from "@/features/challenge/use-challenge";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
@@ -275,7 +276,7 @@ export function TradeWorkspace({
   // A challenge uses the firm's leverage; it can't be changed.
   const challenge = useActiveChallenge();
   const leverage = challenge
-    ? challenge.preset.leverage
+    ? leverageFor(challenge.preset, symbol)
     : isForex(symbol)
       ? forexLeverage
       : cryptoLeverage;
@@ -383,8 +384,9 @@ export function TradeWorkspace({
     freeMargin: freeMargin(account, openPnl),
     maxRiskPercent: limits.maxRiskPercent, // your plan's rule, or the safe default
     spreadPct: mid ? spreadFor(mid, symbol) / mid : undefined,
-    leverageOptions: challenge ? [challenge.preset.leverage] : leverageOptions(symbol),
+    leverageOptions: challenge ? [leverageFor(challenge.preset, symbol)] : leverageOptions(symbol),
     commissionPerLot: challenge?.preset.commissionPerLot,
+    commissionPct: challenge?.preset.commissionPct?.[marketGroup(symbol)],
     centAccount: isCentAccount(account.startingBalance),
   });
 
@@ -1061,8 +1063,8 @@ export function TradeWorkspace({
                     challenge.check.goals.find((g) => g.id === "daily")?.used ?? 0,
                   ),
                   dailyLimit: challenge.check.goals.find((g) => g.id === "daily")?.limit ?? 0,
-                  leverage: challenge.preset.leverage,
-                  commissionPerLot: challenge.preset.commissionPerLot,
+                  leverage: leverageFor(challenge.preset, symbol),
+                  commission: commissionText(challenge.preset),
                 }
               }
             />
