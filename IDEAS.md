@@ -193,7 +193,23 @@ Ordered by how much each firm's official pages told us, most first.
 - Daily loss counts open and closed losses, from the higher of balance or equity at the start of the day. Resets 22:00 London.
 - News: no opening/closing 4 min around high-impact news (Legacy/Swift); Flagship evaluation has none; Instant 8 min each side, no weekend holding. USD news = all pairs; other news = that currency's pairs and its indices.
 - Banned: hedging, martingale, HFT, tick scalping, arbitrage, EAs/copiers, gap trading. "Gambling" policy: using the whole daily limit in one trade, or adding risk into news, can get profits removed.
-- No time limit. Minimum trading days: **not found** on their official pages (a Google snippet said 2-3; unconfirmed).
+- No time limit. Minimum trading days, from their pricing table (equityedge.io/funded): **2 days** for every challenge except 2-Step Flagship (**3 days**); Instant 7 days.
+- Leverage: Legacy up to 1:40, Swift 1:30, Flagship 1-Step 1:50, Flagship 2-Step 1:100, Instant 1:30.
+- Instant extras: consistency score 15%, max risk 1% per trade, 3% safety cushion, account closes after 30 days with no trading.
+- Platforms: MetaTrader 5 or Match-Trader (no own trading screen). Match-Trader has a public demo at demo.match-trader.com (needs a free demo sign-up).
+
+**Equity Edge prices, 5 Dec 2026** (fee paid once; may include a running discount)
+| Size | 1-Step Legacy | 1-Step Swift | 1-Step Flagship | 2-Step Legacy | 2-Step Swift | 2-Step Flagship | Instant |
+|---|---|---|---|---|---|---|---|
+| $2,500 | $24 | $15 | $35 | $25 | $18 | $40 | $24 |
+| $5,000 | $29 | $19 | $55 | $32 | $22 | $60 | $50 |
+| $10,000 | $54 | $42 | $98 | $59 | $46 | $105 | $75 |
+| $25,000 | $128 | $117 | $198 | $153 | $142 | $205 | $151 |
+| $50,000 | $278 | $257 | $315 | $296 | $274 | $325 | $175 |
+| $100,000 | $526 | $407 | $550 | $549 | $472 | $565 | $305 |
+| $200,000 | - | - | $1,099 | - | - | $1,125 | $605 |
+| $300,000 | - | - | - | - | - | - | $899 |
+- When you pass: the fee is gone (no refunds), you get a funded account of the same size, payouts every 14 days, you keep 80% of profit (90% on Instant or VIP), scaling up to $200k.
 
 **3. Topstep (futures)** (full parameters page) (help.topstep.com, Trading Combine parameters)
 | Account | Target | Max loss | Best day under | Contracts |
