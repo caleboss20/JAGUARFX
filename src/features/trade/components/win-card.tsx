@@ -2,13 +2,13 @@
 /**
  * The moment a trade closes in profit: a calm card that tells you what you
  * made, in your own currency (or dollars), and why it worked: your plan, your
- * target, how many times your risk you made. Then the "How do you feel?"
+ * target, how many times your risk you cashed out. Then the "How do you feel?"
  * question, so one card does both and you never get two pop-ups.
  *
  * Serious, not playful: no confetti, no jokes. A win you can learn from.
  * Optional: "Show a card when I win" in Settings, or "Don't show this" here.
  */
-import { ArrowRight, Check, TrendingUp, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalMoney } from "@/features/currency/use-local-money";
@@ -104,9 +104,6 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
     >
       <div className="p-5 pb-4">
         <div className="flex items-center gap-2">
-          <span className="bg-profit/12 text-profit grid size-7 place-items-center rounded-full">
-            <TrendingUp className="size-4" />
-          </span>
           <p className="text-muted flex-1 text-[12px] font-medium">
             {away ? "Closed in profit while you were away" : "Closed in profit"} · {name}
           </p>
@@ -120,7 +117,7 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
           </button>
         </div>
 
-        <p className="text-muted mt-4 text-[12.5px]">You made</p>
+        <p className="text-muted mt-4 text-[12.5px]">You cashed out</p>
         <p className="text-profit tabular text-[34px] leading-tight font-semibold tracking-tight">
           {local ? local(shown) : usd(shown)}
         </p>
@@ -133,7 +130,7 @@ function WinBody({ trade, onDone }: { trade: ClosedTrade; onDone: () => void }) 
             <li className="flex gap-2">
               <Check className="text-brand mt-0.5 size-3.5 shrink-0" />
               <span>
-                <span className="tabular font-semibold">{r.toFixed(1)}R</span>: you made{" "}
+                <span className="tabular font-semibold">{r.toFixed(1)}R</span>: you cashed out{" "}
                 {r.toFixed(1)} times the {usd(risk)} you risked.
               </span>
             </li>
