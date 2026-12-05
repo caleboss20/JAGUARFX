@@ -101,9 +101,8 @@ export function StreakCard({
             <ShieldCheck className="text-muted size-4" aria-hidden />
             <span className="text-[13px] font-medium">Rules kept</span>
             <InfoTip title="Rules kept">
-              Trades in a row where you kept every rule of your plan and never moved a stop
-              further away. Win or lose doesn&apos;t matter: this is the streak that makes
-              traders.
+              Trades in a row where you kept every rule of your plan and never moved a stop further
+              away. Win or lose doesn&apos;t matter: this is the streak that makes traders.
             </InfoTip>
           </div>
           <span className="text-[13px] tabular-nums">

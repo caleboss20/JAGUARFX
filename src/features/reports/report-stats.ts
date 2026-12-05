@@ -355,3 +355,43 @@ export const RR_LABELS: Record<string, string> = {
   c: "1:2 to 1:3",
   d: "1:3 or more",
 };
+
+// ---------------------------------------------------------------------------
+// Best and worst point (MFE / MAE): how far trades went for and against you
+// ---------------------------------------------------------------------------
+
+export type ExcursionSummary = {
+  winners: number;
+  /** Winners: average best point (R) while open, and the average R you took. */
+  winBest: number;
+  winTaken: number;
+  /** Winners: average worst point (R): how much heat your winners took. */
+  winWorst: number;
+  losers: number;
+  /** Losers: average worst point (R). */
+  lossWorst: number;
+  /** Losers that were up at least 1R before they turned. */
+  greenFirst: number;
+};
+
+/**
+ * The trader's view of best / worst points: on winners, how much you left on
+ * the table; on losers, how many were winning first. `rows` pairs each trade's
+ * result in R with its best and worst point in R (see trade-story excursions).
+ */
+export function excursionSummary(
+  rows: { resultR: number; bestR: number; worstR: number }[],
+): ExcursionSummary {
+  const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
+  const win = rows.filter((r) => r.resultR > 0);
+  const loss = rows.filter((r) => r.resultR <= 0);
+  return {
+    winners: win.length,
+    winBest: avg(win.map((r) => Math.max(r.bestR, r.resultR))),
+    winTaken: avg(win.map((r) => r.resultR)),
+    winWorst: avg(win.map((r) => r.worstR)),
+    losers: loss.length,
+    lossWorst: avg(loss.map((r) => r.worstR)),
+    greenFirst: loss.filter((r) => r.bestR >= 1).length,
+  };
+}

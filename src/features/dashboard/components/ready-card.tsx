@@ -44,10 +44,10 @@ export function ReadyCard({
           <div className="flex items-center gap-1.5">
             <h2 className="font-semibold">Ready for real money?</h2>
             <InfoTip title="Ready for real money?">
-              Six checks of what you actually did in Jaguar on this account: how long you
-              practised, how you handled money that felt real, your rules, your results, your
-              losses and luck. It isn&apos;t financial advice, and passing doesn&apos;t mean you
-              will win. It means your practice looks like a trader&apos;s, not a gambler&apos;s.
+              Six checks of what you actually did in Jaguar on this account: how long you practised,
+              how you handled money that felt real, your rules, your results, your losses and luck.
+              It isn&apos;t financial advice, and passing doesn&apos;t mean you will win. It means
+              your practice looks like a trader&apos;s, not a gambler&apos;s.
             </InfoTip>
           </div>
           <p className="mt-1 text-[14px] font-medium">{r.headline}</p>

@@ -127,8 +127,8 @@ export function HabitCosts({
               {lost > 0 && (
                 <p className="text-muted mt-3 text-[12.5px] leading-relaxed">
                   You lost {formatMoney(lost)} on losing trades this month.{" "}
-                  <span className="text-foreground font-medium">{ledger[0].label}</span> is the
-                  most expensive habit to fix first.
+                  <span className="text-foreground font-medium">{ledger[0].label}</span> is the most
+                  expensive habit to fix first.
                 </p>
               )}
             </>

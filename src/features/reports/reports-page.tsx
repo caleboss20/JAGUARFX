@@ -15,6 +15,7 @@
  * Filters (period, market, side) apply to everything. Works the same on paper
  * accounts and on imported history.
  */
+import { ExcursionsSection } from "./excursions-section";
 import { ArrowRight, ChevronDown, TrendingDown, TrendingUp, Upload } from "lucide-react";
 import { RealAccountPicker, useScope } from "@/features/real/scope";
 import Link from "next/link";
@@ -508,6 +509,8 @@ export function ReportsPage() {
             </div>
             <RChart counts={data.rDist} withR={ov.withR} total={ov.trades} />
           </Section>
+
+          <ExcursionsSection trades={trades} />
 
           {/* ---- Habits ---- */}
           <Section

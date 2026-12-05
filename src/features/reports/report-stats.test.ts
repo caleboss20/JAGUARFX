@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  excursionSummary,
   groupBy,
   heatmap,
   holdBucket,
@@ -182,5 +183,19 @@ describe("habit slices", () => {
     expect(plannedRrBucket({ ...T[0], takeProfit: 115 })).toBe("d");
     expect(plannedRrBucket({ ...T[0], takeProfit: 107 })).toBe("b");
     expect(plannedRrBucket(T[0])).toBeNull();
+  });
+});
+
+describe("excursionSummary", () => {
+  it("shows what winners left and how many losers were winning first", () => {
+    const s = excursionSummary([
+      { resultR: 1, bestR: 3, worstR: -0.5 },
+      { resultR: 2, bestR: 2, worstR: -0.1 },
+      { resultR: -1, bestR: 1.2, worstR: -1 },
+      { resultR: -0.5, bestR: 0.2, worstR: -0.8 },
+    ]);
+    expect(s).toMatchObject({ winners: 2, winBest: 2.5, winTaken: 1.5, losers: 2, greenFirst: 1 });
+    expect(s.winWorst).toBeCloseTo(-0.3);
+    expect(s.lossWorst).toBeCloseTo(-0.9);
   });
 });
