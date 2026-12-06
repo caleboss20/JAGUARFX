@@ -44,7 +44,7 @@ const FOR_WHO = [
   {
     art: "forTrophy",
     title: "You're aiming for a funded account",
-    text: "Practise Equity Edge and FTMO challenges with their exact rules, as often as you need, before you pay for the real one.",
+    text: "Practise Equity Edge and FTMO challenges with their exact rules, free and as often as you need, before you buy the real one from the firm.",
   },
 ] as const;
 

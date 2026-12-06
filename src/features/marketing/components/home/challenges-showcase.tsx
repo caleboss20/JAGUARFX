@@ -16,8 +16,9 @@ export function ChallengesShowcase() {
   return (
     <section id="challenges" className="scroll-mt-24 py-24 md:py-32">
       <Container>
-        <SectionHeading intro="Equity Edge and FTMO, rule for rule. Practise the real challenge here first, as often as you need, then pay for the real one.">
-          Pass the challenge here. <span className="dim">Then pay for the real one.</span>
+        <SectionHeading intro="Equity Edge and FTMO, rule for rule, free on Jaguar. Practise as often as you need. When you're ready, you buy the real challenge from the firm itself, not from us.">
+          Practise the challenge here, free.{" "}
+          <span className="dim">Pass it before you pay a firm.</span>
         </SectionHeading>
         <ChallengePicker />
         <div className="mt-16">
