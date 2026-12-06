@@ -19,7 +19,7 @@
 import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
 import { useNow } from "@/features/plan/use-now";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
@@ -83,6 +83,7 @@ import { huntLevels } from "@/features/hunt/hunt";
 import { checkLostSetup } from "@/features/hunt/lost-setups";
 import { LostSetupBody } from "@/features/hunt/components/lost-setup-body";
 import { useReviews } from "@/features/journal/journal-store";
+import { bestWorst, hourStats } from "@/features/mirror/hours";
 import { getHunt, setMatchStatus } from "@/features/hunt/hunt-store";
 import {
   TimeframePicker,
@@ -266,6 +267,11 @@ export function TradeWorkspace({
 
   const account = usePaperAccount();
   const reviews = useReviews();
+  // Your best and worst hours (Mirror), shaded on the chart.
+  const hourBands = useMemo(() => {
+    const bw = bestWorst(hourStats(account.closed));
+    return bw ? { best: bw.best.map((h) => h.hour), worst: bw.worst.map((h) => h.hour) } : null;
+  }, [account.closed]);
   const [lostCheck] = useLocalPref<boolean>(LOST_SETUP_PREF, true);
   const limits = useDailyLimits();
   const openPnl = useOpenPnl();
@@ -965,6 +971,7 @@ export function TradeWorkspace({
                           toolbarHidden={chartBarHidden}
                           onToolbarHiddenChange={setChartBarHidden}
                           toolsSlot={count > 1 ? toolsSlot : null}
+                          hours={hourBands}
                         />
                       ) : (
                         <TradeChart

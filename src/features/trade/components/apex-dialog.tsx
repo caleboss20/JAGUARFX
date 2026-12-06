@@ -10,7 +10,7 @@
  *                          understand, your deposit, what the money means to
  *                          you, and the final "no way back" step.
  */
-import { Check, Lock, Mountain, X } from "lucide-react";
+import { Award, Check, Lock, Mountain, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/format";
@@ -41,7 +41,8 @@ import {
   useAccounts,
   usePaperAccount,
 } from "../paper-engine";
-import { recordLine, useWildRecord } from "../wild";
+import { daysBetween, recordLine, useWildRecord, type WildRecordEntry } from "../wild";
+import { CertificateFrame } from "@/features/challenge/components/certificate";
 
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -82,6 +83,8 @@ function ApexBody() {
   const info = accounts.list.find((x) => x.id === accounts.active) ?? accounts.list[0];
   const onApex = !!info.wild?.apex;
   const otherApex = accounts.list.find((x) => x.wild?.apex && !x.wild.blownAt && x.id !== info.id);
+  // The latest time you earned Apex (graduated from Wild): its certificate.
+  const graduated = record.filter((e) => e.how === "graduated").at(-1);
 
   return (
     <div className="p-5">
@@ -136,6 +139,8 @@ function ApexBody() {
       )}
 
       <Rules open={!onApex} />
+
+      {graduated && <ApexCertificateButton entry={graduated} />}
 
       <div className="border-border mt-5 border-t pt-4">
         <p className="text-[13px] font-semibold">Your Apex record</p>
@@ -598,5 +603,53 @@ function Stat({ label, value }: { label: string; value: string }) {
       <p className="text-muted text-[11px]">{label}</p>
       <p className="mt-0.5 text-[13px] font-semibold tabular-nums">{value}</p>
     </div>
+  );
+}
+
+/** Earned Apex: the certificate, same design as the challenge one. */
+function ApexCertificateButton({ entry }: { entry: WildRecordEntry }) {
+  const [open, setOpen] = useState(false);
+  const days = daysBetween(entry.since, entry.endedAt);
+  const gain = ((entry.finalBalance - entry.startingBalance) / entry.startingBalance) * 100;
+  const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="border-border hover:border-brand mt-5 flex w-full items-center gap-3 rounded-lg border p-3 text-left"
+      >
+        <Award className="text-brand size-5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-semibold">See your Apex certificate</span>
+          <span className="text-muted block text-[12px]">
+            You earned Apex on{" "}
+            {new Date(entry.endedAt).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+            . Print it or save it as a PDF.
+          </span>
+        </span>
+      </button>
+      {open && (
+        <CertificateFrame
+          onClose={() => setOpen(false)}
+          title="Apex certificate"
+          at={entry.endedAt}
+          id={`JG-APEX-${entry.endedAt.toString(36).toUpperCase().slice(-6)}`}
+          seal={["Apex", "Earned in Wild"]}
+          text={`for earning Apex, Jaguar's highest level: ${APEX_WILD_DAYS} days in Wild without going below the line, finishing at least ${APEX_TARGET_PERCENT}% up. Money that was locked, with no reset and no way out, handled like real money.`}
+          facts={[
+            ["Wild start", usd(entry.startingBalance)],
+            ["Moved to Apex", usd(entry.finalBalance)],
+            ["Grew", `${gain >= 0 ? "+" : ""}${gain.toFixed(1)}%`],
+            ["Days in Wild", String(days)],
+          ]}
+          fine="Practice with simulated money on Jaguar. Not a guarantee of results with real money."
+        />
+      )}
+    </>
   );
 }

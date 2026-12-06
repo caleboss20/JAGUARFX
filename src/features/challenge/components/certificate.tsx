@@ -15,17 +15,55 @@ import { READY_AFTER, type Readiness } from "../readiness";
 const NAME_KEY = "jaguar-certificate-name";
 
 export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void }) {
+  const last = r.streakTries.at(-1);
+  const size = last?.size ?? 10_000;
+  const days = r.streakTries.reduce((n, t) => n + t.days, 0);
+  return (
+    <CertificateFrame
+      onClose={onClose}
+      title="Certificate of readiness"
+      at={last?.since ?? 0}
+      id={`JG-${r.preset.id.toUpperCase()}-${(last?.since ?? 0).toString(36).toUpperCase().slice(-6)}`}
+      seal={["Ready", `${READY_AFTER} of ${READY_AFTER} passes`]}
+      text={`for passing the ${r.preset.firmName} ${r.preset.name} challenge rules on a ${money(size)} account ${READY_AFTER} times in a row, without breaking a single rule. The patience and discipline of a funded trader.`}
+      facts={[
+        ["Account size", money(size)],
+        ["Passes in a row", `${r.streak} of ${READY_AFTER}`],
+        ["Tries in all", String(r.tries)],
+        ["Trading days", String(days)],
+      ]}
+      fine={`Practice with simulated money. Rules as of ${r.preset.checked}, from ${r.preset.source}. Not affiliated with or endorsed by ${r.preset.firmName}. Not a guarantee of passing.`}
+    />
+  );
+}
+
+/** The certificate itself: dark and gold, the medal top right. Shared by every certificate. */
+export function CertificateFrame({
+  onClose,
+  title,
+  text,
+  facts,
+  seal,
+  at,
+  id,
+  fine,
+}: {
+  onClose: () => void;
+  title: string;
+  text: string;
+  facts: [string, string][];
+  seal: [string, string];
+  at: number;
+  id: string;
+  fine: string;
+}) {
   const profile = useProfile();
   const [name, setName] = useState("");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from this device
     setName(localStorage.getItem(NAME_KEY) || profile?.name || "");
   }, [profile?.name]);
-  const last = r.streakTries.at(-1);
-  const size = last?.size ?? 10_000;
-  const days = r.streakTries.reduce((n, t) => n + t.days, 0);
-  const id = `JG-${r.preset.id.toUpperCase()}-${(last?.since ?? 0).toString(36).toUpperCase().slice(-6)}`;
-  const date = new Date(last?.since ?? 0).toLocaleDateString("en-GB", {
+  const date = new Date(at).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -87,7 +125,7 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
           <GoldLines />
           {/* The medal, top right */}
           <div className="absolute top-[5.5%] right-[6%] drop-shadow-[0_0.8cqw_1.6cqw_rgba(0,0,0,0.5)]">
-            <Seal />
+            <Seal top={seal[0]} sub={seal[1]} />
           </div>
           <div className="absolute inset-[2.2cqw] rounded-[1.4cqw] border border-[#d4a64a]/35" />
 
@@ -97,7 +135,7 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
             </p>
 
             <p className="mt-[5.2cqw] text-[1.55cqw] font-medium tracking-[0.42em] text-[#e9d3a0] uppercase">
-              Certificate of readiness
+              {title}
             </p>
             <p className="mt-[1.2cqw] text-[1.45cqw] tracking-[0.2em] text-white/70 uppercase">
               Proudly awarded to
@@ -107,16 +145,13 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
             </p>
             <span className="mt-[1.8cqw] h-px w-[34cqw] bg-gradient-to-r from-transparent via-[#d4a64a] to-transparent" />
             <p className="mt-[1.8cqw] max-w-[66cqw] text-[1.75cqw] leading-[1.6] text-white/85">
-              for passing the {r.preset.firmName} {r.preset.name} challenge rules on a {money(size)}{" "}
-              account {READY_AFTER} times in a row, without breaking a single rule. The patience and
-              discipline of a funded trader.
+              {text}
             </p>
 
             <dl className="mt-[3cqw] grid w-full max-w-[70cqw] grid-cols-4 divide-x divide-[#d4a64a]/30">
-              <Fact label="Account size" value={money(size)} />
-              <Fact label="Passes in a row" value={`${r.streak} of ${READY_AFTER}`} />
-              <Fact label="Tries in all" value={String(r.tries)} />
-              <Fact label="Trading days" value={String(days)} />
+              {facts.map(([label, value]) => (
+                <Fact key={label} label={label} value={value} />
+              ))}
             </dl>
 
             <div className="mt-auto grid w-full grid-cols-2 items-end gap-[16cqw] px-[4cqw]">
@@ -138,8 +173,7 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
               </div>
             </div>
             <p className="mt-[2cqw] text-[1.05cqw] text-white/45">
-              Practice with simulated money. Rules as of {r.preset.checked}, from {r.preset.source}.
-              Not affiliated with or endorsed by {r.preset.firmName}. Not a guarantee of passing.
+              {fine}
             </p>
           </div>
         </article>
@@ -159,8 +193,8 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Gold medal, white inside (white on gold): "Ready, 3 of 3". */
-function Seal() {
+/** Gold medal, white inside (white on gold), e.g. "Ready, 3 of 3 passes". */
+function Seal({ top, sub }: { top: string; sub: string }) {
   return (
     <div className="relative grid size-[13cqw] place-items-center">
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" aria-hidden>
@@ -204,10 +238,8 @@ function Seal() {
       </svg>
       <div className="relative text-center text-white">
         <JaguarMark className="mx-auto size-[3.4cqw] text-white" />
-        <p className="text-[1.9cqw] leading-tight font-bold tracking-[0.08em] uppercase">Ready</p>
-        <p className="text-[1.1cqw] font-semibold">
-          {READY_AFTER} of {READY_AFTER} passes
-        </p>
+        <p className="text-[1.9cqw] leading-tight font-bold tracking-[0.08em] uppercase">{top}</p>
+        <p className="text-[1.1cqw] font-semibold">{sub}</p>
       </div>
     </div>
   );

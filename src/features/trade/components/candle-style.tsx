@@ -89,7 +89,12 @@ export function CandleStyleMenu({
   onChange,
   showVolume,
   onShowVolumeChange,
+  showHours,
+  onShowHoursChange,
 }: {
+  /** Undefined: not enough trades yet, so the option isn't shown. */
+  showHours?: boolean;
+  onShowHoursChange?: (v: boolean) => void;
   style: string;
   onChange: (s: CandleStyle) => void;
   showVolume: boolean;
@@ -152,6 +157,22 @@ export function CandleStyleMenu({
             />
             Show volume bars
           </label>
+          {showHours !== undefined && (
+            <label className="flex cursor-pointer items-start gap-2 px-2 pt-1 pb-1 text-[12px]">
+              <input
+                type="checkbox"
+                checked={showHours}
+                onChange={(e) => onShowHoursChange?.(e.target.checked)}
+                className="accent-brand mt-0.5 size-3.5"
+              />
+              <span>
+                Shade my best and worst hours
+                <span className="text-muted block text-[11px]">
+                  Green: hours your trades made money. Red: lost. 1h charts and below.
+                </span>
+              </span>
+            </label>
+          )}
         </div>
       )}
     </div>

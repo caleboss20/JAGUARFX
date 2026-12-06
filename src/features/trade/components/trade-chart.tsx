@@ -21,6 +21,7 @@
  * so the chart stays clean and the on-chart logo is off (`attributionLogo: false`).
  * Keep that footer link.
  */
+import { HoursShade, type HourBands } from "./hours-shade";
 import {
   CandlestickSeries,
   ColorType,
@@ -267,7 +268,10 @@ export function TradeChart({
   onToolbarHiddenChange,
   toolsSlot,
   backtest,
+  hours,
 }: {
+  /** Your best and worst hours (Mirror), shaded behind the candles. */
+  hours?: HourBands | null;
   /**
    * Backtesting: show these past candles (the first `shown` of them) instead of
    * live prices. The backtest page moves `shown` forward; no live data, no
@@ -317,6 +321,7 @@ export function TradeChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const hoursShadeRef = useRef<HoursShade | null>(null);
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [liveStatus, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -375,6 +380,7 @@ export function TradeChart({
   }
   // Volume bars at the bottom: off by default so the chart stays clean.
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
+  const [showHours, setShowHours] = useLocalPref<boolean>("jaguar-show-hours", true);
   const showVolumeRef = useRef(showVolume);
   const [cursorStyle, setCursorStyle] = useLocalPref<string>("jaguar-cursor-style", "cross");
   // Favourite tools (starred in the panels) and where their floating bar sits.
@@ -514,6 +520,9 @@ export function TradeChart({
     const observer = new MutationObserver(applyTheme);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
+    const shade = new HoursShade();
+    candles.attachPrimitive(shade);
+    hoursShadeRef.current = shade;
     markersRef.current = createSeriesMarkers(candles, []);
     chartRef.current = chart;
     candlesRef.current = candles;
@@ -640,6 +649,7 @@ export function TradeChart({
     let lastTime = 0; // newest candle on the chart (ms); older WS messages are ignored
     let socket: WebSocket | null = null;
     let stopForex: (() => void) | null = null;
+    let stopPlayback: (() => void) | null = null;
     const controller = new AbortController();
     setProblem(null);
     setStale(false);
@@ -778,6 +788,45 @@ export function TradeChart({
           return;
         }
 
+        // Smooth playback. On some connections Binance's trades arrive in
+        // bursts: nothing for a few seconds, then hundreds at once, so the
+        // candle sits still and then jumps. Each trade carries the time it
+        // happened, so we play them out at that pace, a moment behind (just
+        // as much as the bursts need, at most MAX_DELAY). The candle then
+        // moves steadily, like TradingView. A smooth connection gets ~no delay.
+        const MAX_DELAY = 2500;
+        const queue: { p: number; T: number }[] = [];
+        const lagBySecond: { sec: number; min: number; max: number }[] = [];
+        let delay = 0;
+        let playFrame = 0;
+        const play = () => {
+          playFrame = 0;
+          if (cancelled) return;
+          const due = Date.now() - delay;
+          while (queue.length && queue[0].T <= due) {
+            const t = queue.shift()!;
+            onPrice(t.p, t.T);
+          }
+          if (queue.length) playFrame = requestAnimationFrame(play);
+        };
+        const onTrade = (p: number, T: number) => {
+          const now = Date.now();
+          const lag = now - T; // network delay plus any clock difference
+          const sec = Math.floor(now / 1000);
+          const last = lagBySecond.at(-1);
+          if (last?.sec === sec) {
+            last.min = Math.min(last.min, lag);
+            last.max = Math.max(last.max, lag);
+          } else lagBySecond.push({ sec, min: lag, max: lag });
+          while (lagBySecond.length && lagBySecond[0].sec < sec - 20) lagBySecond.shift();
+          const min = Math.min(...lagBySecond.map((l) => l.min));
+          const max = Math.max(...lagBySecond.map((l) => l.max));
+          delay = min + Math.min(max - min, MAX_DELAY);
+          queue.push({ p, T });
+          if (!playFrame) playFrame = requestAnimationFrame(play);
+        };
+        stopPlayback = () => cancelAnimationFrame(playFrame);
+
         const lower = symbol.toLowerCase();
         socket = new WebSocket(
           `${BINANCE_WS_URL}?streams=${lower}@kline_${apiInterval}${months > 1 ? "" : `/${lower}@trade`}`,
@@ -791,10 +840,16 @@ export function TradeChart({
             if (!("p" in msg.data)) return;
           }
           if ("p" in msg.data) {
-            onPrice(Number(msg.data.p), msg.data.T);
+            onTrade(Number(msg.data.p), msg.data.T);
             return;
           }
           const { k } = msg.data;
+          // Trades still waiting to play are newer than what's drawn: let them
+          // move the candle, so it never jumps ahead and back.
+          if (queue.length && !replayingRef.current) {
+            if (!merge && k.t >= lastTime) volume.update(toVolume(k.t, k.o, k.c, k.v));
+            return;
+          }
           if (merge) {
             // Update the newest small candle, then rebuild only the newest merged one.
             const row: KlineRow = [k.t, k.o, k.h, k.l, k.c, k.v];
@@ -853,8 +908,24 @@ export function TradeChart({
       controller.abort();
       socket?.close();
       stopForex?.();
+      stopPlayback?.();
     };
   }, [symbol, interval, reloadKey, chartGen, backtestMode]);
+
+  // ---- Your best and worst hours, shaded behind the candles ----
+  const hoursKey = hours ? `${hours.best.join()}|${hours.worst.join()}` : "";
+  useEffect(() => {
+    const el = containerRef.current;
+    const shade = hoursShadeRef.current;
+    if (!el || !shade) return;
+    const p = readPalette(el);
+    const ms = intervalSpec(interval)?.ms ?? 0;
+    shade.set(showHours && !backtest && hours ? hours : null, ms, {
+      good: withAlpha(p.profit, 0.08),
+      bad: withAlpha(p.loss, 0.08),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hoursKey stands for hours
+  }, [hoursKey, showHours, interval, chartGen, backtest]);
 
   // ---- Bar replay: show the candles up to the cut, step forward on a timer ----
   useEffect(() => {
@@ -1458,6 +1529,8 @@ export function TradeChart({
             onChange={setCandleStyle}
             showVolume={showVolume}
             onShowVolumeChange={setShowVolume}
+            showHours={hours ? showHours : undefined}
+            onShowHoursChange={setShowHours}
           />
           <span className="contents @max-[68rem]:hidden">
             <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
