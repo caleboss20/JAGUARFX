@@ -49,6 +49,9 @@ import {
   setJournalDay,
   setNoteFolder,
   togglePin,
+  setNoteColor,
+  NOTE_COLORS,
+  type NoteColor,
   updateNote,
   useNotes,
   type Note,
@@ -258,6 +261,13 @@ function NoteItem({
       )}
     >
       <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
+        {note.color && (
+          <span
+            className="size-2 shrink-0 rounded-full"
+            style={{ background: NOTE_COLORS[note.color] }}
+            aria-label={`${note.color} tag`}
+          />
+        )}
         <span className="truncate">{noteName(note)}</span>
         {note.journalDay && (
           <BookOpen className="text-muted size-3 shrink-0" aria-label="In your journal" />
@@ -376,6 +386,7 @@ function Editor({
         </button>
         <JournalButton note={note} />
         <FolderPicker note={note} />
+        <ColorTags note={note} />
         <Tool label={note.pinned ? "Unpin" : "Pin to the top"} onClick={() => togglePin(id)}>
           {note.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
         </Tool>
@@ -621,5 +632,27 @@ function FolderPicker({ note }: { note: Note }) {
         <option value="__new">New folder…</option>
       </select>
     </label>
+  );
+}
+
+/** Colour tag: a row of dots; the chosen one again removes it. */
+function ColorTags({ note }: { note: Note }) {
+  return (
+    <div className="flex items-center gap-1 px-1" role="group" aria-label="Colour tag">
+      {(Object.keys(NOTE_COLORS) as NoteColor[]).map((c) => (
+        <button
+          key={c}
+          type="button"
+          title={note.color === c ? `Remove the ${c} tag` : `Tag ${c}`}
+          aria-pressed={note.color === c}
+          onClick={() => setNoteColor(note.id, note.color === c ? undefined : c)}
+          className={cn(
+            "size-4 rounded-full ring-offset-2 ring-offset-[var(--color-surface)] transition-transform hover:scale-110",
+            note.color === c && "ring-foreground/60 ring-2",
+          )}
+          style={{ background: NOTE_COLORS[c] }}
+        />
+      ))}
+    </div>
   );
 }

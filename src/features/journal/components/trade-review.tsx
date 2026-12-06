@@ -37,6 +37,7 @@ import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount, type ClosedTrade } from "@/features/trade/paper-engine";
 import {
   EMPTY_REVIEW,
+  reflectionQuestions,
   FEELINGS,
   reviewProgress,
   tradeDrawings,
@@ -404,6 +405,7 @@ function TradeReviewBody({
             review={review}
             nextToReview={nextToReview}
             wrongIf={trade.wrongIf}
+            pnl={trade.pnl}
           />
         </div>
       </div>
@@ -420,10 +422,12 @@ function ReviewForm({
   review,
   nextToReview,
   wrongIf,
+  pnl,
 }: {
   tradeId: string;
   review: Review;
   nextToReview?: string;
+  pnl: number;
   /** What you wrote before entering: "I'm wrong if...". */
   wrongIf?: string;
 }) {
@@ -558,6 +562,27 @@ function ReviewForm({
           />
         </Field>
       </div>
+      <div className="border-border mt-5 rounded-lg border p-4">
+        <p className="text-[13px] font-semibold">Think it through</p>
+        <p className="text-muted text-[11.5px]">Optional. A few honest words are enough.</p>
+        <div className="mt-3 space-y-3">
+          {reflectionQuestions(pnl, review.mistakes).map((q) => (
+            <label key={q} className="block">
+              <span className="text-[12.5px]">{q}</span>
+              <textarea
+                rows={2}
+                defaultValue={review.reflections?.[q] ?? ""}
+                onBlur={(e) => {
+                  if ((review.reflections?.[q] ?? "") === e.target.value) return;
+                  save({ reflections: { ...review.reflections, [q]: e.target.value } });
+                }}
+                className="border-border bg-surface focus:border-brand mt-1 w-full resize-y rounded-md border px-2.5 py-1.5 text-[13px] outline-none"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
       <Field label="Notes" className="mt-5">
         <VoiceButton
           className="mb-1.5"

@@ -7,6 +7,17 @@
  */
 import { useSyncExternalStore } from "react";
 
+/** Colour tags. Not green or red: those mean profit and loss in Jaguar. */
+export const NOTE_COLORS = {
+  blue: "#3b82f6",
+  purple: "#8b5cf6",
+  teal: "#14b8a6",
+  pink: "#ec4899",
+  amber: "#f59e0b",
+  gray: "#94a3b8",
+} as const;
+export type NoteColor = keyof typeof NOTE_COLORS;
+
 export type Note = {
   id: string;
   title: string;
@@ -18,6 +29,8 @@ export type Note = {
   journalDay?: string;
   /** Which template it started from ("blank", "weekly"...), for its icon. */
   kind: string;
+  /** A colour tag to find it at a glance (none = no tag). */
+  color?: NoteColor;
   createdAt: number;
   updatedAt: number;
 };
@@ -101,6 +114,10 @@ export function setJournalDay(id: string, day: string | undefined) {
 export function setNoteFolder(id: string, folder: string | undefined) {
   const name = folder?.trim().slice(0, 30) || undefined;
   commit(getNotes().map((n) => (n.id === id ? { ...n, folder: name } : n)));
+}
+
+export function setNoteColor(id: string, color: NoteColor | undefined) {
+  commit(getNotes().map((n) => (n.id === id ? { ...n, color } : n)));
 }
 
 export function togglePin(id: string) {

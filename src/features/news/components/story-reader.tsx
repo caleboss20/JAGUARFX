@@ -8,8 +8,9 @@
  * We never copy the full article onto Jaguar: the story belongs to its
  * publisher, and reading it there supports them.
  */
-import { ArrowUpRight, X } from "lucide-react";
-import { useEffect, useSyncExternalStore } from "react";
+import { ArrowUpRight, Bookmark, Check, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { createNote } from "@/features/notes/notes-store";
 import { headlineTags, pictureSrc, timeAgo, type Headline } from "../headlines";
 import { MarketIcon } from "./market-icon";
 import { rowFor } from "./markets-board";
@@ -133,8 +134,42 @@ export function StoryReader({
           <p className="text-muted mt-3 text-center text-[12.5px]">
             Opens {story.source}&apos;s website in a new tab. Jaguar stays open here.
           </p>
+          <SaveToNotes key={story.url} story={story} />
         </div>
       </aside>
     </div>
+  );
+}
+
+/** Keep a story: it becomes a note (title, summary, source and link). */
+function SaveToNotes({ story }: { story: Headline }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={saved}
+      onClick={() => {
+        createNote({
+          title: story.title,
+          body: `${story.summary ?? ""}
+
+Source: ${story.source}
+${story.url}`.trim(),
+          kind: "blank",
+        });
+        setSaved(true);
+      }}
+      className="border-border hover:bg-foreground/5 mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl border text-[14px] font-semibold"
+    >
+      {saved ? (
+        <>
+          <Check className="size-4" /> Saved in your Notes
+        </>
+      ) : (
+        <>
+          <Bookmark className="size-4" /> Save to my Notes
+        </>
+      )}
+    </button>
   );
 }

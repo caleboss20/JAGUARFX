@@ -54,8 +54,32 @@ export type Review = {
   /** How you managed it: partials, moving the stop... */
   management: string;
   note: string;
+  /** Answers to the reflection questions, by question. */
+  reflections?: Record<string, string>;
   updatedAt?: number;
 };
+
+/**
+ * Three questions to think the trade through (no AI): picked from how it
+ * ended and what went wrong, like a coach would ask.
+ */
+export function reflectionQuestions(pnl: number, mistakes: string[]): string[] {
+  const real = mistakes.filter((m) => m !== "None");
+  const q: string[] = [];
+  if (pnl < 0) {
+    q.push("Was this loss part of your plan (stop hit as planned), or a mistake?");
+    q.push("What did the chart show before you entered that you could check next time?");
+  } else {
+    q.push("Did this win come from your plan, or from luck?");
+    q.push("Could you repeat this trade exactly? What would you look for?");
+  }
+  q.push(
+    real.length
+      ? `What happened just before "${real[0]}"? How did you feel?`
+      : "What is one thing you'll do the same way next time?",
+  );
+  return q;
+}
 
 /** Feelings to pick from (journal review and the pop-up after a trade closes). */
 export const FEELINGS = [
