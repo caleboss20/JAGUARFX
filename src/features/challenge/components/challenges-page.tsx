@@ -25,6 +25,7 @@ import {
 import { useAllChallenges, type ChallengeView } from "../use-challenge";
 import { RulesCards, RulesCheck } from "./rules-briefing";
 import { ChallengesGuide, IN_SHORT } from "./challenges-guide";
+import { FIRM_BG, FirmCards } from "./firm-cards";
 import { StatusTag } from "./challenge-strip";
 
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
@@ -64,6 +65,15 @@ export function ChallengesPage() {
     if (!p.fees[size]) setSize(10_000);
   };
 
+  const pickFirm = (id: FirmId) => {
+    const f = FIRMS.find((x) => x.id === id)!;
+    const first = PRESETS.find((p) => p.id === f.first)!;
+    setFirm(id);
+    setSteps(first.steps);
+    choose(first);
+    document.getElementById("start-challenge")?.scrollIntoView({ behavior: "smooth" });
+  };
+
   const start = () => {
     const id = startChallenge(preset.id, size);
     if (id) router.push("/trade");
@@ -84,6 +94,8 @@ export function ChallengesPage() {
           would at the firm. It&apos;s practice money: nothing is charged to you.
         </p>
       </div>
+
+      {stage === "pick" && <FirmCards onPick={pickFirm} />}
 
       {stage === "pick" && <ChallengesGuide />}
 
@@ -113,7 +125,7 @@ export function ChallengesPage() {
       )}
 
       {stage === "pick" && (
-        <section>
+        <section id="start-challenge" className="scroll-mt-6">
           <h2 className="text-[19px] font-semibold tracking-tight">Start a challenge</h2>
           <p className="text-muted mt-1.5 text-[14px] leading-6">
             Pick the firm, then the kind of challenge. Prices are the firm&apos;s own.
@@ -348,15 +360,15 @@ function PresetCard({
       <span
         className={cn(
           "absolute top-5 right-5 grid size-6 place-items-center rounded-full border",
-          selected ? "bg-brand border-brand text-white" : "border-border",
+          selected ? "border-white bg-white text-[#0b1220]" : "border-white/60",
         )}
         aria-hidden
       >
         {selected && <Check className="size-3.5" strokeWidth={3} />}
       </span>
 
-      <div className="px-6 pt-7">
-        <p className="text-muted text-[12.5px] font-medium tracking-wide uppercase">
+      <div className={cn("rounded-t-2xl px-6 pt-7 pb-6 text-white", FIRM_BG[p.firm])}>
+        <p className="text-[12.5px] font-medium tracking-wide text-white/80 uppercase">
           {p.firmName} · {kind}
         </p>
         <p className="mt-1 text-[22px] leading-tight font-semibold tracking-tight">{p.name}</p>
@@ -364,7 +376,7 @@ function PresetCard({
           <span className="tabular text-[30px] leading-none font-semibold tracking-tight">
             {feeText(p, size)}
           </span>
-          <span className="text-muted text-[13px]">
+          <span className="text-[13px] text-white/80">
             one-time, {short(size)} account{p.feeRefunded ? ", refunded" : ""}
           </span>
         </p>
