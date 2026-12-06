@@ -102,7 +102,7 @@ export function ChallengeSteps() {
         role="tabpanel"
         id="challenge-step-panel"
         aria-labelledby={`challenge-step-${at}`}
-        className="border-border bg-surface mt-3 grid items-center gap-8 rounded-3xl border p-8 sm:p-10 lg:grid-cols-2"
+        className="mt-10 grid items-center gap-10 lg:grid-cols-2"
       >
         <div>
           <p className="text-brand text-[13px] font-semibold tracking-[0.08em]">
