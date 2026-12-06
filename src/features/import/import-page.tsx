@@ -1,4 +1,5 @@
 "use client";
+import { ManualTrade } from "./manual-trade";
 /**
  * Import (/import): bring your real trading history into Jaguar.
  *
@@ -538,6 +539,7 @@ export function ImportPage() {
           </div>
         </section>
       )}
+      <ManualTrade />
     </div>
   );
 }
