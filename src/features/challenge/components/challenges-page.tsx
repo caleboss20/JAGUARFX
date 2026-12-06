@@ -27,6 +27,7 @@ import { RulesCards, RulesCheck } from "./rules-briefing";
 import { ChallengesGuide, IN_SHORT } from "./challenges-guide";
 import { FIRM_BG, FirmCards } from "./firm-cards";
 import { ReadinessPanel } from "./readiness-panel";
+import { RuleChanges } from "./rule-changes";
 import { StatusTag } from "./challenge-strip";
 
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
@@ -178,6 +179,7 @@ export function ChallengesPage() {
         </section>
       )}
 
+      {stage === "pick" && <RuleChanges />}
       {stage === "pick" && <ReadinessPanel all={all} />}
 
       {stage === "pick" && (

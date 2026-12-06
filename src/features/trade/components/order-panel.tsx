@@ -1,4 +1,5 @@
 "use client";
+import { secondOpinion } from "@/features/mirror/hours";
 /**
  * The order panel (right column of the Trade workspace), modelled on EdgeFlo.
  *
@@ -591,6 +592,7 @@ export function OrderPanel({
         {!locked && riskSet !== false && !challenge && ticket.ok && (
           <MirrorNote riskUsd={ticket.lossAtStop} />
         )}
+        {!locked && !challenge && <SecondOpinion symbol={symbol} side={side} />}
         <button
           type="button"
           disabled={!ticket.ok || Boolean(locked) || riskSet === false}
@@ -993,6 +995,15 @@ function MirrorNote({ riskUsd }: { riskUsd: number }) {
       </button>
     </div>
   );
+}
+
+/** Your own second opinion: how this market and direction, and this hour, went for you. */
+function SecondOpinion({ symbol, side }: { symbol: string; side: Side }) {
+  const { closed } = usePaperAccount();
+  const now = useNow();
+  const line = now ? secondOpinion(closed, { symbol, side, now }) : null;
+  if (!line) return null;
+  return <p className="text-muted mb-2.5 text-[11px] leading-snug">{line}</p>;
 }
 
 /** Draft of "I'm wrong if..." for the next order (cleared once it's placed). */

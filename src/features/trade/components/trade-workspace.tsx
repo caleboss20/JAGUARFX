@@ -69,7 +69,7 @@ import {
   type PositionsTab,
   type TradeSelection,
 } from "./positions-panel";
-import { RoutineBanner } from "./routine-banner";
+import { RoutineBanner, useRoutineLock } from "./routine-banner";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { commissionText, leverageFor, marketGroup } from "@/features/challenge/rules";
 import { setViewedSymbol } from "@/features/market/feed-health";
@@ -290,7 +290,8 @@ export function TradeWorkspace({
   // Accounts live in this browser, so the server can't know if trading is
   // locked: decide it once the page is running (no hydration mismatch).
   const hydrated = useNow() > 0;
-  const locked = hydrated ? lockReason(account, symbol) : null;
+  const routineLock = useRoutineLock();
+  const locked = hydrated ? (lockReason(account, symbol) ?? (challenge ? null : routineLock)) : null;
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
   // for every market) to keep the ticket usable instantly.

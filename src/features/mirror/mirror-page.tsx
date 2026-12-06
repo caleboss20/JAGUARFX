@@ -21,6 +21,7 @@ import { useReviews } from "@/features/journal/journal-store";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { useScope } from "@/features/real/scope";
 import { HabitCosts } from "./components/habit-costs";
+import { MirrorExtras } from "./components/mirror-extras";
 import { habits, strengths, traitReasons, traits, type MirrorTrade, type Traits } from "./mirror";
 
 const DAY = 86_400_000;
@@ -197,6 +198,7 @@ export function MirrorPage() {
           )}
 
           <HabitCosts trades={trades} reviews={reviews} now={now} />
+          <MirrorExtras trades={trades} reviews={reviews} now={now} />
 
           {/* ---- Habits ---- */}
           <section className="mt-8">
