@@ -3,7 +3,7 @@
  * so they tell exactly how a challenge works and follow the light and dark
  * themes. Green is profit (the target), red is loss (the loss limits).
  */
-import { Banknote, ChevronRight, CreditCard, Flag, ShieldCheck, Trophy } from "lucide-react";
+import { ChevronRight, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const C = {
@@ -15,14 +15,14 @@ const C = {
   brand: "var(--color-brand)",
 };
 
-/** From paying the fee to being paid: the whole road, one step after another. */
+/** From paying the fee to being paid: the whole road, each step with its number. */
 export function ChallengeJourney() {
   const steps = [
-    { icon: CreditCard, title: "Pay the fee", text: "$59 for a $10K, 2-Step" },
-    { icon: Flag, title: "Phase 1", text: "Make +10%, inside the limits" },
-    { icon: Flag, title: "Phase 2", text: "A fresh account: make +5%" },
-    { icon: ShieldCheck, title: "Funded", text: "Same limits, no target" },
-    { icon: Banknote, title: "Rewards", text: "Keep up to 90% of the profit" },
+    { big: "$59", title: "Pay the fee", text: "for a $10K, 2-Step account" },
+    { big: "+10%", title: "Phase 1", text: "Make $1,000 inside the loss limits", tone: "profit" },
+    { big: "+5%", title: "Phase 2", text: "A fresh account: make $500", tone: "profit" },
+    { big: "$10K", title: "Funded", text: "Same limits, no target" },
+    { big: "90%", title: "Rewards", text: "of the profit is yours", tone: "profit" },
   ];
   return (
     <figure className="border-border bg-surface-raised/40 rounded-2xl border p-5 sm:p-6">
@@ -31,20 +31,21 @@ export function ChallengeJourney() {
           <li key={s.title} className="flex min-w-[9.5rem] flex-1 items-center gap-2">
             <div
               className={cn(
-                "bg-surface flex h-full flex-1 flex-col gap-2 rounded-xl border p-4",
+                "bg-surface flex h-full flex-1 flex-col rounded-xl border p-4",
                 i === steps.length - 1 ? "border-brand" : "border-border",
               )}
             >
+              <span className="text-muted text-[12px] font-medium">Step {i + 1}</span>
               <span
                 className={cn(
-                  "grid size-9 place-items-center rounded-lg",
-                  i === steps.length - 1 ? "bg-brand text-white" : "bg-brand/12 text-brand-ink",
+                  "tabular mt-2 text-[28px] leading-none font-semibold tracking-tight",
+                  s.tone === "profit" && "text-profit",
                 )}
               >
-                <s.icon className="size-[18px]" />
+                {s.big}
               </span>
-              <span className="text-[15px] leading-tight font-semibold">{s.title}</span>
-              <span className="text-muted text-[13px] leading-5">{s.text}</span>
+              <span className="mt-3 text-[15px] leading-tight font-semibold">{s.title}</span>
+              <span className="text-muted mt-1 text-[13px] leading-5">{s.text}</span>
             </div>
             {i < steps.length - 1 && (
               <ChevronRight className="text-muted hidden size-5 shrink-0 lg:block" aria-hidden />

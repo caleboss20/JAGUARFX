@@ -6,8 +6,8 @@
  * Photos: Unsplash, free licence (unsplash.com/license: free to use, also
  * commercially, no permission or credit needed), loaded from Unsplash's own
  * image CDN, which sizes and compresses them.
- *   - Trader with charts and a calculator, by Jakub Żerdzicki
- *     (unsplash.com/photos/-DWqOL_d91I)
+ *   - A phone showing a candlestick chart, by Adam Śmigielski
+ *     (unsplash.com/photos/K5mPtONmpHM)
  *   - Woman at her laptop (unsplash.com/photos/f7z1w-_7Ds0)
  */
 import { ArrowRight, ShieldCheck, Trophy } from "lucide-react";
@@ -44,10 +44,10 @@ const CARDS: {
     title: "Pass the challenge here before you pay for it.",
     text: "2-Step and 1-Step, Legacy, Swift and Flagship: the firm's exact targets, limits and fees.",
     cta: "Practise Equity Edge",
-    photo: "photo-1768055104895-e6185762f2a9",
-    alt: "A trader with a calculator in front of screens full of price charts",
+    photo: "photo-1645226880663-81561dcab0ae",
+    alt: "A trader holding a phone with a candlestick chart, in front of a stock chart",
     bg: "bg-[radial-gradient(120%_90%_at_0%_0%,#3ddc97_0%,transparent_45%),linear-gradient(135deg,#04331f_0%,#0a6b43_55%,#13a86b_100%)]",
-    focus: "object-[60%_50%]",
+    focus: "object-[30%_50%]",
   },
   {
     firm: "ftmo",

@@ -57,12 +57,31 @@ export function ChallengesPage() {
   const [read, setRead] = useState(false);
   const router = useRouter();
   const preset = PRESETS.find((p) => p.id === presetId)!;
-  const sizes = sizesFor(preset);
   const fee = feeText(preset, size);
+  /** The challenges of this firm and kind, and every size any of them offers. */
+  const group = PRESETS.filter((p) => p.firm === firm && p.steps === steps);
+  const sizes = [...new Set(group.flatMap(sizesFor))].sort((a, b) => a - b);
 
   const choose = (p: ChallengePreset) => {
     setPresetId(p.id);
-    if (!p.fees[size]) setSize(10_000);
+    if (!p.fees[size]) setSize(p.fees[10_000] ? 10_000 : sizesFor(p)[0]);
+  };
+
+  /** A size first: keep the challenge if it offers it, else the first one that does. */
+  const pickSize = (n: number) => {
+    setSize(n);
+    if (!preset.fees[n]) {
+      const other = group.find((p) => p.fees[n]);
+      if (other) setPresetId(other.id);
+    }
+  };
+
+  /** "€339" for one challenge, "from $46" when the size has several. */
+  const sizeFee = (n: number) => {
+    const offers = group.filter((p) => p.fees[n]);
+    if (offers.length === 1) return feeText(offers[0], n);
+    const cheapest = offers.reduce((a, b) => (b.fees[n] < a.fees[n] ? b : a));
+    return `from ${feeText(cheapest, n)}`;
   };
 
   const pickFirm = (id: FirmId) => {
@@ -128,7 +147,8 @@ export function ChallengesPage() {
         <section id="start-challenge" className="scroll-mt-6">
           <h2 className="text-[19px] font-semibold tracking-tight">Start a challenge</h2>
           <p className="text-muted mt-1.5 text-[14px] leading-6">
-            Pick the firm, then the kind of challenge. Prices are the firm&apos;s own.
+            Pick the firm, the kind of challenge and your account size. Prices are the firm&apos;s
+            own.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Firm">
             {FIRMS.map((f) => (
@@ -179,25 +199,13 @@ export function ChallengesPage() {
               ))}
           </div>
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
-            {PRESETS.filter((p) => p.firm === firm && p.steps === steps).map((p) => (
-              <PresetCard
-                key={p.id}
-                p={p}
-                size={p.fees[size] ? size : sizesFor(p)[0]}
-                selected={p.id === presetId}
-                onPick={() => choose(p)}
-              />
-            ))}
-          </div>
-
           <p className="mt-8 mb-3 text-[15px] font-semibold">Account size</p>
           <div className="flex flex-wrap gap-3">
             {sizes.map((n) => (
               <button
                 key={n}
                 type="button"
-                onClick={() => setSize(n)}
+                onClick={() => pickSize(n)}
                 aria-pressed={n === size}
                 className={cn(
                   "flex h-16 min-w-28 flex-col items-center justify-center gap-0.5 rounded-xl border px-4",
@@ -205,9 +213,27 @@ export function ChallengesPage() {
                 )}
               >
                 <span className="tabular text-[16px] font-semibold">{short(n)}</span>
-                <span className="text-muted tabular text-[12px]">fee {feeText(preset, n)}</span>
+                <span className="text-muted tabular text-[12px]">fee {sizeFee(n)}</span>
               </button>
             ))}
+          </div>
+
+          <div
+            className={cn(
+              "mt-8 grid gap-5",
+              group.length === 1 ? "lg:grid-cols-[minmax(0,27rem)_1fr]" : "lg:grid-cols-3",
+            )}
+          >
+            {group.map((p) => (
+              <PresetCard
+                key={p.id}
+                p={p}
+                size={size}
+                selected={p.id === presetId}
+                onPick={() => choose(p)}
+              />
+            ))}
+            {group.length === 1 && <InMoney p={preset} size={size} />}
           </div>
 
           <div className="border-border bg-surface mt-8 flex flex-wrap items-center gap-5 rounded-xl border p-6">
@@ -340,13 +366,15 @@ function PresetCard({
   onPick: () => void;
 }) {
   const kind = p.steps === 0 ? "No challenge" : p.steps === 2 ? "Two phases" : "One phase";
+  const offered = !!p.fees[size];
   return (
     <button
       type="button"
       onClick={onPick}
+      disabled={!offered}
       aria-pressed={selected}
       className={cn(
-        "bg-surface relative flex flex-col rounded-2xl border text-left transition-[border-color,box-shadow]",
+        "bg-surface relative flex flex-col rounded-2xl border text-left transition-[border-color,box-shadow] disabled:cursor-not-allowed disabled:opacity-45",
         selected
           ? "border-brand ring-brand shadow-md ring-2"
           : "border-border hover:border-foreground/25 hover:shadow-sm",
@@ -373,12 +401,20 @@ function PresetCard({
         </p>
         <p className="mt-1 text-[22px] leading-tight font-semibold tracking-tight">{p.name}</p>
         <p className="mt-4 flex items-baseline gap-2">
-          <span className="tabular text-[30px] leading-none font-semibold tracking-tight">
-            {feeText(p, size)}
-          </span>
-          <span className="text-[13px] text-white/80">
-            one-time, {short(size)} account{p.feeRefunded ? ", refunded" : ""}
-          </span>
+          {offered ? (
+            <>
+              <span className="tabular text-[30px] leading-none font-semibold tracking-tight">
+                {feeText(p, size)}
+              </span>
+              <span className="text-[13px] text-white/80">
+                one-time, {short(size)} account{p.feeRefunded ? ", refunded" : ""}
+              </span>
+            </>
+          ) : (
+            <span className="text-[15px] leading-[30px] font-semibold">
+              Not offered at {short(size)}
+            </span>
+          )}
         </p>
       </div>
 
@@ -403,6 +439,73 @@ function PresetCard({
         {IN_SHORT[p.id]}
       </p>
     </button>
+  );
+}
+
+/** Beside a lone card: the rules turned into money for the chosen size. */
+function InMoney({ p, size }: { p: ChallengePreset; size: number }) {
+  const pct = (x: number) => (size * x) / 100;
+  const share = Number.parseInt(p.rewardSplit ?? "90", 10) || 90;
+  const profit = pct(p.targets[0] ?? 10);
+  const rows: { label: string; value: string; note: string; tone?: "profit" | "loss" }[] = [
+    {
+      label: "Fee",
+      value: feeText(p, size),
+      note: p.feeRefunded ? "back with your 1st reward" : "one-time",
+    },
+    ...p.targets.map((t, i) => ({
+      label: p.steps === 2 ? `Phase ${i + 1} target` : "Target",
+      value: `+${money(pct(t))}`,
+      note: `reach ${money(size + pct(t))}`,
+      tone: "profit" as const,
+    })),
+    {
+      label: "Max daily loss",
+      value: money(pct(p.dailyLossPct)),
+      note: "a day, open trades count",
+      tone: "loss",
+    },
+    {
+      label: "Max loss",
+      value: money(pct(p.maxLossPct)),
+      note:
+        p.maxLossType === "static"
+          ? `line stays at ${money(size - pct(p.maxLossPct))}`
+          : "line follows you up",
+      tone: "loss",
+    },
+  ];
+  return (
+    <div className="border-border bg-surface flex flex-col rounded-2xl border p-6 sm:p-8">
+      <p className="text-muted text-[12.5px] font-medium tracking-wide uppercase">In money</p>
+      <h3 className="mt-1 text-[22px] leading-tight font-semibold tracking-tight">
+        Your {money(size)} account
+      </h3>
+      <dl className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        {rows.map((r) => (
+          <div key={r.label}>
+            <dt className="text-muted text-[13px]">{r.label}</dt>
+            <dd
+              className={cn(
+                "tabular mt-1 text-[26px] leading-none font-semibold tracking-tight",
+                r.tone === "profit" && "text-profit",
+                r.tone === "loss" && "text-loss",
+              )}
+            >
+              {r.value}
+            </dd>
+            <dd className="text-muted mt-1.5 text-[13px]">{r.note}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="border-border mt-auto border-t pt-5 text-[14px] leading-6">
+        {p.steps === 0 ? "Funded from day one" : "Once funded"}, make {money(profit)} and you keep{" "}
+        <b className="text-profit">{money((profit * share) / 100)}</b> ({share}%).
+        {p.consistencyPct
+          ? ` To withdraw, no single day may be more than ${p.consistencyPct}% of your profit.`
+          : ""}
+      </p>
+    </div>
   );
 }
 
