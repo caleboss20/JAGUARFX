@@ -16,6 +16,7 @@
 import { SideCard } from "./side-card";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { LevelBanner } from "./level-banner";
+import { setFocus, useFocus } from "@/features/challenge/focus";
 import { HuntCard } from "@/features/hunt/components/hunt-card";
 import { ChallengesCard } from "@/features/challenge/components/challenges-card";
 import Link from "next/link";
@@ -63,6 +64,7 @@ const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
 const pnlClass = (n: number) => (n > 0 ? "text-profit" : n < 0 ? "text-loss" : "");
 
 export function DashboardView() {
+  const focus = useFocus();
   const account = usePaperAccount();
   const accounts = useAccounts();
   // Imported history: deposits and withdrawals move the balance, not the profit.
@@ -181,6 +183,18 @@ export function DashboardView() {
       {accounts.list.find((x) => x.id === accounts.active)?.challenge ? (
         <div className="border-border overflow-hidden rounded-lg border">
           <ChallengeStrip />
+        </div>
+      ) : focus === "challenges" ? (
+        <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-[13.5px]">
+          <span className="text-muted min-w-0 flex-1">
+            Challenges come first for you. Cub, Wild and Apex are still here whenever you want them.
+          </span>
+          <Link href="/challenges" className="text-brand-ink font-semibold">
+            Open Challenges
+          </Link>
+          <button type="button" onClick={() => setFocus("everything")} className="font-semibold">
+            Show everything
+          </button>
         </div>
       ) : (
         <LevelBanner

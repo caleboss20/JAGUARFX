@@ -47,6 +47,7 @@ import {
 import { LOST_SETUP_PREF } from "@/features/hunt/lost-setups";
 import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
 import { LevelCard } from "./level-card";
+import { setFocus, useFocus } from "@/features/challenge/focus";
 import { ProfileCard } from "./profile-card";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
@@ -54,6 +55,7 @@ const TIP_KEYS = ["jaguar-journal-r-explained"];
 const SESSION_TIP_KEYS = ["jaguar-routine-dismissed"];
 
 export function SettingsPage() {
+  const focus = useFocus();
   const dark = useIsDark();
   const [skipConfirm, setSkipConfirm] = useLocalPref<boolean>(
     "jaguar-trade-skip-order-confirm",
@@ -90,6 +92,37 @@ export function SettingsPage() {
       </div>
 
       <ProfileCard />
+
+      <Card title="What you're here for">
+        <Row
+          label="Jaguar for"
+          hint="Challenges puts challenges first. Nothing is locked: everything stays one click away."
+        >
+          <div className="bg-foreground/[0.05] flex rounded-full p-0.5">
+            {(
+              [
+                ["challenges", "Challenges"],
+                ["everything", "Everything"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={focus === id}
+                onClick={() => setFocus(id)}
+                className={cn(
+                  "h-7 rounded-full px-3 text-[12px] font-medium",
+                  focus === id || (id === "everything" && focus === null)
+                    ? "bg-surface shadow-sm"
+                    : "text-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </Card>
 
       <LevelCard />
 

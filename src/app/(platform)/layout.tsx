@@ -28,6 +28,7 @@ import { MissedPrices, ToastsOffTrade } from "@/features/trade/components/missed
 import { ConnectionPause } from "@/features/trade/components/connection-pause";
 import { WinCard } from "@/features/trade/components/win-card";
 import { WidenStopConfirm } from "@/features/trade/components/widen-stop-confirm";
+import { FocusChoice } from "@/features/challenge/components/focus-choice";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -58,6 +59,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         </Suspense>
         {/* A trade closed in profit: what you made, in your currency, and why it worked */}
         <WinCard />
+        {/* First visit: challenges only, or everything */}
+        <FocusChoice />
         {/* Apex: a wider stop shows its extra risk first */}
         <WidenStopConfirm />
         <Suspense fallback={null}>

@@ -1,0 +1,64 @@
+"use client";
+/**
+ * First visit: "What brings you to Jaguar?" Prop-firm challenges only, or
+ * everything. Asked once; change it any time in Settings.
+ */
+import { useRouter } from "next/navigation";
+import { ArrowRight } from "lucide-react";
+import { setFocus, useFocus, type Focus } from "../focus";
+
+export function FocusChoice() {
+  const focus = useFocus();
+  const router = useRouter();
+  if (focus !== null) return null;
+  const pick = (f: Focus) => {
+    setFocus(f);
+    if (f === "challenges") router.push("/challenges");
+  };
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="focus-title"
+      className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4"
+    >
+      <div className="bg-surface w-full max-w-2xl rounded-2xl p-6 shadow-2xl sm:p-8">
+        <h2 id="focus-title" className="text-[26px] font-bold tracking-tight">
+          What brings you to Jaguar?
+        </h2>
+        <p className="text-muted mt-2 text-[15px] leading-6">
+          We&apos;ll put that first. Nothing is locked: everything else stays one click away, and
+          you can change this any time in Settings.
+        </p>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <Choice
+            title="Prop-firm challenges first"
+            text="Practise Equity Edge and FTMO challenges with their exact rules, until you pass them."
+            onClick={() => pick("challenges")}
+          />
+          <Choice
+            title="Everything"
+            text="Learn and practise trading step by step: Cub, Wild and Apex, Hunt, journal and challenges."
+            onClick={() => pick("everything")}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Choice({ title, text, onClick }: { title: string; text: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="border-border hover:border-brand hover:bg-brand/5 flex flex-col rounded-xl border p-5 text-left transition-colors"
+    >
+      <span className="text-[17px] font-semibold">{title}</span>
+      <span className="text-muted mt-2 text-[14px] leading-6">{text}</span>
+      <span className="text-brand-ink mt-4 flex items-center gap-1.5 text-[14px] font-semibold">
+        Choose <ArrowRight className="size-4" />
+      </span>
+    </button>
+  );
+}
