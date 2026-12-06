@@ -113,72 +113,108 @@ export function CertificateFrame({
           </button>
         </div>
 
-        <article
-          id="jaguar-certificate"
-          className="[container-type:inline-size] relative aspect-[1.414] w-full overflow-hidden rounded-[2.2cqw] bg-[#0c0a07] text-white shadow-2xl"
-        >
-          {/* Warm glow and the gold sweeping lines */}
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_42%,#2a1f0c_0%,transparent_70%),radial-gradient(45%_40%_at_100%_0%,#3a2a0e_0%,transparent_70%),radial-gradient(45%_40%_at_0%_100%,#2e220c_0%,transparent_70%)]"
-          />
-          <GoldLines />
-          {/* The medal, top right */}
-          <div className="absolute top-[5.5%] right-[6%] drop-shadow-[0_0.8cqw_1.6cqw_rgba(0,0,0,0.5)]">
-            <Seal top={seal[0]} sub={seal[1]} />
-          </div>
-          <div className="absolute inset-[2.2cqw] rounded-[1.4cqw] border border-[#d4a64a]/35" />
-
-          <div className="relative flex h-full flex-col items-center px-[9cqw] pt-[5cqw] pb-[4cqw] text-center">
-            <p className="flex items-center gap-[1cqw] text-[2.3cqw] font-semibold tracking-[0.04em]">
-              <JaguarMark className="size-[3.6cqw] text-[#f5b942]" /> jaguar
-            </p>
-
-            <p className="mt-[5.2cqw] text-[1.55cqw] font-medium tracking-[0.42em] text-[#e9d3a0] uppercase">
-              {title}
-            </p>
-            <p className="mt-[1.2cqw] text-[1.45cqw] tracking-[0.2em] text-white/70 uppercase">
-              Proudly awarded to
-            </p>
-            <p className="mt-[1.4cqw] bg-gradient-to-b from-[#fff3cf] via-[#f5c96a] to-[#c98f2a] bg-clip-text font-serif text-[6.6cqw] leading-none font-semibold text-transparent">
-              {name || "Your name"}
-            </p>
-            <span className="mt-[1.8cqw] h-px w-[34cqw] bg-gradient-to-r from-transparent via-[#d4a64a] to-transparent" />
-            <p className="mt-[1.8cqw] max-w-[66cqw] text-[1.75cqw] leading-[1.6] text-white/85">
-              {text}
-            </p>
-
-            <dl className="mt-[3cqw] grid w-full max-w-[70cqw] grid-cols-4 divide-x divide-[#d4a64a]/30">
-              {facts.map(([label, value]) => (
-                <Fact key={label} label={label} value={value} />
-              ))}
-            </dl>
-
-            <div className="mt-auto grid w-full grid-cols-2 items-end gap-[16cqw] px-[4cqw]">
-              <div>
-                <p className="text-[1.9cqw] font-semibold">{date}</p>
-                <span className="mt-[0.6cqw] block h-px bg-[#d4a64a]/50" />
-                <p className="mt-[0.6cqw] text-[1.2cqw] tracking-[0.2em] text-white/60 uppercase">
-                  Date
-                </p>
-              </div>
-              <div>
-                <p className="font-serif text-[2.6cqw] leading-none text-[#f5c96a] italic">
-                  Jaguar
-                </p>
-                <span className="mt-[0.6cqw] block h-px bg-[#d4a64a]/50" />
-                <p className="mt-[0.6cqw] text-[1.2cqw] tracking-[0.2em] text-white/60 uppercase">
-                  {id}
-                </p>
-              </div>
-            </div>
-            <p className="mt-[2cqw] text-[1.05cqw] text-white/45">
-              {fine}
-            </p>
-          </div>
-        </article>
+        <CertificateArt
+          printId="jaguar-certificate"
+          name={name}
+          title={title}
+          text={text}
+          facts={facts}
+          seal={seal}
+          date={date}
+          id={id}
+          fine={fine}
+        />
       </div>
     </div>
+  );
+}
+
+/**
+ * The certificate itself, no dialog: dark and gold, the medal top right.
+ * Also shown as a sample on the homepage.
+ */
+export function CertificateArt({
+  printId,
+  name,
+  title,
+  text,
+  facts,
+  seal,
+  date,
+  id,
+  fine,
+}: {
+  printId?: string;
+  name: string;
+  title: string;
+  text: string;
+  facts: [string, string][];
+  seal: [string, string];
+  date: string;
+  id: string;
+  fine: string;
+}) {
+  return (
+    <article
+      id={printId}
+      className="[container-type:inline-size] relative aspect-[1.414] w-full overflow-hidden rounded-[2.2cqw] bg-[#0c0a07] text-white shadow-2xl"
+    >
+      {/* Warm glow and the gold sweeping lines */}
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_42%,#2a1f0c_0%,transparent_70%),radial-gradient(45%_40%_at_100%_0%,#3a2a0e_0%,transparent_70%),radial-gradient(45%_40%_at_0%_100%,#2e220c_0%,transparent_70%)]"
+      />
+      <GoldLines />
+      {/* The medal, top right */}
+      <div className="absolute top-[5.5%] right-[6%] drop-shadow-[0_0.8cqw_1.6cqw_rgba(0,0,0,0.5)]">
+        <Seal top={seal[0]} sub={seal[1]} />
+      </div>
+      <div className="absolute inset-[2.2cqw] rounded-[1.4cqw] border border-[#d4a64a]/35" />
+
+      <div className="relative flex h-full flex-col items-center px-[9cqw] pt-[5cqw] pb-[4cqw] text-center">
+        <p className="flex items-center gap-[1cqw] text-[2.3cqw] font-semibold tracking-[0.04em]">
+          <JaguarMark className="size-[3.6cqw] text-[#f5b942]" /> jaguar
+        </p>
+
+        <p className="mt-[5.2cqw] text-[1.55cqw] font-medium tracking-[0.42em] text-[#e9d3a0] uppercase">
+          {title}
+        </p>
+        <p className="mt-[1.2cqw] text-[1.45cqw] tracking-[0.2em] text-white/70 uppercase">
+          Proudly awarded to
+        </p>
+        <p className="mt-[1.4cqw] bg-gradient-to-b from-[#fff3cf] via-[#f5c96a] to-[#c98f2a] bg-clip-text font-serif text-[6.6cqw] leading-none font-semibold text-transparent">
+          {name || "Your name"}
+        </p>
+        <span className="mt-[1.8cqw] h-px w-[34cqw] bg-gradient-to-r from-transparent via-[#d4a64a] to-transparent" />
+        <p className="mt-[1.8cqw] max-w-[66cqw] text-[1.75cqw] leading-[1.6] text-white/85">
+          {text}
+        </p>
+
+        <dl className="mt-[3cqw] grid w-full max-w-[70cqw] grid-cols-4 divide-x divide-[#d4a64a]/30">
+          {facts.map(([label, value]) => (
+            <Fact key={label} label={label} value={value} />
+          ))}
+        </dl>
+
+        <div className="mt-auto grid w-full grid-cols-2 items-end gap-[16cqw] px-[4cqw]">
+          <div>
+            <p className="text-[1.9cqw] font-semibold">{date}</p>
+            <span className="mt-[0.6cqw] block h-px bg-[#d4a64a]/50" />
+            <p className="mt-[0.6cqw] text-[1.2cqw] tracking-[0.2em] text-white/60 uppercase">
+              Date
+            </p>
+          </div>
+          <div>
+            <p className="font-serif text-[2.6cqw] leading-none text-[#f5c96a] italic">Jaguar</p>
+            <span className="mt-[0.6cqw] block h-px bg-[#d4a64a]/50" />
+            <p className="mt-[0.6cqw] text-[1.2cqw] tracking-[0.2em] text-white/60 uppercase">
+              {id}
+            </p>
+          </div>
+        </div>
+        <p className="mt-[2cqw] text-[1.05cqw] text-white/45">{fine}</p>
+      </div>
+    </article>
   );
 }
 
