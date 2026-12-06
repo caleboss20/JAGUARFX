@@ -10,6 +10,8 @@
  *              commodities, forex), refreshed every minute
  *
  * A feed that's down never breaks the page: we return what we have.
+ * Feeds that are slow or down are skipped and logged as warnings (not
+ * errors): one site timing out is normal, not a bug.
  */
 import "server-only";
 import { cacheLife } from "next/cache";
@@ -100,7 +102,7 @@ async function cachedHeadlines(): Promise<Headline[]> {
       try {
         return parseRss(await fetchText(f.url), f.source, f.topic);
       } catch (error) {
-        console.error(`[news] ${f.source}: ${String(error)}`);
+        console.warn(`[news] ${f.source}: ${String(error)}`);
         return [];
       }
     }),
@@ -144,7 +146,7 @@ export async function getQuotes(): Promise<Quote[] | null> {
   try {
     return await cachedQuotes();
   } catch (error) {
-    console.error(`[news] quotes: ${String(error)}`);
+    console.warn(`[news] quotes: ${String(error)}`);
     return null;
   }
 }
@@ -154,7 +156,7 @@ export async function getCalendar(): Promise<CalendarEvent[] | null> {
   try {
     return await cachedCalendar();
   } catch (error) {
-    console.error(`[news] calendar: ${String(error)}`);
+    console.warn(`[news] calendar: ${String(error)}`);
     return null;
   }
 }
@@ -164,7 +166,7 @@ export async function getHeadlines(): Promise<Headline[] | null> {
   try {
     return await cachedHeadlines();
   } catch (error) {
-    console.error(`[news] headlines: ${String(error)}`);
+    console.warn(`[news] headlines: ${String(error)}`);
     return null;
   }
 }
