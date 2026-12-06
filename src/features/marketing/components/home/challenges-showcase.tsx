@@ -11,16 +11,8 @@ import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { ButtonLink } from "@/components/ui/button";
 import { PRESETS, type ChallengePreset, type FirmId } from "@/features/challenge/rules";
+import { FirmCards } from "@/features/challenge/components/firm-cards";
 import { SectionHeading } from "./parts";
-
-const FIRMS: { id: FirmId; name: string; line: string }[] = [
-  {
-    id: "equity-edge",
-    name: "Equity Edge",
-    line: "1-Step and 2-Step, Legacy, Swift and Flagship.",
-  },
-  { id: "ftmo", name: "FTMO", line: "2-Step, 1-Step and the Instant account." },
-];
 
 const PROMISES = [
   {
@@ -52,55 +44,12 @@ export function ChallengesShowcase() {
           Pass the challenge here. <span className="dim">Then pay for the real one.</span>
         </SectionHeading>
 
-        <div className="mx-auto mt-12 grid max-w-6xl gap-5 lg:grid-cols-2">
-          {FIRMS.map((f) => {
-            const presets = PRESETS.filter((p) => p.firm === f.id);
-            return (
-              <article
-                key={f.id}
-                className="border-border bg-surface rounded-3xl border p-8 sm:p-10"
-              >
-                <p className="text-brand text-[14px] font-semibold tracking-[0.1em] uppercase">
-                  {f.name}
-                </p>
-                <h3 className="mt-3 text-[32px] leading-[1.1] font-bold tracking-tight sm:text-[38px]">
-                  {presets.length} challenges, rule for rule
-                </h3>
-                <p className="text-muted mt-2 text-[17px]">{f.line}</p>
-
-                <table className="mt-8 w-full text-left text-[17px]">
-                  <thead>
-                    <tr className="text-muted text-[12.5px] tracking-wide uppercase">
-                      <th className="pb-2 font-semibold">Challenge</th>
-                      <th className="pb-2 font-semibold">Target</th>
-                      <th className="pb-2 font-semibold">Daily loss</th>
-                      <th className="pb-2 font-semibold">Max loss</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-border divide-y">
-                    {presets.map((p) => (
-                      <tr key={p.id}>
-                        <td className="py-3 pr-3 font-semibold">{p.name}</td>
-                        <td className="py-3 pr-3 text-[19px] font-bold tabular-nums">{targets(p)}</td>
-                        <td className="py-3 pr-3 text-[19px] font-bold tabular-nums">{p.dailyLossPct}%</td>
-                        <td className="py-3 text-[19px] font-bold tabular-nums">
-                          {p.maxLossPct}%
-                          {p.maxLossType === "trailing" && (
-                            <span className="text-muted block text-[12.5px] font-medium">
-                              trailing
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="text-muted mt-5 text-[14px]">
-                  Rules checked {presets[0]?.checked}. Not affiliated with {f.name}.
-                </p>
-              </article>
-            );
-          })}
+        <div className="mx-auto mt-12 max-w-6xl">
+          <FirmCards
+            plain
+            href="/challenges"
+            below={{ "equity-edge": <RulesTable firm="equity-edge" />, ftmo: <RulesTable firm="ftmo" /> }}
+          />
         </div>
 
         <div className="mx-auto mt-5 grid max-w-6xl gap-5 sm:grid-cols-2">
@@ -119,5 +68,43 @@ export function ChallengesShowcase() {
         </div>
       </Container>
     </section>
+  );
+}
+
+/** Every challenge of one firm with its real numbers (from the app's presets). */
+function RulesTable({ firm }: { firm: FirmId }) {
+  const presets = PRESETS.filter((p) => p.firm === firm);
+  const name = presets[0]?.firmName ?? "";
+  return (
+    <>
+      <table className="mt-4 w-full text-left text-[17px]">
+        <thead>
+          <tr className="text-muted text-[12.5px] tracking-wide uppercase">
+            <th className="py-2 font-semibold">Challenge</th>
+            <th className="py-2 font-semibold">Target</th>
+            <th className="py-2 font-semibold">Daily loss</th>
+            <th className="py-2 font-semibold">Max loss</th>
+          </tr>
+        </thead>
+        <tbody className="divide-border divide-y">
+          {presets.map((p) => (
+            <tr key={p.id}>
+              <td className="py-3 pr-3 font-semibold">{p.name}</td>
+              <td className="py-3 pr-3 text-[19px] font-bold tabular-nums">{targets(p)}</td>
+              <td className="py-3 pr-3 text-[19px] font-bold tabular-nums">{p.dailyLossPct}%</td>
+              <td className="py-3 text-[19px] font-bold tabular-nums">
+                {p.maxLossPct}%
+                {p.maxLossType === "trailing" && (
+                  <span className="text-muted block text-[12.5px] font-medium">trailing</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-muted mt-5 text-[14px]">
+        Rules checked {presets[0]?.checked}. Not affiliated with {name}.
+      </p>
+    </>
   );
 }

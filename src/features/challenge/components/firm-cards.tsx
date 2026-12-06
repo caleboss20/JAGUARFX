@@ -22,6 +22,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, ShieldCheck, Trophy } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { FirmId } from "../rules";
 import { FIRM_BG } from "../firm-style";
@@ -104,44 +105,104 @@ const CARDS: {
   },
 ];
 
-export function FirmCards({ onPick }: { onPick: (firm: FirmId) => void }) {
+/**
+ * In the app: coloured cards, the button picks the firm. On the homepage
+ * (`plain`): the same layout on a plain dark card, the button links to
+ * Challenges, and `below` adds each firm's rules table under it.
+ */
+export function FirmCards({
+  onPick,
+  href,
+  plain = false,
+  below,
+}: {
+  onPick?: (firm: FirmId) => void;
+  href?: string;
+  plain?: boolean;
+  below?: Partial<Record<FirmId, React.ReactNode>>;
+}) {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       {CARDS.map((c, i) => (
         <article
           key={c.firm}
           className={cn(
-            "relative isolate flex min-h-[300px] overflow-hidden rounded-2xl text-white shadow-lg",
-            FIRM_BG[c.firm],
+            "relative isolate flex flex-col overflow-hidden",
+            plain
+              ? "border-border bg-surface text-foreground rounded-3xl border"
+              : cn("rounded-2xl text-white shadow-lg", FIRM_BG[c.firm]),
           )}
         >
-          <Carousel
-            firm={c.firm}
-            photos={c.photos}
-            delay={i * OFFSET_MS}
-            label={`${c.eyebrow} photos`}
-          />
-          {/* A soft shine across the top */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-1/2 bg-gradient-to-b from-white/10 to-transparent"
-          />
-          <div className="relative z-10 flex max-w-[60%] flex-col p-7 sm:p-8">
-            <p className="flex items-center gap-2 text-[12.5px] font-semibold tracking-[0.08em] text-white/85 uppercase">
-              <c.icon className="size-4" /> {c.eyebrow}
-            </p>
-            <h3 className="mt-4 text-[26px] leading-[1.15] font-bold tracking-tight sm:text-[30px]">
-              {c.title}
-            </h3>
-            <p className="mt-3 mb-6 text-[14.5px] leading-6 text-white/80">{c.text}</p>
-            <button
-              type="button"
-              onClick={() => onPick(c.firm)}
-              className="mt-auto flex h-11 w-fit items-center gap-2 rounded-lg bg-white px-5 text-[14px] font-semibold text-[#0b1220] shadow-sm transition-transform hover:-translate-y-px"
+          <div className={cn("relative flex", plain ? "sm:min-h-[340px]" : "min-h-[300px] flex-1")}>
+            {/* Homepage on a phone: no photos, so the words get the full width. */}
+            <div className={plain ? "hidden sm:contents" : "contents"}>
+              <Carousel
+                firm={c.firm}
+                photos={c.photos}
+                delay={i * OFFSET_MS}
+                label={`${c.eyebrow} photos`}
+              />
+            </div>
+            {!plain && (
+              /* A soft shine across the top */
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-1/2 bg-gradient-to-b from-white/10 to-transparent"
+              />
+            )}
+            <div
+              className={cn(
+                "relative z-10 flex flex-col",
+                plain ? "max-w-full p-7 sm:max-w-[60%] sm:p-10" : "max-w-[60%] p-7 sm:p-8",
+              )}
             >
-              {c.cta} <ArrowRight className="size-4" />
-            </button>
+              <p
+                className={cn(
+                  "flex items-center gap-2 font-semibold uppercase",
+                  plain
+                    ? "text-brand text-[14px] tracking-[0.1em]"
+                    : "text-[12.5px] tracking-[0.08em] text-white/85",
+                )}
+              >
+                {!plain && <c.icon className="size-4" />} {c.eyebrow}
+              </p>
+              <h3
+                className={cn(
+                  "mt-4 leading-[1.15] font-bold tracking-tight",
+                  plain ? "text-[28px] sm:text-[34px]" : "text-[26px] sm:text-[30px]",
+                )}
+              >
+                {c.title}
+              </h3>
+              <p
+                className={cn(
+                  "mt-3 mb-6",
+                  plain ? "text-muted text-[17px] leading-7" : "text-[14.5px] leading-6 text-white/80",
+                )}
+              >
+                {c.text}
+              </p>
+              {href ? (
+                <Link
+                  href={href}
+                  className="bg-brand mt-auto flex h-12 w-fit items-center gap-2 rounded-xl px-6 text-[15px] font-semibold whitespace-nowrap text-white transition-transform hover:-translate-y-px"
+                >
+                  {c.cta} <ArrowRight className="size-4" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onPick?.(c.firm)}
+                  className="mt-auto flex h-11 w-fit items-center gap-2 rounded-lg bg-white px-5 text-[14px] font-semibold text-[#0b1220] shadow-sm transition-transform hover:-translate-y-px"
+                >
+                  {c.cta} <ArrowRight className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
+          {below?.[c.firm] && (
+            <div className="border-border border-t px-5 pt-2 pb-7 sm:px-10">{below[c.firm]}</div>
+          )}
         </article>
       ))}
     </div>
