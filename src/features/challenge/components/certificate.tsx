@@ -85,8 +85,10 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
             className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_42%,#2a1f0c_0%,transparent_70%),radial-gradient(45%_40%_at_100%_0%,#3a2a0e_0%,transparent_70%),radial-gradient(45%_40%_at_0%_100%,#2e220c_0%,transparent_70%)]"
           />
           <GoldLines />
-          {/* A gold jaguar on the prowl, a clean silhouette */}
-          <Prowl />
+          {/* The medal, top right */}
+          <div className="absolute top-[5.5%] right-[6%] drop-shadow-[0_0.8cqw_1.6cqw_rgba(0,0,0,0.5)]">
+            <Seal />
+          </div>
           <div className="absolute inset-[2.2cqw] rounded-[1.4cqw] border border-[#d4a64a]/35" />
 
           <div className="relative flex h-full flex-col items-center px-[9cqw] pt-[5cqw] pb-[4cqw] text-center">
@@ -117,7 +119,7 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
               <Fact label="Trading days" value={String(days)} />
             </dl>
 
-            <div className="mt-auto grid w-full grid-cols-[1fr_auto_1fr] items-end gap-[4cqw]">
+            <div className="mt-auto grid w-full grid-cols-2 items-end gap-[16cqw] px-[4cqw]">
               <div>
                 <p className="text-[1.9cqw] font-semibold">{date}</p>
                 <span className="mt-[0.6cqw] block h-px bg-[#d4a64a]/50" />
@@ -125,7 +127,6 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
                   Date
                 </p>
               </div>
-              <Seal />
               <div>
                 <p className="font-serif text-[2.6cqw] leading-none text-[#f5c96a] italic">
                   Jaguar
@@ -237,109 +238,6 @@ function GoldLines() {
       {curves.map((d) => (
         <path key={d} d={d} fill="none" stroke="url(#cert-line)" strokeWidth="1.4" />
       ))}
-    </svg>
-  );
-}
-
-/** Outline of a jaguar on the prowl, facing left (viewBox 0 0 420 200). */
-const JAGUAR_OUTLINE: [number, number][] = [
-  [20, 94],
-  [26, 82],
-  [38, 72],
-  [48, 66],
-  [52, 54],
-  [60, 62],
-  [68, 52],
-  [76, 64],
-  [92, 68],
-  [124, 62],
-  [164, 56],
-  [208, 64],
-  [254, 56],
-  [292, 62],
-  [318, 76],
-  [342, 84],
-  [372, 96],
-  [396, 114],
-  [410, 132],
-  [404, 144],
-  [394, 134],
-  [376, 112],
-  [350, 100],
-  [328, 98],
-  [324, 118],
-  [318, 146],
-  [326, 170],
-  [334, 186],
-  [318, 191],
-  [300, 189],
-  [300, 172],
-  [292, 146],
-  [280, 128],
-  [270, 150],
-  [262, 176],
-  [270, 188],
-  [252, 191],
-  [240, 186],
-  [244, 162],
-  [250, 132],
-  [214, 132],
-  [170, 130],
-  [146, 130],
-  [140, 158],
-  [136, 182],
-  [146, 190],
-  [124, 191],
-  [112, 186],
-  [116, 160],
-  [112, 134],
-  [104, 140],
-  [92, 166],
-  [86, 184],
-  [96, 190],
-  [74, 191],
-  [64, 186],
-  [72, 162],
-  [84, 128],
-  [74, 112],
-  [60, 106],
-  [44, 106],
-  [30, 102],
-];
-
-/** Smooth closed path through the points (Catmull-Rom as cubic Béziers). */
-function smooth(pts: [number, number][]) {
-  const n = pts.length;
-  const p = (i: number) => pts[(i + n) % n];
-  let d = `M${p(0)[0]} ${p(0)[1]}`;
-  for (let i = 0; i < n; i++) {
-    const [x0, y0] = p(i - 1);
-    const [x1, y1] = p(i);
-    const [x2, y2] = p(i + 1);
-    const [x3, y3] = p(i + 2);
-    const c1 = [x1 + (x2 - x0) / 6, y1 + (y2 - y0) / 6];
-    const c2 = [x2 - (x3 - x1) / 6, y2 - (y3 - y1) / 6];
-    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${x2} ${y2}`;
-  }
-  return `${d} Z`;
-}
-const JAGUAR_PATH = smooth(JAGUAR_OUTLINE);
-
-function Prowl() {
-  return (
-    <svg
-      viewBox="0 0 420 200"
-      className="absolute top-[6%] right-[5%] w-[27%] opacity-[0.4]"
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id="cert-jag" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f7d27a" />
-          <stop offset="1" stopColor="#b97a18" />
-        </linearGradient>
-      </defs>
-      <path d={JAGUAR_PATH} fill="url(#cert-jag)" fillOpacity="0.5" />
-      <path d={JAGUAR_PATH} fill="none" stroke="url(#cert-jag)" strokeWidth="1.6" />
     </svg>
   );
 }
