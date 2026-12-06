@@ -53,7 +53,9 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         <ApexDialog />
         {/* Stops, targets and pending orders keep working while Jaguar isn't watching */}
         <MissedPrices />
-        <ConnectionPause />
+        <Suspense fallback={null}>
+          <ConnectionPause />
+        </Suspense>
         {/* A trade closed in profit: what you made, in your currency, and why it worked */}
         <WinCard />
         {/* Apex: a wider stop shows its extra risk first */}
