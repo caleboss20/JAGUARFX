@@ -272,7 +272,7 @@ Ordered by how much each firm's official pages told us, most first.
 **Build order (suggested)**
 - First: rules engine, FTMO 2-Step and Equity Edge presets, rules briefing and check, the firm-style dashboard strip, fail message and locked account.
 - Then: journal tags, rule fit check, readiness meter, why-you-fail, fees not spent, dashboard card.
-- Later: funded stage with payouts, certificate, more firms. **Built 6 Dec 2026:** funded rewards every 14 days, readiness meter, why you fail, rule fit check, ready certificate, first-visit "challenges first" (flexible). Still to build: rules change notices, more firms.
+- Later: funded stage with payouts, certificate, more firms. **Built 6 Dec 2026:** funded rewards every 14 days, readiness meter, why you fail, rule fit check, ready certificate, first-visit "challenges first" (flexible). Rules change notices built 6 Dec (Challenges page). Still to build: more firms.
 
 ### 6b-2. What the real challenge screen looks like (Match-Trader, which Equity Edge uses; seen on match-trader.com, 5 Dec 2026)
 Copy the layout and how it works, so challengers feel at home. Never their logo, name or colours.
@@ -467,12 +467,12 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 **Suggested by Claude (2026-12-05); the founder approved all 10 to build (not built yet):**
 1. Mistakes cost ledger: dollars lost to each tagged mistake per month.
 2. "What if you'd left it alone?": what the original plan would have made on trades you touched (closed early, moved stop).
-3. Your best and worst hours, from your own results, on the chart's time axis.
-4. Your own second opinion before an order: a quiet line from your history (advises, never blocks).
+3. Your best and worst hours, from your own results, on the chart's time axis. **Built 6 Dec as a 24-hour strip on Mirror** (not yet on the chart axis).
+4. Your own second opinion before an order: a quiet line from your history (advises, never blocks). **Built 6 Dec.**
 5. "I'm wrong if...": one sentence before entering, checked in the review.
 6. Discipline streak (trades with a stop and within risk), not a profit streak.
-7. Two-week rule experiments: before vs after, with real numbers.
-8. Sunday letter: one thing done well, one to fix, one rule to try, checked next week.
+7. Two-week rule experiments: before vs after, with real numbers. **Built 6 Dec (Mirror).**
+8. Sunday letter: one thing done well, one to fix, one rule to try, checked next week. **Built 6 Dec (Mirror).**
 9. Ready for real money?: an honest readiness check from Apex survival, consistency, discipline.
 10. Apex certificate: a private page with your verified record.
 Build order suggestion: 1, 2, 9 first.
