@@ -1,17 +1,15 @@
 /**
- * Homepage: prop-firm challenges. Two firm cards (Equity Edge green, FTMO
- * blue) listing every challenge with its real numbers, straight from the
+ * Homepage: prop-firm challenges. Two plain firm cards (no colours, no icons:
+ * the founder's taste) listing every challenge with its real numbers, straight from the
  * presets in features/challenge/rules.ts, so the homepage never disagrees
  * with the app. Then four plain promises: exact rules, fees counted,
  * readiness, rewards and a certificate.
  *
  * Server Component. Firms named in plain text, no logos; "not affiliated".
  */
-import { ArrowRight, Award, Gauge, Receipt, ScrollText } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { ButtonLink } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { FIRM_BG } from "@/features/challenge/firm-style";
 import { PRESETS, type ChallengePreset, type FirmId } from "@/features/challenge/rules";
 import { SectionHeading } from "./parts";
 
@@ -26,22 +24,18 @@ const FIRMS: { id: FirmId; name: string; line: string }[] = [
 
 const PROMISES = [
   {
-    icon: ScrollText,
     title: "The firm's exact rules",
     text: "Targets, daily and max loss, minimum days, leverage, news rules, even when the firm's day starts. Dated, from each firm's own pages.",
   },
   {
-    icon: Receipt,
     title: "Fees counted, never charged",
     text: "Each try shows the fee you'd have paid, so you see what failing really costs. Here it costs nothing.",
   },
   {
-    icon: Gauge,
     title: "Know when you're ready",
     text: "Pass 3 times in a row and you're ready. Fail, and Jaguar shows which rule ends your tries.",
   },
   {
-    icon: Award,
     title: "Rewards and a certificate",
     text: "Funded: take your share every 14 days, like the firm pays. Ready: a certificate to print.",
   },
@@ -64,33 +58,26 @@ export function ChallengesShowcase() {
             return (
               <article
                 key={f.id}
-                className={cn(
-                  "relative isolate overflow-hidden rounded-2xl p-7 text-white shadow-lg sm:p-8",
-                  FIRM_BG[f.id],
-                )}
+                className="border-border bg-surface rounded-2xl border p-7 sm:p-8"
               >
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-1/2 bg-gradient-to-b from-white/10 to-transparent"
-                />
-                <p className="text-[12.5px] font-semibold tracking-[0.08em] text-white/85 uppercase">
+                <p className="text-muted text-[12.5px] font-semibold tracking-[0.08em] uppercase">
                   {f.name}
                 </p>
                 <h3 className="mt-2 text-[26px] leading-tight font-bold tracking-tight">
                   {presets.length} challenges, rule for rule
                 </h3>
-                <p className="mt-1 text-[14.5px] text-white/80">{f.line}</p>
+                <p className="text-muted mt-1 text-[14.5px]">{f.line}</p>
 
                 <table className="mt-6 w-full text-left text-[13.5px]">
                   <thead>
-                    <tr className="text-[11.5px] tracking-wide text-white/70 uppercase">
+                    <tr className="text-muted text-[11.5px] tracking-wide uppercase">
                       <th className="pb-2 font-semibold">Challenge</th>
                       <th className="pb-2 font-semibold">Target</th>
                       <th className="pb-2 font-semibold">Daily loss</th>
                       <th className="pb-2 font-semibold">Max loss</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/15">
+                  <tbody className="divide-border divide-y">
                     {presets.map((p) => (
                       <tr key={p.id}>
                         <td className="py-2 pr-2 font-semibold">{p.name}</td>
@@ -99,14 +86,14 @@ export function ChallengesShowcase() {
                         <td className="py-2 tabular-nums">
                           {p.maxLossPct}%
                           {p.maxLossType === "trailing" && (
-                            <span className="text-white/70"> trailing</span>
+                            <span className="text-muted"> trailing</span>
                           )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-4 text-[12px] text-white/65">
+                <p className="text-muted mt-4 text-[12px]">
                   Rules checked {presets[0]?.checked}. Not affiliated with {f.name}.
                 </p>
               </article>
@@ -117,10 +104,7 @@ export function ChallengesShowcase() {
         <div className="mx-auto mt-6 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {PROMISES.map((p) => (
             <div key={p.title} className="border-border bg-surface rounded-2xl border p-6">
-              <span className="bg-brand/12 text-brand-ink grid size-10 place-items-center rounded-xl">
-                <p.icon className="size-5" aria-hidden />
-              </span>
-              <h3 className="mt-4 text-[17px] font-semibold tracking-tight">{p.title}</h3>
+              <h3 className="text-[17px] font-semibold tracking-tight">{p.title}</h3>
               <p className="text-muted mt-2 text-[14.5px] leading-relaxed">{p.text}</p>
             </div>
           ))}
