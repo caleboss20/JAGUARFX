@@ -85,8 +85,8 @@ export function Certificate({ r, onClose }: { r: Readiness; onClose: () => void 
             className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_42%,#2a1f0c_0%,transparent_70%),radial-gradient(45%_40%_at_100%_0%,#3a2a0e_0%,transparent_70%),radial-gradient(45%_40%_at_0%_100%,#2e220c_0%,transparent_70%)]"
           />
           <GoldLines />
-          {/* Jaguar rosettes, like the homepage backdrop: strongest in the corners */}
-          <Rosettes />
+          {/* A gold jaguar on the prowl, a clean silhouette */}
+          <Prowl />
           <div className="absolute inset-[2.2cqw] rounded-[1.4cqw] border border-[#d4a64a]/35" />
 
           <div className="relative flex h-full flex-col items-center px-[9cqw] pt-[5cqw] pb-[4cqw] text-center">
@@ -241,92 +241,105 @@ function GoldLines() {
   );
 }
 
-/**
- * Jaguar rosettes (broken rings with a spot), the same shapes as the
- * homepage backdrop, in gold: bold in the corners, fading towards the
- * middle so the words stay clear. Fixed numbers, so it's the same every time.
- */
-const ROSETTES = (() => {
-  let seed = 41;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const out: {
-    d: string[];
-    spot?: { cx: number; cy: number; rx: number; ry: number; rot: number };
-    a: number;
-    w: number;
-  }[] = [];
-  // Five, placed by hand: left, right and along the bottom, clear of the words.
-  const SPOTS = [
-    { x: 70, y: 250, r: 40 },
-    { x: 120, y: 560, r: 30 },
-    { x: 935, y: 300, r: 44 },
-    { x: 880, y: 600, r: 32 },
-    { x: 330, y: 680, r: 24 },
-  ];
-  for (const { x, y, r } of SPOTS) {
-    const rot = rand() * Math.PI * 2;
-    const pieces = 3 + Math.floor(rand() * 3);
-    const d: string[] = [];
-    let a0 = 0;
-    for (let i = 0; i < pieces; i++) {
-      const len = ((Math.PI * 2) / pieces) * (0.45 + rand() * 0.3);
-      const pts: string[] = [];
-      for (let t = 0; t <= 10; t++) {
-        const ang = a0 + (len * t) / 10;
-        const ex = r * Math.cos(ang);
-        const ey = r * 0.82 * Math.sin(ang);
-        const px = x + ex * Math.cos(rot) - ey * Math.sin(rot);
-        const py = y + ex * Math.sin(rot) + ey * Math.cos(rot);
-        pts.push(`${t ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`);
-      }
-      d.push(pts.join(" "));
-      a0 += (Math.PI * 2) / pieces + (rand() - 0.5) * 0.3;
-    }
-    out.push({
-      d,
-      spot:
-        rand() < 0.7
-          ? {
-              cx: +x.toFixed(1),
-              cy: +y.toFixed(1),
-              rx: +(r * 0.24).toFixed(1),
-              ry: +(r * 0.2).toFixed(1),
-              rot: +((rot * 180) / Math.PI).toFixed(1),
-            }
-          : undefined,
-      a: 0.32,
-      w: +(r * 0.42).toFixed(1),
-    });
-  }
-  return out;
-})();
+/** Outline of a jaguar on the prowl, facing left (viewBox 0 0 420 200). */
+const JAGUAR_OUTLINE: [number, number][] = [
+  [20, 94],
+  [26, 82],
+  [38, 72],
+  [48, 66],
+  [52, 54],
+  [60, 62],
+  [68, 52],
+  [76, 64],
+  [92, 68],
+  [124, 62],
+  [164, 56],
+  [208, 64],
+  [254, 56],
+  [292, 62],
+  [318, 76],
+  [342, 84],
+  [372, 96],
+  [396, 114],
+  [410, 132],
+  [404, 144],
+  [394, 134],
+  [376, 112],
+  [350, 100],
+  [328, 98],
+  [324, 118],
+  [318, 146],
+  [326, 170],
+  [334, 186],
+  [318, 191],
+  [300, 189],
+  [300, 172],
+  [292, 146],
+  [280, 128],
+  [270, 150],
+  [262, 176],
+  [270, 188],
+  [252, 191],
+  [240, 186],
+  [244, 162],
+  [250, 132],
+  [214, 132],
+  [170, 130],
+  [146, 130],
+  [140, 158],
+  [136, 182],
+  [146, 190],
+  [124, 191],
+  [112, 186],
+  [116, 160],
+  [112, 134],
+  [104, 140],
+  [92, 166],
+  [86, 184],
+  [96, 190],
+  [74, 191],
+  [64, 186],
+  [72, 162],
+  [84, 128],
+  [74, 112],
+  [60, 106],
+  [44, 106],
+  [30, 102],
+];
 
-function Rosettes() {
+/** Smooth closed path through the points (Catmull-Rom as cubic Béziers). */
+function smooth(pts: [number, number][]) {
+  const n = pts.length;
+  const p = (i: number) => pts[(i + n) % n];
+  let d = `M${p(0)[0]} ${p(0)[1]}`;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = p(i - 1);
+    const [x1, y1] = p(i);
+    const [x2, y2] = p(i + 1);
+    const [x3, y3] = p(i + 2);
+    const c1 = [x1 + (x2 - x0) / 6, y1 + (y2 - y0) / 6];
+    const c2 = [x2 - (x3 - x1) / 6, y2 - (y3 - y1) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${x2} ${y2}`;
+  }
+  return `${d} Z`;
+}
+const JAGUAR_PATH = smooth(JAGUAR_OUTLINE);
+
+function Prowl() {
   return (
-    <svg viewBox="0 0 1000 707" className="absolute inset-0 size-full" aria-hidden>
+    <svg
+      viewBox="0 0 420 200"
+      className="absolute top-[6%] right-[5%] w-[27%] opacity-[0.4]"
+      aria-hidden
+    >
       <defs>
-        <linearGradient id="cert-ros" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="cert-jag" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#f7d27a" />
-          <stop offset="1" stopColor="#c8891f" />
+          <stop offset="1" stopColor="#b97a18" />
         </linearGradient>
       </defs>
-      {ROSETTES.map((ro, i) => (
-        <g key={i} opacity={ro.a} stroke="url(#cert-ros)" fill="url(#cert-ros)">
-          {ro.d.map((d, j) => (
-            <path key={j} d={d} fill="none" strokeWidth={ro.w} strokeLinecap="round" />
-          ))}
-          {ro.spot && (
-            <ellipse
-              cx={ro.spot.cx}
-              cy={ro.spot.cy}
-              rx={ro.spot.rx}
-              ry={ro.spot.ry}
-              transform={`rotate(${ro.spot.rot} ${ro.spot.cx} ${ro.spot.cy})`}
-              stroke="none"
-            />
-          )}
-        </g>
-      ))}
+      <path d={JAGUAR_PATH} fill="url(#cert-jag)" fillOpacity="0.5" />
+      <path d={JAGUAR_PATH} fill="none" stroke="url(#cert-jag)" strokeWidth="1.6" />
     </svg>
   );
 }
