@@ -26,6 +26,7 @@ import { useAllChallenges, type ChallengeView } from "../use-challenge";
 import { RulesCards, RulesCheck } from "./rules-briefing";
 import { ChallengesGuide, IN_SHORT } from "./challenges-guide";
 import { FIRM_BG, FirmCards } from "./firm-cards";
+import { ReadinessPanel } from "./readiness-panel";
 import { StatusTag } from "./challenge-strip";
 
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
@@ -176,6 +177,8 @@ export function ChallengesPage() {
           </div>
         </section>
       )}
+
+      {stage === "pick" && <ReadinessPanel all={all} />}
 
       {stage === "pick" && (
         <section id="start-challenge" className="scroll-mt-6">
