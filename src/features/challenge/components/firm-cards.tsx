@@ -24,13 +24,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, ShieldCheck, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FirmId } from "../rules";
+import { FIRM_BG } from "../firm-style";
 
-/** Each firm's colour, with a shine: also used on the challenge cards. */
-export const FIRM_BG: Record<FirmId, string> = {
-  "equity-edge":
-    "bg-[radial-gradient(120%_90%_at_0%_0%,#3ddc97_0%,transparent_45%),linear-gradient(135deg,#04331f_0%,#0a6b43_55%,#13a86b_100%)]",
-  ftmo: "bg-[radial-gradient(120%_90%_at_0%_0%,#4d8dff_0%,transparent_45%),linear-gradient(135deg,#061a45_0%,#0b3fb0_55%,#1d6bff_100%)]",
-};
+export { FIRM_BG };
 
 const PHOTO = (id: string, w: number) =>
   `https://images.unsplash.com/${id}?w=${w}&q=75&auto=format&fit=crop`;
