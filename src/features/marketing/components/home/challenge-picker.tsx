@@ -65,7 +65,7 @@ function Pills<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("flex flex-wrap justify-center gap-2", tagged && "gap-y-5 pt-3")}
+      className={cn("flex flex-wrap justify-center gap-1.5 sm:gap-2", tagged && "gap-y-5 pt-3")}
     >
       {options.map((o) => (
         <button
@@ -76,7 +76,7 @@ function Pills<T extends string | number>({
           onClick={() => onChange(o.id)}
           className={cn(
             "relative rounded-xl border font-semibold transition-colors",
-            size === "lg" ? "h-12 px-6 text-[16px]" : "h-10 px-4 text-[14.5px]",
+            size === "lg" ? "h-12 px-6 text-[16px]" : "h-10 px-2.5 text-[13.5px] sm:px-4 sm:text-[14.5px]",
             o.id === value
               ? "border-brand bg-brand text-white"
               : "border-border bg-surface hover:border-foreground/30",
