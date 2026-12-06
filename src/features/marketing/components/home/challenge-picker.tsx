@@ -76,7 +76,9 @@ function Pills<T extends string | number>({
           onClick={() => onChange(o.id)}
           className={cn(
             "relative rounded-xl border font-semibold transition-colors",
-            size === "lg" ? "h-12 px-6 text-[16px]" : "h-10 px-2.5 text-[13.5px] sm:px-4 sm:text-[14.5px]",
+            size === "lg"
+              ? "h-12 px-6 text-[16px]"
+              : "h-10 px-2.5 text-[13.5px] sm:px-4 sm:text-[14.5px]",
             o.id === value
               ? "border-brand bg-brand text-white"
               : "border-border bg-surface hover:border-foreground/30",
@@ -141,8 +143,7 @@ export function ChallengePicker() {
           Practise this challenge free <ArrowRight className="size-4" />
         </Link>
         <p className="text-muted text-center text-[13.5px]">
-          At {preset.firmName} this costs {feeText(preset, sz)}. Here it&apos;s free. Rules checked{" "}
-          {preset.checked}. Not affiliated with {preset.firmName}.
+          Rules checked {preset.checked}. Not affiliated with {preset.firmName}.
         </p>
       </div>
     </div>
@@ -206,6 +207,10 @@ function Rules({ p, size }: { p: ChallengePreset; size: number }) {
                 <span className="mt-1 block text-[30px] leading-none font-bold tracking-tight tabular-nums">
                   <Roll value={size} />
                 </span>
+                <span className="mt-2 block text-[14px] font-semibold">
+                  At {p.firmName}: {feeText(p, size)} <span className="text-muted">·</span>{" "}
+                  <span className="text-brand">Here: free</span>
+                </span>
               </th>
               {phases.map((ph, i) => (
                 <th
@@ -250,6 +255,10 @@ function Rules({ p, size }: { p: ChallengePreset; size: number }) {
           </p>
           <p className="mt-1 text-[30px] leading-none font-bold tracking-tight tabular-nums">
             <Roll value={size} />
+          </p>
+          <p className="mt-2 text-[14px] font-semibold">
+            At {p.firmName}: {feeText(p, size)} <span className="text-muted">·</span>{" "}
+            <span className="text-brand">Here: free</span>
           </p>
         </div>
         {phases.map((ph, i) => (

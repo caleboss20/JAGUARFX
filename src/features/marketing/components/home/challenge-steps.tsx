@@ -6,7 +6,10 @@
  * on the right (step 1 is a real screenshot of a challenge on the trade
  * screen). No icons, no 3D objects (the founder's taste).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+/** Each step shows this long on its own, until the visitor clicks one. */
+const EVERY_MS = 6000;
 import { cn } from "@/lib/utils";
 import { CertificateArt } from "@/features/challenge/components/certificate";
 
@@ -40,9 +43,16 @@ const STEPS = [
 
 export function ChallengeSteps() {
   const [at, setAt] = useState(0);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto) return;
+    const t = window.setTimeout(() => setAt((a) => (a + 1) % STEPS.length), EVERY_MS);
+    return () => window.clearTimeout(t);
+  }, [at, auto]);
   const step = STEPS[at];
   return (
     <div className="mx-auto mt-5 max-w-5xl">
+      <style>{`@keyframes step-fill { from { width: 0 } to { width: 100% } }`}</style>
       <div
         role="tablist"
         aria-label="What you get"
@@ -56,9 +66,12 @@ export function ChallengeSteps() {
             id={`challenge-step-${i}`}
             aria-selected={i === at}
             aria-controls="challenge-step-panel"
-            onClick={() => setAt(i)}
+            onClick={() => {
+              setAt(i);
+              setAuto(false);
+            }}
             className={cn(
-              "rounded-2xl border p-5 text-left transition-colors",
+              "relative overflow-hidden rounded-2xl border p-5 text-left transition-colors",
               i === at ? "border-brand bg-surface" : "border-border bg-surface/50 hover:bg-surface",
             )}
           >
@@ -73,6 +86,14 @@ export function ChallengeSteps() {
             <span className="mt-1.5 block text-[16px] leading-snug font-semibold tracking-[-0.01em]">
               {s.title}
             </span>
+            {auto && i === at && (
+              <span
+                key={at}
+                aria-hidden
+                className="bg-brand absolute bottom-0 left-0 h-[3px]"
+                style={{ animation: `step-fill ${EVERY_MS}ms linear forwards` }}
+              />
+            )}
           </button>
         ))}
       </div>
