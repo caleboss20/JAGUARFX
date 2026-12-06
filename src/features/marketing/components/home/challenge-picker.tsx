@@ -145,7 +145,7 @@ export function ChallengePicker() {
         <p className="text-muted text-center text-[13.5px]">
           Rules checked {preset.checked}. Not affiliated with {preset.firmName}.
         </p>
-        <p className="border-border bg-surface mt-2 max-w-2xl rounded-xl border px-5 py-3 text-center text-[14.5px] leading-6">
+        <p className="mt-2 max-w-2xl text-center text-[14.5px] leading-6">
           <span className="font-semibold">Practice only.</span> Jaguar is not a prop firm. Everything here is practice money: we don't give funding or pay out any profits. We help you practise a firm's challenge before you pay for the real one.
         </p>
       </div>
