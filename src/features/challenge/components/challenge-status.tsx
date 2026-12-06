@@ -5,9 +5,15 @@
  * rules again. Same words and numbers the firm uses, in Jaguar's own style.
  */
 import Link from "next/link";
-import { ArrowLeft, Clock, Trophy, X } from "lucide-react";
+import { ArrowLeft, Check, Clock, Trophy, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { openNextPhase, switchAccount } from "@/features/trade/paper-engine";
+import {
+  openNextPhase,
+  requestReward,
+  rewardNow,
+  switchAccount,
+  useAccounts,
+} from "@/features/trade/paper-engine";
 import {
   feeText,
   firmDay,
@@ -118,6 +124,8 @@ export function ChallengeStatus({ id }: { id: string }) {
           <Row label="Leverage" value={leverageText(v.preset)} />
         </div>
       </section>
+
+      {v.status === "funded" && <Rewards v={v} />}
 
       <DailySummary v={v} />
 
@@ -397,6 +405,117 @@ function DailySummary({ v }: { v: ChallengeView }) {
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/**
+ * Funded: ask for a reward like at the firm. Every 14 days, with profit and
+ * every trade closed; the profit is split, your share is written down
+ * (practice money, nothing is paid) and the balance goes back to the start.
+ */
+function Rewards({ v }: { v: ChallengeView }) {
+  useSecond();
+  const switched = useAccounts().active === v.info.id;
+  const r = rewardNow(v.info, v.state);
+  const past = v.c.rewards ?? [];
+  const total = past.reduce((a, x) => a + x.you, 0);
+  if (!r) return null;
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-[17px] font-semibold tracking-tight">Rewards</h2>
+          <p className="text-muted mt-1 text-[13.5px] leading-6">
+            Like at {v.preset.firmName}: every 14 days you can take your share of the profit. The
+            balance then goes back to {money(v.state.startingBalance)}. Practice money: nothing is
+            paid out.
+          </p>
+        </div>
+        {past.length > 0 && (
+          <div className="text-right">
+            <p className="text-muted text-[12px]">Taken so far</p>
+            <p className="tabular text-profit text-[22px] font-semibold">{money(round(total))}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div>
+          <p className="text-muted text-[12.5px]">Profit now: {money(r.profit)}</p>
+          <div className="mt-2 flex h-11 overflow-hidden rounded-lg text-[13.5px] font-semibold">
+            <span
+              className="bg-profit flex items-center px-3 whitespace-nowrap text-white"
+              style={{ width: `${r.share}%` }}
+            >
+              You: {money(r.you)}
+            </span>
+            <span className="bg-surface-raised text-muted flex flex-1 items-center justify-center whitespace-nowrap">
+              Firm: {money(r.firm)}
+            </span>
+          </div>
+          {v.preset.feeRefunded && past.length === 0 && (
+            <p className="text-muted mt-2 text-[12.5px]">
+              Your first reward also brings your {feeText(v.preset, v.state.startingBalance)} fee
+              back.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col justify-between gap-3">
+          {r.ready ? (
+            <p className="text-profit flex items-center gap-2 text-[14px] font-semibold">
+              <Check className="size-4" /> Ready to take
+            </p>
+          ) : (
+            <div className="text-[13px] leading-6">
+              <p className="font-semibold">Before you can take it:</p>
+              <ul className="text-muted mt-1 list-disc pl-5">
+                {r.waiting.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+              <p className="text-muted mt-1 text-[12px]">Next reward day: {when(r.availableAt)}</p>
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={switched && !r.ready}
+            onClick={() => (switched ? requestReward() : switchAccount(v.info.id))}
+            className="bg-profit h-11 rounded-lg px-5 text-[14px] font-semibold text-white disabled:opacity-40"
+          >
+            {switched ? `Take ${money(r.you)}` : "Open this account to take it"}
+          </button>
+        </div>
+      </div>
+
+      {past.length > 0 && (
+        <table className="mt-6 w-full text-[13px]">
+          <thead>
+            <tr className="text-muted border-border border-b text-left">
+              <th className="py-2 font-medium">Date</th>
+              <th className="py-2 text-right font-medium">Profit</th>
+              <th className="py-2 text-right font-medium">Your share</th>
+              <th className="py-2 text-right font-medium">You got</th>
+            </tr>
+          </thead>
+          <tbody>
+            {past
+              .slice()
+              .reverse()
+              .map((x) => (
+                <tr key={x.at} className="border-border border-b last:border-0">
+                  <td className="py-2">{when(x.at)}</td>
+                  <td className="tabular py-2 text-right">{money(x.profit)}</td>
+                  <td className="tabular py-2 text-right">{x.share}%</td>
+                  <td className="tabular text-profit py-2 text-right font-semibold">
+                    {money(x.you)}
+                    {x.feeBack ? ` + ${x.feeBack} fee` : ""}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

@@ -73,6 +73,9 @@ import {
 import type { RiskControls } from "@/features/plan/plan-rules";
 import {
   checkChallenge,
+  feeText,
+  rewardStatus,
+  type Reward,
   inNewsWindow,
   money,
   presetById,
@@ -480,6 +483,8 @@ export type ChallengeInfo = {
   failFloor?: number;
   failEquity?: number;
   passedAt?: number;
+  /** Rewards taken on the funded account (balance goes back to the start each time). */
+  rewards?: Reward[];
   /** The account for the next phase, once opened; and the one before. */
   nextId?: string;
   prevId?: string;
@@ -685,6 +690,68 @@ export function openNextPhase(id: string): string | null {
   return nextId;
 }
 
+/** Closed trades that count for this funded period (after the last reward). */
+const sinceReward = (s: PaperState, c: ChallengeInfo) => {
+  const last = c.rewards?.at(-1)?.at;
+  return last ? s.closed.filter((t) => t.closedAt > last) : s.closed;
+};
+
+/** Can the active funded account ask for a reward now? */
+export function rewardNow(info: PaperAccountInfo, s: PaperState, now = Date.now()) {
+  const c = info.challenge;
+  const p = c && presetById(c.preset);
+  if (!c || !p || c.phase !== 0 || c.failedAt) return undefined;
+  return rewardStatus({
+    preset: p,
+    startingBalance: s.startingBalance,
+    balance: s.balance,
+    openTrades: s.positions.length,
+    since: c.since,
+    lastRewardAt: c.rewards?.at(-1)?.at,
+    closed: sinceReward(s, c),
+    now,
+  });
+}
+
+/**
+ * Take a reward on the active funded account, like at the firm: the profit
+ * is split, your share is written down (practice money, nothing is paid),
+ * and the balance goes back to the starting size for the next 14 days.
+ */
+export function requestReward(): Reward | null {
+  const info = activeAccountInfo();
+  const s = load();
+  const r = rewardNow(info, s);
+  const c = info.challenge;
+  const p = c && presetById(c.preset);
+  if (!r?.ready || !c || !p) return null;
+  const first = !c.rewards?.length;
+  const reward: Reward = {
+    at: Date.now(),
+    profit: r.profit,
+    share: r.share,
+    you: r.you,
+    feeBack: first && p.feeRefunded ? feeText(p, s.startingBalance) : undefined,
+  };
+  patchAccount(info.id, (x) => ({
+    ...x,
+    challenge: {
+      ...x.challenge!,
+      rewards: [...(x.challenge!.rewards ?? []), reward],
+      high: s.startingBalance,
+      dayBase: s.startingBalance,
+    },
+  }));
+  // Keep the account's copy in step, or the old high would come back.
+  commit({ ...s, balance: s.startingBalance, challenge: activeAccountInfo().challenge });
+  emit({
+    tone: "profit",
+    title: `Reward taken: $${r.you.toFixed(2)}`,
+    detail: `${r.share}% of $${r.profit.toFixed(2)} profit${reward.feeBack ? `, plus your ${reward.feeBack} fee back` : ""}. Practice money: nothing is paid out.`,
+  });
+  return reward;
+}
+
 /** The active challenge's rules check right now (undefined for other accounts). */
 export function challengeCheck(s: PaperState, info: PaperAccountInfo, now = Date.now()) {
   const c = info.challenge;
@@ -706,7 +773,7 @@ export function challengeCheck(s: PaperState, info: PaperAccountInfo, now = Date
       dayBase: day.dayBase ?? s.startingBalance,
       high: day.high ?? s.startingBalance,
       openTimes: [...s.positions, ...s.closed].map((t) => t.openedAt),
-      closed: s.closed,
+      closed: sinceReward(s, c),
     }),
   };
 }

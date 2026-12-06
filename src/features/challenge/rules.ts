@@ -636,3 +636,86 @@ export function commissionRound(
 ): number {
   return 2 * commissionPerSide(preset, symbol, size / lotUnits, valueUsd(symbol, size, price));
 }
+
+// ---------------------------------------------------------------------------
+// Rewards on a funded account
+// ---------------------------------------------------------------------------
+
+/** Both firms pay a reward every 14 days (Equity Edge and FTMO, checked 5 Dec 2026). */
+export const REWARD_EVERY_DAYS = 14;
+
+/** One reward taken on a funded account. */
+export type Reward = {
+  at: number;
+  /** Profit withdrawn (balance above the start). */
+  profit: number;
+  /** Your share in %, and what it came to. */
+  share: number;
+  you: number;
+  /** The challenge fee paid back with this reward (FTMO 2-Step, first reward), in the fee's text. */
+  feeBack?: string;
+};
+
+/** Your share in % from the preset's text ("80%, up to 90%" → 80). */
+export const sharePct = (p: ChallengePreset) => Number.parseInt(p.rewardSplit ?? "80", 10) || 80;
+
+export type RewardStatus = {
+  profit: number;
+  you: number;
+  firm: number;
+  share: number;
+  /** When a reward can next be asked for. */
+  availableAt: number;
+  /** Plain reasons it can't be asked for yet; empty = ready. */
+  waiting: string[];
+  ready: boolean;
+};
+
+/**
+ * Can a reward be asked for now? Like at the firm: 14 days after the funded
+ * account began (or the last reward), profit above the start, every trade
+ * closed, and the Consistency rule met where the firm has one.
+ */
+export function rewardStatus(i: {
+  preset: ChallengePreset;
+  startingBalance: number;
+  balance: number;
+  openTrades: number;
+  /** When the funded account began, and the last reward if any. */
+  since: number;
+  lastRewardAt?: number;
+  /** Closed trades since the last reward (for Consistency). */
+  closed: { closedAt: number; pnl: number }[];
+  now?: number;
+}): RewardStatus {
+  const now = i.now ?? Date.now();
+  const profit = cents(Math.max(0, i.balance - i.startingBalance));
+  const share = sharePct(i.preset);
+  const you = cents((profit * share) / 100);
+  const availableAt = (i.lastRewardAt ?? i.since) + REWARD_EVERY_DAYS * 86_400_000;
+  const waiting: string[] = [];
+  if (now < availableAt) {
+    const days = Math.ceil((availableAt - now) / 86_400_000);
+    waiting.push(
+      `${days} more ${days === 1 ? "day" : "days"} (rewards come every ${REWARD_EVERY_DAYS} days)`,
+    );
+  }
+  if (profit <= 0) waiting.push("profit above your starting balance");
+  if (i.openTrades > 0) waiting.push("every trade closed");
+  if (i.preset.consistencyPct) {
+    const c = consistency(i.closed, i.preset);
+    if (!(c.total > 0 && c.share <= i.preset.consistencyPct + 1e-9))
+      waiting.push(
+        `no single day above ${i.preset.consistencyPct}% of your profit (best day now ${Math.round(c.share)}%)`,
+      );
+  }
+  return {
+    profit,
+    you,
+    firm: cents(profit - you),
+    share,
+    availableAt,
+    waiting,
+    ready: waiting.length === 0,
+  };
+}

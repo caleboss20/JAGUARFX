@@ -104,12 +104,7 @@ export function ChallengesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-12">
-      <header className="border-border bg-surface relative overflow-hidden rounded-3xl border px-6 py-10 sm:px-10 sm:py-12">
-        {/* A quiet grid fading out to the right, like the firms' own hero sections */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 [background-image:linear-gradient(var(--color-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-border)_1px,transparent_1px)] [mask-image:radial-gradient(70%_90%_at_100%_0%,black,transparent_70%)] [background-size:44px_44px] opacity-60"
-        />
+      <header className="pt-2">
         <div className="relative">
           <h1 className="max-w-3xl text-[34px] leading-[1.1] font-bold tracking-tight sm:text-[44px]">
             Pass the challenge on practice money first.
