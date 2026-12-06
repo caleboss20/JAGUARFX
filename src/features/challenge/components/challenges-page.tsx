@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Trophy, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { startChallenge, switchAccount } from "@/features/trade/paper-engine";
 import {
@@ -179,7 +179,7 @@ export function ChallengesPage() {
               ))}
           </div>
 
-          <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-5 grid gap-5 lg:grid-cols-3">
             {PRESETS.filter((p) => p.firm === firm && p.steps === steps).map((p) => (
               <PresetCard
                 key={p.id}
@@ -424,7 +424,7 @@ function Path({ p }: { p: ChallengePreset }) {
       <span className="bg-brand/12 text-brand-ink flex min-w-0 flex-1 flex-col items-center rounded-xl px-2 py-2.5">
         <span className="text-[11.5px] font-medium">{p.steps === 0 ? "From day one" : "Then"}</span>
         <span className="flex items-center gap-1.5 text-[16px] font-semibold">
-          {p.steps === 0 ? <Zap className="size-4" /> : <Trophy className="size-4" />}
+          <Trophy className="size-4" />
           Funded
         </span>
       </span>
