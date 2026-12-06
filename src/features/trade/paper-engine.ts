@@ -645,16 +645,18 @@ const challengeName = (p: ChallengePreset, size: number, phase: number, tryNo: n
 export function startChallenge(presetId: string, size: number): string | null {
   const p = presetById(presetId);
   if (!p || !p.fees[size]) return null;
+  // FTMO Instant has no challenge: it starts funded (phase 0).
+  const first = p.steps === 0 ? 0 : 1;
   const tries = loadAccounts().list.filter(
     (x) =>
       x.challenge?.preset === presetId &&
-      x.challenge.phase === 1 &&
+      x.challenge.phase === first &&
       peekAccount(x.id).startingBalance === size,
   ).length;
   const tryNo = tries + 1;
-  return addAccount(challengeName(p, size, 1, tryNo), size, undefined, {
+  return addAccount(challengeName(p, size, first, tryNo), size, undefined, {
     preset: presetId,
-    phase: 1,
+    phase: first,
     tryNo,
     since: Date.now(),
   });

@@ -38,31 +38,50 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
   const max = pct(size, preset.maxLossPct);
   const yesterday = size + pct(size, 2);
   const grown = size + pct(size, 5);
+  const instant = preset.steps === 0;
+  const closedHigh = preset.trailFrom === "closed-balance";
   const cards: { icon: typeof Target; title: string; body: React.ReactNode }[] = [
-    {
-      icon: Target,
-      title: `Profit target: ${preset.targets.map((t) => `${t}%`).join(", then ")}`,
-      body: (
-        <>
-          <p>
-            {preset.steps === 2 ? "Phase 1: " : ""}make {money(pct(size, preset.targets[0]))} (
-            {preset.targets[0]}%), so your balance reaches{" "}
-            <b>{money(size + pct(size, preset.targets[0]))}</b>.
-            {preset.steps === 2 && (
-              <>
-                {" "}
-                Phase 2 is a fresh {money(size)} account: make {money(pct(size, preset.targets[1]))}{" "}
-                ({preset.targets[1]}%).
-              </>
-            )}
-          </p>
-          <p>
-            It counts on your <b>balance with every trade closed</b>. Open profit doesn&apos;t count
-            until you close it. No time limit.
-          </p>
-        </>
-      ),
-    },
+    instant
+      ? {
+          icon: Target,
+          title: "No profit target: funded the moment you start",
+          body: (
+            <>
+              <p>
+                There is no challenge to pass. The account is funded from your first trade, and you
+                keep {preset.rewardSplit} of the profit as a reward.
+              </p>
+              <p>
+                The loss limits below work from day one, and breaking one ends the account. No time
+                limit and no minimum days.
+              </p>
+            </>
+          ),
+        }
+      : {
+          icon: Target,
+          title: `Profit target: ${preset.targets.map((t) => `${t}%`).join(", then ")}`,
+          body: (
+            <>
+              <p>
+                {preset.steps === 2 ? "Phase 1: " : ""}make {money(pct(size, preset.targets[0]))} (
+                {preset.targets[0]}%), so your balance reaches{" "}
+                <b>{money(size + pct(size, preset.targets[0]))}</b>.
+                {preset.steps === 2 && (
+                  <>
+                    {" "}
+                    Phase 2 is a fresh {money(size)} account: make{" "}
+                    {money(pct(size, preset.targets[1]))} ({preset.targets[1]}%).
+                  </>
+                )}
+              </p>
+              <p>
+                It counts on your <b>balance with every trade closed</b>. Open profit doesn&apos;t
+                count until you close it. No time limit.
+              </p>
+            </>
+          ),
+        },
     {
       icon: Clock,
       title: `Max daily loss: ${preset.dailyLossPct}% (${money(daily)})`,
@@ -108,20 +127,26 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
               <b>
                 {preset.trailFrom === "day-end-balance"
                   ? `follows your highest balance at ${resetText(preset)}`
-                  : "follows your highest balance or equity"}
+                  : closedHigh
+                    ? "follows your highest balance from closed trades"
+                    : "follows your highest balance or equity"}
               </b>
               , {money(max)} below it. It only goes up, never down. It starts at {money(size - max)}
               .
               {preset.trailFrom === "day-end-balance" &&
                 " It moves once a day, when the day ends, not while you trade."}
+              {closedHigh &&
+                " Open profit doesn't move it: it steps up only when a trade closes at a new best balance."}
             </p>
             <p className="text-muted">
               Example:{" "}
               {preset.trailFrom === "day-end-balance"
                 ? `a day ends with your balance at ${money(grown)}.`
-                : `you grow to ${money(grown)}.`}{" "}
+                : closedHigh
+                  ? `you close trades and your balance reaches ${money(grown)}.`
+                  : `you grow to ${money(grown)}.`}{" "}
               The line rises to <b>{money(grown - max)}</b>, so giving back {money(max)} from there
-              ends the challenge.
+              ends the {instant ? "account" : "challenge"}.
             </p>
           </>
         ),
@@ -142,7 +167,13 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
       : {
           icon: CalendarDays,
           title: "Minimum trading days: none",
-          body: <p>You can pass on your first day, if every other goal is met.</p>,
+          body: (
+            <p>
+              {instant
+                ? "Trade whenever you like: there is nothing to pass."
+                : "You can pass on your first day, if every other goal is met."}
+            </p>
+          ),
         },
     ...(preset.consistencyPct
       ? [
@@ -153,13 +184,15 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
               <>
                 <p>
                   Your most profitable day (closed trades) may be at most {preset.consistencyPct}%
-                  of your total profit. It isn&apos;t a broken rule: if one day is too big, you just
-                  keep trading until it&apos;s {preset.consistencyPct}% or less.
+                  of your total profit{instant ? " before you can withdraw a reward" : ""}. It
+                  isn&apos;t a broken rule: if one day is too big, you just keep trading until
+                  it&apos;s {preset.consistencyPct}% or less.
                 </p>
                 <p className="text-muted">
                   Example: you make {money(pct(size, 6))} on day 1 and {money(pct(size, 4))} over
                   the next days, {money(pct(size, 10))} in total. Day 1 is 60%, so you need{" "}
-                  {money(pct(size, 12))} in total to pass.
+                  {money((pct(size, 6) * 100) / preset.consistencyPct)} in total to{" "}
+                  {instant ? "withdraw" : "pass"}.
                 </p>
               </>
             ),
@@ -169,11 +202,18 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
     {
       icon: Newspaper,
       title:
-        preset.newsMinutesEachSide > 0
-          ? `News: no trading ${preset.newsMinutesEachSide} minutes either side`
-          : "News: no restriction in the challenge",
+        instant && preset.newsMinutesFunded
+          ? `News: no orders ${preset.newsMinutesFunded} minutes either side`
+          : preset.newsMinutesEachSide > 0
+            ? `News: no trading ${preset.newsMinutesEachSide} minutes either side`
+            : "News: no restriction in the challenge",
       body:
-        preset.newsMinutesEachSide > 0 ? (
+        instant && preset.newsMinutesFunded ? (
+          <p>
+            It&apos;s a funded account from the start, so no orders {preset.newsMinutesFunded}{" "}
+            minutes before and after selected big news (stops and targets included).
+          </p>
+        ) : preset.newsMinutesEachSide > 0 ? (
           <p>
             No opening or closing trades {preset.newsMinutesEachSide} minutes before and after a big
             (high-impact) news event for that market. US dollar news affects every pair; other news
@@ -228,8 +268,9 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
           {preset.firm === "ftmo" ? (
             <>
               <p>
-                Robots (EAs) and holding over the weekend are allowed in the challenge. A stop loss
-                isn&apos;t required, though wise.
+                {instant
+                  ? "Robots (EAs) are allowed. A stop loss isn't required, though wise."
+                  : "Robots (EAs) and holding over the weekend are allowed in the challenge. A stop loss isn't required, though wise."}
               </p>
               <p>
                 Forbidden: anything that couldn&apos;t work on a real account, like exploiting price
@@ -265,15 +306,19 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
         </div>
       ))}
       <div className="border-border bg-surface-raised rounded-lg border p-4 text-[12.5px] leading-relaxed sm:col-span-2">
-        <p className="font-semibold">If you fail, if you pass</p>
+        <p className="font-semibold">
+          {instant ? "If you break a limit" : "If you fail, if you pass"}
+        </p>
         <p className="mt-1">
-          Break a loss limit and the challenge ends at once: open trades close and the account
-          becomes read-only, like at the firm. At {preset.firmName} that try would have cost{" "}
-          <b>{feeText(preset, size)}</b>. Here you can try again for free.{" "}
-          {preset.steps === 2
-            ? "Pass Phase 1 and Phase 2 opens; pass Phase 2 and the funded account opens."
-            : "Pass and the funded account opens."}{" "}
-          Funded accounts keep the same loss limits, with no target.
+          Break a loss limit and the {instant ? "account" : "challenge"} ends at once: open trades
+          close and the account becomes read-only, like at the firm. At {preset.firmName} that would
+          have cost <b>{feeText(preset, size)}</b>. Here you can try again for free.{" "}
+          {instant
+            ? ""
+            : preset.steps === 2
+              ? "Pass Phase 1 and Phase 2 opens; pass Phase 2 and the funded account opens. "
+              : "Pass and the funded account opens. "}
+          {instant ? "" : "Funded accounts keep the same loss limits, with no target."}
         </p>
       </div>
     </div>
@@ -285,7 +330,8 @@ type Question = { q: string; options: string[]; right: number; why: string };
 function questions(preset: ChallengePreset, size: number): Question[] {
   const daily = pct(size, preset.dailyLossPct);
   const y = size + pct(size, 2);
-  const target = size + pct(size, preset.targets[0]);
+  const instant = preset.steps === 0;
+  const target = size + pct(size, preset.targets[0] ?? 10);
   const qs: Question[] = [
     {
       q: `You ended yesterday at ${money(y)}. Where is today's max daily loss limit?`,
@@ -299,12 +345,22 @@ function questions(preset: ChallengePreset, size: number): Question[] {
       right: 0,
       why: "Max daily loss is checked on equity, so open trades count the whole time.",
     },
-    {
-      q: `Your balance shows ${money(target)} but one trade is still open. Have you passed?`,
-      options: ["Not yet: every trade must be closed", "Yes, the target is reached"],
-      right: 0,
-      why: "The target counts on your balance with every trade closed (and enough trading days).",
-    },
+    instant
+      ? {
+          q: `Your total profit is ${money(pct(size, 10))} and your best day made ${money(pct(size, 4))}. Can you withdraw a reward?`,
+          options: [
+            `Not yet: the best day is over ${preset.consistencyPct}% of the profit`,
+            "Yes, any profit can be withdrawn",
+          ],
+          right: 0,
+          why: `${money(pct(size, 4))} is 40% of ${money(pct(size, 10))}. Keep trading until no day is more than ${preset.consistencyPct}% of your total profit.`,
+        }
+      : {
+          q: `Your balance shows ${money(target)} but one trade is still open. Have you passed?`,
+          options: ["Not yet: every trade must be closed", "Yes, the target is reached"],
+          right: 0,
+          why: "The target counts on your balance with every trade closed (and enough trading days).",
+        },
   ];
   if (preset.maxLossType === "trailing") {
     const max = pct(size, preset.maxLossPct);
@@ -313,10 +369,12 @@ function questions(preset: ChallengePreset, size: number): Question[] {
       q:
         preset.trailFrom === "day-end-balance"
           ? `Your best balance at the end of a day was ${money(best)}. Where is your max loss line now?`
-          : `Your best point was ${money(best)}. Where is your max loss line now?`,
+          : preset.trailFrom === "closed-balance"
+            ? `Your best balance after closing a trade was ${money(best)}. Where is your max loss line now?`
+            : `Your best point was ${money(best)}. Where is your max loss line now?`,
       options: [money(best - max), money(size - max)],
       right: 0,
-      why: `It's trailing: ${money(max)} below your highest ${preset.trailFrom === "day-end-balance" ? "end-of-day balance" : "balance or equity"}, and it never comes back down.`,
+      why: `It's trailing: ${money(max)} below your highest ${preset.trailFrom === "day-end-balance" ? "end-of-day balance" : preset.trailFrom === "closed-balance" ? "balance from closed trades" : "balance or equity"}, and it never comes back down.`,
     });
   }
   // Move the right answer around, so it isn't always the first button.

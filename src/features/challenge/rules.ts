@@ -57,7 +57,8 @@ export type ChallengePreset = {
   /** e.g. "2-Step Legacy" */
   name: string;
   style: ChallengeStyle;
-  steps: 1 | 2;
+  /** 0 = no challenge: funded the moment you buy (FTMO Instant). */
+  steps: 0 | 1 | 2;
   /** Profit target per phase, % of the starting balance. */
   targets: number[];
   /** Max daily loss, % of the starting balance. */
@@ -90,8 +91,11 @@ export type ChallengePreset = {
   dayShiftHours?: number;
   /** The daily limit's base: higher of balance or equity (Equity Edge), or the balance (FTMO). */
   dayBaseFrom?: "higher" | "balance";
-  /** Trailing max loss follows every high (Equity Edge) or the balance at each day's end (FTMO). */
-  trailFrom?: "peak" | "day-end-balance";
+  /**
+   * Trailing max loss follows every high (Equity Edge), the balance at each
+   * day's end (FTMO 1-Step), or each new closed-balance high (FTMO Instant).
+   */
+  trailFrom?: "peak" | "day-end-balance" | "closed-balance";
   /** Best day may be at most this % of total profit to pass (FTMO 1-Step). */
   consistencyPct?: number;
   /** News window on the funded account, when it differs from the challenge (FTMO: 2). */
@@ -278,6 +282,21 @@ PRESETS.push(
     minDays: 0,
     consistencyPct: 50,
     fees: { 10000: 79, 25000: 199, 50000: 319, 100000: 499, 200000: 999 },
+    rewardSplit: "90%",
+  },
+  {
+    ...FTMO,
+    id: "ftmo-instant",
+    name: "Instant",
+    steps: 0,
+    targets: [],
+    dailyLossPct: 3,
+    maxLossPct: 10,
+    maxLossType: "trailing",
+    trailFrom: "closed-balance",
+    minDays: 0,
+    consistencyPct: 30,
+    fees: { 5000: 169, 10000: 339, 25000: 749, 50000: 1499, 100000: 2999 },
     rewardSplit: "90%",
   },
 );
@@ -505,11 +524,12 @@ export function checkChallenge(i: ChallengeInput): ChallengeCheck {
     });
   const cons = i.preset.consistencyPct;
   const consOk = (() => {
-    if (!cons || funded) return true;
+    // FTMO Instant has no challenge: consistency is what you need to withdraw a reward.
+    if (!cons || (funded && i.preset.steps !== 0)) return true;
     const c = consistency(i.closed ?? [], i.preset);
     goals.push({
       id: "consistency",
-      label: "Consistency",
+      label: funded ? "Consistency (to withdraw)" : "Consistency",
       status: c.total > 0 && c.share <= cons + 1e-9 ? "passed" : "in-progress",
       used: Math.round(c.share * 10) / 10,
       limit: cons,
@@ -574,7 +594,9 @@ export function rollDay(
       ? newDay
         ? Math.max(was, balance)
         : was
-      : Math.max(was, top);
+      : p?.trailFrom === "closed-balance"
+        ? Math.max(was, balance) // FTMO Instant: closed trades only
+        : Math.max(was, top);
   return { dayKey: key, dayBase, high };
 }
 

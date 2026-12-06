@@ -122,6 +122,71 @@ describe("FTMO 1-Step", () => {
   });
 });
 
+describe("FTMO Instant (funded from the start)", () => {
+  const instant = presetById("ftmo-instant")!;
+  it("has no target, no days, 3% daily and the euro fees from ftmo.com", () => {
+    expect(instant.steps).toBe(0);
+    expect(instant.fees).toEqual({ 5000: 169, 10000: 339, 25000: 749, 50000: 1499, 100000: 2999 });
+    const c = checkChallenge(input({ preset: instant, phase: 0 }));
+    expect(c.goals.map((g) => g.id)).toEqual(["consistency", "daily", "max"]);
+    expect(c.dailyFloor).toBe(97_000);
+    expect(c.passed).toBe(false);
+  });
+  it("max loss steps up only on a new closed-balance high, never on open profit", () => {
+    const t = Date.UTC(2026, 11, 7, 12);
+    let day = rollDay({}, t, 100_000, 100_000, 100_000, instant);
+    day = rollDay(day, t + HOUR, 100_000, 106_000, 100_000, instant); // open profit only
+    expect(day.high).toBe(100_000);
+    day = rollDay(day, t + 2 * HOUR, 104_000, 104_000, 100_000, instant); // a trade closes
+    expect(day.high).toBe(104_000);
+    expect(checkChallenge(input({ preset: instant, phase: 0, high: day.high })).maxFloor).toBe(
+      94_000,
+    );
+    day = rollDay(day, t + 3 * HOUR, 101_000, 101_000, 100_000, instant); // a loss: line stays
+    expect(day.high).toBe(104_000);
+  });
+  it("Consistency: best day at most 30% of the profit to withdraw", () => {
+    const at = (n: number) => Date.UTC(2026, 11, 6 + n, 12);
+    const closed = [
+      { closedAt: at(1), pnl: 4_000 },
+      { closedAt: at(2), pnl: 3_000 },
+      { closedAt: at(3), pnl: 3_000 },
+    ];
+    const c = checkChallenge(
+      input({ preset: instant, phase: 0, balance: 110_000, equity: 110_000, closed }),
+    );
+    expect(c.goals.find((g) => g.id === "consistency")?.status).toBe("in-progress");
+    const more = [...closed, { closedAt: at(4), pnl: 3_400 }];
+    const ok = checkChallenge(
+      input({ preset: instant, phase: 0, balance: 113_400, equity: 113_400, closed: more }),
+    );
+    expect(ok.goals.find((g) => g.id === "consistency")?.status).toBe("passed");
+  });
+  it("replayed while away, the line ignores open profit", () => {
+    const t0 = Date.UTC(2026, 11, 7, 10);
+    const r = findBreach({
+      preset: instant,
+      startingBalance: 100_000,
+      balance: 100_000,
+      balanceSteps: [],
+      trades: [
+        { symbol: "EUR_USD", side: "buy", openedAt: t0, pnlAt: (m: number) => (m - 1) * 100_000 },
+      ],
+      candles: {
+        EUR_USD: [
+          { time: t0, open: 1, high: 1.05, low: 1, close: 1.05 },
+          { time: t0 + 60_000, open: 1.05, high: 1.05, low: 1.04, close: 1.04 },
+        ],
+      },
+      barMs: 60_000,
+      from: t0,
+      to: t0 + 120_000,
+      day: {},
+    });
+    expect(r.day.high).toBe(100_000);
+  });
+});
+
 describe("FTMO while nobody watched", () => {
   it("a new day's base is the balance, and the trailing line waits for the day's end", () => {
     const MIN = 60_000;

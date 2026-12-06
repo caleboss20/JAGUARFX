@@ -47,7 +47,7 @@ function feesTotal(views: ChallengeView[]): string {
 
 export function ChallengesPage() {
   const all = useAllChallenges();
-  const [steps, setSteps] = useState<1 | 2>(2);
+  const [steps, setSteps] = useState<0 | 1 | 2>(2);
   const [firm, setFirm] = useState<FirmId>("equity-edge");
   const [presetId, setPresetId] = useState("ee-2-legacy");
   const [size, setSize] = useState(10_000);
@@ -132,27 +132,29 @@ export function ChallengesPage() {
             ))}
           </div>
 
-          <div className="bg-surface-raised mt-4 inline-grid grid-cols-2 rounded-lg p-1">
-            {([2, 1] as const).map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => {
-                  setSteps(n);
-                  const first =
-                    PRESETS.find(
-                      (p) => p.firm === firm && p.steps === n && p.style === preset.style,
-                    ) ?? PRESETS.find((p) => p.firm === firm && p.steps === n);
-                  if (first) choose(first);
-                }}
-                className={cn(
-                  "h-8 rounded-md px-4 text-[12.5px] font-medium",
-                  steps === n ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
-                )}
-              >
-                {n}-Step
-              </button>
-            ))}
+          <div className="bg-surface-raised mt-4 inline-flex rounded-lg p-1">
+            {([2, 1, 0] as const)
+              .filter((n) => PRESETS.some((p) => p.firm === firm && p.steps === n))
+              .map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => {
+                    setSteps(n);
+                    const first =
+                      PRESETS.find(
+                        (p) => p.firm === firm && p.steps === n && p.style === preset.style,
+                      ) ?? PRESETS.find((p) => p.firm === firm && p.steps === n);
+                    if (first) choose(first);
+                  }}
+                  className={cn(
+                    "h-8 rounded-md px-4 text-[12.5px] font-medium",
+                    steps === n ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
+                  )}
+                >
+                  {n === 0 ? "Instant" : `${n}-Step`}
+                </button>
+              ))}
           </div>
 
           <div className="mt-3 grid gap-3 md:grid-cols-3">
@@ -181,7 +183,14 @@ export function ChallengesPage() {
                   {p.id === presetId && <Check className="text-brand-ink size-4 shrink-0" />}
                 </p>
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
-                  <Fact label="Profit target" value={p.targets.map((t) => `${t}%`).join(" → ")} />
+                  <Fact
+                    label="Profit target"
+                    value={
+                      p.targets.length
+                        ? p.targets.map((t) => `${t}%`).join(" → ")
+                        : "None: funded now"
+                    }
+                  />
                   <Fact label="Max daily loss" value={`${p.dailyLossPct}%`} />
                   <Fact label="Max loss" value={`${p.maxLossPct}% ${p.maxLossType}`} />
                   <Fact label="Min. trading days" value={p.minDays ? String(p.minDays) : "None"} />
@@ -193,11 +202,13 @@ export function ChallengesPage() {
                   <Fact
                     label="News"
                     value={
-                      p.newsMinutesEachSide
-                        ? `${p.newsMinutesEachSide} min each side`
-                        : p.newsMinutesFunded
-                          ? `Free (${p.newsMinutesFunded} min each side once funded)`
-                          : "Free"
+                      p.steps === 0 && p.newsMinutesFunded
+                        ? `${p.newsMinutesFunded} min each side`
+                        : p.newsMinutesEachSide
+                          ? `${p.newsMinutesEachSide} min each side`
+                          : p.newsMinutesFunded
+                            ? `Free (${p.newsMinutesFunded} min each side once funded)`
+                            : "Free"
                     }
                   />
                   <Fact label="Fee back" value={p.feeRefunded ? "With 1st reward" : "No"} />
@@ -303,7 +314,7 @@ export function ChallengesPage() {
             />
             <span>
               I&apos;ve read the rules of {preset.firmName} {preset.name}. I know a broken loss
-              limit ends the challenge at once.
+              limit ends the {preset.steps === 0 ? "account" : "challenge"} at once.
             </span>
           </label>
           <div className="mt-4 flex items-center justify-end gap-3">
@@ -318,7 +329,8 @@ export function ChallengesPage() {
               onClick={start}
               className="bg-brand text-brand-foreground flex h-10 items-center gap-2 rounded-md px-4 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Trophy className="size-4" /> Start the challenge
+              <Trophy className="size-4" />{" "}
+              {preset.steps === 0 ? "Start the account" : "Start the challenge"}
             </button>
           </div>
         </section>

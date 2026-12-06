@@ -115,7 +115,8 @@ export function findBreach(o: {
       const c = m.get(t);
       if (c) lastClose[sym] = c.close;
     }
-    if (!dayEnd) high = Math.max(high, balance, closeEq);
+    if (o.preset.trailFrom === "closed-balance") high = Math.max(high, balance);
+    else if (!dayEnd) high = Math.max(high, balance, closeEq);
     prevEquity = closeEq;
   }
   return { day: { dayKey: dayKey ?? firmDay(o.to, o.preset), dayBase, high } };

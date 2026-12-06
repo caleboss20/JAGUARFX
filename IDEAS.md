@@ -184,7 +184,7 @@ Ordered by how much each firm's official pages told us, most first.
 |---|---|---|---|---|
 | 2-Step | 10%, then 5% | 5% | 10% static | 4 trading days per phase |
 | 1-Step | 10% | 3% | 10% below the highest midnight balance (trails up at end of day, never down) | Consistency: best day ≤ 50% of total profit |
-| Instant (no challenge) | none | 3% | 10% trailing on closed balance, live | Consistency 30% for payouts |
+| Instant (no challenge) | none | 3% | 10% trailing on closed balance, live | Consistency 30% for payouts. **Built** (6 Dec 2026): €169–€2,999, $5K–$100K, 90% share |
 - Daily loss: equity (open trades count) may not drop below *midnight balance − 5%*; resets 00:00 Prague time. Day 1 uses the starting balance.
 - Target counts only with all trades closed. A trading day = a day you opened at least one trade.
 - Consistency over the limit is not a fail: you just keep trading until the best day is ≤ 50%.

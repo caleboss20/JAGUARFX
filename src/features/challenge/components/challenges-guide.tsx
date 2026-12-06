@@ -27,6 +27,8 @@ export const IN_SHORT: Record<string, string> = {
     "The classic: 10% then 5%, 5% a day, 10% in total on a line that never moves. 4 trading days a phase. Fee refunded with your first reward.",
   "ftmo-1":
     "One 10% test, but only 3% a day, and the 10% line follows your end-of-day balance up. Your best day can be at most half your profit.",
+  "ftmo-instant":
+    "No test: funded from the first trade, keep 90%. Costs more, 3% a day, and the 10% line follows each new closed balance high. To withdraw, no day may be over 30% of your profit.",
 };
 
 export function ChallengesGuide() {
@@ -175,8 +177,9 @@ export function ChallengesGuide() {
 
           <Part n={6} title="FTMO: the same idea, a few different details">
             <p>
-              FTMO is the oldest well-known firm (since 2015). It has one 2-Step and one 1-Step
-              challenge, sizes $10K to $200K, priced in euros.
+              FTMO is the oldest well-known firm (since 2015). It has a 2-Step and a 1-Step
+              challenge (sizes $10K to $200K), and an Instant account with no challenge ($5K to
+              $100K). Prices are in euros.
             </p>
             <ul className="ml-4 list-disc space-y-1">
               <li>
@@ -192,6 +195,12 @@ export function ChallengesGuide() {
                 <b>1-Step:</b> one 10% test and no minimum days, but only 3% a day. The 10% line
                 follows your best end-of-day balance up. And your best day may be at most half your
                 total profit (Consistency), so one lucky day isn&apos;t enough.
+              </li>
+              <li>
+                <b>Instant:</b> no test at all. You pay more and the account is funded from your
+                first trade. 3% a day; the 10% line steps up each time a trade closes at a new best
+                balance (open profit doesn&apos;t move it). To withdraw a reward, your best day may
+                be at most 30% of your total profit.
               </li>
               <li>
                 <b>Costs:</b> $5 a lot on forex, a small % on gold and crypto. Leverage 1:100 on
