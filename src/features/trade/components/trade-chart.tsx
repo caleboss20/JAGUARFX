@@ -1532,16 +1532,17 @@ export function TradeChart({
             showHours={hours ? showHours : undefined}
             onShowHoursChange={setShowHours}
           />
+          {/* Zoom always shows; on a narrow chart only "Save image" hides. */}
+          <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
+            <ZoomOut className="size-4" />
+          </ToolButton>
+          <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
+            <ZoomIn className="size-4" />
+          </ToolButton>
+          <ToolButton label="Reset view" onClick={resetView}>
+            <Maximize2 className="size-3.5" />
+          </ToolButton>
           <span className="contents @max-[68rem]:hidden">
-            <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
-              <ZoomOut className="size-4" />
-            </ToolButton>
-            <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
-              <ZoomIn className="size-4" />
-            </ToolButton>
-            <ToolButton label="Reset view" onClick={resetView}>
-              <Maximize2 className="size-3.5" />
-            </ToolButton>
             <span className="bg-border mx-1 h-4 w-px" aria-hidden />
             <ToolButton label="Save chart image" onClick={screenshot}>
               <Camera className="size-4" />
