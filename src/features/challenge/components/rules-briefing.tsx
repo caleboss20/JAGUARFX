@@ -303,7 +303,6 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
               <c.icon className="size-[18px]" />
             </span>
             <span className="pt-1.5">{c.title}</span>
-            {c.title}
           </p>
           <div className="mt-4 space-y-3 text-[15px] leading-7">{c.body}</div>
         </div>
