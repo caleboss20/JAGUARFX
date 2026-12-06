@@ -31,7 +31,7 @@ const STEPS = [
   },
   {
     title: "Rewards every 14 days",
-    text: "Once funded, take your share every 14 days, like the firm pays out. The balance goes back to the start, just like at the firm.",
+    text: "Once you reach the funded stage, practise taking your share every 14 days, the way the firm pays out. It's practice money: Jaguar pays nothing out. The balance goes back to the start, like at the firm.",
     art: <RewardArt />,
   },
   {

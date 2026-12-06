@@ -115,6 +115,9 @@ export function ChallengesPage() {
             The exact targets, loss limits, leverage and fees of Equity Edge and FTMO. Try as often
             as you need: each fee is counted like at the firm, and nothing is charged to you.
           </p>
+          <p className="mt-3 max-w-2xl text-[14.5px] leading-6">
+            <span className="font-semibold">Practice only.</span> Jaguar is not a prop firm. Everything here is practice money: we don't give funding or pay out any profits. We help you practise a firm's challenge before you pay for the real one.
+          </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
               type="button"
