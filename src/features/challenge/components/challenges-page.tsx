@@ -104,22 +104,61 @@ export function ChallengesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-12">
-      <div>
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Challenges</h1>
-        <p className="text-muted mt-3 max-w-3xl text-[15px] leading-7">
-          Practise a prop-firm challenge with the firm&apos;s exact rules and costs (same targets,
-          loss limits, leverage and commission), as many times as you need. Every failed challenge
-          at a firm costs the fee, and Jaguar counts it the same way, so every try costs what it
-          would at the firm. It&apos;s practice money: nothing is charged to you.
-        </p>
-      </div>
+      <header className="border-border bg-surface relative overflow-hidden rounded-3xl border px-6 py-10 sm:px-10 sm:py-12">
+        {/* A quiet grid fading out to the right, like the firms' own hero sections */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 [background-image:linear-gradient(var(--color-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-border)_1px,transparent_1px)] [mask-image:radial-gradient(70%_90%_at_100%_0%,black,transparent_70%)] [background-size:44px_44px] opacity-60"
+        />
+        <div className="relative">
+          <h1 className="max-w-3xl text-[34px] leading-[1.1] font-bold tracking-tight sm:text-[44px]">
+            Pass the challenge on practice money first.
+          </h1>
+          <p className="text-muted mt-4 max-w-2xl text-[16.5px] leading-7">
+            The exact targets, loss limits, leverage and fees of Equity Edge and FTMO. Try as often
+            as you need: each fee is counted like at the firm, and nothing is charged to you.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                document.getElementById("start-challenge")?.scrollIntoView({ behavior: "smooth" })
+              }
+              className="bg-brand flex h-12 items-center gap-2 rounded-xl px-6 text-[15px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-px"
+            >
+              Start a challenge <ArrowRight className="size-4" />
+            </button>
+            {all.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById("your-tries")?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="border-border hover:bg-foreground/5 flex h-12 items-center rounded-xl border px-6 text-[15px] font-semibold"
+              >
+                Your tries ({all.length})
+              </button>
+            )}
+          </div>
+
+          <dl className="border-border mt-10 grid grid-cols-2 gap-y-6 border-t pt-7 lg:grid-cols-4">
+            <Fact value="2 firms" text="Equity Edge and FTMO" />
+            <Fact value={`${PRESETS.length} challenges`} text="2-Step, 1-Step and Instant" />
+            <Fact value="Exact rules" text="from the firms' own pages" />
+            <Fact
+              value={spent || "No charge"}
+              text={spent ? "fees counted, never paid" : "fees are counted, never paid"}
+            />
+          </dl>
+        </div>
+      </header>
 
       {stage === "pick" && <FirmCards onPick={pickFirm} />}
 
       {stage === "pick" && <ChallengesGuide />}
 
       {all.length > 0 && stage === "pick" && (
-        <section>
+        <section id="your-tries" className="scroll-mt-6">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[19px] font-semibold tracking-tight">Your challenges</h2>
             {spent && (
@@ -145,77 +184,100 @@ export function ChallengesPage() {
 
       {stage === "pick" && (
         <section id="start-challenge" className="scroll-mt-6">
-          <h2 className="text-[19px] font-semibold tracking-tight">Start a challenge</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight">Start a challenge</h2>
           <p className="text-muted mt-1.5 text-[14px] leading-6">
             Pick the firm, the kind of challenge and your account size. Prices are the firm&apos;s
             own.
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Firm">
-            {FIRMS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={firm === f.id}
-                onClick={() => {
-                  setFirm(f.id);
-                  const first = PRESETS.find((p) => p.id === f.first)!;
-                  setSteps(first.steps);
-                  choose(first);
-                }}
-                className={cn(
-                  "h-10 rounded-lg border px-4 text-[14px] font-semibold transition-colors",
-                  firm === f.id
-                    ? "bg-foreground text-background border-foreground"
-                    : "border-border hover:bg-foreground/5",
-                )}
-              >
-                {f.name}
-              </button>
-            ))}
-          </div>
+          <div className="border-border bg-surface mt-5 grid gap-6 rounded-2xl border p-5 sm:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div>
+              <StepLabel n={1} text="Firm" />
+              <div className="grid grid-cols-2 gap-3" role="group" aria-label="Firm">
+                {FIRMS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={firm === f.id}
+                    onClick={() => {
+                      setFirm(f.id);
+                      const first = PRESETS.find((p) => p.id === f.first)!;
+                      setSteps(first.steps);
+                      choose(first);
+                    }}
+                    className={cn(
+                      "relative flex h-14 items-center gap-3 overflow-hidden rounded-xl border px-4 text-left text-[15px] font-semibold transition-colors",
+                      firm === f.id
+                        ? "border-transparent text-white"
+                        : "border-border hover:bg-foreground/5",
+                      firm === f.id && FIRM_BG[f.id],
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                        firm === f.id ? "border-white" : "border-border",
+                      )}
+                    >
+                      {firm === f.id && <span className="size-2 rounded-full bg-white" />}
+                    </span>
+                    {f.name}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <div className="bg-surface-raised mt-4 inline-flex rounded-lg p-1">
-            {([2, 1, 0] as const)
-              .filter((n) => PRESETS.some((p) => p.firm === firm && p.steps === n))
-              .map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => {
-                    setSteps(n);
-                    const first =
-                      PRESETS.find(
-                        (p) => p.firm === firm && p.steps === n && p.style === preset.style,
-                      ) ?? PRESETS.find((p) => p.firm === firm && p.steps === n);
-                    if (first) choose(first);
-                  }}
-                  className={cn(
-                    "h-9 rounded-md px-5 text-[13.5px] font-medium",
-                    steps === n ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
-                  )}
-                >
-                  {n === 0 ? "Instant" : `${n}-Step`}
-                </button>
-              ))}
-          </div>
+            <div>
+              <StepLabel n={2} text="Kind of challenge" />
+              <div className="bg-surface-raised flex h-14 rounded-xl p-1">
+                {([2, 1, 0] as const)
+                  .filter((n) => PRESETS.some((p) => p.firm === firm && p.steps === n))
+                  .map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={steps === n}
+                      onClick={() => {
+                        setSteps(n);
+                        const first =
+                          PRESETS.find(
+                            (p) => p.firm === firm && p.steps === n && p.style === preset.style,
+                          ) ?? PRESETS.find((p) => p.firm === firm && p.steps === n);
+                        if (first) choose(first);
+                      }}
+                      className={cn(
+                        "flex-1 rounded-lg text-[14.5px] font-semibold",
+                        steps === n ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
+                      )}
+                    >
+                      {n === 0 ? "Instant" : `${n}-Step`}
+                    </button>
+                  ))}
+              </div>
+            </div>
 
-          <p className="mt-8 mb-3 text-[15px] font-semibold">Account size</p>
-          <div className="flex flex-wrap gap-3">
-            {sizes.map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => pickSize(n)}
-                aria-pressed={n === size}
-                className={cn(
-                  "flex h-16 min-w-28 flex-col items-center justify-center gap-0.5 rounded-xl border px-4",
-                  n === size ? "border-brand bg-brand/10" : "border-border hover:bg-foreground/5",
-                )}
-              >
-                <span className="tabular text-[16px] font-semibold">{short(n)}</span>
-                <span className="text-muted tabular text-[12px]">fee {sizeFee(n)}</span>
-              </button>
-            ))}
+            <div className="xl:col-span-2">
+              <StepLabel n={3} text="Account size" />
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-3">
+                {sizes.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => pickSize(n)}
+                    aria-pressed={n === size}
+                    className={cn(
+                      "flex h-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-xl border px-3",
+                      n === size
+                        ? "border-brand bg-brand/10"
+                        : "border-border hover:bg-foreground/5",
+                    )}
+                  >
+                    <span className="tabular text-[18px] font-semibold">{short(n)}</span>
+                    <span className="text-muted tabular text-[12.5px]">fee {sizeFee(n)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div
@@ -242,11 +304,10 @@ export function ChallengesPage() {
                 {preset.firmName} {preset.name}, {money(size)}
               </p>
               <p className="text-muted mt-1.5 text-[14px] leading-6">
-                This try costs <b className="text-foreground">{fee}</b>, the same as at{" "}
-                {preset.firmName}
-                {preset.feeRefunded ? " (refunded with your first reward if you pass)" : ""}. Jaguar
-                counts it in your fees; nothing is charged. Next you&apos;ll read the rules, worked
-                out for {money(size)}.
+                At {preset.firmName} this account costs <b className="text-foreground">{fee}</b>
+                {preset.feeRefunded ? ", paid back with your first reward if you pass" : ""}. Here
+                you pay nothing. We only write {fee} in your practice costs, so you see what each
+                try would really cost you. Next: the rules for {money(size)}.
               </p>
             </div>
             <button
@@ -512,24 +573,24 @@ function InMoney({ p, size }: { p: ChallengePreset; size: number }) {
 /** Phase 1 > Phase 2 > Funded, with real arrows between the steps. */
 function Path({ p }: { p: ChallengePreset }) {
   return (
-    <div className="mx-6 my-6 flex items-center gap-2">
+    <div className="mx-6 my-6 flex items-center gap-1.5">
       {p.targets.map((t, i) => (
         <span key={i} className="contents">
-          <span className="bg-surface-raised flex min-w-0 flex-1 flex-col items-center rounded-xl px-2 py-2.5">
+          <span className="bg-surface-raised flex min-w-0 flex-1 flex-col items-center rounded-xl px-1.5 py-2.5">
             <span className="text-muted text-[11.5px] font-medium">
               {p.steps === 2 ? `Phase ${i + 1}` : "Target"}
             </span>
             <span className="tabular text-[18px] font-semibold">+{t}%</span>
           </span>
-          <ChevronRight className="text-muted size-5 shrink-0" aria-hidden />
+          <ChevronRight className="text-muted size-4 shrink-0" aria-hidden />
         </span>
       ))}
-      <span className="bg-brand/12 text-brand-ink flex min-w-0 flex-1 flex-col items-center rounded-xl px-2 py-2.5">
-        <span className="text-[11.5px] font-medium">{p.steps === 0 ? "From day one" : "Then"}</span>
-        <span className="flex items-center gap-1.5 text-[16px] font-semibold">
-          <Trophy className="size-4" />
-          Funded
+      <span className="bg-brand/12 text-brand-ink flex min-w-0 flex-1 flex-col items-center rounded-xl px-1.5 py-2.5">
+        <span className="flex items-center gap-1 text-[11.5px] font-medium whitespace-nowrap">
+          <Trophy className="size-3.5 shrink-0" aria-hidden />
+          {p.steps === 0 ? "Day one" : "Then"}
         </span>
+        <span className="text-[18px] font-semibold whitespace-nowrap">Funded</span>
       </span>
     </div>
   );
@@ -537,10 +598,35 @@ function Path({ p }: { p: ChallengePreset }) {
 
 function Big({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="border-border flex flex-col items-center px-2 py-3">
+    <div className="border-border flex min-w-0 flex-col items-center px-2 py-3 text-center">
       <span className="tabular text-[20px] leading-tight font-semibold">{value}</span>
-      <span className="text-muted mt-0.5 text-[12px]">{note ? `${label}, ${note}` : label}</span>
+      <span className="text-muted mt-0.5 text-[12px] whitespace-nowrap">{label}</span>
+      {note && (
+        <span className="text-muted/80 text-[11px] leading-tight whitespace-nowrap">{note}</span>
+      )}
     </div>
+  );
+}
+
+/** One fact in the row under the headline. */
+function Fact({ value, text }: { value: string; text: string }) {
+  return (
+    <div className="border-border pr-4 lg:border-l lg:pl-6 lg:first:border-l-0 lg:first:pl-0">
+      <dt className="tabular text-[22px] leading-tight font-semibold tracking-tight">{value}</dt>
+      <dd className="text-muted mt-1 text-[13.5px]">{text}</dd>
+    </div>
+  );
+}
+
+/** "1  Firm": a numbered step over each part of the picker. */
+function StepLabel({ n, text }: { n: number; text: string }) {
+  return (
+    <p className="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
+      <span className="bg-foreground text-background tabular grid size-6 place-items-center rounded-full text-[12.5px]">
+        {n}
+      </span>
+      {text}
+    </p>
   );
 }
 
