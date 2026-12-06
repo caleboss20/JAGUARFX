@@ -272,7 +272,7 @@ Ordered by how much each firm's official pages told us, most first.
 **Build order (suggested)**
 - First: rules engine, FTMO 2-Step and Equity Edge presets, rules briefing and check, the firm-style dashboard strip, fail message and locked account.
 - Then: journal tags, rule fit check, readiness meter, why-you-fail, fees not spent, dashboard card.
-- Later: funded stage with payouts, certificate, more firms.
+- Later: funded stage with payouts, certificate, more firms. **Built 6 Dec 2026:** funded rewards every 14 days, readiness meter, why you fail, rule fit check, ready certificate, first-visit "challenges first" (flexible). Still to build: rules change notices, more firms.
 
 ### 6b-2. What the real challenge screen looks like (Match-Trader, which Equity Edge uses; seen on match-trader.com, 5 Dec 2026)
 Copy the layout and how it works, so challengers feel at home. Never their logo, name or colours.
