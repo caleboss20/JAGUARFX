@@ -295,21 +295,24 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
     },
   ];
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-5 sm:grid-cols-2">
       {cards.map((c) => (
-        <div key={c.title} className="border-border bg-surface rounded-lg border p-4">
-          <p className="flex items-center gap-2 text-[13px] font-semibold">
-            <c.icon className="text-brand-ink size-4 shrink-0" />
+        <div key={c.title} className="border-border bg-surface rounded-2xl border p-6">
+          <p className="flex items-start gap-3 text-[16.5px] leading-snug font-semibold tracking-tight">
+            <span className="bg-brand/12 text-brand-ink grid size-9 shrink-0 place-items-center rounded-lg">
+              <c.icon className="size-[18px]" />
+            </span>
+            <span className="pt-1.5">{c.title}</span>
             {c.title}
           </p>
-          <div className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed">{c.body}</div>
+          <div className="mt-4 space-y-3 text-[15px] leading-7">{c.body}</div>
         </div>
       ))}
-      <div className="border-border bg-surface-raised rounded-lg border p-4 text-[12.5px] leading-relaxed sm:col-span-2">
-        <p className="font-semibold">
+      <div className="border-border bg-surface-raised rounded-2xl border p-6 text-[15px] leading-7 sm:col-span-2">
+        <p className="text-[16.5px] font-semibold tracking-tight">
           {instant ? "If you break a limit" : "If you fail, if you pass"}
         </p>
-        <p className="mt-1">
+        <p className="mt-2">
           Break a loss limit and the {instant ? "account" : "challenge"} ends at once: open trades
           close and the account becomes read-only, like at the firm. At {preset.firmName} that would
           have cost <b>{feeText(preset, size)}</b>. Here you can try again for free.{" "}
@@ -403,17 +406,17 @@ export function RulesCheck({
     onPassed(next.every((x, j) => x === qs[j].right));
   };
   return (
-    <ol className="space-y-3">
+    <ol className="space-y-4">
       {qs.map((q, i) => {
         const a = answers[i];
         const answered = a !== undefined;
         const right = a === q.right;
         return (
-          <li key={q.q} className="border-border bg-surface rounded-lg border p-4">
-            <p className="text-[13px] font-semibold">
+          <li key={q.q} className="border-border bg-surface rounded-2xl border p-6">
+            <p className="text-[16px] leading-snug font-semibold">
               {i + 1}. {q.q}
             </p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2.5">
               {q.options.map((o, j) => (
                 <button
                   key={o}
@@ -421,7 +424,7 @@ export function RulesCheck({
                   onClick={() => pick(i, j)}
                   aria-pressed={a === j}
                   className={cn(
-                    "rounded-md border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                    "rounded-lg border px-4 py-2.5 text-[14px] font-medium transition-colors",
                     a === j
                       ? right
                         ? "border-foreground bg-foreground text-background"
@@ -436,14 +439,14 @@ export function RulesCheck({
             {answered && (
               <p
                 className={cn(
-                  "mt-2 flex items-start gap-1.5 text-[12px]",
+                  "mt-3 flex items-start gap-2 text-[14px] leading-6",
                   right ? "text-muted" : "text-loss",
                 )}
               >
                 {right ? (
-                  <Check className="mt-0.5 size-3.5 shrink-0" />
+                  <Check className="mt-1 size-4 shrink-0" />
                 ) : (
-                  <X className="mt-0.5 size-3.5 shrink-0" />
+                  <X className="mt-1 size-4 shrink-0" />
                 )}
                 <span>
                   {right ? "Right. " : "Not quite. "}

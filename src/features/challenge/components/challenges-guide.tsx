@@ -34,27 +34,31 @@ export const IN_SHORT: Record<string, string> = {
 export function ChallengesGuide() {
   const [open, setOpen] = useLocalPref<boolean>("jaguar-challenges-guide-open", true);
   return (
-    <section className="border-border bg-surface rounded-lg border">
+    <section className="border-border bg-surface rounded-2xl border">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left"
+        className="flex w-full items-center gap-4 px-6 py-5 text-left"
       >
-        <GraduationCap className="text-brand-ink size-5 shrink-0" />
+        <span className="bg-brand/12 text-brand-ink grid size-11 shrink-0 place-items-center rounded-xl">
+          <GraduationCap className="size-5" />
+        </span>
         <span className="flex-1">
-          <span className="block text-[14px] font-semibold">New to prop-firm challenges?</span>
-          <span className="text-muted block text-[12px]">
+          <span className="block text-[18px] font-semibold tracking-tight">
+            New to prop-firm challenges?
+          </span>
+          <span className="text-muted mt-1 block text-[14px] leading-6">
             What they are, what 1-Step, 2-Step, Legacy, Swift and Flagship mean, how FTMO differs,
             and which one to start with.
           </span>
         </span>
         <ChevronDown
-          className={cn("text-muted size-4 transition-transform", open && "rotate-180")}
+          className={cn("text-muted size-5 transition-transform", open && "rotate-180")}
         />
       </button>
       {open && (
-        <div className="border-border space-y-5 border-t px-4 py-4 text-[13px] leading-relaxed">
+        <div className="border-border space-y-10 border-t px-6 py-8 text-[15.5px] leading-[1.75] sm:px-10">
           <Part n={1} title="What is a prop firm?">
             <p>
               A prop firm (short for &quot;proprietary trading firm&quot;) gives traders an account
@@ -74,7 +78,7 @@ export function ChallengesGuide() {
               You get a practice account, for example $10,000. To pass you must reach a{" "}
               <b>profit target</b> (say +10%, so $11,000) while never breaking two loss limits:
             </p>
-            <ul className="ml-4 list-disc space-y-1">
+            <ul className="marker:text-muted ml-5 list-disc space-y-2.5">
               <li>
                 <b>Max daily loss</b>: how much you may lose in one day (say 5% = $500).
               </li>
@@ -95,7 +99,7 @@ export function ChallengesGuide() {
           </Part>
 
           <Part n={3} title="1-Step or 2-Step: how many tests">
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <Box title="2-Step: two tests, more room">
                 <p>
                   <b>Phase 1:</b> reach +10% (or 8%). Pass, and you get a fresh account for{" "}
@@ -123,14 +127,14 @@ export function ChallengesGuide() {
             <p className="text-muted">
               Same idea in each: you pay more for more room or more freedom, or less for less.
             </p>
-            <div className="border-border overflow-x-auto rounded-md border">
-              <table className="w-full text-[12px]">
+            <div className="border-border overflow-x-auto rounded-xl border">
+              <table className="w-full text-[14px] leading-6">
                 <thead className="bg-surface-raised text-muted text-left">
                   <tr>
-                    <th className="px-3 py-2 font-medium"></th>
-                    <th className="px-3 py-2 font-medium">Swift</th>
-                    <th className="px-3 py-2 font-medium">Legacy</th>
-                    <th className="px-3 py-2 font-medium">Flagship</th>
+                    <th className="px-4 py-3 font-semibold"></th>
+                    <th className="px-4 py-3 font-semibold">Swift</th>
+                    <th className="px-4 py-3 font-semibold">Legacy</th>
+                    <th className="px-4 py-3 font-semibold">Flagship</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -181,7 +185,7 @@ export function ChallengesGuide() {
               challenge (sizes $10K to $200K), and an Instant account with no challenge ($5K to
               $100K). Prices are in euros.
             </p>
-            <ul className="ml-4 list-disc space-y-1">
+            <ul className="marker:text-muted ml-5 list-disc space-y-2.5">
               <li>
                 <b>The day resets at midnight Prague time</b> (Equity Edge: 22:00 London). The daily
                 limit starts from your <b>balance</b> at midnight; open profit then doesn&apos;t
@@ -218,7 +222,7 @@ export function ChallengesGuide() {
           </Part>
 
           <Part n={7} title="What to expect, start to finish">
-            <ol className="ml-4 list-decimal space-y-1">
+            <ol className="marker:text-muted ml-5 list-decimal space-y-2.5">
               <li>Pick the challenge and size, read the rules, answer the check.</li>
               <li>
                 Trade it like the real one: same targets, limits, day reset, leverage, news rule and
@@ -252,12 +256,12 @@ function fees2(size: number): string[] {
 
 function Part({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-3">
-      <span className="bg-surface-raised text-muted flex size-6 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold">
+    <div className="flex gap-4 sm:gap-5">
+      <span className="bg-surface-raised text-muted mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold">
         {n}
       </span>
-      <div className="min-w-0 flex-1 space-y-2">
-        <h3 className="text-[13.5px] font-semibold">{title}</h3>
+      <div className="max-w-3xl min-w-0 flex-1 space-y-4">
+        <h3 className="text-[20px] leading-snug font-semibold tracking-tight">{title}</h3>
         {children}
       </div>
     </div>
@@ -266,8 +270,8 @@ function Part({ n, title, children }: { n: number; title: string; children: Reac
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="border-border space-y-1.5 rounded-md border p-3 text-[12.5px]">
-      <p className="font-semibold">{title}</p>
+    <div className="border-border bg-surface-raised/40 space-y-3 rounded-xl border p-5 text-[15px] leading-7">
+      <p className="text-[16px] font-semibold">{title}</p>
       {children}
     </div>
   );
@@ -276,9 +280,9 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
 function Tr({ label, cells }: { label: string; cells: string[] }) {
   return (
     <tr className="border-border border-t">
-      <td className="text-muted px-3 py-2 font-medium whitespace-nowrap">{label}</td>
+      <td className="text-muted px-4 py-3 font-medium whitespace-nowrap">{label}</td>
       {cells.map((c, i) => (
-        <td key={i} className="px-3 py-2">
+        <td key={i} className="px-4 py-3">
           {c}
         </td>
       ))}

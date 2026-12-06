@@ -17,6 +17,7 @@ import { SideCard } from "./side-card";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { LevelBanner } from "./level-banner";
 import { HuntCard } from "@/features/hunt/components/hunt-card";
+import { ChallengesCard } from "@/features/challenge/components/challenges-card";
 import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowRight, CircleCheck, Clock, Flame, ShieldCheck } from "lucide-react";
@@ -229,6 +230,9 @@ export function DashboardView() {
         <AttentionCard items={now ? todo : []} />
         <OpenPositions positions={account.positions} now={now} />
       </div>
+
+      {/* Prop-firm practice: live tries, how close to the target, room before a limit */}
+      <ChallengesCard />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
         <StreakCard account={account} discipline={discipline} />

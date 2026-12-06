@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Trophy, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { startChallenge, switchAccount } from "@/features/trade/paper-engine";
 import {
@@ -73,10 +73,10 @@ export function ChallengesPage() {
   const notPaid = feesTotal(failed);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="mx-auto max-w-6xl space-y-12">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-tight">Challenges</h1>
-        <p className="text-muted mt-1 max-w-2xl text-[13px] leading-relaxed">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Challenges</h1>
+        <p className="text-muted mt-3 max-w-3xl text-[15px] leading-7">
           Practise a prop-firm challenge with the firm&apos;s exact rules and costs (same targets,
           loss limits, leverage and commission), as many times as you need. Every failed challenge
           at a firm costs the fee. Here it costs nothing, so you can learn the rules before you pay.
@@ -88,16 +88,16 @@ export function ChallengesPage() {
       {all.length > 0 && stage === "pick" && (
         <section>
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[14px] font-semibold">Your challenges</h2>
+            <h2 className="text-[19px] font-semibold tracking-tight">Your challenges</h2>
             {failed.length > 0 && notPaid && (
-              <p className="text-muted text-[12px]">
+              <p className="text-muted text-[13.5px]">
                 {failed.length} {failed.length === 1 ? "try" : "tries"} failed here. At the firm
                 that&apos;s <b className="text-foreground">{notPaid}</b> in fees you didn&apos;t pay
                 to learn it.
               </p>
             )}
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {all.map((v) => (
               <TryCard key={v.info.id} v={v} />
             ))}
@@ -107,8 +107,11 @@ export function ChallengesPage() {
 
       {stage === "pick" && (
         <section>
-          <h2 className="text-[14px] font-semibold">Start a challenge</h2>
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Firm">
+          <h2 className="text-[19px] font-semibold tracking-tight">Start a challenge</h2>
+          <p className="text-muted mt-1.5 text-[14px] leading-6">
+            Pick the firm, then the kind of challenge. Prices are the firm&apos;s own.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Firm">
             {FIRMS.map((f) => (
               <button
                 key={f.id}
@@ -121,7 +124,7 @@ export function ChallengesPage() {
                   choose(first);
                 }}
                 className={cn(
-                  "rounded-md border px-3 py-1.5 text-[12.5px] font-semibold transition-colors",
+                  "h-10 rounded-lg border px-4 text-[14px] font-semibold transition-colors",
                   firm === f.id
                     ? "bg-foreground text-background border-foreground"
                     : "border-border hover:bg-foreground/5",
@@ -148,7 +151,7 @@ export function ChallengesPage() {
                     if (first) choose(first);
                   }}
                   className={cn(
-                    "h-8 rounded-md px-4 text-[12.5px] font-medium",
+                    "h-9 rounded-md px-5 text-[13.5px] font-medium",
                     steps === n ? "bg-surface shadow-sm" : "text-muted hover:text-foreground",
                   )}
                 >
@@ -157,72 +160,20 @@ export function ChallengesPage() {
               ))}
           </div>
 
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {PRESETS.filter((p) => p.firm === firm && p.steps === steps).map((p) => (
-              <button
+              <PresetCard
                 key={p.id}
-                type="button"
-                onClick={() => choose(p)}
-                aria-pressed={p.id === presetId}
-                className={cn(
-                  "bg-surface rounded-lg border p-4 text-left transition-colors",
-                  p.id === presetId
-                    ? "border-brand ring-brand ring-1"
-                    : "border-border hover:border-foreground/30",
-                )}
-              >
-                <p className="flex items-center justify-between gap-2 text-[14px] font-semibold">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {p.name}
-                    {(p.id === "ee-2-legacy" || p.id === "ftmo-2") && (
-                      <span className="bg-brand rounded px-1.5 py-px text-[10px] font-semibold text-white">
-                        Best first challenge
-                      </span>
-                    )}
-                  </span>
-                  {p.id === presetId && <Check className="text-brand-ink size-4 shrink-0" />}
-                </p>
-                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
-                  <Fact
-                    label="Profit target"
-                    value={
-                      p.targets.length
-                        ? p.targets.map((t) => `${t}%`).join(" → ")
-                        : "None: funded now"
-                    }
-                  />
-                  <Fact label="Max daily loss" value={`${p.dailyLossPct}%`} />
-                  <Fact label="Max loss" value={`${p.maxLossPct}% ${p.maxLossType}`} />
-                  <Fact label="Min. trading days" value={p.minDays ? String(p.minDays) : "None"} />
-                  {p.consistencyPct && (
-                    <Fact label="Best day" value={`max ${p.consistencyPct}% of profit`} />
-                  )}
-                  <Fact label="Leverage" value={leverageText(p)} />
-                  <Fact label="Commission" value={commissionText(p)} />
-                  <Fact
-                    label="News"
-                    value={
-                      p.steps === 0 && p.newsMinutesFunded
-                        ? `${p.newsMinutesFunded} min each side`
-                        : p.newsMinutesEachSide
-                          ? `${p.newsMinutesEachSide} min each side`
-                          : p.newsMinutesFunded
-                            ? `Free (${p.newsMinutesFunded} min each side once funded)`
-                            : "Free"
-                    }
-                  />
-                  <Fact label="Fee back" value={p.feeRefunded ? "With 1st reward" : "No"} />
-                  {p.rewardSplit && <Fact label="Your share" value={p.rewardSplit} />}
-                </dl>
-                <p className="text-muted border-border mt-3 border-t pt-2 text-[11.5px] leading-snug">
-                  {IN_SHORT[p.id]}
-                </p>
-              </button>
+                p={p}
+                size={p.fees[size] ? size : sizesFor(p)[0]}
+                selected={p.id === presetId}
+                onPick={() => choose(p)}
+              />
             ))}
           </div>
 
-          <p className="text-muted mt-5 mb-2 text-[12px] font-medium">Account size</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mt-8 mb-3 text-[15px] font-semibold">Account size</p>
+          <div className="flex flex-wrap gap-3">
             {sizes.map((n) => (
               <button
                 key={n}
@@ -230,22 +181,22 @@ export function ChallengesPage() {
                 onClick={() => setSize(n)}
                 aria-pressed={n === size}
                 className={cn(
-                  "flex h-12 min-w-20 flex-col items-center justify-center rounded-md border px-3",
+                  "flex h-16 min-w-28 flex-col items-center justify-center gap-0.5 rounded-xl border px-4",
                   n === size ? "border-brand bg-brand/10" : "border-border hover:bg-foreground/5",
                 )}
               >
-                <span className="tabular text-[13px] font-semibold">{short(n)}</span>
-                <span className="text-muted tabular text-[10.5px]">fee {feeText(preset, n)}</span>
+                <span className="tabular text-[16px] font-semibold">{short(n)}</span>
+                <span className="text-muted tabular text-[12px]">fee {feeText(preset, n)}</span>
               </button>
             ))}
           </div>
 
-          <div className="border-border bg-surface mt-5 flex flex-wrap items-center gap-4 rounded-lg border p-4">
-            <div className="min-w-0 flex-1 text-[12.5px]">
-              <p className="font-semibold">
+          <div className="border-border bg-surface mt-8 flex flex-wrap items-center gap-5 rounded-xl border p-6">
+            <div className="min-w-0 flex-1">
+              <p className="text-[17px] font-semibold tracking-tight">
                 {preset.firmName} {preset.name}, {money(size)}
               </p>
-              <p className="text-muted mt-0.5">
+              <p className="text-muted mt-1.5 text-[14px] leading-6">
                 At {preset.firmName} this costs {fee} each try
                 {preset.feeRefunded ? " (refunded with your first reward if you pass)" : ""}. Here:
                 free, as often as you need. Next you&apos;ll read the rules, worked out for{" "}
@@ -260,7 +211,7 @@ export function ChallengesPage() {
                 setChecked(false);
                 window.scrollTo(0, 0);
               }}
-              className="bg-brand text-brand-foreground flex h-10 items-center gap-2 rounded-md px-4 text-[13px] font-semibold"
+              className="bg-brand text-brand-foreground flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold"
             >
               Read the rules <ArrowRight className="size-4" />
             </button>
@@ -271,23 +222,23 @@ export function ChallengesPage() {
       {stage === "rules" && (
         <section>
           <BackButton onClick={() => setStage("pick")} />
-          <h2 className="mt-2 text-[16px] font-semibold">
+          <h2 className="mt-3 text-[24px] leading-tight font-semibold tracking-tight">
             The rules of {preset.firmName} {preset.name}, for {money(size)}
           </h2>
-          <p className="text-muted mt-1 text-[12.5px]">
+          <p className="text-muted mt-2 text-[15px] leading-7">
             Read each one. They work here exactly as at the firm, down to the time the day resets.
           </p>
-          <div className="mt-4">
+          <div className="mt-6">
             <RulesCards preset={preset} size={size} />
           </div>
-          <div className="mt-5 flex justify-end">
+          <div className="mt-8 flex justify-end">
             <button
               type="button"
               onClick={() => {
                 setStage("check");
                 window.scrollTo(0, 0);
               }}
-              className="bg-foreground text-background flex h-10 items-center gap-2 rounded-md px-4 text-[13px] font-semibold"
+              className="bg-foreground text-background flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold"
             >
               I&apos;ve read them: short check <ArrowRight className="size-4" />
             </button>
@@ -298,28 +249,30 @@ export function ChallengesPage() {
       {stage === "check" && (
         <section className="max-w-3xl">
           <BackButton onClick={() => setStage("rules")} label="Back to the rules" />
-          <h2 className="mt-2 text-[16px] font-semibold">Quick check before you start</h2>
-          <p className="text-muted mt-1 text-[12.5px]">
+          <h2 className="mt-3 text-[24px] leading-tight font-semibold tracking-tight">
+            Quick check before you start
+          </h2>
+          <p className="text-muted mt-2 text-[15px] leading-7">
             Most fails come from one misunderstood rule. Get these right and you&apos;re ready.
           </p>
-          <div className="mt-4">
+          <div className="mt-6">
             <RulesCheck preset={preset} size={size} onPassed={setChecked} />
           </div>
-          <label className="mt-4 flex items-start gap-2 text-[12.5px]">
+          <label className="mt-6 flex items-start gap-2.5 text-[14px] leading-6">
             <input
               type="checkbox"
               checked={read}
               onChange={(e) => setRead(e.target.checked)}
-              className="mt-0.5"
+              className="mt-1.5"
             />
             <span>
               I&apos;ve read the rules of {preset.firmName} {preset.name}. I know a broken loss
               limit ends the {preset.steps === 0 ? "account" : "challenge"} at once.
             </span>
           </label>
-          <div className="mt-4 flex items-center justify-end gap-3">
+          <div className="mt-6 flex items-center justify-end gap-4">
             {!checked && (
-              <span className="text-muted text-[12px]">
+              <span className="text-muted text-[13.5px]">
                 Answer every question correctly to start.
               </span>
             )}
@@ -327,7 +280,7 @@ export function ChallengesPage() {
               type="button"
               disabled={!checked || !read}
               onClick={start}
-              className="bg-brand text-brand-foreground flex h-10 items-center gap-2 rounded-md px-4 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+              className="bg-brand text-brand-foreground flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Trophy className="size-4" />{" "}
               {preset.steps === 0 ? "Start the account" : "Start the challenge"}
@@ -336,7 +289,7 @@ export function ChallengesPage() {
         </section>
       )}
 
-      <p className="text-muted border-border border-t pt-4 text-[11.5px] leading-relaxed">
+      <p className="text-muted border-border border-t pt-6 text-[12.5px] leading-6">
         Rules as of {preset.checked}, copied from {preset.source}. Not affiliated with or endorsed
         by {preset.firmName}. Practice with simulated money; passing here is not a guarantee of
         passing at the firm. Always check the firm&apos;s official page before you pay.
@@ -345,12 +298,135 @@ export function ChallengesPage() {
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+const BEST_FIRST = new Set(["ee-2-legacy", "ftmo-2"]);
+
+function newsText(p: ChallengePreset): string {
+  if (p.steps === 0 && p.newsMinutesFunded) return `${p.newsMinutesFunded} min each side`;
+  if (p.newsMinutesEachSide) return `${p.newsMinutesEachSide} min each side`;
+  if (p.newsMinutesFunded) return `Free, ${p.newsMinutesFunded} min once funded`;
+  return "Free";
+}
+
+/** One challenge, laid out like a prop firm's pricing card. */
+function PresetCard({
+  p,
+  size,
+  selected,
+  onPick,
+}: {
+  p: ChallengePreset;
+  size: number;
+  selected: boolean;
+  onPick: () => void;
+}) {
+  const kind = p.steps === 0 ? "No challenge" : p.steps === 2 ? "Two phases" : "One phase";
   return (
-    <>
-      <dt className="text-muted">{label}</dt>
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={selected}
+      className={cn(
+        "bg-surface relative flex flex-col rounded-2xl border text-left transition-[border-color,box-shadow]",
+        selected
+          ? "border-brand ring-brand shadow-md ring-2"
+          : "border-border hover:border-foreground/25 hover:shadow-sm",
+      )}
+    >
+      {BEST_FIRST.has(p.id) && (
+        <span className="bg-brand absolute -top-3 left-6 rounded-full px-3 py-1 text-[11.5px] font-semibold text-white">
+          Best first challenge
+        </span>
+      )}
+      <span
+        className={cn(
+          "absolute top-5 right-5 grid size-6 place-items-center rounded-full border",
+          selected ? "bg-brand border-brand text-white" : "border-border",
+        )}
+        aria-hidden
+      >
+        {selected && <Check className="size-3.5" strokeWidth={3} />}
+      </span>
+
+      <div className="px-6 pt-7">
+        <p className="text-muted text-[12.5px] font-medium tracking-wide uppercase">
+          {p.firmName} · {kind}
+        </p>
+        <p className="mt-1 text-[22px] leading-tight font-semibold tracking-tight">{p.name}</p>
+        <p className="mt-4 flex items-baseline gap-2">
+          <span className="tabular text-[30px] leading-none font-semibold tracking-tight">
+            {feeText(p, size)}
+          </span>
+          <span className="text-muted text-[13px]">
+            one-time, {short(size)} account{p.feeRefunded ? ", refunded" : ""}
+          </span>
+        </p>
+      </div>
+
+      <Path p={p} />
+
+      <div className="border-border mx-6 grid grid-cols-3 divide-x rounded-xl border">
+        <Big label="Daily loss" value={`${p.dailyLossPct}%`} />
+        <Big label="Max loss" value={`${p.maxLossPct}%`} note={p.maxLossType} />
+        <Big label="Min. days" value={p.minDays ? String(p.minDays) : "None"} />
+      </div>
+
+      <dl className="mx-6 mt-4 text-[13.5px]">
+        {p.consistencyPct && <Row label="Best day" value={`Max ${p.consistencyPct}% of profit`} />}
+        <Row label="Leverage" value={leverageText(p)} />
+        <Row label="Commission" value={commissionText(p)} />
+        <Row label="News" value={newsText(p)} />
+        <Row label="Fee back" value={p.feeRefunded ? "With your 1st reward" : "No"} />
+        {p.rewardSplit && <Row label="Your share" value={p.rewardSplit} />}
+      </dl>
+
+      <p className="text-muted border-border mx-6 mt-auto border-t pt-4 pb-6 text-[13.5px] leading-6">
+        {IN_SHORT[p.id]}
+      </p>
+    </button>
+  );
+}
+
+/** Phase 1 > Phase 2 > Funded, with real arrows between the steps. */
+function Path({ p }: { p: ChallengePreset }) {
+  return (
+    <div className="mx-6 my-6 flex items-center gap-2">
+      {p.targets.map((t, i) => (
+        <span key={i} className="contents">
+          <span className="bg-surface-raised flex min-w-0 flex-1 flex-col items-center rounded-xl px-2 py-2.5">
+            <span className="text-muted text-[11.5px] font-medium">
+              {p.steps === 2 ? `Phase ${i + 1}` : "Target"}
+            </span>
+            <span className="tabular text-[18px] font-semibold">+{t}%</span>
+          </span>
+          <ChevronRight className="text-muted size-5 shrink-0" aria-hidden />
+        </span>
+      ))}
+      <span className="bg-brand/12 text-brand-ink flex min-w-0 flex-1 flex-col items-center rounded-xl px-2 py-2.5">
+        <span className="text-[11.5px] font-medium">{p.steps === 0 ? "From day one" : "Then"}</span>
+        <span className="flex items-center gap-1.5 text-[16px] font-semibold">
+          {p.steps === 0 ? <Zap className="size-4" /> : <Trophy className="size-4" />}
+          Funded
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function Big({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="border-border flex flex-col items-center px-2 py-3">
+      <span className="tabular text-[20px] leading-tight font-semibold">{value}</span>
+      <span className="text-muted mt-0.5 text-[12px]">{note ? `${label}, ${note}` : label}</span>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="border-border flex items-start justify-between gap-4 border-t py-2.5">
+      <dt className="text-muted shrink-0">{label}</dt>
       <dd className="tabular text-right font-medium">{value}</dd>
-    </>
+    </div>
   );
 }
 
@@ -359,7 +435,7 @@ function BackButton({ onClick, label = "Back" }: { onClick: () => void; label?: 
     <button
       type="button"
       onClick={onClick}
-      className="text-muted hover:text-foreground flex items-center gap-1 text-[12px]"
+      className="text-muted hover:text-foreground flex items-center gap-1.5 text-[13.5px]"
     >
       <ArrowLeft className="size-3.5" /> {label}
     </button>
@@ -371,13 +447,13 @@ function TryCard({ v }: { v: ChallengeView }) {
   const status =
     v.status === "failed" ? "failed" : v.status === "passed" ? "passed" : "in-progress";
   return (
-    <div className="border-border bg-surface flex flex-col rounded-lg border p-4">
+    <div className="border-border bg-surface flex flex-col rounded-xl border p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold">
+          <p className="truncate text-[15px] font-semibold">
             {v.preset.name} · {short(v.state.startingBalance)}
           </p>
-          <p className="text-muted text-[11.5px]">
+          <p className="text-muted mt-0.5 text-[13px]">
             {v.preset.firmName} · {v.c.phase === 0 ? "Funded" : `Phase ${v.c.phase}`} · Try{" "}
             {v.c.tryNo}
           </p>
@@ -390,27 +466,27 @@ function TryCard({ v }: { v: ChallengeView }) {
           <StatusTag status={status} />
         )}
       </div>
-      <p className="tabular mt-3 text-[18px] font-semibold">
+      <p className="tabular mt-4 text-[24px] font-semibold tracking-tight">
         {money(Math.round(v.state.balance * 100) / 100)}
       </p>
       {target && v.status === "active" && (
-        <div className="mt-2">
-          <div className="bg-surface-raised h-1 overflow-hidden rounded-full">
+        <div className="mt-3">
+          <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
             <div
               className="bg-profit h-full rounded-full"
               style={{ width: `${Math.min(100, (target.used / target.limit) * 100)}%` }}
             />
           </div>
-          <p className="text-muted mt-1 text-[11px]">
+          <p className="text-muted mt-2 text-[12.5px]">
             {money(Math.round(target.used * 100) / 100)} of {money(target.limit)} target ·{" "}
             {v.preset.minDays ? `${v.check.days}/${v.preset.minDays} days` : `${v.check.days} days`}
           </p>
         </div>
       )}
-      <div className="mt-auto flex gap-2 pt-3">
+      <div className="mt-auto flex gap-2 pt-5">
         <Link
           href={`/challenges/${v.info.id}`}
-          className="border-border hover:bg-foreground/5 flex h-8 flex-1 items-center justify-center rounded-md border text-[12px] font-medium"
+          className="border-border hover:bg-foreground/5 flex h-10 flex-1 items-center justify-center rounded-lg border text-[13.5px] font-medium"
         >
           Status
         </Link>
@@ -418,7 +494,7 @@ function TryCard({ v }: { v: ChallengeView }) {
           <Link
             href="/trade"
             onClick={() => switchAccount(v.info.id, { quiet: true })}
-            className="bg-foreground text-background flex h-8 flex-1 items-center justify-center rounded-md text-[12px] font-medium"
+            className="bg-foreground text-background flex h-10 flex-1 items-center justify-center rounded-lg text-[13.5px] font-medium"
           >
             Trade it
           </Link>
