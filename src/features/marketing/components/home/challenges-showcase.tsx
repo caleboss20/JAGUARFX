@@ -58,19 +58,19 @@ export function ChallengesShowcase() {
             return (
               <article
                 key={f.id}
-                className="border-border bg-surface rounded-2xl border p-7 sm:p-8"
+                className="border-border bg-surface rounded-3xl border p-8 sm:p-10"
               >
-                <p className="text-muted text-[12.5px] font-semibold tracking-[0.08em] uppercase">
+                <p className="text-brand text-[14px] font-semibold tracking-[0.1em] uppercase">
                   {f.name}
                 </p>
-                <h3 className="mt-2 text-[26px] leading-tight font-bold tracking-tight">
+                <h3 className="mt-3 text-[32px] leading-[1.1] font-bold tracking-tight sm:text-[38px]">
                   {presets.length} challenges, rule for rule
                 </h3>
-                <p className="text-muted mt-1 text-[14.5px]">{f.line}</p>
+                <p className="text-muted mt-2 text-[17px]">{f.line}</p>
 
-                <table className="mt-6 w-full text-left text-[13.5px]">
+                <table className="mt-8 w-full text-left text-[17px]">
                   <thead>
-                    <tr className="text-muted text-[11.5px] tracking-wide uppercase">
+                    <tr className="text-muted text-[12.5px] tracking-wide uppercase">
                       <th className="pb-2 font-semibold">Challenge</th>
                       <th className="pb-2 font-semibold">Target</th>
                       <th className="pb-2 font-semibold">Daily loss</th>
@@ -80,20 +80,22 @@ export function ChallengesShowcase() {
                   <tbody className="divide-border divide-y">
                     {presets.map((p) => (
                       <tr key={p.id}>
-                        <td className="py-2 pr-2 font-semibold">{p.name}</td>
-                        <td className="py-2 pr-2 tabular-nums">{targets(p)}</td>
-                        <td className="py-2 pr-2 tabular-nums">{p.dailyLossPct}%</td>
-                        <td className="py-2 tabular-nums">
+                        <td className="py-3 pr-3 font-semibold">{p.name}</td>
+                        <td className="py-3 pr-3 text-[19px] font-bold tabular-nums">{targets(p)}</td>
+                        <td className="py-3 pr-3 text-[19px] font-bold tabular-nums">{p.dailyLossPct}%</td>
+                        <td className="py-3 text-[19px] font-bold tabular-nums">
                           {p.maxLossPct}%
                           {p.maxLossType === "trailing" && (
-                            <span className="text-muted"> trailing</span>
+                            <span className="text-muted block text-[12.5px] font-medium">
+                              trailing
+                            </span>
                           )}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <p className="text-muted mt-4 text-[12px]">
+                <p className="text-muted mt-5 text-[14px]">
                   Rules checked {presets[0]?.checked}. Not affiliated with {f.name}.
                 </p>
               </article>
@@ -101,16 +103,16 @@ export function ChallengesShowcase() {
           })}
         </div>
 
-        <div className="mx-auto mt-6 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mx-auto mt-5 grid max-w-6xl gap-5 sm:grid-cols-2">
           {PROMISES.map((p) => (
-            <div key={p.title} className="border-border bg-surface rounded-2xl border p-6">
-              <h3 className="text-[17px] font-semibold tracking-tight">{p.title}</h3>
-              <p className="text-muted mt-2 text-[14.5px] leading-relaxed">{p.text}</p>
+            <div key={p.title} className="border-border bg-surface rounded-3xl border p-8">
+              <h3 className="text-[24px] leading-tight font-bold tracking-tight">{p.title}</h3>
+              <p className="text-muted mt-3 text-[17px] leading-relaxed">{p.text}</p>
             </div>
           ))}
         </div>
 
-        <div className="mt-10 flex justify-center">
+        <div className="mt-12 flex justify-center">
           <ButtonLink href="/challenges" className="h-13 rounded-xl px-7 text-base font-semibold">
             Try a challenge free <ArrowRight className="size-4" />
           </ButtonLink>
