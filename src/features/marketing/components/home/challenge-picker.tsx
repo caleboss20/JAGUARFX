@@ -199,8 +199,13 @@ function Rules({ p, size }: { p: ChallengePreset; size: number }) {
         <table className="w-full text-[15.5px]">
           <thead>
             <tr>
-              <th className="text-muted px-6 py-5 text-left text-[13px] font-semibold tracking-wide uppercase">
-                {p.firmName} {p.name} · ${size.toLocaleString("en-US")}
+              <th className="px-6 py-5 text-left">
+                <span className="text-muted block text-[13px] font-semibold tracking-wide uppercase">
+                  {p.firmName} {p.name}
+                </span>
+                <span className="mt-1 block text-[30px] leading-none font-bold tracking-tight tabular-nums">
+                  <Roll value={size} />
+                </span>
               </th>
               {phases.map((ph, i) => (
                 <th
@@ -239,9 +244,14 @@ function Rules({ p, size }: { p: ChallengePreset; size: number }) {
 
       {/* Phones: one card per phase */}
       <div className="mt-8 space-y-3 sm:hidden">
-        <p className="text-muted text-center text-[13px] font-semibold tracking-wide uppercase">
-          {p.firmName} {p.name} · ${size.toLocaleString("en-US")}
-        </p>
+        <div className="text-center">
+          <p className="text-muted text-[13px] font-semibold tracking-wide uppercase">
+            {p.firmName} {p.name}
+          </p>
+          <p className="mt-1 text-[30px] leading-none font-bold tracking-tight tabular-nums">
+            <Roll value={size} />
+          </p>
+        </div>
         {phases.map((ph, i) => (
           <div
             key={ph}
