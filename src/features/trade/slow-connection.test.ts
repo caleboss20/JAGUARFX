@@ -38,16 +38,21 @@ describe("feed health", () => {
     feedMessage("binance", T0, T0 - 5_200);
     feedMessage("binance", T0 + 1000, T0 + 1000 - 5_200);
     expect(sourceSlowNow("binance", T0 + 1000)).toBe(false);
-    // The connection lags: a trade arrives 8 s late.
+    // One late burst (a trade 8 s late, then on time again) is not a slow connection.
     feedMessage("binance", T0 + 2000, T0 + 2000 - 13_200);
-    expect(sourceSlowNow("binance", T0 + 2000)).toBe(true);
+    expect(sourceSlowNow("binance", T0 + 2000)).toBe(false);
+    feedMessage("binance", T0 + 2500, T0 + 2500 - 5_200);
+    expect(sourceSlowNow("binance", T0 + 6000)).toBe(false);
+    // The connection really lags: every trade arrives 8 s late, for more than 3 s.
+    for (let t = T0 + 7000; t <= T0 + 11_000; t += 1000) feedMessage("binance", t, t - 13_200);
+    expect(sourceSlowNow("binance", T0 + 11_000)).toBe(true);
   });
 
   it("silence for more than a few seconds is slow", () => {
     feedConnected("binance", true);
     feedMessage("binance", T0, T0);
-    expect(sourceSlowNow("binance", T0 + 2_000)).toBe(false);
-    expect(sourceSlowNow("binance", T0 + 6_000)).toBe(true);
+    expect(sourceSlowNow("binance", T0 + 4_000)).toBe(false); // a burst pause: fine
+    expect(sourceSlowNow("binance", T0 + 7_000)).toBe(true);
   });
 
   it("when it's healthy again, the slow time becomes a gap to replay", () => {

@@ -18,7 +18,7 @@ export function ChallengesCard() {
   const all = useAllChallenges();
   const live = all.filter((v) => v.status === "active" || v.status === "funded").slice(0, 3);
   const failed = all.filter((v) => v.status === "failed");
-  const saved = failed.map((v) => feeText(v.preset, v.state.startingBalance));
+  const lost = failed.map((v) => feeText(v.preset, v.state.startingBalance));
 
   return (
     <section className="border-border bg-surface rounded-2xl border p-5">
@@ -39,7 +39,7 @@ export function ChallengesCard() {
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <p className="text-muted min-w-0 flex-1 text-[14px] leading-6">
             {all.length === 0
-              ? "Practise an Equity Edge or FTMO challenge with the firm's exact rules, free, as often as you need."
+              ? "Practise an Equity Edge or FTMO challenge with the firm's exact rules and fees (counted, never charged)."
               : "No challenge running right now. Start a new try whenever you're ready."}
           </p>
           <Link
@@ -59,8 +59,8 @@ export function ChallengesCard() {
 
       {failed.length > 0 && (
         <p className="text-muted mt-4 text-[13px]">
-          {failed.length} {failed.length === 1 ? "try" : "tries"} failed here, fees you didn&apos;t
-          pay: {saved.join(" + ")}.
+          {failed.length} {failed.length === 1 ? "try" : "tries"} failed: {lost.join(" + ")} in
+          fees, counted like at the firm.
         </p>
       )}
     </section>

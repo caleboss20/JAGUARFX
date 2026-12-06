@@ -22,10 +22,18 @@
 
 export type FeedSource = "binance" | "kraken";
 
+/**
+ * How strict to be. Some networks deliver prices in bursts: a second or two
+ * of nothing, then a handful at once. That's normal and harmless (no price
+ * is lost), so a short pause or one late burst never counts as slow; only a
+ * real hang or a lag that lasts does.
+ */
 /** No message for this long: the connection has hung. */
-export const SILENT_MS = 4_000;
-/** Trades arriving this much later than usual: the connection is lagging. */
-export const LATE_MS = 3_000;
+export const SILENT_MS = 6_000;
+/** Trades arriving this much later than usual: lagging... */
+export const LATE_MS = 4_000;
+/** ...and still lagging after this long (one late burst isn't a slow connection). */
+export const LATE_HOLD_MS = 3_000;
 /** The usual gap (clock offset + normal latency) is re-learned over this window. */
 const BASE_WINDOW_MS = 5 * 60_000;
 
@@ -42,6 +50,8 @@ type Feed = {
   baseAt: number;
   /** Arrival delay of the latest timed message, above the normal offset. */
   lateBy: number;
+  /** Since when every message has been late (undefined: on time). */
+  lateSince?: number;
   connected: boolean;
 };
 
@@ -70,6 +80,8 @@ export function feedMessage(source: FeedSource, now: number, sentAt?: number) {
     f.baseNext = Math.min(f.baseNext ?? d, d);
     f.base = Math.min(f.base ?? d, d);
     f.lateBy = d - f.base;
+    if (f.lateBy > LATE_MS) f.lateSince ??= now;
+    else f.lateSince = undefined;
   }
 }
 
@@ -87,7 +99,8 @@ export function markGap(symbol: string, from: number) {
 }
 
 function isSlow(f: Feed, now: number) {
-  return !online || !f.connected || now - f.lastMsgAt > SILENT_MS || f.lateBy > LATE_MS;
+  const lagging = f.lateSince !== undefined && now - f.lateSince >= LATE_HOLD_MS;
+  return !online || !f.connected || now - f.lastMsgAt > SILENT_MS || lagging;
 }
 
 /**
@@ -151,6 +164,7 @@ export function resetFeeds() {
       baseNext: undefined,
       baseAt: 0,
       lateBy: 0,
+      lateSince: undefined,
       connected: false,
     });
   gaps.clear();

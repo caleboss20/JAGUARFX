@@ -314,8 +314,9 @@ export function RulesCards({ preset, size }: { preset: ChallengePreset; size: nu
         </p>
         <p className="mt-2">
           Break a loss limit and the {instant ? "account" : "challenge"} ends at once: open trades
-          close and the account becomes read-only, like at the firm. At {preset.firmName} that would
-          have cost <b>{feeText(preset, size)}</b>. Here you can try again for free.{" "}
+          close and the account becomes read-only, like at the firm. That try cost{" "}
+          <b>{feeText(preset, size)}</b>, and Jaguar counts it the same way. To try again, start a
+          new try (its fee is counted too).{" "}
           {instant
             ? ""
             : preset.steps === 2

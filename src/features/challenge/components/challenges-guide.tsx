@@ -8,6 +8,12 @@
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { ChevronDown, GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  ChallengeJourney,
+  ChallengeStoryChart,
+  RewardPicture,
+  StaticVsTrailing,
+} from "./challenge-pictures";
 import { PRESETS } from "../rules";
 
 /** One line per challenge, shown on its card in the picker. */
@@ -59,6 +65,8 @@ export function ChallengesGuide() {
       </button>
       {open && (
         <div className="border-border space-y-10 border-t px-6 py-8 text-[15.5px] leading-[1.75] sm:px-10">
+          <ChallengeJourney />
+
           <Part n={1} title="What is a prop firm?">
             <p>
               A prop firm (short for &quot;proprietary trading firm&quot;) gives traders an account
@@ -71,6 +79,7 @@ export function ChallengesGuide() {
               to show you can make money <b>without losing too much</b>. That test is the{" "}
               <b>challenge</b>.
             </p>
+            <RewardPicture />
           </Part>
 
           <Part n={2} title="What is a challenge?">
@@ -96,6 +105,7 @@ export function ChallengesGuide() {
               <b>control your losses</b>. Most people fail on a loss limit, not by missing the
               target.
             </p>
+            <ChallengeStoryChart />
           </Part>
 
           <Part n={3} title="1-Step or 2-Step: how many tests">
@@ -121,20 +131,23 @@ export function ChallengesGuide() {
                 </p>
               </Box>
             </div>
+            <StaticVsTrailing />
           </Part>
 
-          <Part n={4} title="Legacy, Swift or Flagship: the trade-off">
+          <Part n={4} title="Legacy, Swift or Flagship: the trade-off" wide>
             <p className="text-muted">
               Same idea in each: you pay more for more room or more freedom, or less for less.
             </p>
             <div className="border-border overflow-x-auto rounded-xl border">
-              <table className="w-full text-[14px] leading-6">
+              <table className="w-full text-[15.5px] leading-7">
                 <thead className="bg-surface-raised text-muted text-left">
                   <tr>
-                    <th className="px-4 py-3 font-semibold"></th>
-                    <th className="px-4 py-3 font-semibold">Swift</th>
-                    <th className="px-4 py-3 font-semibold">Legacy</th>
-                    <th className="px-4 py-3 font-semibold">Flagship</th>
+                    <th className="text-foreground px-5 py-4 text-[16px] font-semibold"></th>
+                    <th className="text-foreground px-5 py-4 text-[16px] font-semibold">Swift</th>
+                    <th className="text-foreground px-5 py-4 text-[16px] font-semibold">Legacy</th>
+                    <th className="text-foreground px-5 py-4 text-[16px] font-semibold">
+                      Flagship
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -254,13 +267,24 @@ function fees2(size: number): string[] {
   );
 }
 
-function Part({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Part({
+  n,
+  title,
+  wide,
+  children,
+}: {
+  n: number;
+  title: string;
+  /** Use the full width (tables). */
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex gap-4 sm:gap-5">
       <span className="bg-surface-raised text-muted mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold">
         {n}
       </span>
-      <div className="max-w-3xl min-w-0 flex-1 space-y-4">
+      <div className={cn("min-w-0 flex-1 space-y-4", !wide && "max-w-3xl")}>
         <h3 className="text-[20px] leading-snug font-semibold tracking-tight">{title}</h3>
         {children}
       </div>
@@ -280,9 +304,9 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
 function Tr({ label, cells }: { label: string; cells: string[] }) {
   return (
     <tr className="border-border border-t">
-      <td className="text-muted px-4 py-3 font-medium whitespace-nowrap">{label}</td>
+      <td className="text-muted px-5 py-4 font-medium whitespace-nowrap">{label}</td>
       {cells.map((c, i) => (
-        <td key={i} className="px-4 py-3">
+        <td key={i} className="px-5 py-4">
           {c}
         </td>
       ))}

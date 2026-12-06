@@ -70,7 +70,8 @@ export function ChallengesPage() {
   };
 
   const failed = all.filter((v) => v.status === "failed");
-  const notPaid = feesTotal(failed);
+  const spent = feesTotal(all);
+  const lost = feesTotal(failed);
 
   return (
     <div className="mx-auto max-w-6xl space-y-12">
@@ -79,7 +80,8 @@ export function ChallengesPage() {
         <p className="text-muted mt-3 max-w-3xl text-[15px] leading-7">
           Practise a prop-firm challenge with the firm&apos;s exact rules and costs (same targets,
           loss limits, leverage and commission), as many times as you need. Every failed challenge
-          at a firm costs the fee. Here it costs nothing, so you can learn the rules before you pay.
+          at a firm costs the fee, and Jaguar counts it the same way, so every try costs what it
+          would at the firm. It&apos;s practice money: nothing is charged to you.
         </p>
       </div>
 
@@ -89,11 +91,16 @@ export function ChallengesPage() {
         <section>
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[19px] font-semibold tracking-tight">Your challenges</h2>
-            {failed.length > 0 && notPaid && (
+            {spent && (
               <p className="text-muted text-[13.5px]">
-                {failed.length} {failed.length === 1 ? "try" : "tries"} failed here. At the firm
-                that&apos;s <b className="text-foreground">{notPaid}</b> in fees you didn&apos;t pay
-                to learn it.
+                Fees so far: <b className="text-foreground tabular">{spent}</b> for {all.length}{" "}
+                {all.length === 1 ? "try" : "tries"}
+                {lost && (
+                  <>
+                    , <b className="text-loss tabular">{lost}</b> of it on tries that failed
+                  </>
+                )}
+                . Counted like at the firm, not charged.
               </p>
             )}
           </div>
@@ -197,10 +204,11 @@ export function ChallengesPage() {
                 {preset.firmName} {preset.name}, {money(size)}
               </p>
               <p className="text-muted mt-1.5 text-[14px] leading-6">
-                At {preset.firmName} this costs {fee} each try
-                {preset.feeRefunded ? " (refunded with your first reward if you pass)" : ""}. Here:
-                free, as often as you need. Next you&apos;ll read the rules, worked out for{" "}
-                {money(size)}.
+                This try costs <b className="text-foreground">{fee}</b>, the same as at{" "}
+                {preset.firmName}
+                {preset.feeRefunded ? " (refunded with your first reward if you pass)" : ""}. Jaguar
+                counts it in your fees; nothing is charged. Next you&apos;ll read the rules, worked
+                out for {money(size)}.
               </p>
             </div>
             <button
