@@ -163,14 +163,18 @@ export function ChallengesPage() {
             <h2 className="text-[19px] font-semibold tracking-tight">Your challenges</h2>
             {spent && (
               <p className="text-muted text-[13.5px]">
-                Fees so far: <b className="text-foreground tabular">{spent}</b> for {all.length}{" "}
-                {all.length === 1 ? "try" : "tries"}
-                {lost && (
+                {lost ? (
                   <>
-                    , <b className="text-loss tabular">{lost}</b> of it on tries that failed
+                    At the firm, your {failed.length} failed{" "}
+                    {failed.length === 1 ? "try" : "tries"} would have cost you{" "}
+                    <b className="text-loss tabular">{lost}</b>. Here: $0.
+                  </>
+                ) : (
+                  <>
+                    At the firm, your {all.length} {all.length === 1 ? "try" : "tries"} would have
+                    cost <b className="text-foreground tabular">{spent}</b>. Here: $0.
                   </>
                 )}
-                . Counted like at the firm, not charged.
               </p>
             )}
           </div>
