@@ -55,6 +55,17 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 
 **Next.js:** `cacheComponents` is on, so uncached async work outside `<Suspense>` fails the build. Modules that call outside APIs on the server start with `import "server-only"`. Constants exported from a `"use client"` file can't be used as values in a server component.
 
+## Code that lasts (the founder, 11 Dec 2026)
+
+Write every line as if a new teammate reads it in 20, 50 or 100 years. Jaguar is an industry project and will take payments, so weak code becomes a weak, hackable system.
+
+- **Readable first.** Specific names (`addHorizontalLine`, not `handle2`). Small modules with one job. A comment at the top of each file says what it is for and how it fits in; comments inside explain *why*, not what the code already says.
+- **No vague shortcuts.** No magic numbers without a named constant and a reason. No copy-paste: share the logic. No hidden coupling: data flows through clear functions and types.
+- **Pure logic in pure modules,** with tests beside them; components stay thin.
+- **Depend on little, and own the boundary.** Outside libraries sit behind our own types (like `chart-api.ts` for Vela) and are pinned or kept in our own copy (`vendor/`).
+- **Leave it better than you found it** when you touch a file: fix the confusing name, the missing comment.
+- **Security:** small, cheap protections go in as we build (validate input, treat outside data as untrusted, never expose secrets). The full security work (OWASP Top 10, payments) comes layer by layer from the founder's security prompt.
+
 ## Inversion: what would guarantee failure?
 
 The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succeed. Ask what would make it fail for sure, then make each of those impossible. Before shipping a feature, list its ways to fail and check them. Known ways to fail, and what guards each:
