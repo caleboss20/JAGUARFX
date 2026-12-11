@@ -8,7 +8,7 @@
  * A small icon in the chart's top bar, so it never covers the candles.
  */
 import { isPicture } from "../hunt";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -93,12 +93,8 @@ export function HuntEye({
       <Eye className="size-4" />,
       `/hunt?match=${encodeURIComponent(prey.id)}`,
     );
-  if (!on)
-    return eye(
-      "Hunt is resting. Open Hunt to wake it.",
-      "text-muted",
-      <EyeOff className="size-4" />,
-    );
+  // Hunt switched off (Hunt page or the chart's right-click menu): no eye at all.
+  if (!on) return null;
   if (!here.length || !watchable(interval))
     return eye(
       !watchable(interval)

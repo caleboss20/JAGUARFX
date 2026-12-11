@@ -3,7 +3,7 @@
  * Small helpers on top of the chart, like TradingView's:
  *
  *   HistoryStart    a little jaguar where the market's history begins (their dinosaur)
- *   BackToPlace     lost after scrolling or zooming? one click takes you back
+ *   BackToPlace     back and forward arrows through the places you've looked at
  *   Watermark       your own text behind the candles: size, fade, blur, bold
  *   CrosshairPlus   a + beside the price under the mouse: alert or line there
  *
@@ -12,6 +12,8 @@
 import { BellPlus, ChevronsLeft, ChevronsRight, Minus, Plus, Type } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BackdropDraw, CandleSeries, ChartApi } from "@/features/charting/chart-api";
+import { priceDecimals } from "@/lib/format";
+import { Slider } from "@/components/ui/slider";
 import { parseStored } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { useLocalPref } from "../use-local-pref";
@@ -104,15 +106,24 @@ type Place = { time: number; offset: number; span: number };
 /** Still for this long = you meant to be here. */
 const SETTLE_MS = 1500;
 
+/** Places kept to go back and forward through. */
+const KEEP = 20;
+
+/**
+ * Two arrows, like a browser's back and forward: left takes you back to where
+ * you were before you moved the chart, right forward again. They show once
+ * you've moved somewhere.
+ */
 export function BackToPlace(apis: Apis) {
   const settled = useRef<Place | null>(null);
   const timer = useRef(0);
-  /** Where you were before you started moving; null when you haven't wandered off. */
-  const [from, setFrom] = useState<Place | null>(null);
-  const [far, setFar] = useState<"left" | "right" | null>(null);
+  /** Moving away from `settled` right now (one step back per move, not per frame). */
+  const leaving = useRef(false);
   const restoring = useRef(false);
   /** The view last time we looked. */
   const seen = useRef<Place | null>(null);
+  const [past, setPast] = useState<Place[]>([]);
+  const [future, setFuture] = useState<Place[]>([]);
 
   const here = (): Place | null => {
     const ts = apis.get().chart?.timeScale();
@@ -133,6 +144,11 @@ export function BackToPlace(apis: Apis) {
     }
     return lo;
   };
+  /** Far enough to count as a new place (not a new candle nudging the view). */
+  const far = (a: Place, b: Place) =>
+    Math.abs(indexOf(a.time) + a.offset - (indexOf(b.time) + b.offset)) > a.span / 4 ||
+    b.span > a.span * 1.5 ||
+    b.span < a.span / 1.5;
 
   useViewChange(apis, () => {
     const now = here();
@@ -140,6 +156,8 @@ export function BackToPlace(apis: Apis) {
     if (restoring.current) {
       restoring.current = false;
       settled.current = now;
+      seen.current = now;
+      leaving.current = false;
       return;
     }
     // Live prices fire this several times a second: only a real move counts.
@@ -150,50 +168,73 @@ export function BackToPlace(apis: Apis) {
       Math.abs(last.offset - now.offset) > 0.05 ||
       Math.abs(last.span - now.span) > 0.05;
     seen.current = now;
-    if (moved) {
-      // Leaving a settled place: remember it.
-      if (!from && settled.current && settled.current.time !== now.time) setFrom(settled.current);
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => {
-        settled.current = here();
-      }, SETTLE_MS);
+    if (!moved) return;
+    const from = settled.current;
+    if (from && !leaving.current && far(from, now)) {
+      leaving.current = true;
+      setPast((p) => [...p, from].slice(-KEEP));
+      setFuture([]);
     }
-    const start = from ?? settled.current;
-    if (start) {
-      const a = indexOf(start.time) + start.offset;
-      const b = indexOf(now.time) + now.offset;
-      // Far: more than half a screen away, or zoomed in or out a lot.
-      const away =
-        Math.abs(a - b) > start.span / 2 ||
-        now.span > start.span * 2.5 ||
-        now.span < start.span / 2.5;
-      setFar(away ? (a > b ? "right" : "left") : null);
-      if (!away && from) setFrom(null);
-    }
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      settled.current = here();
+      leaving.current = false;
+    }, SETTLE_MS);
   });
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  if (!from || !far) return null;
-  const Icon = far === "right" ? ChevronsRight : ChevronsLeft;
+  const go = (to: Place) => {
+    const ts = apis.get().chart?.timeScale();
+    if (!ts) return;
+    const start = indexOf(to.time) + to.offset;
+    restoring.current = true;
+    ts.setVisibleLogicalRange({ from: start, to: start + to.span });
+  };
+  const back = () => {
+    const to = past.at(-1);
+    const now = here();
+    if (!to) return;
+    setPast((p) => p.slice(0, -1));
+    if (now) setFuture((f) => [...f, now].slice(-KEEP));
+    go(to);
+  };
+  const forward = () => {
+    const to = future.at(-1);
+    const now = here();
+    if (!to) return;
+    setFuture((f) => f.slice(0, -1));
+    if (now) setPast((p) => [...p, now].slice(-KEEP));
+    go(to);
+  };
+
+  if (!past.length && !future.length) return null;
+  const arrow = "grid size-7 place-items-center rounded-full transition-colors disabled:opacity-30";
   return (
-    <button
-      type="button"
-      onClick={() => {
-        const ts = apis.get().chart?.timeScale();
-        if (!ts) return;
-        const start = indexOf(from.time) + from.offset;
-        restoring.current = true;
-        ts.setVisibleLogicalRange({ from: start, to: start + from.span });
-        setFrom(null);
-        setFar(null);
-      }}
-      title="Back to where you were before you moved the chart"
-      className="border-border bg-surface/95 text-foreground hover:bg-surface absolute bottom-16 z-[7] flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium shadow-sm"
+    <div
+      className="border-border bg-surface/95 absolute bottom-16 z-[7] flex items-center gap-0.5 rounded-full border p-0.5 shadow-sm"
       style={{ right: (apis.get().chart?.axisWidth() ?? 60) + 12 }}
     >
-      <Icon className="size-4" />
-      Back to where you were
-    </button>
+      <button
+        type="button"
+        onClick={back}
+        disabled={!past.length}
+        aria-label="Back to where you were"
+        title="Back to where you were before you moved the chart"
+        className={cn(arrow, "hover:bg-foreground/5")}
+      >
+        <ChevronsLeft className="size-4" />
+      </button>
+      <button
+        type="button"
+        onClick={forward}
+        disabled={!future.length}
+        aria-label="Forward again"
+        title="Forward again, to where you went back from"
+        className={cn(arrow, "hover:bg-foreground/5")}
+      >
+        <ChevronsRight className="size-4" />
+      </button>
+    </div>
   );
 }
 
@@ -279,18 +320,17 @@ export function WatermarkMenu({ market }: { market: string }) {
     return () => window.removeEventListener("pointerdown", close);
   }, [open]);
   const slider = (label: string, key: "size" | "opacity" | "blur", min: number, max: number) => (
-    <label className="flex items-center gap-2 text-[12px]">
-      <span className="text-muted w-14 shrink-0">{label}</span>
-      <input
-        type="range"
+    <div className="flex h-6 items-center gap-2.5 text-[12px]">
+      <span className="text-muted w-12 shrink-0">{label}</span>
+      <Slider
+        value={look[key]}
         min={min}
         max={max}
-        value={look[key]}
-        onChange={(e) => set({ [key]: Number(e.target.value) })}
-        className="accent-brand min-w-0 flex-1"
+        onChange={(v) => set({ [key]: v })}
+        label={`Background text: ${label.toLowerCase()}`}
       />
-      <span className="tabular w-8 text-right">{look[key]}</span>
-    </label>
+      <span className="tabular text-muted w-7 text-right">{look[key]}</span>
+    </div>
   );
   return (
     <div ref={ref} className="relative @max-[40rem]:static">
@@ -310,7 +350,7 @@ export function WatermarkMenu({ market }: { market: string }) {
         <Type className="size-4" />
       </button>
       {open && (
-        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 w-72 max-w-[100cqw] space-y-2.5 rounded-lg border p-3 shadow-xl">
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 w-64 max-w-[100cqw] space-y-2 rounded-lg border p-2.5 shadow-lg">
           <p className="text-[12.5px] font-semibold">Text on the chart background</p>
           <div className="flex gap-1.5">
             <input
@@ -423,8 +463,10 @@ export function CrosshairPlus({
         onPointerLeave={() => (holding.current = !!menu)}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => {
-          const price = apis.get().candles?.coordinateToPrice(at);
-          if (price === null || price === undefined) return;
+          const raw = apis.get().candles?.coordinateToPrice(at);
+          if (raw === null || raw === undefined) return;
+          // The market's own decimals: 46,901.62, not 46901.61920909416.
+          const price = Number(raw.toFixed(priceDecimals(raw)));
           holding.current = true;
           setMenu({ y: at, price });
         }}

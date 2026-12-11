@@ -254,7 +254,7 @@ export function TradeWorkspace({
 
   // Layout preferences, remembered between visits.
   // Analysis mode: the chart and its tools only (work-mode.tsx).
-  const [workMode] = useWorkMode();
+  const [workMode, setWorkMode] = useWorkMode();
   const analysis = workMode === "analysis";
   const [orderPanelOpen, setOrderPanelOpen] = useLocalPref<boolean>(
     "jaguar-trade-order-panel",
@@ -678,7 +678,7 @@ export function TradeWorkspace({
   );
 
   /** Position box -> order panel: side, entry (limit / stop), stop loss and target. */
-  function useBoxLevels(l: BoxLevels) {
+  function applyBoxLevels(l: BoxLevels) {
     boxRef.current = { symbol, id: l.id };
     setOrderPanelOpen(true);
     setSide(l.side);
@@ -999,13 +999,33 @@ export function TradeWorkspace({
                           markers={chartMarkers}
                           focusRange={focusOnChart}
                           placeMode={placeMode}
-                          onUseLevels={useBoxLevels}
+                          onUseLevels={
+                            analysis
+                              ? async (l) => {
+                                  const ok = await confirmAction({
+                                    title: "Switch to Trade mode to place this order?",
+                                    body: (
+                                      <>
+                                        Analysis mode only shows the chart. In Trade mode the order
+                                        panel opens with this entry, stop and target filled in. You
+                                        still check it and press Place.
+                                      </>
+                                    ),
+                                    confirmLabel: "Switch to Trade mode",
+                                  });
+                                  if (!ok) return;
+                                  setWorkMode("trade");
+                                  applyBoxLevels(l);
+                                }
+                              : applyBoxLevels
+                          }
                           riskAmount={ticket.riskAmount || undefined}
                           quote={quote}
                           onQuickTrade={analysis ? undefined : quickTrade}
                           onPlaceModeChange={setPlaceMode}
                           onPlace={analysis ? undefined : placeOnChart}
                           toolbarExtra={layoutButton}
+                          onAddAlert={(price) => placeOnChart("alert", price)}
                           toolbarStart={
                             analysis && (
                               <>

@@ -144,10 +144,11 @@ export type Drawing =
         b: DrawingPoint;
       }
     /**
-     * Zones: a box from its start time, extending to the right edge.
-     * "supply" = faint red, "zone" = demand, ash grey. Either colour can be changed.
+     * Zones: a box from `a` to `b`. "supply" = faint red, "zone" = demand, ash
+     * grey; either colour can be changed. `extend`: stretch to the chart's right
+     * edge (zones drawn before 11 Dec 2026 have none and keep stretching).
      */
-    | { id: string; type: "zone" | "supply"; a: DrawingPoint; b: DrawingPoint }
+    | { id: string; type: "zone" | "supply"; a: DrawingPoint; b: DrawingPoint; extend?: boolean }
     /** Premium / discount: a swing range split in two at its 50% (equilibrium). */
     | { id: string; type: "pd"; a: DrawingPoint; b: DrawingPoint }
     /**

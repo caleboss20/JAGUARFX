@@ -47,7 +47,8 @@ export function prepareCanvas(canvas: HTMLCanvasElement, w: number, h: number) {
   return g;
 }
 
-const TAG_H = 18;
+/** Height of a price tag on the axis, in px (shared with the tests that space tags out). */
+export const TAG_H = 16;
 
 /**
  * Where each price tag goes, so none covers another or the live price: tags
@@ -87,7 +88,7 @@ export function paintOverlay(
   g.beginPath();
   g.rect(f.left, f.top, f.width, f.height);
   g.clip();
-  g.font = `500 11px ${c.font}`;
+  g.font = `500 10px ${c.font}`;
   g.textAlign = "center";
   const r = Math.max(4, Math.min(7, f.spacing * 0.45));
   /** Several markers on one candle stack instead of covering each other. */
@@ -148,7 +149,7 @@ export function paintOverlay(
     if (ty === undefined) continue;
     const fill = solid(l.color);
     const ink = inkOn(fill, c);
-    g.font = `500 11px ${c.font}`;
+    g.font = `500 10px ${c.font}`;
     g.textAlign = "left";
     const price = l.price.toFixed(priceDecimals(l.price));
     g.fillStyle = fill;

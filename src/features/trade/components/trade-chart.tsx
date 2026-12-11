@@ -200,6 +200,11 @@ type ChartProps = {
   toolsSlot?: HTMLElement | null;
   /** Shown first in the top bar (Analysis mode: the market box, since the page bar is gone). */
   toolbarStart?: React.ReactNode;
+  /**
+   * A price alert at this price (the + beside the price). Separate from
+   * `onPlace` so alerts still work in Analysis mode, where the order tools are hidden.
+   */
+  onAddAlert?: (price: number) => void;
 };
 
 /** The chart, in a guard: if it breaks, the order panel and the trades carry on. */
@@ -233,6 +238,7 @@ function Chart({
   onToolbarHiddenChange,
   toolsSlot,
   toolbarStart,
+  onAddAlert,
   backtest,
   hours,
 }: ChartProps) {
@@ -950,8 +956,6 @@ function Chart({
         return setTreeOpen(true);
       case "picture":
         return void screenshot();
-      case "strategy":
-        return void addToStrategy();
       case "strategy-bad":
         return void addToStrategy(true);
       case "fullscreen":
@@ -1376,9 +1380,7 @@ function Chart({
                   apis={extras}
                   box={containerRef}
                   format={formatQuote}
-                  onAlert={
-                    onPlace && !backtestMode ? (price) => onPlace("alert", price) : undefined
-                  }
+                  onAlert={backtestMode ? undefined : onAddAlert}
                   onLine={addHorizontalLine}
                 />
               )}

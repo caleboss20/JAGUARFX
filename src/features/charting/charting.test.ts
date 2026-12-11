@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { intervalSpec } from "@/features/market/symbols";
 import { applyPrice, mergeBars, periodStart, toBar, toBars, type VelaBar } from "./bars";
-import { inkOn, spreadTags } from "./overlay";
+import { inkOn, spreadTags, TAG_H } from "./overlay";
 import { alignPoints } from "./studies";
 import { createJaguarProvider, specOf } from "./jaguar-provider";
 import { MAX_DELAY, Playback } from "./playback";
@@ -218,10 +218,11 @@ describe("price tags", () => {
     expect(spreadTags([100, 200, 300], 150)).toEqual([100, 200, 300]);
   });
   it("moves tags away from the live price and from each other", () => {
-    expect(spreadTags([148, 152, 155], 150)).toEqual([132, 168, 186]);
+    // One tag height apart, on both sides of the live price (150).
+    expect(spreadTags([148, 152, 155], 150)).toEqual([150 - TAG_H, 150 + TAG_H, 150 + 2 * TAG_H]);
   });
   it("works before there is a live price", () => {
-    expect(spreadTags([10, 12], NaN)).toEqual([10, 28]);
+    expect(spreadTags([10, 12], NaN)).toEqual([10, 10 + TAG_H]);
   });
   it("writes white on amber, dark on light colours", () => {
     const c = { surface: "", foreground: "", brand: "#ffa31a", font: "" };

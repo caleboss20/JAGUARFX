@@ -17,10 +17,19 @@
  *   lock / hide  drawings can't be edited / aren't shown
  */
 import type { CandleSeries, ChartApi, VolumeSeries } from "@/features/charting/chart-api";
-import { BringToFront, Check, Copy, Lock, SendToBack, Settings2, Unlock } from "lucide-react";
+import {
+  BringToFront,
+  Check,
+  Copy,
+  Lock,
+  MoveRight,
+  SendToBack,
+  Settings2,
+  Unlock,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TRADE_INTERVALS } from "@/features/market/symbols";
-import { formatQuote } from "@/lib/format";
+import { formatQuote, priceDecimals } from "@/lib/format";
 import { useLocalPref } from "../use-local-pref";
 import {
   copiedDrawing,
@@ -649,6 +658,9 @@ export function DrawingLayer({
       const saved = zoneColors()[d.type];
       if (saved) d = { ...d, color: saved };
     }
+    // New zones are as wide as you drag them; the zone's toolbar can stretch one to the right.
+    if ((d.type === "zone" || d.type === "supply") && d.extend === undefined)
+      d = { ...d, extend: false };
     if (d.type === "barspattern" && !d.pattern.length) {
       // Copy the candles between the two clicks and place the copy right after them.
       const all = (getApis()?.series.data() ?? []) as unknown as Bar[];
@@ -1864,6 +1876,14 @@ export function DrawingLayer({
               const tpAbove = yTp < ay;
               const money = (v: number) =>
                 v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              /** An exact price, with the decimals the market uses. */
+              const at = (p: number) => {
+                const dp = priceDecimals(p);
+                return p.toLocaleString("en-US", {
+                  minimumFractionDigits: dp,
+                  maximumFractionDigits: dp,
+                });
+              };
               const zone = (y: number, fill: string) => (
                 <rect
                   x={x1}
@@ -1921,14 +1941,14 @@ export function DrawingLayer({
                   {showTags && (
                     <>
                       {tag(tpAbove ? Math.min(yTp, ay) - 16 : Math.max(yTp, ay) + 16, TV_PROFIT, [
-                        `Target: ${money(tpDist)} (${((tpDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * tpDist)}`,
+                        `Target ${at(d.tp)}: ${money(tpDist)} (${((tpDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * tpDist)}`,
                       ])}
                       {tag(tpAbove ? Math.max(ySl, ay) + 16 : Math.min(ySl, ay) - 16, TV_LOSS, [
-                        `Stop: ${money(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
+                        `Stop ${at(d.sl)}: ${money(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
                       ])}
                       {/* Just inside the profit zone, past the entry line (like TradingView). */}
                       {tag(ay + (tpAbove ? -24 : 24), openPnl >= 0 ? TV_PROFIT : TV_LOSS, [
-                        `Open PnL: ${money(openPnl)}, Qty: ${Number(qty.toPrecision(3))}`,
+                        `Entry ${at(entry)} · Open PnL: ${money(openPnl)}, Qty: ${Number(qty.toPrecision(3))}`,
                         `Risk/reward ratio: ${rr.toFixed(2)}`,
                       ])}
                     </>
@@ -1958,12 +1978,14 @@ export function DrawingLayer({
               const x1 = Math.min(a.x, b.x);
               const y1 = Math.min(a.y, b.y);
               const zh = Math.abs(b.y - a.y);
+              const zw =
+                d.extend === false ? Math.max(4, Math.abs(b.x - a.x)) : Math.max(4, width - x1);
               return (
                 <g key={d.id}>
                   <rect
                     x={x1}
                     y={y1}
-                    width={Math.max(4, width - x1)}
+                    width={zw}
                     height={zh}
                     fill={zoneColor}
                     fillOpacity={zoneOpacity(zoneColor, selected)}
@@ -1977,7 +1999,7 @@ export function DrawingLayer({
                     <rect
                       x={x1}
                       y={y1}
-                      width={Math.max(4, width - x1)}
+                      width={zw}
                       height={zh}
                       fill="none"
                       stroke={COLOR}
@@ -3386,6 +3408,22 @@ export function DrawingLayer({
             >
               {sel.locked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
             </button>
+            {(sel.type === "zone" || sel.type === "supply") && (
+              <button
+                type="button"
+                title={
+                  sel.extend === false
+                    ? "Stretch the zone to the right edge of the chart"
+                    : "Stop at its own width (drag its right edge to change it)"
+                }
+                aria-label="Extend the zone to the right"
+                aria-pressed={sel.extend !== false}
+                onClick={() => patchSel({ extend: sel.extend === false })}
+                className={btn + (sel.extend !== false ? " bg-foreground/10 text-brand-ink" : "")}
+              >
+                <MoveRight className="size-4" />
+              </button>
+            )}
             <button
               type="button"
               title="Clone: make a copy"

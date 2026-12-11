@@ -27,6 +27,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { setHuntOn, useHunt } from "@/features/hunt/hunt-store";
 
 export type ChartMenuAction =
   | "alert"
@@ -37,7 +38,6 @@ export type ChartMenuAction =
   | "reset"
   | "tree"
   | "picture"
-  | "strategy"
   | "strategy-bad"
   | "avoid-long"
   | "avoid-short"
@@ -92,6 +92,7 @@ export function ChartContextMenu({
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   const [copied, setCopied] = useState(false);
+  const { on: huntOn } = useHunt();
 
   // Keep the whole menu on screen (open upward / leftward near the edges).
   useLayoutEffect(() => {
@@ -199,6 +200,12 @@ export function ChartContextMenu({
             hint="Saved as a picture of a good setup"
             onClick={run("to-strategy")}
           />
+          <Item
+            icon={<ImagePlus />}
+            label="Add this chart to my strategy as a bad setup"
+            hint="Saved under What a bad setup looks like"
+            onClick={run("strategy-bad")}
+          />
         </Group>
       )}
       {canPlace && (
@@ -222,19 +229,20 @@ export function ChartContextMenu({
         />
         <Item icon={<RotateCcw />} label="Reset chart view" onClick={run("reset")} />
         <Item icon={<ListTree />} label="Everything on this chart" onClick={run("tree")} />
+        <Item
+          icon={huntOn ? <EyeOff /> : <Eye />}
+          label={huntOn ? "Turn Hunt off" : "Turn Hunt on"}
+          hint={
+            huntOn
+              ? "Stops watching the charts for your setups (its eye leaves the top bar)"
+              : "Watches the charts for your setups again"
+          }
+          onClick={() => {
+            setHuntOn(!huntOn);
+            onClose();
+          }}
+        />
         <Item icon={<Camera />} label="Save chart as picture" onClick={run("picture")} />
-        <Item
-          icon={<ImagePlus />}
-          label="Add to my strategy"
-          hint="A picture of this chart, under What a good setup looks like"
-          onClick={run("strategy")}
-        />
-        <Item
-          icon={<ImagePlus />}
-          label="Add to my strategy as a bad setup"
-          hint="Under What a bad setup looks like"
-          onClick={run("strategy-bad")}
-        />
         <Item
           icon={<Maximize2 />}
           label={fullscreen ? "Exit full screen" : "Full screen"}

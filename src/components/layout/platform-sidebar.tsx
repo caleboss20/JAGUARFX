@@ -7,8 +7,9 @@
  *   hidden:             no sidebar at all, the page uses the full width
  *
  * At the bottom, one account row opens a menu (like Claude's app) with
- * Settings, theme, "icons only" and "hide sidebar". When hidden, a thin rail
- * brings it back. The choice is remembered.
+ * Settings, theme, "icons only" and "hide sidebar". When hidden, nothing
+ * shows: hovering the left edge brings up an arrow that brings it back. The
+ * choice is remembered.
  *
  * No flash on load: the state lives in a `data-sidebar="collapsed"` attribute
  * on <html>, which PREFS_SCRIPT (prefs-script.ts) applies before first paint.
@@ -94,7 +95,7 @@ export function PlatformSidebar() {
   const hidden = state === "hidden";
 
   return (
-    <aside className="border-border bg-surface sidebar-collapsed:w-14 sidebar-hidden:w-4 sticky top-0 z-30 flex h-dvh w-44 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
+    <aside className="border-border bg-surface sidebar-collapsed:w-14 sidebar-hidden:w-0 sidebar-hidden:border-r-0 sticky top-0 z-30 flex h-dvh w-44 shrink-0 flex-col border-r transition-[width] duration-200 ease-out">
       {/* ---- Logo: full when expanded, just the mark when collapsed ---- */}
       <div className="sidebar-hidden:hidden shrink-0 px-3.5 pt-4 pb-1">
         <div className="sidebar-collapsed:justify-center flex items-center">
@@ -125,16 +126,18 @@ export function PlatformSidebar() {
         <AccountMenu state={state} />
       </div>
 
-      {/* ---- Hidden: a thin rail with the show button ---- */}
+      {/* ---- Hidden: nothing on screen. Hovering the left edge shows the arrow that brings it back ---- */}
       {hidden && (
         <button
           type="button"
           onClick={showAgain}
           aria-label="Show sidebar"
           title="Show the sidebar"
-          className="text-muted hover:text-foreground hover:bg-foreground/5 grid h-full w-full place-items-center"
+          className="group fixed top-0 left-0 z-40 flex h-dvh w-2.5 items-center outline-none"
         >
-          <ChevronsRight className="size-3.5" />
+          <span className="border-border bg-surface text-foreground ml-1 grid size-7 -translate-x-2 place-items-center rounded-full border opacity-0 shadow-md transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+            <ChevronsRight className="size-3.5" />
+          </span>
         </button>
       )}
     </aside>
