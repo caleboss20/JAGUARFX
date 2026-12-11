@@ -103,6 +103,8 @@ export function rememberMoment(
   source: HuntSetup["source"],
   /** You said which way you missed it (long or short); otherwise read from the candles. */
   direction?: Direction,
+  /** A setup not to take (Hunt warns instead of alerting prey). */
+  avoid = false,
 ): HuntSetup | null {
   const setup = makeSetup({
     bars,
@@ -113,8 +115,10 @@ export function rememberMoment(
     now: Date.now(),
     direction,
   });
-  if (setup) addSetup({ ...setup, drawings: getDrawings(symbol) });
-  return setup;
+  if (!setup) return null;
+  const saved = avoid ? { ...setup, avoid: true, name: `Avoid: ${setup.name}` } : setup;
+  addSetup({ ...saved, drawings: getDrawings(symbol) });
+  return saved;
 }
 
 /**

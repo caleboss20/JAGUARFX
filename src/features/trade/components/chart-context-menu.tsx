@@ -12,6 +12,7 @@ import {
   PenLine,
   ImagePlus,
   Eye,
+  EyeOff,
   Camera,
   Check,
   Copy,
@@ -36,6 +37,9 @@ export type ChartMenuAction =
   | "reset"
   | "tree"
   | "picture"
+  | "strategy"
+  | "strategy-bad"
+  | "avoid"
   | "fullscreen"
   | "remove-alerts"
   | "remove-drawings"
@@ -165,6 +169,12 @@ export function ChartContextMenu({
             onClick={run("remember")}
           />
           <Item
+            icon={<EyeOff />}
+            label="Remember as a setup to avoid"
+            hint="Hunt warns you when it shows up again"
+            onClick={run("avoid")}
+          />
+          <Item
             icon={<BookmarkPlus />}
             label="I missed a long (buy) here"
             hint="Price went up after this candle"
@@ -206,6 +216,18 @@ export function ChartContextMenu({
         <Item icon={<RotateCcw />} label="Reset chart view" onClick={run("reset")} />
         <Item icon={<ListTree />} label="Everything on this chart" onClick={run("tree")} />
         <Item icon={<Camera />} label="Save chart as picture" onClick={run("picture")} />
+        <Item
+          icon={<ImagePlus />}
+          label="Add to my strategy"
+          hint="A picture of this chart, under What a good setup looks like"
+          onClick={run("strategy")}
+        />
+        <Item
+          icon={<ImagePlus />}
+          label="Add to my strategy as a bad setup"
+          hint="Under What a bad setup looks like"
+          onClick={run("strategy-bad")}
+        />
         <Item
           icon={<Maximize2 />}
           label={fullscreen ? "Exit full screen" : "Full screen"}

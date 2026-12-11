@@ -64,8 +64,9 @@ import { ChartLoader } from "./chart-loader";
 import { ChartContextMenu, type ChartMenuAction } from "./chart-context-menu";
 import type { Bar } from "@/features/hunt/hunt";
 import { rememberMoment } from "@/features/hunt/hunt-store";
-import { addExample, MAX_EXAMPLES } from "@/features/plan/plan-store";
+import { addExample } from "@/features/plan/plan-store";
 import { HuntEye } from "@/features/hunt/components/hunt-eye";
+import { parseStored } from "@/lib/stored";
 import { ChartGuard } from "@/features/charting/chart-guard";
 import {
   mergeDocs,
@@ -186,6 +187,8 @@ type ChartProps = {
   onToolbarHiddenChange?: (hidden: boolean) => void;
   /** Multi-chart: render the drawing tools column here (full height, left of all charts). */
   toolsSlot?: HTMLElement | null;
+  /** Shown first in the top bar (Analysis mode: the market box, since the page bar is gone). */
+  toolbarStart?: React.ReactNode;
 };
 
 /** The chart, in a guard: if it breaks, the order panel and the trades carry on. */
@@ -218,6 +221,7 @@ function Chart({
   toolbarHidden = false,
   onToolbarHiddenChange,
   toolsSlot,
+  toolbarStart,
   backtest,
   hours,
 }: ChartProps) {
@@ -302,7 +306,11 @@ function Chart({
   };
   const [favShown, setFavShown] = useLocalPref<boolean>("jaguar-draw-favorites-shown", true);
   const [favPosRaw, setFavPosRaw] = useLocalPref<string>("jaguar-draw-favorites-pos", "");
-  const favPos = favPosRaw ? (JSON.parse(favPosRaw) as { x: number; y: number }) : null;
+  const savedPos = parseStored<{ x?: unknown; y?: unknown }>(favPosRaw, {});
+  const favPos =
+    typeof savedPos.x === "number" && typeof savedPos.y === "number"
+      ? { x: savedPos.x, y: savedPos.y }
+      : null;
   const [drawLocked, setDrawLocked] = useLocalPref<boolean>("jaguar-draw-locked", false);
   const [keepDrawing, setKeepDrawing] = useLocalPref<boolean>("jaguar-draw-keep", false);
   const [drawHidden, setDrawHidden] = useLocalPref<boolean>("jaguar-draw-hidden", false);
@@ -931,11 +939,16 @@ function Chart({
         return setTreeOpen(true);
       case "picture":
         return void screenshot();
+      case "strategy":
+        return void addToStrategy();
+      case "strategy-bad":
+        return void addToStrategy(true);
       case "fullscreen":
         return toggleFullscreen();
       case "remove-alerts":
         return removable.filter((l) => l.kind === "alert").forEach((l) => l.onRemove?.());
       case "remember":
+      case "avoid":
       case "missed-long":
       case "missed-short": {
         if (menu.time === null) return;
@@ -945,12 +958,20 @@ function Chart({
           menu.time,
           symbol,
           interval,
-          a === "remember" ? "chart" : "missed",
+          a === "remember" || a === "avoid" ? "chart" : "missed",
           a === "missed-long" ? "long" : a === "missed-short" ? "short" : undefined,
+          a === "avoid",
         );
         setHuntSaved(
           setup
-            ? { text: `Saved to Hunt: ${setup.name}`, href: "/hunt", link: "Open Hunt" }
+            ? {
+                text:
+                  a === "avoid"
+                    ? `Hunt will warn you when this shows up: ${setup.name}`
+                    : `Saved to Hunt: ${setup.name}`,
+                href: "/hunt",
+                link: "Open Hunt",
+              }
             : { text: "Pick a candle with some history before it." },
         );
         window.setTimeout(() => setHuntSaved(null), 3500);
@@ -1019,21 +1040,25 @@ function Chart({
     link.click();
   }
   /** One tap: a picture of this chart goes into your strategy's example pictures. */
-  async function addToStrategy() {
+  async function addToStrategy(bad = false) {
     const shot = await takePicture();
     if (!shot) return;
-    const scale = Math.min(1, 1600 / shot.width);
+    const scale = Math.min(1, 1400 / shot.width);
     const small = document.createElement("canvas");
     small.width = Math.round(shot.width * scale);
     small.height = Math.round(shot.height * scale);
     small.getContext("2d")?.drawImage(shot, 0, 0, small.width, small.height);
-    const res = addExample(small.toDataURL("image/jpeg", 0.82));
+    const res = addExample(small.toDataURL("image/jpeg", 0.78), bad);
     setHuntSaved(
       res.ok
-        ? { text: `Added to ${res.plan.name}`, href: "/plan", link: "See it" }
+        ? {
+            text: bad ? `Added to ${res.plan.name} as a bad setup` : `Added to ${res.plan.name}`,
+            href: "/plan",
+            link: "See it",
+          }
         : res.reason === "full"
           ? {
-              text: `${res.plan!.name} already has ${MAX_EXAMPLES} pictures. Remove one first.`,
+              text: "This browser has no room left for pictures. Remove an old one first.",
               href: "/plan",
               link: "Open strategy",
             }
@@ -1117,6 +1142,7 @@ function Chart({
       >
         {/* On a narrow chart (a split layout) the tools go on lines of their own. */}
         <div className="flex min-h-10 items-center gap-1 @max-[40rem]:flex-wrap @max-[40rem]:gap-y-0 @max-[40rem]:py-1">
+          {toolbarStart}
           <TimeframePicker
             interval={interval}
             onChange={onIntervalChange}
@@ -1198,6 +1224,9 @@ function Chart({
               </>
             )}
             {toolbarExtra}
+            {!compact && !backtestMode && status === "ready" && !replay && (
+              <HuntEye symbol={symbol} interval={interval} getBars={getChartBars} />
+            )}
             <IndicatorsMenu
               value={indicators}
               onChange={setIndicators}
@@ -1307,14 +1336,6 @@ function Chart({
                 <X className="size-3" />
               </button>
             ))}
-          {status === "ready" && !backtestMode && !replay && (
-            <HuntEye
-              symbol={symbol}
-              interval={interval}
-              getBars={getChartBars}
-              onAddToStrategy={addToStrategy}
-            />
-          )}
           {huntSaved && (
             <div
               role="status"

@@ -51,6 +51,8 @@ export type HuntSetup = {
   source: "chart" | "missed" | "picture";
   /** The screenshot (a small JPEG data URL), for picture setups. */
   image?: string;
+  /** A setup NOT to take: Hunt warns you when it shows up instead of calling it prey. */
+  avoid?: boolean;
   /** Your own words about it ("only in London", "after news"). */
   note?: string;
   createdAt: number;

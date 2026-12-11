@@ -118,8 +118,10 @@ export function HuntWatcher() {
           for (const match of fresh) {
             const setup = getHunt().setups.find((s) => s.id === match.setupId)!;
             alertForPrice(
-              "There's prey out there",
-              `${preyTitle(setup)} just played out your setup "${setup.name}".`,
+              setup.avoid ? "Careful: a setup you avoid" : "There's prey out there",
+              setup.avoid
+                ? `${preyTitle(setup)} looks like "${setup.name}", a setup you marked as bad. Think twice before trading it.`
+                : `${preyTitle(setup)} just played out your setup "${setup.name}".`,
               match.id,
               matchHref(match),
             );
@@ -167,10 +169,19 @@ export function HuntWatcher() {
                 <Eye className="size-4 text-white" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-semibold">There&apos;s prey out there.</p>
+                <p className="text-[13.5px] font-semibold">
+                  {setup.avoid ? "Careful: a setup you avoid." : "There\u2019s prey out there."}
+                </p>
                 <p className="text-muted mt-0.5 text-[12px] leading-snug">
-                  <span className="text-foreground font-medium">{preyTitle(setup)}</span> just
-                  played out your setup &ldquo;{setup.name}&rdquo;.
+                  <span className="text-foreground font-medium">{preyTitle(setup)}</span>{" "}
+                  {setup.avoid ? (
+                    <>
+                      looks like &ldquo;{setup.name}&rdquo;, a setup you marked as bad. Think twice
+                      before trading it.
+                    </>
+                  ) : (
+                    <>played out your setup &ldquo;{setup.name}&rdquo;.</>
+                  )}
                 </p>
               </div>
               <button

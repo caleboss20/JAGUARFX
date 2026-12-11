@@ -5,10 +5,10 @@
  *   watching         a calm eye that blinks now and then
  *   setup forming    "Setup forming 72%": the closest setup's shape match
  *   prey found       amber: "Prey: <setup>", opens it in Hunt
- * Small and in the corner, so it never covers the candles.
+ * A small icon in the chart's top bar, so it never covers the candles.
  */
 import { isPicture } from "../hunt";
-import { Eye, EyeOff, ImagePlus } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -25,14 +25,11 @@ export function HuntEye({
   symbol,
   interval,
   getBars,
-  onAddToStrategy,
 }: {
   symbol: string;
   interval: string;
   /** The chart's candles, oldest first (the last one may still be forming). */
   getBars: () => Bar[];
-  /** One tap: save a picture of this chart to your strategy. */
-  onAddToStrategy?: () => void;
 }) {
   const { setups, matches, on } = useHunt();
   const here = setups.filter((s) => s.symbol === symbol && s.interval === interval);
@@ -70,89 +67,52 @@ export function HuntEye({
   );
   const preySetup = prey && setups.find((s) => s.id === prey.setupId);
 
-  const base =
-    "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors";
-  // Next to a spotted or forming setup: save it to your strategy in one tap.
-  const wrap = (chip: ReactNode, offerAdd: boolean) => (
-    <div className={cn("absolute bottom-9 z-[6] flex items-center gap-1.5", "left-11")}>
-      {chip}
-      {offerAdd && onAddToStrategy && (
-        <button
-          type="button"
-          onClick={onAddToStrategy}
-          title="Save a picture of this chart to your strategy, under What a good setup looks like"
-          className={cn(
-            base,
-            "border-border bg-surface/90 text-muted hover:text-foreground hover:border-foreground/30",
-          )}
-        >
-          <ImagePlus className="size-3.5" /> Add to my strategy
-        </button>
+  // A small eye in the chart's top bar: the chart itself stays clear.
+  const eye = (title: string, look: string, icon: ReactNode, href = "/hunt") => (
+    <Link
+      href={href}
+      aria-label={title}
+      title={title}
+      className={cn(
+        "hover:bg-foreground/5 grid size-7 place-items-center rounded-md transition-colors",
+        look,
       )}
-    </div>
+    >
+      {icon}
+    </Link>
   );
 
   if (prey && preySetup)
-    return wrap(
-      <Link
-        href={`/hunt?match=${encodeURIComponent(prey.id)}`}
-        className={cn(base, "border-brand bg-brand text-white")}
-        title="Hunt spotted your setup on this chart. Open it."
-      >
-        <Eye className="size-3.5" /> Prey: {preySetup.name}
-      </Link>,
-      true,
+    return eye(
+      preySetup.avoid
+        ? `Careful: this chart looks like "${preySetup.name}", a setup you marked as bad.`
+        : `Hunt spotted your setup "${preySetup.name}" on this chart. Open it.`,
+      preySetup.avoid
+        ? "bg-foreground text-background hover:bg-foreground/90"
+        : "bg-brand hover:bg-brand/90 text-white",
+      <Eye className="size-4" />,
+      `/hunt?match=${encodeURIComponent(prey.id)}`,
     );
-
-  if (!here.length || !watchable(interval))
-    return wrap(
-      <Link
-        href="/hunt"
-        aria-label="Hunt"
-        title={
-          !watchable(interval)
-            ? "Hunt watches the standard timeframes from 1 minute up."
-            : "Hunt isn't watching this chart. Right-click a candle and pick \u201cRemember this setup\u201d."
-        }
-        className={cn(base, "border-border bg-surface/90 text-muted hover:text-foreground px-1.5")}
-      >
-        <Eye className="size-3.5 opacity-60" />
-      </Link>,
-      false,
-    );
-
   if (!on)
-    return wrap(
-      <Link href="/hunt" className={cn(base, "border-border bg-surface/90 text-muted")}>
-        <EyeOff className="size-3.5" /> Hunt is resting
-      </Link>,
-      false,
+    return eye(
+      "Hunt is resting. Open Hunt to wake it.",
+      "text-muted",
+      <EyeOff className="size-4" />,
     );
-
+  if (!here.length || !watchable(interval))
+    return eye(
+      !watchable(interval)
+        ? "Hunt watches the standard timeframes from 1 minute up."
+        : "Hunt isn't watching this chart. Right-click a candle and pick \u201cRemember this setup\u201d.",
+      "text-muted",
+      <Eye className="size-4 opacity-50" />,
+    );
   const forming = best && best.score >= FORMING;
-  return wrap(
-    <Link
-      href="/hunt"
-      title={
-        forming
-          ? `The last candles look ${best.score}% like "${best.name}". Hunt alerts you when it plays out.`
-          : `Hunt is watching ${here.length} of your setups on this chart.`
-      }
-      className={cn(
-        base,
-        "bg-surface/90 hover:text-foreground",
-        forming ? "border-brand text-brand-ink" : "border-border text-muted",
-      )}
-    >
-      <Eye className="hunt-blink size-3.5" />
-      {forming ? (
-        <>
-          Setup forming <span className="tabular">{best.score}%</span>
-        </>
-      ) : (
-        <>Watching {here.length}</>
-      )}
-    </Link>,
-    !!forming,
+  return eye(
+    forming
+      ? `The last candles look ${best.score}% like "${best.name}". Hunt alerts you when it plays out.`
+      : `Hunt is watching ${here.length} of your setups on this chart.`,
+    forming ? "text-brand-ink" : "text-muted hover:text-foreground",
+    <Eye className="hunt-blink size-4" />,
   );
 }
