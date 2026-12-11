@@ -548,7 +548,7 @@ Sources: x.com/Bradgohtrades (his own posts), theubj.com profile, Stanford GSB, 
 Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Statuses come from a quick look through the code, not from testing each feature.
 **New** = not in Jaguar. **Partly** = some of it exists. **Have** = already there, check it's good enough. **Bug** = broken today.
 
-**Suggested order:** 11a bugs, then 11b chart room and quick wins, 11d discipline, 11e Hunt and Mirror, 11f backtesting, then the rest. The security audit (11j) comes before anything with AI, chat or sharing.
+**Suggested order:** the replay, notes and cloud-save bugs in 11a; then the move to Vela (11k), with its security audit (11j); then chart bugs and chart features (11a to 11c) on the new engine; then 11d discipline, 11e Hunt and Mirror, 11f backtesting, then the rest. The OWASP check (11j) comes before anything with AI, chat or sharing.
 
 ### 11a. Fix first
 | What | Status | Notes |
@@ -670,13 +670,17 @@ All optional, as always.
    - *Protect:* treat exchange data as untrusted; validate each provider's replies and symbols; handle odd Unicode, control characters, long or broken values; show names as plain text; keep data apart from AI instructions; keep keys away from AI actions; check permissions on the server; allow AI only named actions; need approval for trades.
    - *Test:* malicious symbol names, injected instructions in metadata, Unicode and control characters, broken data, AI calls that aren't allowed, attempts to read secrets, and real HIP-3 symbols, which must still work.
    - *Limits:* don't block all HIP-3 symbols, don't break the charts, don't replace the market-data design.
-   - *First look (11 Dec 2026, not the audit):* the installed skill is one page of instructions with no scripts. Jaguar doesn't include Vela, Coinbase or Hyperliquid, has a fixed list of markets, and calls no AI model, so this path doesn't exist in Jaguar today. The risk starts if we add Vela's providers or an AI feature.
+   - *First look (11 Dec 2026, not the audit):* the installed skill is one page of instructions with no scripts. Jaguar doesn't include Vela, Coinbase or Hyperliquid, has a fixed list of markets, and calls no AI model, so this path doesn't exist in Jaguar today. The plan in 11k feeds Vela from our own data, not its bundled providers, which avoids `listSymbols()` from Hyperliquid.
 3. **A Jaguar market-data service** that manages providers, history, live prices and consistency. (Partly: shared live store, fallbacks and our own forex routes, but crypto goes straight from the browser to Binance and there's no central service)
 4. **Explain to the founder** how chart data is fetched, processed and shown.
 
-### 11k. Study Vela
-- What it does well, what Jaguar can learn, and the problem we solve that it doesn't: making you a better trader, not only giving you a chart.
-- **Pine Script panel:** what it does and whether we can have one. Pine Script is TradingView's language for writing your own indicators and strategies. Check the licence of any engine we'd use first.
+### 11k. Move the charts to Vela (decided by the founder, 11 Dec 2026; not started)
+- **Vela replaces TradingView Lightweight Charts** as the engine that draws our charts. Full brief: `docs/charting/VELA_MIGRATION_BRIEF.md`.
+- Jaguar keeps its own look, layout and market data. Vela draws the chart; it doesn't take over the app.
+- **Phases:** 1. assessment and security audit, 2. a separate test page, 3. the main chart, 4. indicators, drawings and trade lines, 5. several charts, 6. remove the old one, only once the new one is proven.
+- **Licences (npm, 11 Dec 2026):** the chart and its UI kit are Apache-2.0, which allows commercial use and has notice rules to check. Vela is below version 1.0, so updates may break things: pin the version.
+- **Pine Script panel:** Pine Script is TradingView's language for writing your own indicators and strategies. Vela's engine for it (`@luxalgo/vela-pinets` and `pinets`) is AGPL-3.0, which can require publishing Jaguar's own source code. Don't install it until the founder decides.
+- **Study Vela too:** what it does well, and the problem we solve that it doesn't: making you a better trader, not only giving you a chart.
 
 ### 11l. Content, homepage and launch
 1. **Docs site** for newcomers, like Vercel's and Supabase's.
