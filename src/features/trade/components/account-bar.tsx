@@ -65,7 +65,8 @@ export function AccountBar({
         {extra}
       </div>
 
-      <dl className="flex min-w-0 flex-1 items-center justify-center-safe gap-5 overflow-hidden whitespace-nowrap xl:gap-8 2xl:gap-10">
+      {/* A figure that doesn't fit drops to a second, hidden line: never half a number. */}
+      <dl className="flex h-9 min-w-0 flex-1 flex-wrap content-start items-center justify-center-safe gap-x-5 gap-y-4 overflow-hidden whitespace-nowrap xl:gap-8 2xl:gap-10">
         <Stat
           label="Balance"
           info={
@@ -141,7 +142,7 @@ export function AccountBar({
             planOpen ? "bg-foreground/[0.06] text-foreground" : "text-muted hover:text-foreground",
           )}
         >
-          <Target className="size-3.5" /> My plan
+          <Target className="size-3.5" /> <span className="max-lg:sr-only">My plan</span>
         </button>
         {!orderPanelOpen && (
           <button

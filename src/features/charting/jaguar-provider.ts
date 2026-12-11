@@ -23,7 +23,25 @@ const MOST_PAGES = 20;
 
 type Load = typeof fetchKlines;
 
-export function createJaguarProvider(load: Load = fetchKlines): DataProvider {
+/**
+ * Our timeframe for the one Vela asks for. Charts ask in our words ("5m"), but
+ * Vela's own tools (the magnifier) use its short codes: "5", "60", "D", "15S".
+ */
+export function specOf(timeframe: string) {
+  const code = /^(\d*)([SDWM]?)$/.exec(timeframe);
+  if (!code || !timeframe) return intervalSpec(timeframe);
+  const n = Number(code[1] || 1);
+  if (code[2]) return intervalSpec(`${n}${code[2] === "M" ? "M" : code[2].toLowerCase()}`);
+  return intervalSpec(n % 60 ? `${n}m` : `${n / 60}h`);
+}
+
+/** Decides between fresh and saved candles for a chart's newest page (saved-candles.ts). */
+type Newest = (key: string, fetchBars: () => Promise<VelaBar[]>) => Promise<VelaBar[]>;
+
+export function createJaguarProvider(
+  load: Load = fetchKlines,
+  newest: Newest = (_, fetchBars) => fetchBars(),
+): DataProvider {
   /** The smallest price step, from the latest price: the axis shows the same decimals as Jaguar. */
   async function tick(symbol: string): Promise<{ mintick?: number }> {
     try {
@@ -77,21 +95,27 @@ export function createJaguarProvider(load: Load = fetchKlines): DataProvider {
     },
 
     async getBars(ticker, timeframe, range) {
-      const spec = intervalSpec(timeframe);
+      const spec = specOf(timeframe);
       if (!marketInfo(ticker) || !spec || (spec.cryptoOnly && isForex(ticker))) return [];
       const want = range.limit ?? 500;
+      const toNow = range.to === undefined || range.to >= Date.now();
       // Merged candles: one extra, because the oldest may be cut short.
       const need = Math.min(MOST, spec.factor === 1 ? want : (want + 1) * spec.factor);
-      const { bars, complete } = await history(ticker, spec.api, need, range.to, range.from);
-      if (range.to === undefined || range.to >= Date.now()) seedLive(ticker, spec, bars);
-      if (spec.factor === 1) return bars.slice(-want);
-      const merged = mergeBars(bars, spec.ms, spec.months);
-      // The oldest merged candle may miss its first part: leave it for the next page.
-      return (complete ? merged : merged.slice(1)).slice(-want);
+      const fetchBars = async () => {
+        const { bars, complete } = await history(ticker, spec.api, need, range.to, range.from);
+        if (toNow) seedLive(ticker, spec, bars);
+        if (spec.factor === 1) return bars.slice(-want);
+        const merged = mergeBars(bars, spec.ms, spec.months);
+        // The oldest merged candle may miss its first part: leave it for the next page.
+        return (complete ? merged : merged.slice(1)).slice(-want);
+      };
+      return toNow && range.from === undefined
+        ? newest(`${ticker}|${timeframe}`, fetchBars)
+        : fetchBars();
     },
 
     subscribe(ticker, timeframe, onBar) {
-      const spec = intervalSpec(timeframe);
+      const spec = specOf(timeframe);
       if (!marketInfo(ticker) || !spec || (spec.cryptoOnly && isForex(ticker))) return () => {};
       return subscribeLive(ticker, spec, onBar);
     },

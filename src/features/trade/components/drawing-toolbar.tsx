@@ -54,7 +54,7 @@ type ToolDef = {
 const keyOf = (t: ToolDef) => `${t.tool}:${t.cursorStyle ?? t.action ?? ""}`;
 type Group = { id: string; title: string; tools: ToolDef[] };
 
-const GROUPS: Group[] = [
+const OWN_GROUPS: Group[] = [
   {
     id: "cursor",
     title: "Cursor",
@@ -767,10 +767,9 @@ const withExtras = (g: Group): Group => ({
   ...g,
   tools: [...g.tools, ...(VELA_EXTRAS[g.id] ?? [])],
 });
-const VELA_GROUPS: Group[] = GROUPS.map(withExtras);
+const GROUPS: Group[] = OWN_GROUPS.map(withExtras);
 
 export function DrawingToolbar({
-  vela = false,
   tool,
   onToolChange,
   cursorStyle,
@@ -790,8 +789,6 @@ export function DrawingToolbar({
   favoritesShown,
   onFavoritesShownChange,
 }: {
-  /** Vela draws the chart, so its extra tools are listed too. */
-  vela?: boolean;
   tool: ChartTool;
   onToolChange: (tool: ChartTool) => void;
   cursorStyle: CursorStyle;
@@ -860,7 +857,7 @@ export function DrawingToolbar({
         ref={scrollRef}
         className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto overscroll-contain py-1.5 *:shrink-0"
       >
-        {(vela ? VELA_GROUPS : GROUPS).map((g) => (
+        {GROUPS.map((g) => (
           <ToolGroup
             key={g.id}
             group={g}
@@ -1185,7 +1182,7 @@ const TRASH_GROUP: Group = {
   ],
 };
 
-const ALL_TOOLS: ToolDef[] = [...VELA_GROUPS, TRASH_GROUP].flatMap((g) => g.tools);
+const ALL_TOOLS: ToolDef[] = [...GROUPS, TRASH_GROUP].flatMap((g) => g.tools);
 
 /** The icon and name of a drawing on the chart. */
 export function toolOfDrawing(d: Drawing | undefined): ToolDef | undefined {
@@ -1237,7 +1234,6 @@ function StarToggle({ on, label, onToggle }: { on: boolean; label: string; onTog
  * anywhere by the handle, the position is remembered.
  */
 export function FavoritesBar({
-  vela = false,
   favorites,
   tool,
   cursorStyle,
@@ -1246,8 +1242,6 @@ export function FavoritesBar({
   onMove,
   onClose,
 }: {
-  /** Vela draws the chart: tools only it has can show. */
-  vela?: boolean;
   favorites: string[];
   tool: ChartTool;
   cursorStyle: CursorStyle;
@@ -1259,9 +1253,7 @@ export function FavoritesBar({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const tools = ALL_TOOLS.filter(
-    (t) => favorites.includes(keyOf(t)) && (vela || !t.tool.startsWith("vela:")),
-  );
+  const tools = ALL_TOOLS.filter((t) => favorites.includes(keyOf(t)));
   if (tools.length === 0) return null;
 
   function startDrag(e: React.PointerEvent) {

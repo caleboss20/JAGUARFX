@@ -64,7 +64,7 @@ export function LayoutMenu({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative flex items-center gap-0.5">
+    <div ref={ref} className="relative flex items-center gap-0.5 @max-[40rem]:static">
       {count > 1 && (
         <button
           type="button"

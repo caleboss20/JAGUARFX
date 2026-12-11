@@ -112,7 +112,7 @@ export function CandleStyleMenu({
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative @max-[40rem]:static">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

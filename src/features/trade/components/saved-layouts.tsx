@@ -113,7 +113,7 @@ export function SavedLayoutsMenu({
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative @max-[40rem]:static">
       <button
         type="button"
         onClick={() => {

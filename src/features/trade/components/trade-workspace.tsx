@@ -477,6 +477,17 @@ export function TradeWorkspace({
         onMove: (price) => updatePosition(p.id, { takeProfit: price }, livePrice()),
       });
     }
+    // Take profit in parts: where each part that's still open closes.
+    p.parts?.forEach((part, i) => {
+      if (!part.done && !part.manual)
+        chartLines.push({
+          id: `${p.id}-part-${i}`,
+          price: part.price,
+          kind: "tp",
+          style: "ticket",
+          title: `TP ${i + 1} · ${Math.round(part.share * 100)}%`,
+        });
+    });
   }
   // Pending orders on this market: where they'll trigger, and their SL / TP.
   for (const o of account.pending) {

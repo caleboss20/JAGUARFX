@@ -1,20 +1,33 @@
 /**
- * Vela behind the calls the Trade page's chart already makes.
+ * Jaguar's chart: Vela, answering the calls in chart-api.ts.
  *
- * trade-chart.tsx, the drawing tools and the indicators talk to a chart through
- * a small part of lightweight-charts' API (candles, price to pixel maths, order
- * lines, markers, zoom). This file answers those same calls with a Vela chart,
- * so the toolbar, menus, saved drawings and order lines work unchanged on both
- * engines. It is a bridge for the move: once the old chart is gone, the callers
- * can talk to Vela directly and this file can go.
+ * trade-chart.tsx, the drawing layer and the indicators work through that small
+ * set of calls (candles, price to pixel maths, order lines, markers, zoom), so
+ * only this file and its neighbours know the charting library.
  *
- * Only what those callers use is here; anything else is missing on purpose.
- * Candles come from Jaguar's own sources (jaguar-provider.ts), which Vela asks
- * for itself: setData and update on the candles are never needed here.
+ * Candles come one of two ways:
+ *   live    Vela asks for them itself, from Jaguar's sources (jaguar-provider.ts)
+ *   given   the page hands them over (setBars, addBar): backtests, Hunt and the
+ *           journal, where the chart may only know what had happened by then
  */
-import type { IndicatorHandle, Vela } from "@luxalgo/vela";
-import type { IChartApi, ISeriesApi, ISeriesMarkersPluginApi, Time } from "lightweight-charts";
+import type { IndicatorHandle, Vela, VelaOptions } from "@luxalgo/vela";
+import { fetchKlines } from "@/features/market/candles-client";
 import type { VelaBar } from "./bars";
+import type {
+  BackdropDraw,
+  Candle,
+  CandleLook,
+  CandleSeries,
+  ChartApi,
+  LineLook,
+  Marker,
+  PriceLine,
+  PriceLook,
+  StudyLook,
+  StudyPoint,
+  TimeScale,
+  VolumeSeries,
+} from "./chart-api";
 import {
   BELOW_LAYER,
   FRAME_ATTR,
@@ -23,10 +36,12 @@ import {
   onChartFrame,
   type ChartFrame,
 } from "./frame-layer";
+import { GivenBars } from "./given-bars";
 import { createJaguarProvider } from "./jaguar-provider";
+import { freshOrSaved, type Freshness } from "./saved-candles";
 import { pickMarket } from "./pick-market";
 import { HISTORY, loadOlderOnScroll } from "./older-history";
-import { paintOverlay, prepareCanvas, type OverlayLine, type OverlayMarker } from "./overlay";
+import { paintOverlay, prepareCanvas, type OverlayLine } from "./overlay";
 import {
   drawStudies,
   FEED,
@@ -40,9 +55,6 @@ import {
 import type { VelaDoc } from "./vela-drawings";
 import { changedInputs, type VelaStudy } from "./vela-indicators";
 import { jaguarTheme } from "./vela-theme";
-
-type Candle = { time: number; open: number; high: number; low: number; close: number };
-type Options = Record<string, unknown>;
 
 export type VelaDrawingTools = {
   /** Show exactly these drawings. */
@@ -62,12 +74,22 @@ export type VelaDrawingTools = {
 };
 
 export type VelaEngine = {
-  chart: IChartApi;
-  candles: ISeriesApi<"Candlestick">;
-  volume: ISeriesApi<"Histogram">;
-  markers: ISeriesMarkersPluginApi<Time>;
+  chart: ChartApi;
+  candles: CandleSeries;
+  volume: VolumeSeries;
+  setMarkers: (list: Marker[]) => void;
   /** Show a market; resolves true once its candles are on the chart. */
   load: (symbol: string, interval: string) => Promise<boolean>;
+  /** Why the last load failed, when the source said so. */
+  problem: () => string | null;
+  /** Slow connection: the chart shows saved candles, and this says how the fresh ones are doing. */
+  onFreshness: (fn: ((state: Freshness) => void) | null) => void;
+  /** Load the same market again (the fresh candles have arrived). */
+  reload: () => Promise<boolean>;
+  /** Given candles: show exactly these; resolves true once they are drawn. */
+  setBars: (bars: readonly VelaBar[], interval: string) => Promise<boolean>;
+  /** Given candles: the next one, or the newest again with its latest prices. */
+  addBar: (bar: VelaBar) => void;
   setVolumeColors: (up: string, down: string) => void;
   /** Bar replay: hide everything after this time (ms). */
   replayTo: (time: number) => Promise<void>;
@@ -86,16 +108,6 @@ export type VelaEngine = {
   destroy: () => void;
 };
 
-/** Chart type series (added without a pane number) -> Vela's own price styles. */
-const PRICE_STYLES: Record<string, string> = {
-  Candlestick: "heikinashi",
-  Bar: "bars",
-  Line: "line",
-  Area: "area",
-};
-/** lightweight-charts' line styles: 0 solid, 1 dotted, 2 dashed. */
-const DASH = ["solid", "dotted", "dashed"] as const;
-
 const ERASER = "eraser";
 
 let nextId = 1;
@@ -103,6 +115,8 @@ let nextId = 1;
 export async function createVelaEngine(
   el: HTMLElement,
   market: { symbol: string; interval: string },
+  /** `given`: the page hands over the candles. `small`: a light chart, several fit on a page. */
+  { given: isGiven = false, small = false }: { given?: boolean; small?: boolean } = {},
 ): Promise<VelaEngine> {
   const [vela, plugin] = await Promise.all([
     import("@luxalgo/vela"),
@@ -128,7 +142,8 @@ export async function createVelaEngine(
   const size = () => ({ w: el.clientWidth, h: el.clientHeight });
 
   const theme = () => jaguarTheme(vela.createTheme, el);
-  const c: Vela = new vela.Vela(host, {
+  const given = isGiven ? new GivenBars(market.symbol) : null;
+  const options: VelaOptions = {
     symbol: market.symbol,
     timeframe: market.interval,
     bars: HISTORY,
@@ -137,7 +152,10 @@ export async function createVelaEngine(
     drawings: false,
     theme: theme(),
     animations: { intro: false },
-  });
+    // Browsers allow only a few graphics-card canvases at once.
+    ...(small ? { nativeBackend: "canvas2d" as const } : {}),
+  };
+  const c: Vela = new vela.Vela(host, options, given ? { dataFeed: given.feed } : {});
   c.renderer.set({
     timezone: "UTC", // like the clock under the chart
     indicatorNameLabels: false, // names are in the list at the top left
@@ -182,13 +200,12 @@ export async function createVelaEngine(
   };
 
   // ---- Who wants to know about changes ----
-  const onRange = new Set<(r: unknown) => void>();
-  const onData = new Set<(scope: "full" | "update") => void>();
-  const changed = (scope: "full" | "update") => onData.forEach((f) => f(scope));
+  const onRange = new Set<() => void>();
+  const onData = new Set<() => void>();
 
   // ---- Overlay: order lines and markers ----
   const lines = new Set<OverlayLine>();
-  let markers: OverlayMarker[] = [];
+  let markers: Marker[] = [];
   const highLow = (t: number) => {
     const rows = data();
     let lo = 0;
@@ -219,28 +236,16 @@ export async function createVelaEngine(
   let volumeShown = false;
   let volumeUp = "";
   let volumeDown = "";
-  const primitives: { paneViews: () => { renderer: () => unknown }[] }[] = [];
+  const backdrops: BackdropDraw[] = [];
   const offBelow = onBelowFrame(el, (f, canvas) => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const g = prepareCanvas(canvas, w, h);
     if (!g) return;
     const ratio = window.devicePixelRatio || 1;
-    // Shapes written for lightweight-charts work in device pixels.
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const target = {
-      useBitmapCoordinateSpace: (draw: (s: unknown) => void) =>
-        draw({
-          context: g,
-          horizontalPixelRatio: ratio,
-          verticalPixelRatio: ratio,
-          bitmapSize: { width: canvas.width, height: canvas.height },
-        }),
-    };
-    for (const p of primitives)
-      for (const v of p.paneViews())
-        (v.renderer() as { draw: (t: unknown) => void } | null)?.draw(target);
+    for (const draw of backdrops) draw(g, ratio);
     g.restore();
     if (!volumeShown) return;
     const bars = raw;
@@ -270,7 +275,7 @@ export async function createVelaEngine(
     if (!rangeFrame)
       rangeFrame = requestAnimationFrame(() => {
         rangeFrame = 0;
-        onRange.forEach((l) => l(null));
+        onRange.forEach((l) => l());
       });
   });
 
@@ -285,10 +290,9 @@ export async function createVelaEngine(
     settle = null;
   };
   setFeed(id, (bars) => {
-    const tick = raw.length > 0 && bars.length - raw.length <= 1 && bars[0]?.time === raw[0].time;
     // Vela changes its list in place, so keep our own.
     raw = [...bars] as VelaBar[];
-    changed(tick ? "update" : "full");
+    onData.forEach((f) => f());
     finish();
   });
   const offs = [
@@ -300,9 +304,24 @@ export async function createVelaEngine(
       loaded = { key: marketKey, ok: bars > 0 };
       finish();
     }),
-    loadOlderOnScroll(c),
   ];
-  c.data.registerProvider("jaguar", createJaguarProvider());
+  let problem: string | null = null;
+  let onFreshness: ((state: Freshness) => void) | null = null;
+  /** The last word on it: a source can fail before the page is listening. */
+  let freshness: { key: string; state: Freshness } | null = null;
+  if (!given) {
+    offs.push(loadOlderOnScroll(c));
+    const load: typeof fetchKlines = (...args) =>
+      fetchKlines<never>(...args).catch((error: Error) => {
+        problem = error.message;
+        throw error;
+      });
+    const newest = freshOrSaved((key, state) => {
+      freshness = { key, state };
+      if (key === marketKey) onFreshness?.(state);
+    }, localStorage);
+    c.data.registerProvider("jaguar", createJaguarProvider(load, newest));
+  }
   c.addNativeIndicator(FEED, { inputs: { key: id } });
 
   // ---- Indicators: one carrier per pane ----
@@ -442,127 +461,97 @@ export async function createVelaEngine(
     listen: (on) => void (heard = on),
   };
 
-  /** A price line: drawn by us on the price pane. */
-  const priceLine = (o: Options) => {
+  // ---- Order lines, drawn by us on the price pane ----
+  const ours = new Map<PriceLine, OverlayLine>();
+  const createPriceLine = (o: LineLook): PriceLine => {
     const line: OverlayLine = {
-      price: Number(o.price),
-      title: String(o.title ?? ""),
-      color: String(o.color ?? "#000000"),
-      width: Number(o.lineWidth ?? 1),
-      dashed: Number(o.lineStyle ?? 0) !== 0,
-      tag: o.axisLabelVisible !== false,
+      price: o.price,
+      title: o.title ?? "",
+      color: o.color ?? "#000000",
+      width: o.lineWidth ?? 1,
+      dashed: !!o.dashed,
+      tag: o.tag !== false,
     };
-    return {
-      line,
+    const handle: PriceLine = {
       options: () => ({ price: line.price, title: line.title }),
-      applyOptions(n: Options) {
-        if (n.price !== undefined) line.price = Number(n.price);
-        if (n.title !== undefined) line.title = String(n.title);
+      applyOptions(n) {
+        if (n.price !== undefined) line.price = n.price;
+        if (n.title !== undefined) line.title = n.title;
         schedule();
       },
     };
+    ours.set(handle, line);
+    lines.add(line);
+    schedule();
+    return handle;
   };
 
   let studyCount = 0;
-  const addStudy = (type: string, o: Options, pane: number) => {
-    const kind =
-      type === "Histogram"
-        ? "columns"
-        : o.lineVisible === false
-          ? "circles"
-          : Number(o.lineType ?? 0) === 1
-            ? "step"
-            : "line";
-    const s: Study = {
-      id: `${id}-study-${studyCount++}`,
-      pane,
-      kind,
-      data: [],
-      color: String(o.color ?? "#2962ff"),
-      width: Number(o.lineWidth ?? 2),
-      dash: DASH[Number(o.lineStyle ?? 0)] ?? "solid",
-      title: String(o.title ?? ""),
-      levels: [],
-    };
+  const addStudy = (look: StudyLook, pane: number) => {
+    const s: Study = { ...look, id: `${id}-study-${studyCount++}`, pane, data: [] };
     studies.push(s);
     return {
-      study: s,
-      setData(rows: StudyLine["data"]) {
-        s.data = rows;
+      setData(points: StudyPoint[]) {
+        s.data = points;
         syncStudies();
       },
-      update(row: StudyLine["data"][number]) {
-        const last = s.data.at(-1);
-        if (last && row.time < last.time) throw new Error("older than the newest point");
-        s.data = last?.time === row.time ? [...s.data.slice(0, -1), row] : [...s.data, row];
+      remove() {
+        studies = studies.filter((x) => x !== s);
         syncStudies();
-      },
-      data: () => s.data,
-      applyOptions: () => {},
-      createPriceLine(l: Options) {
-        s.levels.push({
-          price: Number(l.price),
-          title: String(l.title ?? ""),
-          color: String(l.color ?? "#888888"),
-        });
       },
     };
   };
 
-  /** The candles' colours, in Vela's words. A see-through fill means another style is drawn. */
-  const candleLook = (o: Options) => {
-    if (o.lastValueVisible === false) return; // line, area...: that style has its own colours
-    const pick = (k: string) => (typeof o[k] === "string" ? { [k]: o[k] } : {});
+  /** The candles' colours, in Vela's words (it has no use for a missing one). */
+  const setColors = (look: CandleLook) => {
+    const { borderVisible, ...colors } = look;
+    const given = Object.entries(colors).filter(([k, v]) => v && k.endsWith("Color"));
     c.renderer.applyConfig({
-      candles: {
-        ...pick("upColor"),
-        ...pick("downColor"),
-        ...pick("wickUpColor"),
-        ...pick("wickDownColor"),
-        ...pick("borderUpColor"),
-        ...pick("borderDownColor"),
-        borderVisible: o.borderVisible === true,
-      },
+      candles: { ...Object.fromEntries(given), borderVisible },
     } as never);
   };
+  const setPriceLook = (look: PriceLook) => {
+    if (look.style === "line")
+      c.renderer.applyConfig({ line: { color: look.color, width: 2 } } as never);
+    else if (look.style === "area") {
+      const { lineColor, topColor, bottomColor } = look;
+      c.renderer.applyConfig({ area: { lineColor, topColor, bottomColor, width: 2 } } as never);
+    } else if (look.style === "bars") {
+      const { upColor, downColor } = look;
+      c.renderer.applyConfig({ bars: { upColor, downColor } } as never);
+    } else if (look.style === "heikinashi") setColors(look);
+    c.renderer.set("priceStyle", look.style);
+  };
 
-  const main = {
+  const main: CandleSeries = {
     data,
-    setData: () => {},
-    update: () => {},
-    applyOptions: (o: Options) => ("upColor" in o ? candleLook(o) : undefined),
-    priceToCoordinate: (p: number) => {
+    setColors,
+    priceToCoordinate: (p) => {
       const y = frame?.yOf(p);
       return y === undefined || !Number.isFinite(y) ? null : y;
     },
-    coordinateToPrice: (y: number) => {
+    coordinateToPrice: (y) => {
       const p = frame?.priceAt(y);
       return p === undefined || !Number.isFinite(p) ? null : p;
     },
-    createPriceLine: (o: Options) => {
-      const l = priceLine(o);
-      lines.add(l.line);
-      schedule();
-      return l;
-    },
-    removePriceLine: (l: { line: OverlayLine }) => {
-      lines.delete(l.line);
+    createPriceLine,
+    removePriceLine: (handle) => {
+      const line = ours.get(handle);
+      if (line) lines.delete(line);
+      ours.delete(handle);
       schedule();
     },
-    subscribeDataChanged: (f: (s: "full" | "update") => void) => onData.add(f),
-    unsubscribeDataChanged: (f: (s: "full" | "update") => void) => onData.delete(f),
-    attachPrimitive: (p: { attached: (x: unknown) => void } & (typeof primitives)[number]) => {
-      primitives.push(p);
-      p.attached({ chart: facade, series: main, requestUpdate: refresh });
+    subscribeDataChanged: (f) => onData.add(f),
+    unsubscribeDataChanged: (f) => onData.delete(f),
+    drawBehind: (draw) => {
+      backdrops.push(draw);
+      return refresh;
     },
   };
-  const volume = {
-    data: () => raw.map((b) => ({ time: b.time / 1000, value: b.volume ?? 0, color: undefined })),
-    setData: () => {},
-    update: () => {},
-    applyOptions: (o: Options) => {
-      if (typeof o.visible !== "boolean") return;
-      volumeShown = o.visible;
+  const volume: VolumeSeries = {
+    data: () => raw.map((b) => ({ time: b.time / 1000, value: b.volume ?? 0 })),
+    show: (on) => {
+      volumeShown = on;
       refresh();
     },
   };
@@ -584,103 +573,62 @@ export async function createVelaEngine(
     if (l >= end) return bars[end].time + (l - end) * interval();
     return bars[Math.round(l)].time;
   };
-  const timeScale = {
+  const timeScale: TimeScale = {
     getVisibleLogicalRange: () =>
       frame
         ? { from: frame.xToLogical(frame.left), to: frame.xToLogical(frame.left + frame.width) }
         : null,
-    setVisibleLogicalRange: (r: { from: number; to: number }) => {
+    setVisibleLogicalRange: (r) => {
       c.setVisibleRange({ from: Math.max(timeAt(0), timeAt(r.from)), to: timeAt(r.to) });
     },
-    setVisibleRange: (r: { from: number; to: number }) => {
+    setVisibleRange: (r) => {
       c.setVisibleRange({ from: r.from * 1000, to: r.to * 1000 });
     },
     fitContent: () => {
       if (raw.length) c.setVisibleRange({ from: timeAt(0), to: timeAt(raw.length + 2) });
     },
-    coordinateToLogical: (x: number) => frame?.xToLogical(x) ?? null,
-    logicalToCoordinate: (l: number) => frame?.logicalToX(l) ?? null,
-    coordinateToTime: (x: number) => {
+    coordinateToLogical: (x) => frame?.xToLogical(x) ?? null,
+    logicalToCoordinate: (l) => frame?.logicalToX(l) ?? null,
+    coordinateToTime: (x) => {
       const bars = raw;
       const i = frame ? Math.round(frame.xToLogical(x)) : -1;
       return bars[i] ? bars[i].time / 1000 : null;
     },
-    options: () => ({ barSpacing: frame?.spacing ?? 6 }),
+    spacing: () => frame?.spacing ?? 6,
     width: () => frame?.width ?? 0,
     height: () => {
       const canvas = host.querySelector("canvas");
       return frame && canvas ? Math.max(0, size().h - frame.top - frame.height) : 0;
     },
-    subscribeVisibleLogicalRangeChange: (f: (r: unknown) => void) => onRange.add(f),
-    unsubscribeVisibleLogicalRangeChange: (f: (r: unknown) => void) => onRange.delete(f),
+    subscribeVisibleLogicalRangeChange: (f) => onRange.add(f),
+    unsubscribeVisibleLogicalRangeChange: (f) => onRange.delete(f),
   };
   const crosshair = new Map<unknown, () => void>();
   const clicks = new Map<unknown, () => void>();
 
-  const facade = {
+  const chart: ChartApi = {
     timeScale: () => timeScale,
-    priceScale: () => ({
-      width: () => (frame ? Math.max(0, size().w - frame.left - frame.width) : 0),
-      applyOptions: (o: Options) => {
-        if (o.autoScale === true) c.renderer.set("autoScale", true);
-      },
-    }),
-    applyOptions: (o: Options) => {
-      const mode = (o.crosshair as { mode?: number } | undefined)?.mode;
-      // 2 = hidden (the dot and arrow cursors)
-      if (mode !== undefined)
-        c.renderer.set(
-          "crosshairOverride",
-          mode === 2 ? { vertical: false, horizontal: false } : null,
-        );
-    },
-    addSeries: (def: { type: string }, o: Options = {}, pane?: number) => {
-      if (pane !== undefined) return addStudy(def.type, o, pane);
-      // No pane number: the chart type itself (line, area, Heikin Ashi...).
-      const color = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : undefined);
-      c.renderer.applyConfig({
-        ...(def.type === "Line" ? { line: { color: color("color"), width: 2 } } : {}),
-        ...(def.type === "Area"
-          ? {
-              area: {
-                lineColor: color("lineColor"),
-                topColor: color("topColor"),
-                bottomColor: color("bottomColor"),
-                width: 2,
-              },
-            }
-          : {}),
-        ...(def.type === "Bar"
-          ? { bars: { upColor: color("upColor"), downColor: color("downColor") } }
-          : {}),
-      } as never);
-      if (def.type === "Candlestick") candleLook(o);
-      c.renderer.set("priceStyle", PRICE_STYLES[def.type]);
-      return { setData: () => {}, update: () => {}, style: true };
-    },
-    removeSeries: (s: { study?: Study; style?: boolean }) => {
-      if (s.style) c.renderer.set("priceStyle", "candles");
-      else {
-        studies = studies.filter((x) => x !== s.study);
-        syncStudies();
-      }
-    },
-    panes: () => [], // Vela shares the height itself: 3 parts price, 1 part per indicator
-    subscribeCrosshairMove: (f: () => void) =>
+    axisWidth: () => (frame ? Math.max(0, size().w - frame.left - frame.width) : 0),
+    autoScale: () => void c.renderer.set("autoScale", true),
+    showCrosshair: (on) =>
+      void c.renderer.set("crosshairOverride", on ? null : { vertical: false, horizontal: false }),
+    setPriceLook,
+    addStudy,
+    subscribeCrosshairMove: (f) =>
       crosshair.set(
         f,
         c.renderer.onCrosshairMove(() => f()),
       ),
-    unsubscribeCrosshairMove: (f: () => void) => {
+    unsubscribeCrosshairMove: (f) => {
       crosshair.get(f)?.();
       crosshair.delete(f);
     },
-    subscribeClick: (f: () => void) =>
+    subscribeClick: (f) =>
       clicks.set(
         f,
         c.renderer.onClick(() => f()),
       ),
-    unsubscribeClick: (f: () => void) => {
+    unsubscribeClick: (f) => {
       clicks.get(f)?.();
       clicks.delete(f);
     },
@@ -717,17 +665,17 @@ export async function createVelaEngine(
   let replayWork: Promise<unknown> = Promise.resolve();
 
   return {
-    chart: facade as unknown as IChartApi,
-    candles: main as unknown as ISeriesApi<"Candlestick">,
-    volume: volume as unknown as ISeriesApi<"Histogram">,
-    markers: {
-      setMarkers: (list: OverlayMarker[]) => {
-        markers = list;
-        schedule();
-      },
-    } as unknown as ISeriesMarkersPluginApi<Time>,
+    chart,
+    candles: main,
+    volume,
+    setMarkers: (list) => {
+      markers = list;
+      schedule();
+    },
+    problem: () => problem,
     load(symbol, timeframe) {
       const key = `${symbol}|${timeframe}`;
+      problem = null;
       settle?.(false); // a newer request replaces one still waiting
       settle = null;
       if (loaded?.key === key && (raw.length || !loaded.ok)) return Promise.resolve(loaded.ok);
@@ -735,10 +683,36 @@ export async function createVelaEngine(
       if (key !== marketKey) {
         marketKey = key;
         loaded = null;
+        freshness = null;
         void c.setMarket({ symbol, timeframe, bars: HISTORY });
       }
       return done;
     },
+    onFreshness(fn) {
+      onFreshness = fn;
+      if (fn && freshness?.key === marketKey) fn(freshness.state);
+    },
+    reload() {
+      const [symbol, timeframe] = marketKey.split("|");
+      freshness = null;
+      settle?.(false);
+      const done = new Promise<boolean>((resolve) => (settle = resolve));
+      loaded = null;
+      void c.setMarket({ symbol, timeframe, bars: HISTORY, force: true });
+      return done;
+    },
+    setBars(bars, timeframe) {
+      if (!given) return Promise.resolve(false);
+      settle?.(false);
+      const done = new Promise<boolean>((resolve) => (settle = resolve));
+      marketKey = `${market.symbol}|${timeframe}`;
+      loaded = null;
+      raw = [];
+      given.set(bars);
+      void c.setMarket({ timeframe, bars: bars.length, force: true });
+      return done;
+    },
+    addBar: (bar) => given?.add(bar),
     setVolumeColors(up, down) {
       volumeUp = up;
       volumeDown = down;

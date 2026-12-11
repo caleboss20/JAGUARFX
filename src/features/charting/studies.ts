@@ -7,21 +7,12 @@
  */
 import type { NativeIndicatorContext, NativeIndicatorDescriptor } from "@luxalgo/vela/plugin";
 
+import type { StudyLook, StudyPoint } from "./chart-api";
+
 export const STUDIES = "jaguar.studies";
 
-type Point = { time: number; value?: number; color?: string };
-export type StudyLine = {
-  id: string;
-  kind: "line" | "step" | "circles" | "columns";
-  /** Times in seconds, one point per candle; no value = a gap. */
-  data: Point[];
-  color: string;
-  width: number;
-  dash: "solid" | "dashed" | "dotted";
-  title: string;
-  /** Guide lines (70 and 30 on the RSI). */
-  levels: { price: number; title: string; color: string }[];
-};
+/** `data`: one point per candle; no value = a gap. */
+export type StudyLine = StudyLook & { id: string; data: StudyPoint[] };
 
 type Output = Parameters<NativeIndicatorContext["emit"]>[0];
 type Carrier = { ctx: NativeIndicatorContext; draw: () => void };
@@ -36,7 +27,7 @@ export function setStudySource(key: string, lines: (() => StudyLine[]) | null) {
 export const drawStudies = (key: string) => carriers.get(key)?.draw();
 
 /** One value per candle on the chart, matched by time. */
-export function alignPoints(bars: readonly { time: number }[], data: Point[]) {
+export function alignPoints(bars: readonly { time: number }[], data: StudyPoint[]) {
   let j = 0;
   return bars.map((b) => {
     while (j < data.length && data[j].time * 1000 < b.time) j++;

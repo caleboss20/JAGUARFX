@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeCopy, type Drawing, type VelaDrawing } from "@/features/trade/drawings-store";
-import { asOwn, mergeDocs, toDocs, toolOf, velaToolFor, type VelaDoc } from "./vela-drawings";
+import { mergeDocs, toDocs, toolOf, velaToolFor, type VelaDoc } from "./vela-drawings";
 
 const doc = (id: string, type: string, n: number, more: Partial<VelaDoc> = {}): VelaDoc => ({
   id,
@@ -59,24 +59,6 @@ describe("saving what Vela draws", () => {
   });
 });
 
-describe("the same drawing on a chart our layer draws", () => {
-  const own = (type: string, n: number) =>
-    asOwn(mergeDocs([], [doc("1", type, n)], false)[0] as VelaDrawing);
-  it("converts lines, shapes and patterns", () => {
-    expect(own("trendline", 2)).toMatchObject({
-      type: "trend",
-      a: { time: 100, price: 10 },
-      b: { time: 101, price: 11 },
-      color: "#38c0fd",
-      width: 2,
-      dash: "dashed",
-    });
-    expect(own("parallelchannel", 3)).toMatchObject({ type: "channel", c: { price: 12 } });
-    expect(own("hline", 1)).toMatchObject({ type: "hline" });
-    expect(own("headshoulders", 7)).toMatchObject({ type: "hs" });
-  });
-  it("leaves out tools only Vela has", () => {
-    expect(own("gartley", 5)).toBeNull();
-    expect(toolOf(mergeDocs([], [doc("1", "gartley", 5)], false)[0])).toBe("vela:gartley");
-  });
+it("knows the tool behind a drawing only Vela has", () => {
+  expect(toolOf(mergeDocs([], [doc("1", "gartley", 5)], false)[0])).toBe("vela:gartley");
 });

@@ -16,12 +16,11 @@
  *   magnet       snaps points to the nearest candle's open / high / low / close
  *   lock / hide  drawings can't be edited / aren't shown
  */
-import type { IChartApi, ISeriesApi, Logical } from "lightweight-charts";
+import type { CandleSeries, ChartApi, VolumeSeries } from "@/features/charting/chart-api";
 import { BringToFront, Check, Copy, Lock, SendToBack, Settings2, Unlock } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
-import { asOwnList } from "@/features/charting/vela-drawings";
 import { useLocalPref } from "../use-local-pref";
 import {
   copiedDrawing,
@@ -298,10 +297,10 @@ const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
 
 type Apis = {
-  chart: IChartApi;
-  series: ISeriesApi<"Candlestick">;
+  chart: ChartApi;
+  series: CandleSeries;
   /** Volume bars (also there when hidden): used by VWAP and volume profiles. */
-  volume?: ISeriesApi<"Histogram">;
+  volume?: VolumeSeries;
 };
 type Bar = { time: number; open: number; high: number; low: number; close: number };
 type Drag = {
@@ -338,7 +337,6 @@ export function DrawingLayer({
   snapshot,
   interval,
   keepTool = false,
-  velaDraws = false,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -363,15 +361,11 @@ export function DrawingLayer({
   snapshot?: Drawing[];
   /** Keep drawing: the tool stays on after each drawing (Esc to stop). */
   keepTool?: boolean;
-  /** Vela shows its own drawings on this chart; otherwise we draw our version of them. */
-  velaDraws?: boolean;
 }) {
   const [stored, setStored] = useDrawings(symbol);
   const all = snapshot ?? stored;
-  const drawings = useMemo(
-    () => (velaDraws ? all.filter((d) => d.type !== "vela") : asOwnList(all)),
-    [all, velaDraws],
-  );
+  // The chart shows its own drawings itself (see vela-drawings.ts).
+  const drawings = useMemo(() => all.filter((d) => d.type !== "vela"), [all]);
   const readOnly = snapshot !== undefined;
   const setDrawings = useCallback(
     (list: Drawing[]) => {
@@ -505,15 +499,10 @@ export function DrawingLayer({
   let volMap: Map<number, number> | null = null;
   /** Volume of the candle at `t` (1 if unknown, so VWAP falls back to a plain average). */
   const volumeAt = (t: number) => {
-    volMap ??= new Map(
-      ((volumeSeries?.data() ?? []) as unknown as { time: number; value: number }[]).map((v) => [
-        v.time,
-        v.value,
-      ]),
-    );
+    volMap ??= new Map((volumeSeries?.data() ?? []).map((v) => [v.time, v.value]));
     return volMap.get(t) || 1;
   };
-  const candleWidth = Math.max(1, chart.timeScale().options().barSpacing * 0.6);
+  const candleWidth = Math.max(1, chart.timeScale().spacing() * 0.6);
   /** Semi-transparent candles (bars pattern, ghost feed). */
   const ghostCandles = (rows: { time: number; o: number; h: number; l: number; c: number }[]) =>
     rows.map((k) => {
@@ -618,15 +607,8 @@ export function DrawingLayer({
     return lo + (t - bars[lo].time) / (bars[hi].time - bars[lo].time);
   };
   const timeToX = (t: number) => {
-    // lightweight-charts only places whole candle numbers (others land on the left
-    // edge), so a point between two candles is worked out from both: a drawing made
-    // on 5m still lines up on 1h.
-    const l = toLogical(t);
-    const left = Math.floor(l);
-    const x0 = ts.logicalToCoordinate(left as Logical);
-    if (l === left || x0 === null) return x0;
-    const x1 = ts.logicalToCoordinate((left + 1) as Logical);
-    return x1 === null ? null : ((x0 + (l - left) * (x1 - x0)) as typeof x0);
+    // Between two candles is fine: a drawing made on 5m still lines up on 1h.
+    return ts.logicalToCoordinate(toLogical(t));
   };
   const xToTime = (x: number) => {
     const l = ts.coordinateToLogical(x);
@@ -899,7 +881,6 @@ export function DrawingLayer({
     const start = pointFrom(e, false);
     if (!start) return;
     const drag: Drag = { id: d.id, mode, start, orig: d };
-    chart.applyOptions({ handleScroll: false, handleScale: false });
     let latest: Drawing = d;
 
     const move = (ev: PointerEvent) => {
@@ -948,7 +929,6 @@ export function DrawingLayer({
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      chart.applyOptions({ handleScroll: true, handleScale: true });
       setEditing(null);
       if (latest !== d) setDrawings(getDrawings(symbol).map((x) => (x.id === d.id ? latest : x)));
     };

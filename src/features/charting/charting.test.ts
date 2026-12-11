@@ -3,7 +3,7 @@ import { intervalSpec } from "@/features/market/symbols";
 import { applyPrice, mergeBars, periodStart, toBar, toBars, type VelaBar } from "./bars";
 import { inkOn, spreadTags } from "./overlay";
 import { alignPoints } from "./studies";
-import { createJaguarProvider } from "./jaguar-provider";
+import { createJaguarProvider, specOf } from "./jaguar-provider";
 import { MAX_DELAY, Playback } from "./playback";
 
 const NOW = Date.UTC(2026, 11, 11, 12);
@@ -228,4 +228,20 @@ describe("price tags", () => {
     expect(inkOn("#FFA31A", c)).toBe("#ffffff");
     expect(inkOn("#eeeeee", c)).toBe("#131722");
   });
+});
+
+it("understands the chart's own timeframe codes", () => {
+  const asked = ["5m", "1M", "1", "90", "240", "D", "W", "M", "15S", ""];
+  expect(asked.map((t) => specOf(t)?.value)).toEqual([
+    "5m",
+    "1M",
+    "1m",
+    "90m",
+    "4h",
+    "1d",
+    "1w",
+    "1M",
+    "15s",
+    undefined,
+  ]);
 });

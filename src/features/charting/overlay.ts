@@ -4,6 +4,7 @@
  * frame as the candles, so nothing lags behind when you scroll.
  */
 import { priceDecimals } from "@/lib/format";
+import type { Marker } from "./chart-api";
 import type { ChartFrame } from "./frame-layer";
 
 export type OverlayLine = {
@@ -13,14 +14,6 @@ export type OverlayLine = {
   width: number;
   dashed: boolean;
   tag: boolean;
-};
-export type OverlayMarker = {
-  /** Seconds, the open time of its candle. */
-  time: number;
-  position: string;
-  shape: string;
-  color: string;
-  text?: string;
 };
 type Colors = { surface: string; foreground: string; brand: string; font: string };
 
@@ -77,7 +70,7 @@ export function paintOverlay(
   size: { w: number; h: number },
   f: ChartFrame,
   lines: Iterable<OverlayLine>,
-  markers: OverlayMarker[],
+  markers: Marker[],
   highLow: (timeSec: number) => { high: number; low: number } | null,
   c: Colors,
   /** The live price: Vela shows its tag, so ours move beside it. */

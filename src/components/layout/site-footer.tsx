@@ -19,7 +19,10 @@ import { NewsletterForm } from "./newsletter-form";
 
 const COLUMNS = [
   { title: "Product", links: marketingNav.map(({ label, href }) => ({ label, href })) },
-  { title: "Platform", links: [...platformNav, ...extrasNav].map(({ label, href }) => ({ label, href })) },
+  {
+    title: "Platform",
+    links: [...platformNav, ...extrasNav].map(({ label, href }) => ({ label, href })),
+  },
   {
     title: "Learn",
     links: [
@@ -123,14 +126,14 @@ export function SiteFooter() {
             <p>
               {/* No year: `new Date()` in a prerendered component is flagged under Cache Components */}
               © {siteConfig.name}. Market data from Binance and Kraken.{" "}
-              {/* Required attribution for TradingView Lightweight Charts (see trade-chart.tsx). */}
+              {/* The charting library's credit (each chart also carries its own small mark). */}
               <a
-                href="https://www.tradingview.com/"
+                href="https://velacharts.dev"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-foreground underline-offset-2 hover:underline"
               >
-                Charts by TradingView
+                Charts by Vela
               </a>
               .
             </p>

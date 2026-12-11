@@ -26,9 +26,7 @@ import { useEffect, useRef, useState } from "react";
 import { CHART_TYPES, type ChartType } from "../chart-studies";
 import {
   EXTRA_COLORS,
-  GROUPS,
   INDICATORS,
-  INDICATOR_TYPES,
   MAX_INDICATORS,
   STARTER_TEMPLATES,
   clampParam,
@@ -39,7 +37,6 @@ import {
   readTemplates,
   type Indicator,
   type IndicatorTemplate,
-  type IndicatorType,
   withoutId,
 } from "../indicators";
 import { useLocalPref } from "../use-local-pref";
@@ -119,7 +116,7 @@ export function ChartTypeMenu({
   const { open, setOpen, ref } = useDropdown();
   const current = CHART_TYPES.find((t) => t.id === type) ?? CHART_TYPES[0];
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative @max-[40rem]:static">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -226,48 +223,35 @@ export function IndicatorsMenu({
 }: {
   value: Indicator[];
   onChange: (list: Indicator[]) => void;
-  /** On the Vela chart the library is Vela's own, with Vela's settings window. */
-  vela?: VelaMenu;
+  /** The library is Vela's own, with Vela's settings window. */
+  vela: VelaMenu;
 }) {
   const { open, setOpen, ref } = useDropdown();
   const [editing, setEditing] = useState<string | null>(null);
-  const [explain, setExplain] = useState<IndicatorType | null>(null);
   const [query, setQuery] = useState("");
   const [templatesRaw, setTemplatesRaw] = useLocalPref<string>("jaguar-indicator-templates", "");
   const saved = readTemplates(templatesRaw);
   const [naming, setNaming] = useState<string | null>(null);
-  const count = value.length + (vela?.list.length ?? 0);
+  const count = value.length + vela.list.length;
   const full = value.length >= MAX_INDICATORS;
 
   const update = (id: string, patch: Partial<Indicator>) =>
     onChange(value.map((i) => (i.id === id ? { ...i, ...patch } : i)));
-  const add = (type: IndicatorType) => {
-    if (full) return;
-    const ind = newIndicator(type, value);
-    onChange([...value, ind]);
-    setEditing(ind.id);
-  };
   const saveTemplate = (name: string) => {
     const clean = name.trim().slice(0, 40);
     if (!clean || !count) return;
     const tpl: IndicatorTemplate = {
       name: clean,
       indicators: value.map((i) => withoutId(i)),
-      ...(vela?.list.length ? { vela: vela.list } : {}),
+      ...(vela.list.length ? { vela: vela.list } : {}),
     };
     setTemplatesRaw(JSON.stringify([...saved.filter((t) => t.name !== clean), tpl]));
     setNaming(null);
   };
 
   const q = query.trim().toLowerCase();
-  const matches = INDICATOR_TYPES.filter((t) => {
-    if (!q) return true;
-    const d = INDICATORS[t];
-    return `${d.name} ${d.short} ${d.group} ${t}`.toLowerCase().includes(q);
-  });
-
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative @max-[40rem]:static">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -286,7 +270,7 @@ export function IndicatorsMenu({
         <ChevronDown className="size-3 opacity-60" />
       </button>
       {open && (
-        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 max-h-[78vh] w-[24rem] overflow-y-auto overscroll-contain rounded-xl border p-2 shadow-xl">
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 max-h-[78vh] w-[24rem] max-w-[100cqw] overflow-y-auto overscroll-contain rounded-xl border p-2 shadow-xl">
           <div className="flex items-center px-2 pt-1 pb-1">
             <p className="text-[13px] font-semibold">Indicators</p>
             {count > 0 && (
@@ -294,7 +278,7 @@ export function IndicatorsMenu({
                 type="button"
                 onClick={() => {
                   onChange([]);
-                  vela?.onChange([]);
+                  vela.onChange([]);
                 }}
                 className="text-muted hover:text-foreground ml-auto text-[11.5px] font-medium"
               >
@@ -329,7 +313,7 @@ export function IndicatorsMenu({
                     }
                   />
                 ))}
-                {vela?.list.map((s) => (
+                {vela.list.map((s) => (
                   <VelaRow
                     key={s.id}
                     study={s}
@@ -356,7 +340,7 @@ export function IndicatorsMenu({
                     type="button"
                     onClick={() => {
                       onChange(fromTemplate(tpl));
-                      vela?.onChange((tpl.vela ?? []).map((s) => newVelaStudy(s.type, s.inputs)));
+                      vela.onChange((tpl.vela ?? []).map((s) => newVelaStudy(s.type, s.inputs)));
                     }}
                     title={`Use: ${[
                       ...tpl.indicators.map((i) => INDICATORS[i.type].label(i.params)),
@@ -433,75 +417,12 @@ export function IndicatorsMenu({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  vela
-                    ? `Search ${VELA_INDICATORS.length}: RSI, trend, volume...`
-                    : "Search: RSI, trend, volume..."
-                }
+                placeholder={`Search ${VELA_INDICATORS.length}: RSI, trend, volume...`}
                 aria-label="Search indicators"
                 className="border-border bg-surface focus:border-brand h-8 w-full rounded-md border pr-2 pl-7 text-[12px] outline-none"
               />
             </div>
-            {vela && <VelaLibrary menu={vela} query={q} />}
-            {!vela && full && (
-              <p className="text-muted px-2 pb-1 text-[11px]">
-                {MAX_INDICATORS} on one chart is the most. Remove one to add another.
-              </p>
-            )}
-            {!vela &&
-              GROUPS.map((g) => {
-                const types = matches.filter((t) => INDICATORS[t].group === g);
-                if (!types.length) return null;
-                return (
-                  <div key={g} className="mb-1">
-                    <p className="text-muted px-2 pt-1.5 pb-0.5 text-[10.5px] font-semibold tracking-wide uppercase">
-                      {g}
-                    </p>
-                    {types.map((t) => {
-                      const d = INDICATORS[t];
-                      const n = value.filter((i) => i.type === t).length;
-                      return (
-                        <div key={t} className="hover:bg-foreground/[0.035] rounded-lg px-2 py-1.5">
-                          <div className="flex items-start gap-2">
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[12.5px] font-semibold">
-                                {d.name}
-                                {n > 0 && (
-                                  <span className="text-muted ml-1.5 text-[11px] font-medium">
-                                    {n} on chart
-                                  </span>
-                                )}
-                              </p>
-                              <p className="text-muted text-[11.5px] leading-snug">{d.short}</p>
-                              <button
-                                type="button"
-                                aria-expanded={explain === t}
-                                onClick={() => setExplain(explain === t ? null : t)}
-                                className="text-brand-ink text-[11px] font-medium underline-offset-2 hover:underline"
-                              >
-                                {explain === t ? "Hide explanation" : "What is this?"}
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => add(t)}
-                              disabled={full}
-                              aria-label={`Add ${d.name}`}
-                              className="border-border hover:bg-foreground/5 flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-semibold disabled:opacity-40"
-                            >
-                              <Plus className="size-3.5" /> Add
-                            </button>
-                          </div>
-                          {explain === t && <Explain type={t} />}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            {!vela && !matches.length && (
-              <p className="text-muted px-2 py-2 text-[12px]">Nothing matches that search.</p>
-            )}
+            <VelaLibrary menu={vela} query={q} />
           </Section>
         </div>
       )}
@@ -641,27 +562,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
         {title}
       </p>
       {children}
-    </div>
-  );
-}
-
-function Explain({ type }: { type: IndicatorType }) {
-  const d = INDICATORS[type];
-  return (
-    <div className="border-border mt-2 ml-4 space-y-2 rounded-lg border p-2.5 text-[12px] leading-relaxed">
-      <p>
-        <b className="font-semibold">What it shows. </b>
-        {d.what}
-      </p>
-      <p>
-        <b className="font-semibold">How traders use it. </b>
-        {d.how}
-      </p>
-      <p className="text-muted text-[11.5px]">
-        {d.pane === "own"
-          ? "Shown in its own panel under the price."
-          : "Drawn on top of the price."}
-      </p>
     </div>
   );
 }

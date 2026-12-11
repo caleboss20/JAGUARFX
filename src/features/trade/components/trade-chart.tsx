@@ -1,29 +1,19 @@
 "use client";
 /**
- * The Trade page's main chart: TradingView's open-source Lightweight Charts.
+ * The Trade page's main chart, also used by backtests.
  *
  *   ┌ BTC/USD  64,123.45  +1.25%                 1m 5m 15m 1H 4H 1D ┐
  *   │ candles + volume, crosshair, price scale, scroll + zoom         │
  *   └──────────────────────────────────────────────────────────────────┘
  *
- * Data: history from Binance's public REST API, then the kline WebSocket for
- * live updates (the open candle moves with every trade; a new one starts when
- * the period rolls over). Switching symbol or timeframe reloads both.
+ * Vela (@luxalgo/vela) draws it, through the small set of calls in chart-api.ts
+ * (see vela-engine.ts): it loads the candles from Jaguar's own price sources,
+ * keeps them live and follows the light and dark theme. This file is what
+ * surrounds it: toolbar, order lines, markers, drawing tools, bar replay, menus.
+ * For a backtest the page hands over the candles instead.
  *
- * Theme: the canvas can't read CSS variables, so we read our tokens with
- * getComputedStyle and re-apply them whenever <html class> changes (dark/light).
- *
- * Two engines: the new Vela chart can stand in for Lightweight Charts here
- * (engine-pref.ts, off by default). It answers the same calls (vela-engine.ts),
- * so only creating the chart, loading candles and bar replay differ below.
- *
- * Licence / attribution (required by the library):
- *   TradingView Lightweight Charts™, Copyright 2023 TradingView, Inc.
- *   Licensed under the Apache License, Version 2.0 (https://www.tradingview.com/).
- * The library requires a link to https://www.tradingview.com/ on a page users
- * can see. It lives in the site footer ("Charts by TradingView", site-footer.tsx)
- * so the chart stays clean and the on-chart logo is off (`attributionLogo: false`).
- * Keep that footer link.
+ * Vela's licence asks for its visible mark on every screen with a chart: keep
+ * the small logo it draws in the corner.
  */
 import type { VelaEngine } from "@/features/charting/vela-engine";
 import {
@@ -31,24 +21,17 @@ import {
   VELA_INDICATORS_KEY,
   type VelaStudy,
 } from "@/features/charting/vela-indicators";
-import { useChartEngine } from "@/features/charting/engine-pref";
+import type {
+  Candle,
+  CandleSeries,
+  ChartApi,
+  Marker,
+  PriceLine,
+  VolumeSeries,
+} from "@/features/charting/chart-api";
+import { readPalette, TP_BLUE, withAlpha } from "@/features/charting/chart-palette";
+import { nextBars, type Revealed } from "@/features/charting/given-bars";
 import { HoursShade, type HourBands } from "./hours-shade";
-import {
-  CandlestickSeries,
-  ColorType,
-  createSeriesMarkers,
-  CrosshairMode,
-  HistogramSeries,
-  createChart,
-  type IChartApi,
-  type IPriceLine,
-  type ISeriesMarkersPluginApi,
-  type SeriesMarker,
-  type Time,
-  type ISeriesApi,
-  LineStyle,
-  type UTCTimestamp,
-} from "lightweight-charts";
 import {
   Camera,
   ChevronDown,
@@ -69,8 +52,8 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-  WifiOff,
   Eye,
+  WifiOff,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -110,88 +93,24 @@ import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
 import { DrawingToolbar, toolOfDrawing, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
-import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { useLiveTick } from "@/features/market/live-store";
 import { useNow } from "@/features/plan/use-now";
 import {
-  BINANCE_WS_URL,
   forexOpen,
   isForex,
   TRADE_INTERVALS,
   bucketStart,
   intervalSpec,
-  mergeCandles,
   normalizeInterval,
   type TradeInterval,
 } from "@/features/market/symbols";
 
-/** Candles of history to load. Plenty to scroll back through, still one request. */
-const HISTORY = 500;
-
-/**
- * The last candles each chart showed, kept on this device so a chart you've
- * opened before appears at once (then quietly catches up) instead of making
- * you wait on the network. A handful of charts only, newest first.
- */
-const CACHE_KEY = "jaguar-candle-cache";
-const CACHE_CHARTS = 8;
-type CachedCandles = { key: string; rows: KlineRow[] };
-function readCandleCache(key: string): KlineRow[] | null {
-  try {
-    const all = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]") as CachedCandles[];
-    const hit = all.find((c) => c.key === key);
-    return hit && hit.rows.length ? hit.rows : null;
-  } catch {
-    return null;
-  }
-}
-function writeCandleCache(key: string, rows: KlineRow[]) {
-  try {
-    const all = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]") as CachedCandles[];
-    const next = [{ key, rows: rows.slice(-HISTORY) }, ...all.filter((c) => c.key !== key)];
-    localStorage.setItem(CACHE_KEY, JSON.stringify(next.slice(0, CACHE_CHARTS)));
-  } catch {
-    // Storage full or blocked: the chart just loads from the network next time.
-  }
-}
+/** Most candles on screen after zooming out with the button. */
+const MOST_VISIBLE = 500;
 /** Candles visible when a chart (re)loads; the rest is a scroll away. */
 const VISIBLE = 120;
 /** Empty space after the newest candle, in candles, so the chart doesn't feel cramped. */
 const RIGHT_SPACE = 14;
-
-type KlineRow = [number, string, string, string, string, string, ...unknown[]];
-type KlineMessage = {
-  E: number;
-  k: { t: number; o: string; h: string; l: string; c: string; v: string };
-};
-/** One trade from Binance's trade stream (every single trade): price and trade time (ms). */
-type AggTradeMessage = { p: string; T: number };
-
-/**
- * `need` candles of history, newest last: one request, or several pages of
- * 1,000 going back in time (custom timeframes are built from smaller candles).
- */
-async function loadHistory(
-  symbol: string,
-  interval: string,
-  need: number,
-  signal: AbortSignal,
-): Promise<KlineRow[]> {
-  let rows: KlineRow[] = [];
-  let endTime: number | undefined;
-  while (rows.length < need) {
-    const limit = Math.min(1000, need - rows.length);
-    const page = await fetchKlines<KlineRow>(
-      klinesUrl(symbol, interval, { limit, ...(endTime !== undefined ? { endTime } : {}) }),
-      signal,
-    );
-    const older = endTime === undefined ? page : page.filter((r) => r[0] < rows[0][0]);
-    rows = [...older, ...rows];
-    if (page.length < limit || !older.length) break;
-    endTime = rows[0][0] - 1;
-  }
-  return rows;
-}
 
 /**
  * One horizontal line on the chart.
@@ -217,55 +136,6 @@ export type ChartLine = {
 
 /** Tags closer than this (px) would overlap: only the higher-priority one keeps its tag. */
 const TAG_GAP = 18;
-
-/**
- * Merge monthly candles into N-month candles aligned to the calendar
- * (3 -> quarters Jan/Apr/Jul/Oct, 6 -> Jan/Jul, 12 -> years), like TradingView.
- * Open = first month's open, close = last month's close, high/low = extremes,
- * volume = sum. Each merged candle is stamped with its period's first day (UTC).
- */
-function mergeMonths(rows: KlineRow[], months: number): KlineRow[] {
-  const out: KlineRow[] = [];
-  let key = -1;
-  for (const [t, o, h, l, c, v] of rows) {
-    const d = new Date(t);
-    const index = d.getUTCFullYear() * 12 + d.getUTCMonth();
-    const k = Math.floor(index / months);
-    if (k !== key) {
-      key = k;
-      const start = k * months;
-      out.push([Date.UTC(Math.floor(start / 12), start % 12, 1), o, h, l, c, v]);
-    } else {
-      const last = out[out.length - 1];
-      last[2] = String(Math.max(Number(last[2]), Number(h)));
-      last[3] = String(Math.min(Number(last[3]), Number(l)));
-      last[4] = c;
-      last[5] = String(Number(last[5]) + Number(v));
-    }
-  }
-  return out;
-}
-
-/** "#16a34a" + 0.4 -> "rgba(22, 163, 74, 0.4)" (the canvas needs real colours). */
-export function withAlpha(hex: string, alpha: number) {
-  const n = Number.parseInt(hex.replace("#", ""), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
-
-/** Our design tokens, resolved to real colour values for the canvas. */
-export function readPalette(el: HTMLElement) {
-  const css = getComputedStyle(el);
-  const v = (name: string) => css.getPropertyValue(name).trim();
-  return {
-    surface: v("--color-surface"),
-    foreground: v("--color-foreground"),
-    muted: v("--color-muted"),
-    border: v("--color-border"),
-    profit: v("--color-profit"),
-    loss: v("--color-loss"),
-    brand: v("--color-brand"),
-  };
-}
 
 type ChartProps = {
   /** Your best and worst hours (Mirror), shaded behind the candles. */
@@ -317,15 +187,7 @@ type ChartProps = {
   toolsSlot?: HTMLElement | null;
 };
 
-/** The chart, on the engine chosen on this device. Backtests stay on the old one for now. */
-export function TradeChart(props: ChartProps) {
-  const engine = useChartEngine();
-  const vela = engine === "vela" && !props.backtest;
-  return <ChartView key={vela ? "vela" : "classic"} {...props} vela={vela} />;
-}
-
-function ChartView({
-  vela,
+export function TradeChart({
   symbol,
   displayName,
   interval,
@@ -348,32 +210,27 @@ function ChartView({
   toolsSlot,
   backtest,
   hours,
-}: ChartProps & { vela: boolean }) {
+}: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
-  const candlesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const chartRef = useRef<ChartApi | null>(null);
+  const candlesRef = useRef<CandleSeries | null>(null);
   const hoursShadeRef = useRef<HoursShade | null>(null);
-  const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
-  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
-  /** The new engine, while it is the one in use. */
+  const volumeRef = useRef<VolumeSeries | null>(null);
   const velaRef = useRef<VelaEngine | null>(null);
-  const [liveStatus, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [chartStatus, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const backtestMode = backtest !== undefined;
-  const status = backtestMode ? (backtest.bars.length ? "ready" : "loading") : liveStatus;
+  const status = backtest?.bars.length === 0 ? "loading" : chartStatus;
   /** Why the chart couldn't load, when we know (e.g. forex not connected yet). */
   const [problem, setProblem] = useState<string | null>(null);
-  /** Showing saved candles while fresh ones load. */
-  const [refreshing, setRefreshing] = useState(false);
-  /** Fresh candles didn't come: the saved ones on screen may be out of date. */
-  const [stale, setStale] = useState(false);
+  /** Saved candles on screen: fresh ones on the way, or not coming. */
+  const [savedCandles, setSavedCandles] = useState<"catching-up" | "stale" | null>(null);
   // Forex trades Sunday 22:00 UTC to Friday 22:00 UTC; say so at the weekend.
   const now = useNow();
   const forexClosed = isForex(symbol) && now > 0 && !forexOpen(now);
   /** Bumped by "Try again" to reload the candles. */
   const [reloadKey, setReloadKey] = useState(0);
   /**
-   * Bumped once the chart object exists. The candle loader waits for it, so it
-   * can never run before the chart is created and then sit on "Loading" forever.
+   * Bumped once the chart object exists. Everything put on the chart waits for it.
    */
   const [chartGen, setChartGen] = useState(0);
 
@@ -387,18 +244,16 @@ function ChartView({
   const replayKey = `${symbol}|${interval}`;
   // A replay belongs to one market + timeframe; switching away ends it.
   const replay = replayState?.key === replayKey ? replayState : null;
-  const replayingRef = useRef(false);
   const [cutHover, setCutHover] = useState<{ x: number; y: number; axis: number } | null>(null);
   const [magnet, setMagnet] = useLocalPref<boolean>("jaguar-draw-magnet", false);
   // Candle colours (green & red, ash & black, white & black), same for every chart.
   const [candleStyle, setCandleStyle] = useLocalPref<string>("jaguar-candle-style", "color");
-  const candleStyleRef = useRef(candleStyle);
   // Chart type (candles, Heikin Ashi, line...) and indicators, same for every chart.
   const [chartType, setChartType] = useLocalPref<string>("jaguar-chart-type", "candles");
   const [indicatorsRaw, setIndicatorsRaw] = useLocalPref<string>("jaguar-indicators", "");
   const indicators = readIndicators(indicatorsRaw);
   const setIndicators = (s: typeof indicators) => setIndicatorsRaw(JSON.stringify(s));
-  // Vela's own indicators, when Vela draws the chart.
+  // Vela's own indicators.
   const [velaStudiesRaw, setVelaStudiesRaw] = useLocalPref<string>(VELA_INDICATORS_KEY, "");
   const velaStudies = useMemo(() => readVelaStudies(velaStudiesRaw), [velaStudiesRaw]);
   const setVelaStudies = useCallback(
@@ -517,7 +372,7 @@ function ChartView({
 
   // ---- Vela's drawing tools: our icons pick them up, our list keeps what they draw ----
   const [savedDrawings] = useDrawings(symbol);
-  const velaTool = vela ? velaToolFor(drawTool) : null;
+  const velaTool = velaToolFor(drawTool);
   /** What Vela is showing, so a change it made itself isn't sent back to it. */
   const velaShown = useRef("");
   const velaSymbol = useRef(symbol);
@@ -571,135 +426,58 @@ function ChartView({
   const ownTool: DrawTool =
     velaTool || drawTool.startsWith("vela:") ? "cursor" : (drawTool as DrawTool);
 
-  // ---- The new engine: the same parts, made by Vela (it keeps its own theme) ----
+  // ---- Create the chart (it keeps its own theme) ----
   const firstMarket = useRef({ symbol, interval });
   useEffect(() => {
     firstMarket.current = { symbol, interval };
   }, [symbol, interval]);
-  const velaLoads = vela ? reloadKey : 0; // "Try again" builds it afresh
+  const btDrawnRef = useRef<Revealed | null>(null);
+  // "Try again" (reloadKey) builds it afresh.
   useEffect(() => {
     const el = containerRef.current;
-    if (!vela || !el) return;
+    if (!el) return;
     let gone = false;
     let made: VelaEngine | null = null;
     import("@/features/charting/vela-engine")
-      .then(({ createVelaEngine }) => (gone ? null : createVelaEngine(el, firstMarket.current)))
+      .then(({ createVelaEngine }) =>
+        gone ? null : createVelaEngine(el, firstMarket.current, { given: backtestMode }),
+      )
       .then((engine) => {
         if (!engine) return;
         if (gone) return engine.destroy();
         made = engine;
         velaRef.current = engine;
         velaShown.current = "";
-        const shade = new HoursShade();
-        engine.candles.attachPrimitive(shade);
-        hoursShadeRef.current = shade;
-        markersRef.current = engine.markers;
+        btDrawnRef.current = null;
+        hoursShadeRef.current = new HoursShade(engine.chart, engine.candles);
         chartRef.current = engine.chart;
         candlesRef.current = engine.candles;
         volumeRef.current = engine.volume;
-        engine.volume.applyOptions({ visible: showVolumeRef.current });
+        engine.volume.show(showVolumeRef.current);
         setChartGen((g) => g + 1);
       })
       .catch((error: unknown) => {
-        console.error("[chart] the new chart didn't start:", error);
+        console.error("[chart] didn't start:", error);
         if (!gone) setStatus("error");
       });
     return () => {
       gone = true;
       velaRef.current = null;
       chartRef.current = candlesRef.current = volumeRef.current = null;
-      markersRef.current = null;
       hoursShadeRef.current = null;
       made?.destroy();
     };
-  }, [vela, velaLoads]);
+  }, [backtestMode, reloadKey]);
 
-  // ---- Create the chart once; keep its colours in sync with the theme ----
+  // ---- Volume colours follow the candle style ----
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || vela) return;
-
-    const chart = createChart(el, {
-      autoSize: true, // follows the container's size (ResizeObserver)
-      // Logo off: the required TradingView link lives in the footer bar instead (see ChartClock).
-      layout: { attributionLogo: false },
-      crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-    });
-    const candles = chart.addSeries(CandlestickSeries, { borderVisible: false });
-    const volume = chart.addSeries(HistogramSeries, {
-      visible: showVolumeRef.current,
-      priceScaleId: "", // its own overlay scale...
-      priceFormat: { type: "volume" },
-      lastValueVisible: false,
-      priceLineVisible: false,
-    });
-    volume.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } }); // ...in the bottom 18%
-
-    const applyTheme = () => {
-      const p = readPalette(el);
-      chart.applyOptions({
-        layout: {
-          background: { type: ColorType.Solid, color: p.surface },
-          textColor: p.muted,
-          fontFamily: getComputedStyle(el).fontFamily,
-        },
-        grid: {
-          vertLines: { color: withAlpha(p.foreground, 0.05) },
-          horzLines: { color: withAlpha(p.foreground, 0.05) },
-        },
-        crosshair: {
-          vertLine: { labelBackgroundColor: p.foreground },
-          horzLine: { labelBackgroundColor: p.foreground },
-        },
-      });
-    };
-    applyTheme();
-    const observer = new MutationObserver(applyTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-
-    const shade = new HoursShade();
-    candles.attachPrimitive(shade);
-    hoursShadeRef.current = shade;
-    markersRef.current = createSeriesMarkers(candles, []);
-    chartRef.current = chart;
-    candlesRef.current = candles;
-    volumeRef.current = volume;
-    setChartGen((g) => g + 1);
-    return () => {
-      observer.disconnect();
-      // Let a paint the chart already queued finish first, or it throws
-      // "Object is disposed" when you leave the page.
-      requestAnimationFrame(() => chart.remove());
-      chartRef.current = candlesRef.current = volumeRef.current = null;
-    };
-  }, [vela]);
-
-  // ---- Candle colours: recolour candles and volume when the style changes ----
-  useEffect(() => {
-    candleStyleRef.current = candleStyle;
-    const el = containerRef.current;
-    if (!el || !candlesRef.current) return;
+    if (!el) return;
     const p = readPalette(el);
-    if (velaRef.current)
-      return velaRef.current.setVolumeColors(
-        withAlpha(volumeBase(candleStyle, p, true), 0.35),
-        withAlpha(volumeBase(candleStyle, p, false), 0.35),
-      );
-    const candles = candlesRef.current.data() as { time: Time; open?: number; close?: number }[];
-    const volume = volumeRef.current;
-    if (volume) {
-      const bars = volume.data() as { time: Time; value?: number }[];
-      const dir = new Map(candles.map((c) => [c.time, (c.close ?? 0) >= (c.open ?? 0)]));
-      volume.setData(
-        bars.map((b) => ({
-          time: b.time,
-          value: b.value ?? 0,
-          color: withAlpha(volumeBase(candleStyle, p, dir.get(b.time) ?? true), 0.35),
-        })),
-      );
-    }
+    velaRef.current?.setVolumeColors(
+      withAlpha(volumeBase(candleStyle, p, true), 0.35),
+      withAlpha(volumeBase(candleStyle, p, false), 0.35),
+    );
   }, [candleStyle, chartGen]);
 
   // Chart type + indicators (they also set the candles' own colours).
@@ -723,350 +501,44 @@ function ChartView({
 
   useEffect(() => {
     showVolumeRef.current = showVolume;
-    volumeRef.current?.applyOptions({ visible: showVolume });
+    volumeRef.current?.show(showVolume);
   }, [showVolume, chartGen]);
 
   // ---- Cursor style: Cross shows crosshair lines; Dot and Arrow hide them ----
   useEffect(() => {
-    chartRef.current?.applyOptions({
-      crosshair: { mode: cursorStyle === "cross" ? CrosshairMode.Normal : CrosshairMode.Hidden },
-    });
+    chartRef.current?.showCrosshair(cursorStyle === "cross");
   }, [cursorStyle, chartGen]);
 
   // ---- Backtesting: the page's past candles, revealed one at a time ----
-  const btDrawnRef = useRef<{ bars: BacktestBar[] | null; shown: number }>({
-    bars: null,
-    shown: 0,
-  });
-  const btBars = backtest?.bars;
+  const btSource = backtest?.bars;
+  const btBars = useMemo(
+    () => btSource?.map((b) => ({ ...b, time: b.time * 1000, volume: b.volume ?? 0 })),
+    [btSource],
+  );
   const btShown = backtest?.shown ?? 0;
   useEffect(() => {
-    const chart = chartRef.current;
-    const candles = candlesRef.current;
-    const volume = volumeRef.current;
-    if (!btBars || !chart || !candles || !volume || !btBars.length) return;
-    const el = containerRef.current;
-    const palette = el ? readPalette(el) : null;
-    const bar = (b: BacktestBar) => ({ ...b, time: b.time as UTCTimestamp });
-    const vol = (b: BacktestBar) => ({
-      time: b.time as UTCTimestamp,
-      value: b.volume ?? 0,
-      color: palette
-        ? withAlpha(volumeBase(candleStyleRef.current, palette, b.close >= b.open), 0.35)
-        : undefined,
-    });
-    const d = btDrawnRef.current;
+    const engine = velaRef.current;
+    if (!btBars?.length || !engine) return;
     const shown = Math.max(1, Math.min(btShown, btBars.length));
-    // Same history, just the last candle changed (a forming candle grew) and/or
-    // one more revealed: update in place, keeping where the trader scrolled to.
-    const sameStart =
-      !!d.bars &&
-      d.shown >= 1 &&
-      (shown === d.shown || shown === d.shown + 1) &&
-      btBars[0].time === d.bars[0]?.time &&
-      btBars[d.shown - 1]?.time === d.bars[d.shown - 1]?.time;
-    if (d.bars === btBars && shown === d.shown + 1) {
-      candles.update(bar(btBars[shown - 1]));
-      volume.update(vol(btBars[shown - 1]));
-    } else if (d.bars !== btBars && sameStart) {
-      candles.update(bar(btBars[d.shown - 1]));
-      volume.update(vol(btBars[d.shown - 1]));
-      if (shown === d.shown + 1) {
-        candles.update(bar(btBars[shown - 1]));
-        volume.update(vol(btBars[shown - 1]));
-      }
-    } else if (d.bars !== btBars || shown !== d.shown) {
-      const decimals = priceDecimals(btBars[shown - 1].close);
-      candles.applyOptions({
-        priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
-      });
-      candles.setData(btBars.slice(0, shown).map(bar));
-      volume.setData(btBars.slice(0, shown).map(vol));
-      chart
+    const key = `${symbol}|${interval}`;
+    // One more revealed, or the last candle grew: added in place, so the view
+    // stays where the trader scrolled to. Anything else starts over.
+    const more = nextBars(btDrawnRef.current, key, btBars, shown);
+    btDrawnRef.current = { key, bars: btBars, shown };
+    if (more) return more.forEach((b) => engine.addBar(b));
+    void engine.setBars(btBars.slice(0, shown), interval).then((ok) => {
+      if (!ok || velaRef.current !== engine) return;
+      engine.chart
         .timeScale()
         .setVisibleLogicalRange({ from: shown - VISIBLE * 0.75, to: shown + VISIBLE * 0.25 });
-    }
-    btDrawnRef.current = { bars: btBars, shown };
-  }, [btBars, btShown, chartGen]);
-
-  // ---- Load history, then stream live candles, for the current symbol + timeframe ----
-  useEffect(() => {
-    const chart = chartRef.current;
-    const candles = candlesRef.current;
-    const volume = volumeRef.current;
-    if (!chart || !candles || !volume || backtestMode || velaRef.current) return;
-
-    let cancelled = false;
-    let lastTime = 0; // newest candle on the chart (ms); older WS messages are ignored
-    let socket: WebSocket | null = null;
-    let stopForex: (() => void) | null = null;
-    let stopPlayback: (() => void) | null = null;
-    const controller = new AbortController();
-    setProblem(null);
-    setStale(false);
-    const cacheKey = `${symbol}|${interval}`;
-    // Seen this chart before? Show those candles straight away; fresh ones replace them.
-    const cached = readCandleCache(cacheKey);
-    // No answer in 15 s: stop waiting and offer "Try again" instead of a blank chart
-    // (or keep the saved candles up and say they may be out of date).
-    const timeout = window.setTimeout(() => {
-      if (!cancelled) {
-        controller.abort();
-        if (cached) setStale(true);
-        else setStatus("error");
-      }
-    }, 15_000);
-
-    const toBar = (t: number, o: string, h: string, l: string, c: string) => ({
-      time: (t / 1000) as UTCTimestamp,
-      open: Number(o),
-      high: Number(h),
-      low: Number(l),
-      close: Number(c),
+      setStatus("ready");
     });
-    // Volume bars tinted by direction, but faint: price is the star.
-    const palette = readPalette(containerRef.current!);
-    const toVolume = (t: number, o: string, c: string, v: string) => ({
-      time: (t / 1000) as UTCTimestamp,
-      value: Number(v),
-      color: withAlpha(volumeBase(candleStyleRef.current, palette, Number(c) >= Number(o)), 0.35),
-    });
+  }, [btBars, btShown, symbol, interval, chartGen]);
 
-    // Timeframes Binance doesn't have are built here from smaller candles:
-    // 3M / 6M / 12M from monthly ones, custom ones (7m, 45m, 5s, 2D) from the
-    // biggest ready-made candle that fits (1m, 15m, 1s, 1d).
-    const spec = intervalSpec(interval) ?? intervalSpec("1h")!;
-    const months = spec.months ?? 1;
-    const apiInterval = spec.api;
-    const merge =
-      months > 1
-        ? (r: KlineRow[]) => mergeMonths(r, months)
-        : spec.factor > 1
-          ? (r: KlineRow[]) => mergeCandles(r, spec.ms) as KlineRow[]
-          : null;
-    let baseRows: KlineRow[] = [];
-
-    const range = rangeRef.current;
-    rangeRef.current = null;
-    /** Puts candles on the chart; the view is set the first time only. */
-    let placed = false;
-    const draw = (rows: KlineRow[]) => {
-      const decimals = priceDecimals(Number(rows.at(-1)![4]));
-      candles.applyOptions({
-        priceFormat: { type: "price", precision: decimals, minMove: 1 / 10 ** decimals },
-      });
-      candles.setData(rows.map(([t, o, h, l, c]) => toBar(t, o, h, l, c)));
-      volume.setData(rows.map(([t, o, , , c, v]) => toVolume(t, o, c, v)));
-      if (!placed) {
-        if (range) showRange(chart, range);
-        else
-          chart
-            .timeScale()
-            .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + RIGHT_SPACE });
-      }
-      placed = true;
-    };
-    if (cached) draw(cached);
-    setStatus(cached ? "ready" : "loading");
-    setRefreshing(!!cached);
-
-    // History: Binance for crypto, our /api/forex/candles (Yahoo Finance) for forex.
-    // Custom timeframes need more of the smaller candles: up to 4 pages of 1,000.
-    const need = merge && months === 1 ? Math.min(4000, HISTORY * spec.factor) : HISTORY;
-    loadHistory(symbol, apiInterval, need, controller.signal)
-      .then((raw) => {
-        window.clearTimeout(timeout);
-        if (cancelled) return;
-        if (raw.length === 0) throw new Error("No candles");
-        baseRows = raw;
-        const rows = merge ? merge(raw) : raw;
-        draw(rows);
-        writeCandleCache(cacheKey, rows);
-        lastTime = rows.at(-1)![0];
-        setStatus("ready");
-        setRefreshing(false);
-
-        // Live updates start once history is on the chart. Two streams on one
-        // socket: the candle stream (exact OHLC + volume, but only every ~2 s)
-        // and every single trade, which moves the last candle in real time
-        // like TradingView instead of in 2-second jumps.
-        const lastRow = rows.at(-1)!;
-        let bar = {
-          time: lastRow[0],
-          open: Number(lastRow[1]),
-          high: Number(lastRow[2]),
-          low: Number(lastRow[3]),
-          close: Number(lastRow[4]),
-        };
-        const barMs = months > 1 ? 0 : spec.ms;
-        let tradeAt = 0; // time of the newest trade drawn
-        let frame = 0; // at most one redraw per screen frame, however many trades arrive
-        const paint = () => {
-          frame = 0;
-          if (cancelled || replayingRef.current) return;
-          candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
-        };
-        /** One new price: move the last candle, or open a new one when its time is up. */
-        const onPrice = (price: number, at: number) => {
-          tradeAt = Math.max(tradeAt, at);
-          if (barMs && at >= bar.time + barMs) {
-            // A new candle has started: open it now, the candle stream catches up.
-            const start = bucketStart(at, barMs);
-            bar = { time: start, open: price, high: price, low: price, close: price };
-            lastTime = start;
-          } else if (at >= bar.time) {
-            bar = {
-              ...bar,
-              high: Math.max(bar.high, price),
-              low: Math.min(bar.low, price),
-              close: price,
-            };
-          } else return;
-          if (!frame && !replayingRef.current) frame = requestAnimationFrame(paint);
-        };
-
-        if (isForex(symbol)) {
-          // Forex live: prices (every few seconds) arrive through the shared live
-          // store (our /api/forex/prices). There's no candle stream, so the live
-          // candle is built from those prices here.
-          let last = 0;
-          stopForex = onLiveTicks(() => {
-            const tick = getLiveTick(symbol);
-            if (!tick || tick.price === last || cancelled) return;
-            last = tick.price;
-            onPrice(tick.price, Date.now());
-          });
-          return;
-        }
-
-        // Smooth playback. On some connections Binance's trades arrive in
-        // bursts: nothing for a few seconds, then hundreds at once, so the
-        // candle sits still and then jumps. Each trade carries the time it
-        // happened, so we play them out at that pace, a moment behind (just
-        // as much as the bursts need, at most MAX_DELAY). The candle then
-        // moves steadily, like TradingView. A smooth connection gets ~no delay.
-        const MAX_DELAY = 2500;
-        const queue: { p: number; T: number }[] = [];
-        const lagBySecond: { sec: number; min: number; max: number }[] = [];
-        let delay = 0;
-        let playFrame = 0;
-        const play = () => {
-          playFrame = 0;
-          if (cancelled) return;
-          const due = Date.now() - delay;
-          while (queue.length && queue[0].T <= due) {
-            const t = queue.shift()!;
-            onPrice(t.p, t.T);
-          }
-          if (queue.length) playFrame = requestAnimationFrame(play);
-        };
-        const onTrade = (p: number, T: number) => {
-          const now = Date.now();
-          const lag = now - T; // network delay plus any clock difference
-          const sec = Math.floor(now / 1000);
-          const last = lagBySecond.at(-1);
-          if (last?.sec === sec) {
-            last.min = Math.min(last.min, lag);
-            last.max = Math.max(last.max, lag);
-          } else lagBySecond.push({ sec, min: lag, max: lag });
-          while (lagBySecond.length && lagBySecond[0].sec < sec - 20) lagBySecond.shift();
-          const min = Math.min(...lagBySecond.map((l) => l.min));
-          const max = Math.max(...lagBySecond.map((l) => l.max));
-          delay = min + Math.min(max - min, MAX_DELAY);
-          queue.push({ p, T });
-          if (!playFrame) playFrame = requestAnimationFrame(play);
-        };
-        stopPlayback = () => cancelAnimationFrame(playFrame);
-
-        const lower = symbol.toLowerCase();
-        socket = new WebSocket(
-          `${BINANCE_WS_URL}?streams=${lower}@kline_${apiInterval}${months > 1 ? "" : `/${lower}@trade`}`,
-        );
-        socket.onmessage = (event) => {
-          const msg = JSON.parse(event.data) as { data: KlineMessage | AggTradeMessage };
-          if (cancelled) return;
-          if (replayingRef.current) {
-            // Replay on: the chart shows the past. Keep the live candle in step
-            // (in memory) but don't draw it; the chart reloads when replay ends.
-            if (!("p" in msg.data)) return;
-          }
-          if ("p" in msg.data) {
-            onTrade(Number(msg.data.p), msg.data.T);
-            return;
-          }
-          const { k } = msg.data;
-          // Trades still waiting to play are newer than what's drawn: let them
-          // move the candle, so it never jumps ahead and back.
-          if (queue.length && !replayingRef.current) {
-            if (!merge && k.t >= lastTime) volume.update(toVolume(k.t, k.o, k.c, k.v));
-            return;
-          }
-          if (merge) {
-            // Update the newest small candle, then rebuild only the newest merged one.
-            const row: KlineRow = [k.t, k.o, k.h, k.l, k.c, k.v];
-            if (baseRows.at(-1)?.[0] === k.t) baseRows = [...baseRows.slice(0, -1), row];
-            else if (!baseRows.length || k.t > baseRows.at(-1)![0]) baseRows = [...baseRows, row];
-            // Only the last few small candles can belong to the newest merged one.
-            const [t, o, h, l, c, v] = merge(baseRows.slice(-(spec.factor + 1))).at(-1)!;
-            const merged = toBar(t, o, h, l, c);
-            bar =
-              bar.time === t
-                ? {
-                    time: t,
-                    open: merged.open,
-                    high: Math.max(merged.high, bar.high),
-                    low: Math.min(merged.low, bar.low),
-                    close: msg.data.E >= tradeAt ? merged.close : bar.close,
-                  }
-                : { ...merged, time: t };
-            lastTime = Math.max(lastTime, t);
-            candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
-            volume.update(toVolume(t, o, c, v));
-            return;
-          }
-          if (k.t < lastTime) return;
-          lastTime = k.t;
-          const fromStream = toBar(k.t, k.o, k.h, k.l, k.c);
-          // Keep newer trade extremes the candle message hasn't caught up with yet.
-          bar =
-            bar.time === k.t
-              ? {
-                  time: k.t,
-                  open: fromStream.open,
-                  high: Math.max(fromStream.high, bar.high),
-                  low: Math.min(fromStream.low, bar.low),
-                  close: msg.data.E >= tradeAt ? fromStream.close : bar.close,
-                }
-              : { ...fromStream, time: k.t };
-          candles.update({ ...bar, time: (bar.time / 1000) as UTCTimestamp });
-          volume.update(toVolume(k.t, k.o, k.c, k.v));
-        };
-      })
-      .catch((error: unknown) => {
-        window.clearTimeout(timeout);
-        if (!cancelled && (error as Error).name !== "AbortError") {
-          const message = (error as Error).message;
-          setProblem(message.startsWith("Forex") ? message : null);
-          setRefreshing(false);
-          if (cached) setStale(true);
-          else setStatus("error");
-        }
-      });
-
-    return () => {
-      window.clearTimeout(timeout);
-      cancelled = true;
-      controller.abort();
-      socket?.close();
-      stopForex?.();
-      stopPlayback?.();
-    };
-  }, [symbol, interval, reloadKey, chartGen, backtestMode]);
-
-  // ---- The new engine loads candles itself: ask for the market, then set the view ----
+  // ---- Live: the chart loads candles itself. Ask for the market, then set the view ----
   useEffect(() => {
     const engine = velaRef.current;
-    if (!engine) return;
+    if (!engine || backtestMode) return;
     let cancelled = false;
     setProblem(null);
     setStatus("loading");
@@ -1075,10 +547,30 @@ function ChartView({
     const timeout = window.setTimeout(() => {
       if (!cancelled) setStatus("error");
     }, 15_000);
+    setSavedCandles(null);
+    engine.onFreshness((state) => {
+      if (cancelled) return;
+      if (state !== "arrived") return setSavedCandles(state);
+      // Swap the fresh candles in, keeping the view the same distance from the newest one.
+      const scale = engine.chart.timeScale();
+      const view = scale.getVisibleLogicalRange();
+      const before = engine.candles.data().length;
+      void engine.reload().then((ok) => {
+        if (cancelled || !ok) return;
+        const moved = engine.candles.data().length - before;
+        if (view) scale.setVisibleLogicalRange({ from: view.from + moved, to: view.to + moved });
+        setSavedCandles(null);
+      });
+    });
     void engine.load(symbol, interval).then((ok) => {
       if (cancelled) return;
       window.clearTimeout(timeout);
-      if (!ok) return setStatus("error");
+      if (!ok) {
+        // Forex sources say why in plain words; other messages are for developers.
+        const why = engine.problem();
+        setProblem(why?.startsWith("Forex") ? why : null);
+        return setStatus("error");
+      }
       const count = engine.candles.data().length;
       if (range) showRange(engine.chart, range);
       else
@@ -1089,9 +581,10 @@ function ChartView({
     });
     return () => {
       cancelled = true;
+      engine.onFreshness(null);
       window.clearTimeout(timeout);
     };
-  }, [symbol, interval, chartGen]);
+  }, [symbol, interval, chartGen, backtestMode]);
 
   // ---- Your best and worst hours, shaded behind the candles ----
   const hoursKey = hours ? `${hours.best.join()}|${hours.worst.join()}` : "";
@@ -1109,63 +602,28 @@ function ChartView({
   }, [hoursKey, showHours, interval, chartGen, backtest]);
 
   // ---- Bar replay: show the candles up to the cut, step forward on a timer ----
-  useEffect(() => {
-    replayingRef.current = replay !== null;
-  }, [replay]);
   const shownRef = useRef(0);
   useEffect(() => {
-    const chart = chartRef.current;
-    const candles = candlesRef.current;
-    const volume = volumeRef.current;
-    if (!chart || !candles || !volume || status !== "ready" || !replay) {
+    const engine = velaRef.current;
+    if (!engine || status !== "ready" || !replay) {
       shownRef.current = 0;
       return;
     }
-    const { candles: all, volume: vol } = replay.data;
-    const engine = velaRef.current;
-    if (engine) {
-      // The new engine has its own replay: move its cursor instead of the candles.
-      const n = replay.shown;
-      if (replay.phase === "select") {
-        if (shownRef.current) engine.replayStop();
-        shownRef.current = 0;
-        return;
-      }
-      if (shownRef.current && n === shownRef.current + 1) engine.replayStep();
-      else if (n !== shownRef.current)
-        void engine.replayTo((all[n - 1].time as number) * 1000).then(() => {
-          if (velaRef.current === engine)
-            chart
-              .timeScale()
-              .setVisibleLogicalRange({ from: n - VISIBLE * 0.75, to: n + VISIBLE * 0.25 });
-        });
-      shownRef.current = n;
-      return;
-    }
     if (replay.phase === "select") {
-      // Picking a (new) start: show every candle again so any one can be picked.
-      if (shownRef.current) {
-        candles.setData([...all]);
-        volume.setData([...vol]);
-        shownRef.current = 0;
-      }
+      // Picking a (new) start: every candle shows again, so any one can be picked.
+      if (shownRef.current) engine.replayStop();
+      shownRef.current = 0;
       return;
     }
     const n = replay.shown;
-    if (shownRef.current && n === shownRef.current + 1) {
-      // One more candle: add just that one (the view follows it).
-      const next = all[n - 1];
-      candles.update(next);
-      const v = vol.find((x) => x.time === next.time);
-      if (v) volume.update(v);
-    } else if (n !== shownRef.current) {
-      const cut = all[n - 1].time;
-      candles.setData(all.slice(0, n));
-      volume.setData(vol.filter((x) => x.time <= cut));
-      chart
-        .timeScale()
-        .setVisibleLogicalRange({ from: n - VISIBLE * 0.75, to: n + VISIBLE * 0.25 });
-    }
+    if (shownRef.current && n === shownRef.current + 1) engine.replayStep();
+    else if (n !== shownRef.current)
+      void engine.replayTo(replay.candles[n - 1].time * 1000).then(() => {
+        if (velaRef.current === engine)
+          engine.chart
+            .timeScale()
+            .setVisibleLogicalRange({ from: n - VISIBLE * 0.75, to: n + VISIBLE * 0.25 });
+      });
     shownRef.current = n;
   }, [replay, status]);
   const replayPlaying = replay?.phase === "play" && replay.playing;
@@ -1177,7 +635,7 @@ function ChartView({
         setReplay((r) =>
           !r || r.phase !== "play"
             ? r
-            : r.shown >= r.data.candles.length
+            : r.shown >= r.candles.length
               ? { ...r, playing: false }
               : { ...r, shown: r.shown + 1 },
         ),
@@ -1188,12 +646,11 @@ function ChartView({
 
   function startReplay() {
     const candles = candlesRef.current;
-    const volume = volumeRef.current;
-    if (!candles || !volume || status !== "ready") return;
+    if (!candles || status !== "ready") return;
     setPlaceModeOff();
     setReplay({
       key: replayKey,
-      data: { candles: candles.data().slice(), volume: volume.data().slice() },
+      candles: candles.data().slice(),
       phase: "select",
       shown: 0,
       playing: false,
@@ -1203,8 +660,7 @@ function ChartView({
   function exitReplay() {
     setReplay(null);
     setCutHover(null);
-    if (velaRef.current) return velaRef.current.replayStop();
-    setReloadKey((k) => k + 1); // back to the live chart, with any candles missed meanwhile
+    velaRef.current?.replayStop(); // back to the live chart, with the candles made meanwhile
   }
   function setPlaceModeOff() {
     if (placeMode) onPlaceModeChange?.(null);
@@ -1215,19 +671,19 @@ function ChartView({
     if (!chart || !replay) return;
     const logical = chart.timeScale().coordinateToLogical(x);
     if (logical === null) return;
-    const total = replay.data.candles.length;
+    const total = replay.candles.length;
     const shown = Math.max(2, Math.min(total, Math.round(logical) + 1));
     setCutHover(null);
     setReplay({ ...replay, phase: "play", shown, playing: false });
   }
-  const replayBar = replay?.phase === "play" ? replay.data.candles[replay.shown - 1] : undefined;
-  const replayAtEnd = replay?.phase === "play" && replay.shown >= replay.data.candles.length;
+  const replayBar = replay?.phase === "play" ? replay.candles[replay.shown - 1] : undefined;
+  const replayAtEnd = replay?.phase === "play" && replay.shown >= replay.candles.length;
 
   // ---- Price lines: the order ticket's levels + every open position's levels ----
   // Redrawn when any line's price / title changes (compared as a string key, so a
   // new array with the same lines doesn't redraw). Lines with `onMove` can be
   // dragged up and down; the change is reported once, when the drag ends.
-  const drawnRef = useRef(new Map<string, { line: IPriceLine; spec: ChartLine }>());
+  const drawnRef = useRef(new Map<string, { line: PriceLine; spec: ChartLine }>());
   const redrawRef = useRef<() => void>(() => {});
   const linesKey = JSON.stringify(
     (lines ?? []).map((l) => [l.id, l.price, l.title, l.style, l.kind, Boolean(l.onMove)]),
@@ -1273,8 +729,8 @@ function ChartView({
           title: crowded ? "" : spec.title,
           color: spec.style === "ticket" ? withAlpha(color, 0.75) : color,
           lineWidth: spec.style === "position" ? 2 : 1,
-          lineStyle: spec.style === "ticket" ? LineStyle.Dashed : LineStyle.Solid,
-          axisLabelVisible: !crowded,
+          dashed: spec.style === "ticket",
+          tag: !crowded,
         });
         drawn.set(spec.id, { line, spec });
       }
@@ -1303,9 +759,8 @@ function ChartView({
   // ---- Drag a line (SL / TP / entry) to move it ----
   useEffect(() => {
     const el = containerRef.current;
-    const chart = chartRef.current;
     const candles = candlesRef.current;
-    if (!el || !chart || !candles) return;
+    if (!el || !candles) return;
 
     let dragging: { id: string; price: number; pointerId: number } | null = null;
 
@@ -1338,8 +793,6 @@ function ChartView({
       if (!id) return;
       e.preventDefault();
       e.stopPropagation();
-      // Freeze panning / zooming while a line is being moved.
-      chart.applyOptions({ handleScroll: false, handleScale: false });
       dragging = {
         id,
         price: drawnRef.current.get(id)!.line.options().price,
@@ -1367,7 +820,6 @@ function ChartView({
       const { id, price, pointerId } = dragging;
       dragging = null;
       if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId);
-      chart.applyOptions({ handleScroll: true, handleScale: true });
       // Report through the LATEST spec (fresh callbacks); the parent re-renders the lines.
       linesRef.current?.find((l) => l.id === id)?.onMove?.(price);
       // Snap back to the saved levels; if the move was accepted, the parent's
@@ -1423,8 +875,7 @@ function ChartView({
   const getChartBars = useCallback((): Bar[] => {
     const out: Bar[] = [];
     for (const d of candlesRef.current?.data() ?? []) {
-      if (!("open" in d)) continue;
-      out.push({ t: (d.time as number) * 1000, o: d.open, h: d.high, l: d.low, c: d.close });
+      out.push({ t: d.time * 1000, o: d.open, h: d.high, l: d.low, c: d.close });
     }
     return out;
   }, []);
@@ -1539,17 +990,16 @@ function ChartView({
     const ts = chartRef.current?.timeScale();
     const range = ts?.getVisibleLogicalRange();
     if (!ts || !range) return;
-    const span = Math.min(HISTORY, Math.max(10, (range.to - range.from) * factor));
+    const span = Math.min(MOST_VISIBLE, Math.max(10, (range.to - range.from) * factor));
     ts.setVisibleLogicalRange({ from: range.to - span, to: range.to });
   }
   function resetView() {
     const ts = chartRef.current?.timeScale();
     const count = candlesRef.current?.data().length ?? 0;
     if (ts && count) ts.setVisibleLogicalRange({ from: count - VISIBLE, to: count + RIGHT_SPACE });
-    chartRef.current?.priceScale("right").applyOptions({ autoScale: true });
+    chartRef.current?.autoScale();
   }
-  const takePicture = async () =>
-    velaRef.current ? velaRef.current.picture() : chartRef.current?.takeScreenshot();
+  const takePicture = async () => velaRef.current?.picture();
   async function screenshot() {
     const canvas = await takePicture();
     if (!canvas) return;
@@ -1589,19 +1039,18 @@ function ChartView({
   // ---- Trade markers (entry / exit arrows), snapped to the candle they happened in ----
   const markersKey = JSON.stringify(markers ?? []);
   useEffect(() => {
-    const plugin = markersRef.current;
+    const engine = velaRef.current;
     const el = containerRef.current;
-    if (!plugin || !el || status !== "ready") return;
+    if (!engine || !el || status !== "ready") return;
     const ms = intervalSpec(interval)?.ms ?? 0;
-    if (!ms) return plugin.setMarkers([]); // monthly candles: lengths vary, skip markers
+    if (!ms) return engine.setMarkers([]); // monthly candles: lengths vary, skip markers
     const p = readPalette(el);
-    const list: SeriesMarker<Time>[] = (markers ?? [])
-      .map((m) => {
-        const time = (bucketStart(m.time, ms) / 1000) as Time;
+    const list = (markers ?? [])
+      .map((m): Marker => {
+        const time = bucketStart(m.time, ms) / 1000;
         const color = m.tone === "profit" ? p.profit : m.tone === "loss" ? p.loss : p.foreground;
         if (m.kind === "event")
           return {
-            id: m.id,
             time,
             position: "aboveBar",
             shape: "square",
@@ -1610,19 +1059,18 @@ function ChartView({
           };
         return m.kind === "entry"
           ? {
-              id: m.id,
               time,
               position: m.side === "buy" ? "belowBar" : "aboveBar",
               shape: m.side === "buy" ? "arrowUp" : "arrowDown",
               color,
               text: m.text,
             }
-          : { id: m.id, time, position: "aboveBar", shape: "circle", color, text: m.text };
+          : { time, position: "aboveBar", shape: "circle", color, text: m.text };
       })
-      .sort((a, b) => (a.time as number) - (b.time as number)) as SeriesMarker<Time>[];
-    plugin.setMarkers(list);
+      .sort((a, b) => a.time - b.time);
+    engine.setMarkers(list);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- markersKey stands in for `markers`
-  }, [markersKey, status, interval]);
+  }, [markersKey, status, interval, chartGen]);
 
   // ---- Scroll to a trade when one is selected ----
   useEffect(() => {
@@ -1632,8 +1080,8 @@ function ChartView({
     const pad = ms * 25; // some candles of context on each side
     try {
       ts.setVisibleRange({
-        from: ((focusRange.from - pad) / 1000) as Time,
-        to: ((Math.max(focusRange.to, focusRange.from) + pad) / 1000) as Time,
+        from: (focusRange.from - pad) / 1000,
+        to: (Math.max(focusRange.to, focusRange.from) + pad) / 1000,
       });
     } catch {
       // Range outside the loaded history: leave the view as it is.
@@ -1653,129 +1101,132 @@ function ChartView({
            right: zoom out / in, reset, screenshot, fullscreen */}
       <div
         className={cn(
-          "border-border @container flex h-10 shrink-0 items-center gap-1 border-b px-2",
+          "border-border @container relative shrink-0 border-b px-2",
           toolbarHidden && "hidden",
         )}
       >
-        <TimeframePicker
-          interval={interval}
-          onChange={onIntervalChange}
-          forex={isForex(symbol)}
-          allowCustom={!backtestMode}
-        />
+        {/* On a narrow chart (a split layout) the tools go on lines of their own. */}
+        <div className="flex min-h-10 items-center gap-1 @max-[40rem]:flex-wrap @max-[40rem]:gap-y-0 @max-[40rem]:py-1">
+          <TimeframePicker
+            interval={interval}
+            onChange={onIntervalChange}
+            forex={isForex(symbol)}
+            allowCustom={!backtestMode}
+          />
 
-        {onPlace && (
-          <>
-            <span className="bg-border mx-1.5 h-4 w-px" aria-hidden />
-            {/* Place on chart: pick a level, then click the chart at the price you want */}
-            <div role="group" aria-label="Place on chart" className="flex items-center gap-0.5">
-              {PLACE_TOOLS.map((t) => (
-                <button
-                  key={t.kind}
-                  type="button"
-                  aria-pressed={placeMode === t.kind}
-                  onClick={() => onPlaceModeChange?.(placeMode === t.kind ? null : t.kind)}
-                  title={t.hint}
-                  className={cn(
-                    "h-7 rounded-md border px-2 text-[10.5px] font-semibold transition-colors",
-                    placeMode === t.kind
-                      ? t.active
-                      : "border-border text-muted hover:text-foreground hover:bg-foreground/5",
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {!compact && !backtestMode && (
+          {onPlace && (
             <>
-              <ToolButton
-                label={
-                  replay
-                    ? "Exit bar replay (back to the live chart)"
-                    : "Bar replay: cut the chart at a past candle and replay what came next"
-                }
-                onClick={() => (replay ? exitReplay() : startReplay())}
-                active={replay !== null}
+              <span className="bg-border mx-1.5 h-4 w-px @max-[26rem]:hidden" aria-hidden />
+              {/* Place on chart: pick a level, then click the chart at the price you want */}
+              <div
+                role="group"
+                aria-label="Place on chart"
+                className="flex items-center gap-0.5 @max-[26rem]:hidden"
               >
-                <Rewind className="size-4" />
-              </ToolButton>
-              {/* Undo / redo always show; on a narrow chart the object tree hides
-                  (it's also in the right-click menu: "Everything on this chart"). */}
-              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-              <ToolButton
-                label="Undo (Ctrl+Z)"
-                onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
-                disabled={!history.canUndo}
-              >
-                <Undo2 className="size-4" />
-              </ToolButton>
-              <ToolButton
-                label="Redo (Ctrl+Y)"
-                onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
-                disabled={!history.canRedo}
-              >
-                <Redo2 className="size-4" />
-              </ToolButton>
-              <span className="contents @max-[76rem]:hidden">
-                <ToolButton
-                  label="Object tree: everything you've drawn, to show, hide, lock or delete"
-                  onClick={() => setTreeOpen((o) => !o)}
-                  active={treeOpen}
-                >
-                  <ListTree className="size-4" />
-                </ToolButton>
-              </span>
-              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                {PLACE_TOOLS.map((t) => (
+                  <button
+                    key={t.kind}
+                    type="button"
+                    aria-pressed={placeMode === t.kind}
+                    onClick={() => onPlaceModeChange?.(placeMode === t.kind ? null : t.kind)}
+                    title={t.hint}
+                    className={cn(
+                      "h-7 rounded-md border px-2 text-[10.5px] font-semibold transition-colors",
+                      placeMode === t.kind
+                        ? t.active
+                        : "border-border text-muted hover:text-foreground hover:bg-foreground/5",
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </>
           )}
-          {toolbarExtra}
-          <IndicatorsMenu
-            value={indicators}
-            onChange={setIndicators}
-            vela={
-              vela
-                ? {
-                    list: velaStudies,
-                    onChange: setVelaStudies,
-                    onSettings: (id) => velaRef.current?.openIndicator(id),
+
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 @max-[40rem]:shrink @max-[40rem]:flex-wrap @max-[40rem]:justify-end">
+            {!compact && !backtestMode && (
+              <>
+                <ToolButton
+                  label={
+                    replay
+                      ? "Exit bar replay (back to the live chart)"
+                      : "Bar replay: cut the chart at a past candle and replay what came next"
                   }
-                : undefined
-            }
-          />
-          <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
-          <CandleStyleMenu
-            style={candleStyle}
-            onChange={setCandleStyle}
-            showVolume={showVolume}
-            onShowVolumeChange={setShowVolume}
-            showHours={hours ? showHours : undefined}
-            onShowHoursChange={setShowHours}
-          />
-          <span className="contents @max-[68rem]:hidden">
-            <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-            <ToolButton label="Save chart image" onClick={screenshot}>
-              <Camera className="size-4" />
-            </ToolButton>
-          </span>
-          <ToolButton
-            label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            onClick={toggleFullscreen}
-          >
-            {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
-          </ToolButton>
-          {onToolbarHiddenChange && (
+                  onClick={() => (replay ? exitReplay() : startReplay())}
+                  active={replay !== null}
+                >
+                  <Rewind className="size-4" />
+                </ToolButton>
+                {/* Undo / redo always show; on a narrow chart the object tree hides
+                  (it's also in the right-click menu: "Everything on this chart"). */}
+                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                <ToolButton
+                  label="Undo (Ctrl+Z)"
+                  onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
+                  disabled={!history.canUndo}
+                >
+                  <Undo2 className="size-4" />
+                </ToolButton>
+                <ToolButton
+                  label="Redo (Ctrl+Y)"
+                  onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
+                  disabled={!history.canRedo}
+                >
+                  <Redo2 className="size-4" />
+                </ToolButton>
+                <span className="contents @max-[76rem]:hidden">
+                  <ToolButton
+                    label="Object tree: everything you've drawn, to show, hide, lock or delete"
+                    onClick={() => setTreeOpen((o) => !o)}
+                    active={treeOpen}
+                  >
+                    <ListTree className="size-4" />
+                  </ToolButton>
+                </span>
+                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+              </>
+            )}
+            {toolbarExtra}
+            <IndicatorsMenu
+              value={indicators}
+              onChange={setIndicators}
+              vela={{
+                list: velaStudies,
+                onChange: setVelaStudies,
+                onSettings: (id) => velaRef.current?.openIndicator(id),
+              }}
+            />
+            <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
+            <CandleStyleMenu
+              style={candleStyle}
+              onChange={setCandleStyle}
+              showVolume={showVolume}
+              onShowVolumeChange={setShowVolume}
+              showHours={hours ? showHours : undefined}
+              onShowHoursChange={setShowHours}
+            />
+            <span className="contents @max-[68rem]:hidden">
+              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+              <ToolButton label="Save chart image" onClick={screenshot}>
+                <Camera className="size-4" />
+              </ToolButton>
+            </span>
             <ToolButton
-              label="Hide this bar (timeframes move up beside the market name)"
-              onClick={() => onToolbarHiddenChange(true)}
+              label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              onClick={toggleFullscreen}
             >
-              <ChevronUp className="size-4" />
+              {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
             </ToolButton>
-          )}
+            {onToolbarHiddenChange && (
+              <ToolButton
+                label="Hide this bar (timeframes move up beside the market name)"
+                onClick={() => onToolbarHiddenChange(true)}
+              >
+                <ChevronUp className="size-4" />
+              </ToolButton>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1785,7 +1236,6 @@ function ChartView({
           portalTo(
             toolsSlot,
             <DrawingToolbar
-              vela={vela}
               tool={drawTool}
               onToolChange={setDrawTool}
               cursorStyle={cursorStyle as CursorStyle}
@@ -1851,7 +1301,6 @@ function ChartView({
             <HuntEye
               symbol={symbol}
               interval={interval}
-              aside={vela}
               getBars={getChartBars}
               onAddToStrategy={addToStrategy}
             />
@@ -1906,7 +1355,6 @@ function ChartView({
             </button>
           )}
           <FavoritesBar
-            vela={vela}
             favorites={compact || !favShown ? [] : favorites}
             tool={drawTool}
             cursorStyle={cursorStyle as CursorStyle}
@@ -1937,7 +1385,6 @@ function ChartView({
             onUseLevels={onUseLevels}
             riskAmount={riskAmount}
             keepTool={keepDrawing}
-            velaDraws={vela}
           />
 
           {/* Bar replay, "select bar": a scissors line follows the mouse and the
@@ -1948,7 +1395,7 @@ function ChartView({
               style={{ cursor: "none" }}
               onPointerMove={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
-                const axis = chartRef.current?.priceScale("right").width() ?? 0;
+                const axis = chartRef.current?.axisWidth() ?? 0;
                 const x = Math.min(e.clientX - r.left, r.width - axis);
                 setCutHover({ x, y: e.clientY - r.top, axis });
               }}
@@ -2080,19 +1527,19 @@ function ChartView({
           )}
 
           {/* Saved candles on screen: say so quietly while fresh ones arrive. */}
-          {status === "ready" && !backtestMode && (refreshing || stale) && (
+          {status === "ready" && !backtestMode && savedCandles && (
             <div
               role="status"
-              className="border-border bg-surface/95 text-muted absolute bottom-9 left-1/2 z-[6] flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px]"
+              className="border-border bg-surface/95 text-muted absolute bottom-9 left-1/2 z-[6] flex w-max max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px]"
             >
-              {stale ? (
+              {savedCandles === "stale" ? (
                 <>
-                  <WifiOff className="size-3.5" />
-                  Showing saved candles, they may be out of date.
+                  <WifiOff className="size-3.5 shrink-0" />
+                  <span>Showing saved candles, they may be out of date.</span>
                   <button
                     type="button"
                     onClick={() => setReloadKey((k) => k + 1)}
-                    className="text-foreground font-semibold underline underline-offset-2"
+                    className="text-foreground shrink-0 font-semibold underline underline-offset-2"
                   >
                     Try again
                   </button>
@@ -2170,7 +1617,7 @@ function ChartView({
                 (r) =>
                   r && {
                     ...r,
-                    shown: Math.min(r.shown + 1, r.data.candles.length),
+                    shown: Math.min(r.shown + 1, r.candles.length),
                     playing: false,
                   },
               )
@@ -2203,7 +1650,7 @@ function ChartView({
               : replayAtEnd
                 ? "Caught up: this is the latest candle"
                 : replayBar
-                  ? new Date((replayBar.time as number) * 1000).toLocaleString(undefined, {
+                  ? new Date(replayBar.time * 1000).toLocaleString(undefined, {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
@@ -2232,7 +1679,11 @@ function ChartView({
         <ChartClock
           interval={interval}
           ranges={
-            <div role="group" aria-label="Date range" className="flex items-center gap-0.5">
+            <div
+              role="group"
+              aria-label="Date range"
+              className="flex flex-wrap items-center gap-x-0.5 gap-y-2 pt-0.5"
+            >
               {RANGES.map((r) => (
                 <button
                   key={r.id}
@@ -2280,9 +1731,6 @@ export type ChartMarker = {
 };
 
 /** Levels you can drop onto the chart with a click. */
-/** Take-profit lines are blue (TradingView style), so they never blend in with green candles. */
-const TP_BLUE = "#2962ff";
-
 export type PlaceKind = "entry" | "sl" | "tp" | "alert";
 
 const PLACE_TOOLS: { kind: PlaceKind; label: string; hint: string; active: string }[] = [
@@ -2324,11 +1772,8 @@ const CURSOR_CSS: Record<string, string> = {
 type Replay = {
   /** symbol|interval the replay belongs to. */
   key: string;
-  /** Every candle (and volume bar) as it was when the replay started. */
-  data: {
-    candles: ReturnType<ISeriesApi<"Candlestick">["data"]>[number][];
-    volume: ReturnType<ISeriesApi<"Histogram">["data"]>[number][];
-  };
+  /** Every candle as it was when the replay started. */
+  candles: Candle[];
   /** "select": picking the candle to cut at. "play": showing candles 1..shown. */
   phase: "select" | "play";
   shown: number;
@@ -2416,9 +1861,27 @@ export function TimeframePicker({
     return !!sp && !(forex && sp.cryptoOnly) && (allowCustom || !sp.custom);
   };
   const favorites = allFavorites.filter(usable);
+
+  // Chips that don't fit drop to a second, hidden line: never half a chip. When
+  // that hides the timeframe in use, it shows again beside the menu.
+  const chips = useRef<HTMLDivElement>(null);
+  const [tucked, setTucked] = useState(false);
+  const pinned = favorites.includes(interval);
+  useEffect(() => {
+    const el = chips.current;
+    if (!el) return;
+    const look = () => {
+      const on = el.querySelector<HTMLElement>("[aria-pressed=true]");
+      setTucked(!!on && on.offsetTop >= on.offsetHeight);
+    };
+    const seen = new ResizeObserver(look);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [interval, pinned]);
+
   return (
-    <div role="group" aria-label="Chart timeframe" className="flex min-w-0 items-center gap-0.5">
-      <div className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+    <div role="group" aria-label="Chart timeframe" className="flex min-w-min items-center gap-0.5">
+      <div ref={chips} className="relative flex h-7 min-w-0 flex-wrap gap-x-0.5 overflow-hidden">
         {favorites.map((value) => (
           <IntervalChip
             key={value}
@@ -2429,7 +1892,7 @@ export function TimeframePicker({
         ))}
       </div>
       {/* The current timeframe when it isn't pinned (7m, 1s...): always visible. */}
-      {!favorites.includes(interval) && (
+      {(!pinned || tucked) && (
         <IntervalChip value={interval} active onClick={() => onChange(interval)} />
       )}
       <IntervalMenu
@@ -2715,7 +2178,7 @@ const RANGES: { id: RangeId; interval: TradeInterval; title: string; seconds?: n
   { id: "All", interval: "1M", title: "All available history (monthly candles)" },
 ];
 
-function showRange(chart: IChartApi, id: RangeId) {
+function showRange(chart: ChartApi, id: RangeId) {
   const r = RANGES.find((x) => x.id === id)!;
   const ts = chart.timeScale();
   if (id === "All") return ts.fitContent();
@@ -2723,7 +2186,7 @@ function showRange(chart: IChartApi, id: RangeId) {
   const from =
     id === "YTD" ? Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000 : to - (r.seconds ?? DAY);
   try {
-    ts.setVisibleRange({ from: from as UTCTimestamp, to: to as UTCTimestamp });
+    ts.setVisibleRange({ from, to });
   } catch {
     ts.fitContent(); // not enough history for that span: show all we have
   }
@@ -2757,16 +2220,19 @@ function ChartClock({ interval, ranges }: { interval: TradeInterval; ranges?: Re
   }
 
   return (
-    <div className="border-border text-muted tabular flex h-7 shrink-0 items-center justify-end gap-4 border-t px-3 text-[10.5px]">
-      <div className="mr-auto">{ranges}</div>
-      {countdown && (
-        <span title="Time until the current candle closes">
-          Candle closes in <span className="text-foreground font-medium">{countdown}</span>
+    <div className="border-border text-muted tabular @container shrink-0 border-t px-3 text-[10.5px]">
+      <div className="flex h-7 items-center justify-end gap-4 whitespace-nowrap">
+        <div className="mr-auto h-6 min-w-0 overflow-hidden">{ranges}</div>
+        {countdown && (
+          <span title="Time until the current candle closes">
+            <span className="@max-[36rem]:hidden">Candle closes in </span>
+            <span className="text-foreground font-medium">{countdown}</span>
+          </span>
+        )}
+        <span title="Chart times are in UTC" className="@max-[28rem]:hidden">
+          {now !== null ? new Date(now).toISOString().slice(11, 19) : "--:--:--"} UTC
         </span>
-      )}
-      <span title="Chart times are in UTC">
-        {now !== null ? new Date(now).toISOString().slice(11, 19) : "--:--:--"} UTC
-      </span>
+      </div>
     </div>
   );
 }
