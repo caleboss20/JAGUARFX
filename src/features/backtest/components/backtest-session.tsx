@@ -42,6 +42,7 @@ import {
   type PlaceKind,
 } from "@/features/trade/components/trade-chart";
 import { useLocalPref } from "@/features/trade/use-local-pref";
+import { confirmAction } from "@/features/trade/components/confirm-dialog";
 import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -94,6 +95,18 @@ const tfSeconds = (interval: string) =>
   (TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 0) / 1000;
 
 /** How many candles have fully closed by `until`. */
+/** Candles loaded before the replay point: the most one request returns. */
+const HISTORY_BEFORE = 1000;
+/** Going forward loads at most this many pages of 1,000 candles in one jump. */
+const JUMP_PAGES = 20;
+
+/** A time (UNIX seconds) as the value a datetime-local input shows, in your time zone. */
+function toInputValue(sec: number) {
+  const d = new Date(sec * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function countShown(bars: BacktestBar[], until: number, tf: number) {
   let n = 0;
   while (n < bars.length && bars[n].time + tf <= until) n++;
@@ -147,6 +160,11 @@ export function BacktestSession({
   const [error, setError] = useState("");
   const [end, setEnd] = useState(false);
   const moreLoading = useRef(false);
+  /** Bumped to load the history again around a new replay point (going back in time). */
+  const [reloadKey, setReloadKey] = useState(0);
+  const [goToOpen, setGoToOpen] = useState(false);
+  const [goToText, setGoToText] = useState("");
+  const [jumping, setJumping] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [showHelp, setShowHelp] = useLocalPref<boolean>("jaguar-backtest-help", true);
@@ -191,7 +209,10 @@ export function BacktestSession({
     const at = untilRef.current * 1000;
     const tfMs = tfSeconds(s.interval) * 1000;
     Promise.all([
-      fetchKlines<Row>(klinesUrl(s.symbol, s.interval, { limit: 300, endTime: at - 1 }), ac.signal),
+      fetchKlines<Row>(
+        klinesUrl(s.symbol, s.interval, { limit: HISTORY_BEFORE, endTime: at - 1 }),
+        ac.signal,
+      ),
       fetchKlines<Row>(
         klinesUrl(s.symbol, s.interval, { limit: 1000, startTime: at - tfMs }),
         ac.signal,
@@ -213,7 +234,7 @@ export function BacktestSession({
         if (!ac.signal.aborted) setError(e instanceof Error ? e.message : "Prices couldn't load.");
       });
     return () => ac.abort();
-  }, [s.symbol, s.interval]);
+  }, [s.symbol, s.interval, reloadKey]);
 
   const ready = status === "ready";
   const shown = ready ? countShown(bars, until, tf) : 0;
@@ -243,6 +264,8 @@ export function BacktestSession({
   }, [ready, end, bars, shown, s.symbol, s.interval]);
 
   // ---- Replay: reveal candles; each one fills orders and hits stops / targets ----
+  // (step is defined below; goTo uses it through stepRef.)
+  const stepRef = useRef<(count?: number) => void>(() => {});
   const step = useCallback((count = 1) => {
     setS((prev) => {
       const all = barsRef.current;
@@ -263,6 +286,71 @@ export function BacktestSession({
       return next;
     });
   }, []);
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
+
+  /**
+   * Go to any moment. Forward: the candles in between are replayed, so your
+   * orders, stops and targets still trigger on the way. Back: the replay starts
+   * again from there; trades still open are dropped (after you agree), the
+   * closed ones stay in your scorecard.
+   */
+  async function goTo(target: number) {
+    if (!Number.isFinite(target) || jumping) return;
+    const now = Date.now() / 1000;
+    const to = Math.min(target, now);
+    if (to < until) {
+      const open = (s.open.length || (s.pending ?? []).length) > 0;
+      if (open) {
+        const ok = await confirmAction({
+          title: "Go back in time?",
+          body: (
+            <>
+              The replay starts again from {fmtDate(to)}. Your open trades and waiting orders are
+              removed; closed trades stay in your scorecard.
+            </>
+          ),
+          confirmLabel: "Go back",
+        });
+        if (!ok) return;
+      }
+      setPlaying(false);
+      setS((prev) => ({ ...prev, until: to, open: [], pending: [] }));
+      setLoadedFor("");
+      setReloadKey((k) => k + 1);
+      setGoToOpen(false);
+      return;
+    }
+    // Forward: load the candles up to there first (a page of 1,000 at a time).
+    setJumping(true);
+    setPlaying(false);
+    try {
+      let list = barsRef.current;
+      for (let page = 0; page < JUMP_PAGES && list.length; page++) {
+        const lastBar = list[list.length - 1];
+        if (lastBar.time + tf >= to) break;
+        const rows = await fetchKlines<Row>(
+          klinesUrl(s.symbol, s.interval, { limit: 1000, startTime: lastBar.time * 1000 + 1 }),
+        );
+        const more = rows.map(toBar).filter((b) => b.time > lastBar.time);
+        if (!more.length) {
+          setEnd(true);
+          break;
+        }
+        list = [...list, ...more];
+      }
+      barsRef.current = list;
+      setBars(list);
+      const count = countShown(list, to, tf) - countShown(list, until, tf);
+      if (count > 0) stepRef.current(count);
+      setGoToOpen(false);
+    } catch {
+      setError("Prices couldn't load. Try again.");
+    } finally {
+      setJumping(false);
+    }
+  }
 
   const running = playing && !atEnd && ready;
   useEffect(() => {
@@ -749,6 +837,62 @@ export function BacktestSession({
             >
               <Columns2 className="size-4" /> Two charts
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setGoToOpen((o) => !o);
+                  setGoToText(toInputValue(until));
+                }}
+                aria-expanded={goToOpen}
+                disabled={!ready}
+                title="Go to any date and time: forward replays the candles in between, back starts again from there"
+                className={cn(
+                  "flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium disabled:opacity-40",
+                  goToOpen
+                    ? "border-brand bg-brand/10"
+                    : "border-border hover:bg-foreground/[0.04]",
+                )}
+              >
+                <CalendarClock className="size-4" /> Go to date
+              </button>
+              {goToOpen && (
+                <div className="border-border bg-surface absolute bottom-full left-0 z-30 mb-2 w-72 rounded-lg border p-3 shadow-lg">
+                  <p className="text-[12.5px] font-semibold">Go to a date</p>
+                  <p className="text-muted mt-0.5 text-[11.5px] leading-snug">
+                    Forward replays every candle on the way, so your stops and targets still work.
+                    Back starts the replay again from there.
+                  </p>
+                  <input
+                    type="datetime-local"
+                    value={goToText}
+                    onChange={(e) => setGoToText(e.target.value)}
+                    aria-label="Date and time to go to"
+                    className="border-border bg-surface focus:border-brand mt-2 h-8 w-full rounded-md border px-2 text-[12.5px] outline-none"
+                  />
+                  <div className="mt-2 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void goTo(new Date(goToText).getTime() / 1000)}
+                      disabled={!goToText || jumping}
+                      className="bg-brand flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-xs font-semibold text-white disabled:opacity-40"
+                    >
+                      {jumping && <Loader2 className="size-3.5 animate-spin" />}
+                      Go
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void goTo(Date.now() / 1000)}
+                      disabled={jumping}
+                      title="Replay every candle up to today"
+                      className="border-border hover:bg-foreground/[0.04] h-8 rounded-md border px-3 text-xs font-medium disabled:opacity-40"
+                    >
+                      Up to today
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setEventsOpen(!eventsOpen)}
