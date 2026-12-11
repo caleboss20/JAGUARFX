@@ -70,6 +70,25 @@ function setState(next: SidebarState) {
   }
 }
 
+/**
+ * Icons only while the Trade page is open, unless you picked a size yourself.
+ * Returns the undo, for when you leave the page.
+ */
+export function slimSidebar(): (() => void) | undefined {
+  const chosen = () => {
+    try {
+      return localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  };
+  if (chosen() || window.innerWidth < 1024) return;
+  document.documentElement.dataset.sidebar = "collapsed";
+  return () => {
+    if (!chosen()) delete document.documentElement.dataset.sidebar;
+  };
+}
+
 export function PlatformSidebar() {
   const state = useSyncExternalStore(subscribe, getState, getServerState);
   const hidden = state === "hidden";

@@ -143,6 +143,8 @@ function writeCandleCache(key: string, rows: KlineRow[]) {
 }
 /** Candles visible when a chart (re)loads; the rest is a scroll away. */
 const VISIBLE = 120;
+/** Empty space after the newest candle, in candles, so the chart doesn't feel cramped. */
+const RIGHT_SPACE = 14;
 
 type KlineRow = [number, string, string, string, string, string, ...unknown[]];
 type KlineMessage = {
@@ -776,7 +778,7 @@ function ChartView({
         else
           chart
             .timeScale()
-            .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + 4 });
+            .setVisibleLogicalRange({ from: rows.length - VISIBLE, to: rows.length + RIGHT_SPACE });
       }
       placed = true;
     };
@@ -996,7 +998,9 @@ function ChartView({
       const count = engine.candles.data().length;
       if (range) showRange(engine.chart, range);
       else
-        engine.chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE, to: count + 4 });
+        engine.chart
+          .timeScale()
+          .setVisibleLogicalRange({ from: count - VISIBLE, to: count + RIGHT_SPACE });
       setStatus("ready");
     });
     return () => {
@@ -1452,7 +1456,7 @@ function ChartView({
   function resetView() {
     const ts = chartRef.current?.timeScale();
     const count = candlesRef.current?.data().length ?? 0;
-    if (ts && count) ts.setVisibleLogicalRange({ from: count - VISIBLE, to: count + 4 });
+    if (ts && count) ts.setVisibleLogicalRange({ from: count - VISIBLE, to: count + RIGHT_SPACE });
     chartRef.current?.priceScale("right").applyOptions({ autoScale: true });
   }
   const takePicture = async () =>
@@ -1648,16 +1652,6 @@ function ChartView({
             showHours={hours ? showHours : undefined}
             onShowHoursChange={setShowHours}
           />
-          {/* Zoom always shows; on a narrow chart only "Save image" hides. */}
-          <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
-            <ZoomOut className="size-4" />
-          </ToolButton>
-          <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
-            <ZoomIn className="size-4" />
-          </ToolButton>
-          <ToolButton label="Reset view" onClick={resetView}>
-            <Maximize2 className="size-3.5" />
-          </ToolButton>
           <span className="contents @max-[68rem]:hidden">
             <span className="bg-border mx-1 h-4 w-px" aria-hidden />
             <ToolButton label="Save chart image" onClick={screenshot}>
@@ -1708,11 +1702,26 @@ function ChartView({
             />,
           )}
         <div
-          className="relative min-h-0 flex-1"
+          className="group/chart relative min-h-0 flex-1"
           style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
           onContextMenu={openMenu}
         >
           <div ref={containerRef} className="absolute inset-0" />
+          {/* Zoom sits on the chart and only shows while the mouse is over it, so
+              the bar above stays short. */}
+          {status === "ready" && (
+            <div className="border-border bg-surface absolute bottom-10 left-1/2 z-[6] flex -translate-x-1/2 items-center gap-0.5 rounded-md border p-0.5 opacity-0 transition-opacity duration-150 group-hover/chart:opacity-100 focus-within:opacity-100">
+              <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
+                <ZoomOut className="size-4" />
+              </ToolButton>
+              <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
+                <ZoomIn className="size-4" />
+              </ToolButton>
+              <ToolButton label="Reset view" onClick={resetView}>
+                <Maximize2 className="size-3.5" />
+              </ToolButton>
+            </div>
+          )}
           {/* A small x at the left end of each price alert line removes it. */}
           {status === "ready" &&
             removeSpots.map((s) => (
@@ -1882,10 +1891,10 @@ function ChartView({
                 type="button"
                 onClick={() => onQuickTrade("sell")}
                 title="Sell at market (opens the order panel)"
-                className="bg-loss flex h-9 min-w-24 flex-col items-center justify-center rounded px-2.5 leading-tight text-white shadow-sm transition-opacity hover:opacity-90"
+                className="bg-loss flex h-8 min-w-20 flex-col items-center justify-center rounded px-2 leading-tight text-white transition-opacity hover:opacity-90"
               >
-                <span className="tabular text-[12px] font-semibold">{formatQuote(quote.bid)}</span>
-                <span className="text-[9.5px] font-semibold tracking-wide">SELL</span>
+                <span className="tabular text-[11px] font-semibold">{formatQuote(quote.bid)}</span>
+                <span className="text-[9px] font-semibold tracking-wide">SELL</span>
               </button>
               <span className="text-muted tabular min-w-8 text-center text-[10.5px]" title="Spread">
                 {formatQuote(quote.ask - quote.bid)}
@@ -1894,10 +1903,10 @@ function ChartView({
                 type="button"
                 onClick={() => onQuickTrade("buy")}
                 title="Buy at market (opens the order panel)"
-                className="bg-profit flex h-9 min-w-24 flex-col items-center justify-center rounded px-2.5 leading-tight text-white shadow-sm transition-opacity hover:opacity-90"
+                className="bg-profit flex h-8 min-w-20 flex-col items-center justify-center rounded px-2 leading-tight text-white transition-opacity hover:opacity-90"
               >
-                <span className="tabular text-[12px] font-semibold">{formatQuote(quote.ask)}</span>
-                <span className="text-[9.5px] font-semibold tracking-wide">BUY</span>
+                <span className="tabular text-[11px] font-semibold">{formatQuote(quote.ask)}</span>
+                <span className="text-[9px] font-semibold tracking-wide">BUY</span>
               </button>
             </div>
           )}
@@ -1948,7 +1957,7 @@ function ChartView({
           {!showLegend && (
             <div
               className="pointer-events-none absolute left-3 z-10 flex flex-wrap items-center gap-1.5"
-              style={{ top: quote && onQuickTrade && !replay ? 50 : 8 }}
+              style={{ top: quote && onQuickTrade && !replay ? 46 : 8 }}
             >
               <StudyChips value={indicators} onChange={setIndicators} />
             </div>

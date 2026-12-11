@@ -4,11 +4,11 @@
  * pre-trade routine: a short checklist you tick once a day.
  *
  * Optional, your choice (trader freedom):
- *   off   a reminder you can dismiss
+ *   off   a dot on the top bar's Checklist button, nothing over the chart
  *   warn  the checklist shows until it's ticked; you can still trade
  *   lock  orders wait until every item is ticked for today
  */
-import { Check, ListChecks, Sparkles, X } from "lucide-react";
+import { Check, ListChecks, X } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
@@ -86,9 +86,22 @@ export function useRoutineLock(): string | null {
 const setRoutine = (r: Routine) => write(localStorage, SET_KEY, r);
 const dismiss = () => write(sessionStorage, DISMISS_KEY, true);
 
+// Whether the checklist settings are open: the top bar's button opens them too.
+let setupOpen = false;
+const openSetup = (on: boolean) => {
+  setupOpen = on;
+  emit();
+};
+const useSetupOpen = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => setupOpen,
+    () => false,
+  );
+
 export function RoutineBanner() {
-  const { server, routine, ticked, complete, dismissed } = useRoutineState();
-  const [setup, setSetup] = useState(false);
+  const { server, routine, ticked, complete } = useRoutineState();
+  const setup = useSetupOpen();
   const [draft, setDraft] = useState("");
   if (server) return null;
 
@@ -125,7 +138,7 @@ export function RoutineBanner() {
           ))}
           <button
             type="button"
-            onClick={() => setSetup(false)}
+            onClick={() => openSetup(false)}
             className="bg-foreground text-background ml-auto h-7 rounded-md px-3 font-medium"
           >
             Done
@@ -206,7 +219,7 @@ export function RoutineBanner() {
         })}
         <button
           type="button"
-          onClick={() => setSetup(true)}
+          onClick={() => openSetup(true)}
           className="text-muted hover:text-foreground ml-auto underline"
         >
           Change
@@ -215,43 +228,30 @@ export function RoutineBanner() {
     );
   }
 
-  if (dismissed || routine.mode !== "off") return null;
+  // Only a reminder: it lives in the top bar's Checklist button, not in a row of its own.
+  return null;
+}
 
+/** The top bar's way into your routine. A dot shows until today's session is started. */
+export function RoutineButton() {
+  const { server, routine, complete, dismissed } = useRoutineState();
+  const setup = useSetupOpen();
+  if (server) return null;
+  const waiting = routine.mode === "off" ? !dismissed : !complete;
   return (
-    <div className="border-border bg-brand/10 flex h-9 shrink-0 items-center gap-3 border-b px-4">
-      <p className="flex min-w-0 flex-1 items-center gap-2 truncate text-[12px]">
-        <Sparkles className="text-brand-ink size-3.5 shrink-0" />
-        <span className="truncate">
-          <strong className="font-semibold">Ready to trade today?</strong>{" "}
-          <span className="text-muted">
-            Check the news, review your plan and reset your mindset before your first trade.
-          </span>
-        </span>
-      </p>
-      <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setSetup(true)}
-          className="text-muted hover:text-foreground text-[11.5px] font-medium underline"
-        >
-          Make it a checklist
-        </button>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="bg-foreground text-background hover:bg-foreground/85 h-6 rounded-md px-2.5 text-[11.5px] font-medium transition-colors"
-        >
-          Start session
-        </button>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Dismiss"
-          className="text-muted hover:text-foreground grid size-6 place-items-center rounded-md"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-    </div>
+    <button
+      type="button"
+      aria-pressed={setup}
+      aria-label="Your checklist before trading"
+      title="Ready to trade today? Check the news and your plan first. Click to set up a checklist."
+      onClick={() => {
+        dismiss();
+        openSetup(!setup);
+      }}
+      className="text-muted hover:text-foreground hover:bg-foreground/5 relative grid size-8 place-items-center rounded-md"
+    >
+      <ListChecks className="size-4" />
+      {waiting && <span className="bg-brand absolute top-1.5 right-1.5 size-1.5 rounded-full" />}
+    </button>
   );
 }

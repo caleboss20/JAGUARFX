@@ -45,7 +45,7 @@ export type PositionsTab = "open" | "pending" | "closed";
 export type TradeSelection = { kind: PositionsTab; id: string; symbol: string };
 
 /** Height of the tab strip: what stays visible when the panel is folded. */
-export const POSITIONS_STRIP_HEIGHT = 44;
+export const POSITIONS_STRIP_HEIGHT = 36;
 
 export function PositionsPanel({
   open,
@@ -137,7 +137,7 @@ export function PositionsPanel({
                   if (!open) onOpenChange(true);
                 }}
                 className={cn(
-                  "relative h-11 shrink-0 px-3 text-[12px] whitespace-nowrap transition-colors",
+                  "relative h-9 shrink-0 px-3 text-[11.5px] whitespace-nowrap transition-colors",
                   selected ? "text-foreground font-medium" : "text-muted hover:text-foreground",
                 )}
               >
@@ -184,7 +184,7 @@ export function PositionsPanel({
               tone: "loss",
             }).then((ok) => ok && closeAll((s) => getLiveTick(s)?.price));
           }}
-          className="border-border text-foreground hover:bg-foreground/5 h-8 shrink-0 rounded-md border px-3 text-[10.5px] font-medium disabled:opacity-40"
+          className="border-border text-foreground hover:bg-foreground/5 h-6 shrink-0 rounded-md border px-2.5 text-[10.5px] font-medium disabled:opacity-40"
         >
           Exit all
         </button>
@@ -194,7 +194,7 @@ export function PositionsPanel({
             onClick={() => onMaximizedChange(!maximized)}
             aria-label={maximized ? "Restore the chart" : "Maximise positions panel"}
             title={maximized ? "Restore the chart" : "Maximise: fill the chart area"}
-            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 shrink-0 place-items-center rounded-md"
+            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 shrink-0 place-items-center rounded-md"
           >
             {maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
           </button>
@@ -204,7 +204,7 @@ export function PositionsPanel({
           onClick={() => onOpenChange(!open)}
           aria-label={open ? "Collapse positions panel" : "Expand positions panel"}
           aria-expanded={open}
-          className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 shrink-0 place-items-center rounded-md"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 shrink-0 place-items-center rounded-md"
         >
           <ChevronUp
             className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
@@ -216,7 +216,7 @@ export function PositionsPanel({
             onClick={onHide}
             aria-label="Close trades panel"
             title="Close: more room for the chart. The Trades button on the chart brings it back."
-            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 shrink-0 place-items-center rounded-md"
+            className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-7 shrink-0 place-items-center rounded-md"
           >
             <X className="size-4" />
           </button>

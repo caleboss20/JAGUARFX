@@ -23,6 +23,7 @@ import { useOpenPnl } from "../use-open-pnl";
 import { AccountMenu } from "./account-menu";
 import { AlertSettingsMenu } from "./alert-settings";
 import { MarketPicker } from "./market-picker";
+import { RoutineButton } from "./routine-banner";
 
 export function AccountBar({
   orderPanelOpen,
@@ -33,7 +34,10 @@ export function AccountBar({
   priceAlerts,
   onSymbolChange,
   extra,
+  showRoutine,
 }: {
+  /** The checklist button: not during a challenge, which shows its own strip. */
+  showRoutine?: boolean;
   /** Shown right after the market box (the timeframes when the chart's top bar is hidden). */
   extra?: React.ReactNode;
   orderPanelOpen: boolean;
@@ -52,7 +56,7 @@ export function AccountBar({
 
   const [hide] = useHideMoney();
   return (
-    <header className="border-border bg-surface relative z-30 flex h-12 shrink-0 items-center gap-3 border-b px-3 lg:gap-6 lg:px-4">
+    <header className="border-border bg-surface relative z-30 flex h-11 shrink-0 items-center gap-3 border-b px-3 lg:gap-6 lg:px-4">
       {/* Market (and the timeframe, when the chart toolbar is folded) keep their size;
           the money figures take what is left and never slide under them. */}
       <div className="flex shrink-0 items-center gap-2">
@@ -124,6 +128,7 @@ export function AccountBar({
       </dl>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {showRoutine && <RoutineButton />}
         <AlertSettingsMenu priceAlerts={priceAlerts} />
         <AccountMenu />
         <button
@@ -132,7 +137,7 @@ export function AccountBar({
           aria-pressed={planOpen}
           title={planOpen ? "Close my plan" : "Read your whole plan beside the chart"}
           className={cn(
-            "border-border flex h-9 items-center gap-1.5 rounded-md border px-3 text-[12px] font-medium transition-colors",
+            "border-border flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors",
             planOpen ? "bg-foreground/[0.06] text-foreground" : "text-muted hover:text-foreground",
           )}
         >
@@ -142,7 +147,7 @@ export function AccountBar({
           <button
             type="button"
             onClick={() => onOrderPanelChange(true)}
-            className="bg-brand text-brand-foreground hover:bg-brand/90 h-9 rounded-md px-4 text-[12px] font-semibold transition-colors"
+            className="bg-brand text-brand-foreground hover:bg-brand/90 h-8 rounded-md px-4 text-[12px] font-semibold transition-colors"
           >
             Trade
           </button>
@@ -152,7 +157,7 @@ export function AccountBar({
           onClick={() => onOrderPanelChange(!orderPanelOpen)}
           aria-label={orderPanelOpen ? "Hide order panel" : "Show order panel"}
           title={orderPanelOpen ? "Hide order panel" : "Show order panel"}
-          className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-9 place-items-center rounded-md"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 grid size-8 place-items-center rounded-md"
         >
           {orderPanelOpen ? (
             <PanelRightClose className="size-4" />

@@ -70,6 +70,7 @@ import {
   type TradeSelection,
 } from "./positions-panel";
 import { RoutineBanner, useRoutineLock } from "./routine-banner";
+import { slimSidebar } from "@/components/layout/platform-sidebar";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { commissionText, leverageFor, marketGroup } from "@/features/challenge/rules";
 import { setViewedSymbol } from "@/features/market/feed-health";
@@ -242,6 +243,9 @@ export function TradeWorkspace({
     return () => window.removeEventListener("keydown", onKey);
   }, [placeMode]);
 
+  // The sidebar starts as icons here, so the chart gets the width.
+  useEffect(() => slimSidebar(), []);
+
   // Layout preferences, remembered between visits.
   const [orderPanelOpen, setOrderPanelOpen] = useLocalPref<boolean>(
     "jaguar-trade-order-panel",
@@ -297,7 +301,9 @@ export function TradeWorkspace({
   // locked: decide it once the page is running (no hydration mismatch).
   const hydrated = useNow() > 0;
   const routineLock = useRoutineLock();
-  const locked = hydrated ? (lockReason(account, symbol) ?? (challenge ? null : routineLock)) : null;
+  const locked = hydrated
+    ? (lockReason(account, symbol) ?? (challenge ? null : routineLock))
+    : null;
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
   // for every market) to keep the ticket usable instantly.
@@ -832,6 +838,7 @@ export function TradeWorkspace({
   return (
     <div className="bg-background flex h-dvh flex-col">
       <AccountBar
+        showRoutine={!challenge}
         orderPanelOpen={orderPanelOpen}
         onOrderPanelChange={setOrderPanelOpen}
         planOpen={planOpen}
@@ -850,13 +857,13 @@ export function TradeWorkspace({
       />
       {challenge ? <ChallengeStrip /> : <RoutineBanner />}
 
-      {/* Panels float on a soft grey canvas with thin gaps (like TradingView):
-          the chart gets its own clean card instead of sharing borders. */}
-      <div className="bg-surface-raised relative flex min-h-0 flex-1 gap-1 p-1">
+      {/* Edge to edge: only a hairline separates the chart from the panels, so the
+          chart gets every pixel the panels don't need. */}
+      <div className="bg-border relative flex min-h-0 flex-1 gap-px">
         {/* ---- Chart + positions ---- */}
-        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-1">
+        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-px">
           {preview && preview === side && orderType === "market" && (
-            <div className="border-border bg-surface absolute top-[52px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
+            <div className="border-border bg-surface absolute top-[50px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
               <span
                 className={
                   preview === "buy" ? "text-profit font-semibold" : "text-loss font-semibold"
@@ -885,7 +892,7 @@ export function TradeWorkspace({
           <section
             aria-label="Chart"
             className={cn(
-              "border-border bg-surface relative min-h-0 flex-1 rounded-md border",
+              "bg-surface relative min-h-0 flex-1",
               positionsMax && positionsOpen && !positionsHidden && "hidden",
             )}
           >
@@ -992,7 +999,7 @@ export function TradeWorkspace({
             <section
               aria-label="Positions"
               className={cn(
-                "border-border bg-surface shrink-0 overflow-hidden rounded-md border",
+                "bg-surface shrink-0 overflow-hidden",
                 positionsMax && positionsOpen && "min-h-0 flex-1",
               )}
               style={
@@ -1034,7 +1041,7 @@ export function TradeWorkspace({
         {planOpen && (
           <aside
             aria-label="My plan"
-            className="border-border bg-surface w-[290px] shrink-0 overflow-hidden rounded-md border max-xl:absolute max-xl:inset-y-1 max-xl:left-1 max-xl:z-40 max-xl:shadow-2xl"
+            className="bg-surface w-[272px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:left-0 max-xl:z-40 max-xl:shadow-2xl"
           >
             <PlanSidePanel onClose={() => setPlanOpen(false)} />
           </aside>
@@ -1046,7 +1053,7 @@ export function TradeWorkspace({
         {orderPanelOpen && (
           <aside
             aria-label="Order panel"
-            className="border-border bg-surface w-[330px] shrink-0 overflow-hidden rounded-md border max-lg:absolute max-lg:inset-y-1 max-lg:right-1 max-lg:z-40 max-lg:shadow-2xl"
+            className="bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-2xl"
           >
             <OrderPanel
               symbol={symbol}
