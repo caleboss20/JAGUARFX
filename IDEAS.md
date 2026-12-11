@@ -706,4 +706,5 @@ All optional, as always.
 5. Own domain (check that the name is free to use) and a "Built by" line.
 6. Trade on Jaguar every day and write down every annoyance, extra click and confusing number.
 7. Watch 5 to 10 beginners use Jaguar with no instructions.
-8. The bar: good enough that professionals come here to do their analysis.
+8. The bar: good enough that professionals come here to do their analysis. (11 Dec 2026: the homepage now speaks to them too: a fourth "For you" card and a line in the hero pitch point to Analysis mode.)
+9. **A jaguar video in the hero (the founder, 11 Dec 2026):** a real video playing behind the headline, a jaguar walking out of a forest, like motion graphics. To decide: where the footage comes from (licensed stock or made for us, never taken without rights), keeping the page fast (a short, compressed loop, a still image first, no video on slow connections or with "reduce motion"), and dark enough behind the text to stay readable. The 3D objects and the diamond are gone, so this would be the hero's one moving picture.

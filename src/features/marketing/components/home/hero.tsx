@@ -30,7 +30,8 @@ export function Hero() {
         <HeroTitle />
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
           Jaguar is where you get better at trading. Practise on live prices with virtual money,
-          learn from every trade, and build the discipline real money demands.
+          learn from every trade, and build the discipline real money demands. Here only to read
+          charts? Analysis mode gives you just the chart.
         </p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">

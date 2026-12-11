@@ -46,6 +46,11 @@ const FOR_WHO = [
     title: "You're aiming for a funded account",
     text: "Practise Equity Edge and FTMO challenges with their exact rules, free and as often as you need, before you buy the real one from the firm.",
   },
+  {
+    art: "target",
+    title: "You've traded for years and only want to analyse",
+    text: "Switch to Analysis mode: no balance or order panel, just the chart. Up to 16 charts at once, 105 indicators and the full set of drawing tools.",
+  },
 ] as const;
 
 export function ForWho() {
@@ -55,7 +60,7 @@ export function ForWho() {
         <SectionHeading intro="Every good trader was once where you are now. The difference is practice, done right.">
           Wherever you are, <span className="dim">you can get better.</span>
         </SectionHeading>
-        <div className="mx-auto mt-10 grid max-w-6xl gap-x-4 gap-y-6 md:grid-cols-3">
+        <div className="mx-auto mt-10 grid max-w-6xl gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
           {FOR_WHO.map((w) => (
             <Rise
               key={w.title}
