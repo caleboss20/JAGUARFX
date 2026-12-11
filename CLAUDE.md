@@ -25,13 +25,15 @@ Tests sit beside the code as `*.test.ts` and run in plain Node (no DOM), so put 
 `src/app` holds thin routes only: `(marketing)`, `(auth)`, `(platform)` and `api`. Real code is in `src/features/<feature>`; UI shared by several features is in `src/components`. Brand copy and all navigation live in `src/config/site.ts`. Most files open with a comment explaining their design: read it before editing.
 
 **State lives in the browser.** There is no app database API. Each feature has a store module over localStorage (`jaguar-*` keys) read with `useSyncExternalStore`; small preferences use `useLocalPref`. Consequences that span files:
+
 - `features/auth/data-owner.ts` gives each account its own copy of the data. Every `jaguar*` key counts as user data unless it is listed in `DEVICE_KEYS`.
 - `features/cloud/cloud-sync.ts` (signed-in users only) copies those same keys to the Supabase table `user_data`, one row per key. When a pull brings in a newer value it **reloads the page**, so on-screen state that isn't saved is lost.
-- With no Supabase keys set, `supabase()` returns null and the app runs as a guest. Row-level security protects the rows. The service role key never goes in the app.
+- The platform needs an account: `features/auth/components/account-gate.tsx` sends anyone else to sign up and back (`?next=`). It runs in the browser and protects nothing by itself. With no Supabase keys set, `supabase()` returns null, the gate is open and the app runs as a guest (useful for tests). Row-level security protects the rows. The service role key never goes in the app.
 
 **The simulated broker** is `features/trade/paper-engine.ts`: accounts, orders, fills, stops and targets, limits and challenge rules. Components use only its hooks and actions. The active account decides what most pages show: practice, Wild, Apex, a challenge, or an imported broker history. `features/real/scope.tsx` switches it between `/journal` and `/real/journal`.
 
 **The same trade rules run in three places, so change them together:**
+
 1. live ticks: `paper-engine.ts`
 2. prices missed while the tab was closed: `catch-up.ts`
 3. the server, each minute while no tab is open: `server-watch.ts`, through `/api/watch`, which Supabase pg_cron calls
@@ -39,6 +41,7 @@ Tests sit beside the code as `*.test.ts` and run in plain Node (no DOM), so put 
 Money maths is shared in `order-math.ts` and `paper-account.ts`.
 
 **Market data** (`features/market`)
+
 - History: `candles-client.ts`. Crypto goes from the browser straight to Binance REST; forex goes through `/api/forex/candles` (Kraken for four pairs, Yahoo as the fallback, Binance PAXG standing in for gold).
 - Live: `live-store.ts` shares one connection per source. Binance WebSocket for crypto and gold, Kraken WebSocket for four forex pairs, and `/api/forex/prices` polling as the fallback. The open chart also has its own stream.
 - Providers' replies are converted to our own types. Tradable markets are a fixed list in `symbols.ts`, not read from an exchange.
@@ -65,6 +68,7 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 `IDEAS.md` holds every product idea. **Section 11 is the current build list**, with each item's status and the suggested order; read it before starting a feature. Add new ideas there and update the status when something ships.
 
 In short, section 11 covers:
+
 1. **Bugs first:** replay jumps back to now, notes return to the start page while typing, backtest dates, drawings messy across timeframes, partial profits unclear in trade details and the journal.
 2. **Chart:** TradingView-level tools, less space for prices, watchlist, customisation, split-chart sync, more indicators.
 3. **Discipline:** plan before trading, no-trade times, revenge-trade check, next-day review, goals, daily plan.
@@ -75,7 +79,7 @@ In short, section 11 covers:
 
 ### Vela is replacing Lightweight Charts
 
-Decided by the founder on 11 Dec 2026: Vela (`@luxalgo/vela`) becomes the charting engine. **Phase 1 (assessment and security audit) is done:** `docs/charting/VELA_ASSESSMENT.md`. **Phase 2 (test page) is done:** `docs/charting/VELA_PHASE2_RESULTS.md`; its code is `src/features/charting`, shown only on the unlinked `/chart-lab` page. **Phase 3 (the Trade page) is built but off by default:** `docs/charting/VELA_PHASE3_RESULTS.md`. A device setting (`engine-pref.ts`, the checkbox on `/chart-lab`) swaps the chart; `vela-engine.ts` answers the lightweight-charts calls `trade-chart.tsx` makes, so chart changes there must work on both engines. Everyone still gets lightweight-charts until the founder approves the switch. The full brief, with phases, tests and acceptance criteria, is `docs/charting/VELA_MIGRATION_BRIEF.md`; read it before any chart work. Use the installed Vela skills, and check every API against the installed version.
+Decided by the founder on 11 Dec 2026: Vela (`@luxalgo/vela`) becomes the charting engine. **Phase 1 (assessment and security audit) is done:** `docs/charting/VELA_ASSESSMENT.md`. **Phase 2 (test page) is done:** `docs/charting/VELA_PHASE2_RESULTS.md`; its code is `src/features/charting`, shown only on the unlinked `/chart-lab` page. **Phase 3 (the Trade page) is built but off by default:** `docs/charting/VELA_PHASE3_RESULTS.md`. A device setting (`engine-pref.ts`, the checkbox on `/chart-lab`) swaps the chart; `vela-engine.ts` answers the lightweight-charts calls `trade-chart.tsx` makes, so chart changes there must work on both engines. **Phase 4 (Vela's 105 indicators and its drawing tools in our own menus) is built, Vela chart only:** `docs/charting/VELA_PHASE4_RESULTS.md`; its drawings are `"vela"` entries in our drawings list. Everyone still gets lightweight-charts until the founder approves the switch. The full brief, with phases, tests and acceptance criteria, is `docs/charting/VELA_MIGRATION_BRIEF.md`; read it before any chart work. Use the installed Vela skills, and check every API against the installed version.
 
 - Vela draws the chart only. Jaguar keeps its own layout, navigation, order panel and theme; don't adopt Vela's default workspace.
 - Keep our market data: provider, then a Jaguar adapter, then Vela. Don't use Vela's bundled Binance, Coinbase or Hyperliquid providers without approval.
