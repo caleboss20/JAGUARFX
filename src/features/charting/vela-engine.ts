@@ -66,7 +66,8 @@ export type VelaDrawingTools = {
   /** The drawing under a spot on the chart, in pixels. */
   at: (x: number, y: number) => string | null;
   listen: (on: {
-    changed: (docs: VelaDoc[]) => void;
+    /** `held`: the ids Vela had on the chart just before, so a drawing it can't read is never lost. */
+    changed: (docs: VelaDoc[], held: ReadonlySet<string>) => void;
     /** The tool was put down: after one drawing, or with a right-click. */
     disarmed: () => void;
     selected: (id: string | null) => void;
@@ -357,13 +358,17 @@ export async function createVelaEngine(
   const ownStudies = new Map<string, { type: string; handle: IndicatorHandle }>();
   let ownSyncing = false;
   let ownChanged: ((list: VelaStudy[]) => void) | null = null;
-  const ownList = (): VelaStudy[] =>
-    [...ownStudies].map(([key, { type, handle }]) => ({
+  /** Saved indicators this version of Vela couldn't start: kept, never dropped. */
+  let unread: VelaStudy[] = [];
+  const ownList = (): VelaStudy[] => [
+    ...[...ownStudies].map(([key, { type, handle }]) => ({
       id: key,
       type,
       inputs: changedInputs(handle.inputs, handle.inputValues()),
       ...(handle.visible ? {} : { hidden: true }),
-    }));
+    })),
+    ...unread,
+  ];
   const setIndicators = (list: VelaStudy[]) => {
     ownSyncing = true;
     const wanted = new Map(list.map((s) => [s.id, s]));
@@ -372,7 +377,8 @@ export async function createVelaEngine(
         ownStudies.delete(key);
         handle.remove();
       }
-    for (const s of list) {
+    unread = [];
+    const apply = (s: VelaStudy) => {
       const there = ownStudies.get(s.id);
       const handle = there?.handle ?? c.addNativeIndicator(s.type, { inputs: s.inputs });
       if (!there) ownStudies.set(s.id, { type: s.type, handle });
@@ -387,6 +393,14 @@ export async function createVelaEngine(
         if (Object.keys(next).length) handle.setInputs(next);
       }
       if (handle.visible !== !s.hidden) handle.setVisible(!s.hidden);
+    };
+    for (const s of list) {
+      try {
+        apply(s);
+      } catch (error) {
+        console.error(`[chart] indicator ${s.type} didn't start:`, error);
+        unread.push(s);
+      }
     }
     ownSyncing = false;
   };
@@ -406,10 +420,15 @@ export async function createVelaEngine(
   // ---- Vela's drawing tools: our icons pick them up, our list saves what they make ----
   let heard: Parameters<VelaDrawingTools["listen"]>[0] | null = null;
   let showing = false;
+  let held: ReadonlySet<string> = new Set();
   let armed: string | null = null;
   let drawLocked = false;
   const drawn = () => {
-    if (!showing) heard?.changed(c.drawings.all() as unknown as VelaDoc[]);
+    if (showing) return;
+    const docs = c.drawings.all() as unknown as VelaDoc[];
+    const before = held;
+    held = new Set(docs.map((d) => d.id));
+    heard?.changed(docs, before);
   };
   const reach = () => c.renderer.set("drawingsInteractive", !drawLocked || armed !== null);
   const putDown = () => {
@@ -436,7 +455,12 @@ export async function createVelaEngine(
   const drawings: VelaDrawingTools = {
     show(docs) {
       showing = true;
-      c.drawings.fromJSON({ version: 1, drawings: docs });
+      try {
+        c.drawings.fromJSON({ version: 1, drawings: docs });
+      } catch (error) {
+        console.error("[chart] saved drawings couldn't be shown:", error);
+      }
+      held = new Set(c.drawings.all().map((d) => d.id));
       showing = false;
     },
     arm(tool) {

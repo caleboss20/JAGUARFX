@@ -118,8 +118,18 @@ const point = (a: { time: number; price: number }): DrawingPoint => ({
   price: a.price,
 });
 
-/** The saved list after a change on the chart: Vela's drawings replaced, ours left alone. */
-export function mergeDocs(list: Drawing[], docs: VelaDoc[], allHidden: boolean): Drawing[] {
+/**
+ * The saved list after a change on the chart: Vela's drawings replaced, ours
+ * left alone. `held` is what Vela had on the chart before the change: only
+ * those can have been deleted. A drawing Vela couldn't read (its version no
+ * longer knows the tool, or the record is odd) stays saved.
+ */
+export function mergeDocs(
+  list: Drawing[],
+  docs: VelaDoc[],
+  allHidden: boolean,
+  held: ReadonlySet<string>,
+): Drawing[] {
   const fresh = new Map(docs.map((d) => [d.id, d]));
   const entry = (doc: VelaDoc, before?: Drawing): VelaDrawing => {
     const hidden = allHidden ? before?.hidden : !doc.visible;
@@ -142,6 +152,7 @@ export function mergeDocs(list: Drawing[], docs: VelaDoc[], allHidden: boolean):
     else {
       const doc = fresh.get(d.id);
       if (doc) out.push(entry(doc, d));
+      else if (!held.has(d.id)) out.push(d);
       fresh.delete(d.id);
     }
   }

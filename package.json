@@ -11,10 +11,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
-    "@luxalgo/vela": "0.11.2",
+    "@luxalgo/vela": "file:vendor/vela/luxalgo-vela-0.11.2.tgz",
     "@supabase/supabase-js": "^2.120.0",
     "@tiptap/extension-highlight": "3.34.0",
     "@tiptap/extension-image": "3.34.0",
@@ -48,5 +49,8 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "@luxalgo/vela-ui": "file:vendor/vela/luxalgo-vela-ui-0.4.7.tgz"
   }
 }

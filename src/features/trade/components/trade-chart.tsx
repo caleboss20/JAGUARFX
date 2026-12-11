@@ -66,6 +66,7 @@ import type { Bar } from "@/features/hunt/hunt";
 import { rememberMoment } from "@/features/hunt/hunt-store";
 import { addExample, MAX_EXAMPLES } from "@/features/plan/plan-store";
 import { HuntEye } from "@/features/hunt/components/hunt-eye";
+import { ChartGuard } from "@/features/charting/chart-guard";
 import {
   mergeDocs,
   toDocs,
@@ -187,7 +188,16 @@ type ChartProps = {
   toolsSlot?: HTMLElement | null;
 };
 
-export function TradeChart({
+/** The chart, in a guard: if it breaks, the order panel and the trades carry on. */
+export function TradeChart(props: ChartProps) {
+  return (
+    <ChartGuard>
+      <Chart {...props} />
+    </ChartGuard>
+  );
+}
+
+function Chart({
   symbol,
   displayName,
   interval,
@@ -389,9 +399,9 @@ export function TradeChart({
   }, [savedDrawings, drawHidden, symbol, chartGen]);
   useEffect(() => {
     velaRef.current?.drawings.listen({
-      changed: (docs) => {
+      changed: (docs, held) => {
         const market = velaSymbol.current;
-        const list = mergeDocs(getDrawings(market), docs, drawHidden);
+        const list = mergeDocs(getDrawings(market), docs, drawHidden, held);
         velaShown.current = market + JSON.stringify(toDocs(list, drawHidden));
         saveDrawings(market, list);
       },

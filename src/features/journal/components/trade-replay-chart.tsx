@@ -17,6 +17,7 @@
 import { Camera, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { VelaBar } from "@/features/charting/bars";
+import { ChartGuard } from "@/features/charting/chart-guard";
 import { readPalette, TP_BLUE } from "@/features/charting/chart-palette";
 import type { Marker } from "@/features/charting/chart-api";
 import { useGivenChart } from "@/features/charting/use-given-chart";
@@ -65,7 +66,16 @@ export function timeframesFor(durationMs: number): Record<ViewId, Timeframe> {
 
 type Row = [number, string, string, string, string, string];
 
-export function TradeReplayChart({
+/** In a guard: if the chart breaks, the rest of the review carries on. */
+export function TradeReplayChart(props: Parameters<typeof Chart>[0]) {
+  return (
+    <ChartGuard>
+      <Chart {...props} />
+    </ChartGuard>
+  );
+}
+
+function Chart({
   trade,
   drawings,
   view,

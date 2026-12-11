@@ -8,6 +8,7 @@
  */
 import { Eye, EyeOff, Pause, Play, RotateCcw, SkipForward, StepForward } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChartGuard } from "@/features/charting/chart-guard";
 import { readPalette } from "@/features/charting/chart-palette";
 import { useGivenChart } from "@/features/charting/use-given-chart";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
@@ -24,7 +25,16 @@ const REPLAY_MS = 350;
 
 type Row = [number, string, string, string, string, string];
 
-export function HuntChart({
+/** In a guard: if the chart breaks, the rest of the page carries on. */
+export function HuntChart(props: Parameters<typeof Chart>[0]) {
+  return (
+    <ChartGuard>
+      <Chart {...props} />
+    </ChartGuard>
+  );
+}
+
+function Chart({
   symbol,
   interval,
   time,
