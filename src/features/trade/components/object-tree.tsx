@@ -6,12 +6,11 @@
  */
 import { Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
 import { useDrawings, type Drawing, visibleOn } from "../drawings-store";
-import { ALL_TOOLS } from "./drawing-toolbar";
+import { toolOfDrawing } from "./drawing-toolbar";
 import { cn } from "@/lib/utils";
 
 function nameOf(d: Drawing): string {
-  const tool = ALL_TOOLS.find((t) => t.tool === d.type && !t.action);
-  return tool?.label ?? d.type;
+  return toolOfDrawing(d)?.label ?? "Drawing";
 }
 
 /** The drawing's own words (a note's text or a label), if it has any. */
@@ -69,7 +68,7 @@ export function ObjectTree({
       ) : (
         <ul className="overflow-y-auto p-1.5">
           {rows.map((d) => {
-            const tool = ALL_TOOLS.find((t) => t.tool === d.type && !t.action);
+            const tool = toolOfDrawing(d);
             const Icon = tool?.icon;
             const offHere = !d.hidden && !visibleOn(d, interval);
             const detail = offHere ? "not on this timeframe" : detailOf(d);

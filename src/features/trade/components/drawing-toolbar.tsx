@@ -19,6 +19,7 @@ import {
   Lock,
   Magnet,
   PenLine,
+  Search,
   Smile,
   Star,
   Trash2,
@@ -27,7 +28,8 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import type { DrawTool } from "./drawing-layer";
+import { toolOf, type ChartTool, type VelaOnlyTool } from "@/features/charting/vela-drawings";
+import type { Drawing } from "../drawings-store";
 
 type IconType =
   LucideIcon | ((p: { className?: string; strokeWidth?: number }) => React.ReactElement);
@@ -40,7 +42,7 @@ export type CursorStyle = "cross" | "dot" | "arrow";
  * FORECASTING / MEASURERS). `cursorStyle`: for cursor-menu entries.
  */
 type ToolDef = {
-  tool: DrawTool;
+  tool: ChartTool;
   label: string;
   hint: string;
   icon: IconType;
@@ -625,7 +627,150 @@ const GROUPS: Group[] = [
   },
 ];
 
+/** Tools only Vela has: added to our groups when it draws the chart. */
+const VELA_EXTRAS: Record<string, (Omit<ToolDef, "tool"> & { tool: VelaOnlyTool })[]> = {
+  lines: [
+    {
+      section: "Pitchforks",
+      tool: "vela:insidepitchfork",
+      label: "Inside pitchfork",
+      hint: "Click three swing points: a tighter pitchfork that starts inside them",
+      icon: PitchforkIcon,
+    },
+  ],
+  fib: [
+    {
+      section: "More Fibonacci",
+      tool: "vela:fibextension",
+      label: "Fib extension",
+      hint: "Click the swing start, then the swing end: levels beyond the move",
+      icon: FibExtIcon,
+    },
+    {
+      section: "More Fibonacci",
+      tool: "vela:fibfan",
+      label: "Fib fan",
+      hint: "Click the swing start, then the swing end: rays at the Fibonacci levels",
+      icon: FibFanIcon,
+    },
+    {
+      section: "More Fibonacci",
+      tool: "vela:trendfibtime",
+      label: "Trend-based fib time",
+      hint: "Click the swing start, the swing end, then the pullback: marks when the next turn may come",
+      icon: FibTimeIcon,
+    },
+    {
+      section: "More Fibonacci",
+      tool: "vela:fibwedge",
+      label: "Fib wedge",
+      hint: "Click the corner, then a point on each side: arcs between the two sides",
+      icon: FibArcIcon,
+    },
+    {
+      section: "More Fibonacci",
+      tool: "vela:fibspiral",
+      label: "Fib spiral",
+      hint: "Click the centre, then a point for the size",
+      icon: FibCircleIcon,
+    },
+  ],
+  shapes: [
+    {
+      section: "Price action",
+      tool: "vela:fairvaluegap",
+      label: "Fair value gap",
+      hint: "Click the middle candle of three that leave a gap. It marks the gap and follows it until price fills it",
+      icon: ZoneIcon,
+    },
+    {
+      section: "Price action",
+      tool: "vela:orderblock",
+      label: "Order block",
+      hint: "Click the last opposite candle before a strong move. It marks the block until price breaks it",
+      icon: SupplyZoneIcon,
+    },
+    {
+      section: "Price action",
+      tool: "vela:liquidity",
+      label: "Liquidity level",
+      hint: "Click near a candle's high or low: stops often rest there. It marks when price sweeps the level",
+      icon: HorizontalRayIcon,
+    },
+  ],
+  text: [
+    {
+      section: "More notes",
+      tool: "vela:comment",
+      label: "Comment",
+      hint: "Click what you're talking about, then where the speech bubble goes",
+      icon: CalloutIcon,
+    },
+    {
+      section: "More notes",
+      tool: "vela:signpost",
+      label: "Signpost",
+      hint: "Click the price, then the height of the sign",
+      icon: FlagIcon,
+    },
+  ],
+  patterns: [
+    ...(
+      [
+        ["gartley", "Gartley"],
+        ["bat", "Bat"],
+        ["butterfly", "Butterfly"],
+        ["crab", "Crab"],
+        ["shark", "Shark"],
+        ["cypher", "Cypher"],
+      ] as const
+    ).map(([type, label]) => ({
+      section: "Harmonic patterns",
+      tool: `vela:${type}` as const,
+      label: `${label} pattern`,
+      hint: `Click the five swing points. A tick or cross shows if each leg fits a ${label}`,
+      icon: XabcdIcon,
+    })),
+    ...(
+      [
+        ["sonic", "Sonic"],
+        ["supersonic", "Supersonic"],
+        ["goldensonic", "Golden sonic"],
+        ["goldensupersonic", "Golden supersonic"],
+      ] as const
+    ).map(([type, label]) => ({
+      section: "Geometry",
+      tool: `vela:${type}` as const,
+      label,
+      hint: "Click two points for the first circle: more circles spread out from it like a sound wave",
+      icon: FibCircleIcon,
+    })),
+    {
+      section: "Geometry",
+      tool: "vela:dedekind",
+      label: "Dedekind tessellation",
+      hint: "Click two corners: fills the box with half circles that get smaller and smaller",
+      icon: FibArcIcon,
+    },
+  ],
+  forecasting: [
+    {
+      section: "Measurers",
+      tool: "vela:magnifier",
+      label: "Magnifier",
+      hint: "Drag over some candles to see them in a smaller timeframe",
+      icon: Search,
+    },
+  ],
+};
+const withExtras = (g: Group): Group => ({
+  ...g,
+  tools: [...g.tools, ...(VELA_EXTRAS[g.id] ?? [])],
+});
+const VELA_GROUPS: Group[] = GROUPS.map(withExtras);
+
 export function DrawingToolbar({
+  vela = false,
   tool,
   onToolChange,
   cursorStyle,
@@ -645,8 +790,10 @@ export function DrawingToolbar({
   favoritesShown,
   onFavoritesShownChange,
 }: {
-  tool: DrawTool;
-  onToolChange: (tool: DrawTool) => void;
+  /** Vela draws the chart, so its extra tools are listed too. */
+  vela?: boolean;
+  tool: ChartTool;
+  onToolChange: (tool: ChartTool) => void;
   cursorStyle: CursorStyle;
   onCursorStyleChange: (style: CursorStyle) => void;
   /** Whether the floating favourites toolbar is on the chart (the star at the bottom). */
@@ -713,7 +860,7 @@ export function DrawingToolbar({
         ref={scrollRef}
         className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto overscroll-contain py-1.5 *:shrink-0"
       >
-        {GROUPS.map((g) => (
+        {(vela ? VELA_GROUPS : GROUPS).map((g) => (
           <ToolGroup
             key={g.id}
             group={g}
@@ -842,8 +989,8 @@ function ToolGroup({
   onAction,
 }: {
   group: Group;
-  tool: DrawTool;
-  onToolChange: (tool: DrawTool) => void;
+  tool: ChartTool;
+  onToolChange: (tool: ChartTool) => void;
   cursorStyle: CursorStyle;
   onCursorStyleChange: (style: CursorStyle) => void;
   favorites: string[];
@@ -1038,8 +1185,13 @@ const TRASH_GROUP: Group = {
   ],
 };
 
-export const ALL_TOOLS: ToolDef[] = [...GROUPS, TRASH_GROUP].flatMap((g) => g.tools);
-export { keyOf as toolKey };
+const ALL_TOOLS: ToolDef[] = [...VELA_GROUPS, TRASH_GROUP].flatMap((g) => g.tools);
+
+/** The icon and name of a drawing on the chart. */
+export function toolOfDrawing(d: Drawing | undefined): ToolDef | undefined {
+  const tool = d && toolOf(d);
+  return tool && ALL_TOOLS.find((t) => t.tool === tool && !t.action);
+}
 
 /** Star at the end of a panel row: outline = not a favourite, filled black = favourite. */
 function StarToggle({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
@@ -1085,6 +1237,7 @@ function StarToggle({ on, label, onToggle }: { on: boolean; label: string; onTog
  * anywhere by the handle, the position is remembered.
  */
 export function FavoritesBar({
+  vela = false,
   favorites,
   tool,
   cursorStyle,
@@ -1093,10 +1246,12 @@ export function FavoritesBar({
   onMove,
   onClose,
 }: {
+  /** Vela draws the chart: tools only it has can show. */
+  vela?: boolean;
   favorites: string[];
-  tool: DrawTool;
+  tool: ChartTool;
   cursorStyle: CursorStyle;
-  onPick: (t: { tool: DrawTool; cursorStyle?: CursorStyle; action?: "delete" }) => void;
+  onPick: (t: { tool: ChartTool; cursorStyle?: CursorStyle; action?: "delete" }) => void;
   /** Top-left in px within the chart area, or null for the default (top centre). */
   position: { x: number; y: number } | null;
   onMove: (p: { x: number; y: number }) => void;
@@ -1104,7 +1259,9 @@ export function FavoritesBar({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const tools = ALL_TOOLS.filter((t) => favorites.includes(keyOf(t)));
+  const tools = ALL_TOOLS.filter(
+    (t) => favorites.includes(keyOf(t)) && (vela || !t.tool.startsWith("vela:")),
+  );
   if (tools.length === 0) return null;
 
   function startDrag(e: React.PointerEvent) {

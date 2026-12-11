@@ -11,6 +11,7 @@
  * hydration see an empty list, the saved list applies right after).
  */
 import { useCallback, useSyncExternalStore } from "react";
+import type { VelaDoc } from "@/features/charting/vela-drawings";
 
 export type DrawingPoint = { time: number; price: number };
 
@@ -161,8 +162,12 @@ export type Drawing =
         sl: number;
         tp: number;
       }
+    /** Drawn with one of Vela's tools: its record, kept whole (see charting/vela-drawings.ts). */
+    | { id: string; type: "vela"; a: DrawingPoint; doc: VelaDoc }
   ) &
     DrawingStyle;
+
+export type VelaDrawing = Extract<Drawing, { type: "vela" }>;
 
 export type DrawingType = Drawing["type"];
 
@@ -363,5 +368,10 @@ export function placeCopy(d: Drawing, at: DrawingPoint): Drawing {
   if (src.points) out.points = src.points.map(move);
   if (src.sl !== undefined) out.sl = src.sl * k;
   if (src.tp !== undefined) out.tp = src.tp * k;
+  if (d.type === "vela")
+    out.doc = {
+      ...d.doc,
+      anchors: d.doc.anchors.map((p) => ({ ...p, time: p.time + dt * 1000, price: p.price * k })),
+    };
   return out as Drawing;
 }

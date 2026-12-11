@@ -83,6 +83,13 @@ import type { Bar } from "@/features/hunt/hunt";
 import { rememberMoment } from "@/features/hunt/hunt-store";
 import { addExample, MAX_EXAMPLES } from "@/features/plan/plan-store";
 import { HuntEye } from "@/features/hunt/components/hunt-eye";
+import {
+  mergeDocs,
+  toDocs,
+  toolOf,
+  velaToolFor,
+  type ChartTool,
+} from "@/features/charting/vela-drawings";
 import { ObjectTree } from "./object-tree";
 import { type ChartType } from "../chart-studies";
 import { readIndicators } from "../indicators";
@@ -92,6 +99,7 @@ import {
   saveDrawings,
   undoDrawings,
   useDrawingHistory,
+  useDrawings,
   copiedDrawing,
   copyDrawing,
   placeCopy,
@@ -99,7 +107,7 @@ import {
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
-import { ALL_TOOLS, DrawingToolbar, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
+import { DrawingToolbar, toolOfDrawing, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
@@ -370,7 +378,7 @@ function ChartView({
   const [chartGen, setChartGen] = useState(0);
 
   // ---- Drawing tools (left column + overlay) ----
-  const [drawTool, setDrawTool] = useState<DrawTool>("cursor");
+  const [drawTool, setDrawTool] = useState<ChartTool>("cursor");
   const history = useDrawingHistory(symbol);
 
   // ---- Bar replay (like TradingView): cut the chart at a past candle, then
@@ -507,6 +515,62 @@ function ChartView({
   }
   const tick = useLiveTick(symbol);
 
+  // ---- Vela's drawing tools: our icons pick them up, our list keeps what they draw ----
+  const [savedDrawings] = useDrawings(symbol);
+  const velaTool = vela ? velaToolFor(drawTool) : null;
+  /** What Vela is showing, so a change it made itself isn't sent back to it. */
+  const velaShown = useRef("");
+  const velaSymbol = useRef(symbol);
+  useEffect(() => {
+    const tools = velaRef.current?.drawings;
+    if (!tools) return;
+    const docs = toDocs(savedDrawings, drawHidden);
+    const key = symbol + JSON.stringify(docs);
+    velaSymbol.current = symbol;
+    if (velaShown.current === key) return;
+    velaShown.current = key;
+    tools.show(docs);
+    if (docs.some((d) => d.id === selectedRef.current)) tools.select(selectedRef.current);
+  }, [savedDrawings, drawHidden, symbol, chartGen]);
+  useEffect(() => {
+    velaRef.current?.drawings.listen({
+      changed: (docs) => {
+        const market = velaSymbol.current;
+        const list = mergeDocs(getDrawings(market), docs, drawHidden);
+        velaShown.current = market + JSON.stringify(toDocs(list, drawHidden));
+        saveDrawings(market, list);
+      },
+      disarmed: () => setDrawTool("cursor"),
+      selected: (id) => {
+        // Nothing picked in Vela says nothing about a drawing of ours.
+        const was = getDrawings(velaSymbol.current).find((d) => d.id === selectedRef.current);
+        if (id === null && was && was.type !== "vela") return;
+        selectedRef.current = id;
+        setSelectedDrawing(id);
+      },
+    });
+  }, [drawHidden, chartGen]);
+  useEffect(() => {
+    velaRef.current?.drawings.set({ magnet, keep: keepDrawing, locked: drawLocked });
+  }, [magnet, keepDrawing, drawLocked, chartGen]);
+  useEffect(() => {
+    velaRef.current?.drawings.arm(drawTool === "eraser" ? "eraser" : velaTool);
+  }, [drawTool, velaTool, chartGen]);
+  useEffect(() => {
+    const ours = !getDrawings(symbol).some((d) => d.id === selectedDrawing && d.type === "vela");
+    velaRef.current?.drawings.select(ours ? null : selectedDrawing);
+  }, [selectedDrawing, symbol, chartGen]);
+  // Esc puts Vela's tool down (our own layer does the same for its tools).
+  useEffect(() => {
+    if (!velaTool) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawTool("cursor");
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [velaTool]);
+  /** Our own layer never sees a tool Vela is holding. */
+  const ownTool: DrawTool =
+    velaTool || drawTool.startsWith("vela:") ? "cursor" : (drawTool as DrawTool);
+
   // ---- The new engine: the same parts, made by Vela (it keeps its own theme) ----
   const firstMarket = useRef({ symbol, interval });
   useEffect(() => {
@@ -525,6 +589,7 @@ function ChartView({
         if (gone) return engine.destroy();
         made = engine;
         velaRef.current = engine;
+        velaShown.current = "";
         const shade = new HoursShade();
         engine.candles.attachPrimitive(shade);
         hoursShadeRef.current = shade;
@@ -1373,6 +1438,11 @@ function ChartView({
     const price = candles.coordinateToPrice(e.clientY - rect.top);
     if (price === null || price <= 0) return;
     const t = chartRef.current?.timeScale().coordinateToTime(e.clientX - rect.left);
+    const under = velaRef.current?.drawings.at(e.clientX - rect.left, e.clientY - rect.top);
+    if (under) {
+      selectedRef.current = under;
+      setSelectedDrawing(under);
+    }
     setMenu({
       time: typeof t === "number" ? t * 1000 : null,
       x: e.clientX,
@@ -1434,7 +1504,7 @@ function ChartView({
         const d = getDrawings(symbol).find((x) => x.id === menu.drawingId);
         if (d) {
           setSelectedDrawing(null);
-          setDrawTool(d.type);
+          setDrawTool(toolOf(d));
         }
         return;
       }
@@ -1715,6 +1785,7 @@ function ChartView({
           portalTo(
             toolsSlot,
             <DrawingToolbar
+              vela={vela}
               tool={drawTool}
               onToolChange={setDrawTool}
               cursorStyle={cursorStyle as CursorStyle}
@@ -1812,10 +1883,8 @@ function ChartView({
               drawingCount={menu.drawings}
               drawingName={
                 menu.drawingId
-                  ? (ALL_TOOLS.find(
-                      (t) =>
-                        t.tool === getDrawings(symbol).find((d) => d.id === menu.drawingId)?.type,
-                    )?.label ?? "Drawing")
+                  ? (toolOfDrawing(savedDrawings.find((d) => d.id === menu.drawingId))?.label ??
+                    "Drawing")
                   : undefined
               }
               canPaste={menu.canPaste && menu.time !== null}
@@ -1837,6 +1906,7 @@ function ChartView({
             </button>
           )}
           <FavoritesBar
+            vela={vela}
             favorites={compact || !favShown ? [] : favorites}
             tool={drawTool}
             cursorStyle={cursorStyle as CursorStyle}
@@ -1853,7 +1923,7 @@ function ChartView({
             getApis={getApis}
             ready={status === "ready"}
             symbol={symbol}
-            tool={drawTool}
+            tool={ownTool}
             onToolChange={setDrawTool}
             magnet={magnet}
             locked={drawLocked}
@@ -1867,6 +1937,7 @@ function ChartView({
             onUseLevels={onUseLevels}
             riskAmount={riskAmount}
             keepTool={keepDrawing}
+            velaDraws={vela}
           />
 
           {/* Bar replay, "select bar": a scissors line follows the mouse and the

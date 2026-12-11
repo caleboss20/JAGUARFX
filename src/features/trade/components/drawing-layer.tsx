@@ -18,9 +18,10 @@
  */
 import type { IChartApi, ISeriesApi, Logical } from "lightweight-charts";
 import { BringToFront, Check, Copy, Lock, SendToBack, Settings2, Unlock } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
+import { asOwnList } from "@/features/charting/vela-drawings";
 import { useLocalPref } from "../use-local-pref";
 import {
   copiedDrawing,
@@ -58,7 +59,7 @@ import {
 } from "../drawing-geometry";
 
 /** "measure" is the temporary ruler (not saved), the others are saved drawings. */
-export type DrawTool = "cursor" | "eraser" | "measure" | DrawingType;
+export type DrawTool = "cursor" | "eraser" | "measure" | Exclude<DrawingType, "vela">;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
@@ -337,6 +338,7 @@ export function DrawingLayer({
   snapshot,
   interval,
   keepTool = false,
+  velaDraws = false,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -361,9 +363,15 @@ export function DrawingLayer({
   snapshot?: Drawing[];
   /** Keep drawing: the tool stays on after each drawing (Esc to stop). */
   keepTool?: boolean;
+  /** Vela shows its own drawings on this chart; otherwise we draw our version of them. */
+  velaDraws?: boolean;
 }) {
   const [stored, setStored] = useDrawings(symbol);
-  const drawings = snapshot ?? stored;
+  const all = snapshot ?? stored;
+  const drawings = useMemo(
+    () => (velaDraws ? all.filter((d) => d.type !== "vela") : asOwnList(all)),
+    [all, velaDraws],
+  );
   const readOnly = snapshot !== undefined;
   const setDrawings = useCallback(
     (list: Drawing[]) => {
@@ -609,7 +617,17 @@ export function DrawingLayer({
     }
     return lo + (t - bars[lo].time) / (bars[hi].time - bars[lo].time);
   };
-  const timeToX = (t: number) => ts.logicalToCoordinate(toLogical(t) as Logical);
+  const timeToX = (t: number) => {
+    // lightweight-charts only places whole candle numbers (others land on the left
+    // edge), so a point between two candles is worked out from both: a drawing made
+    // on 5m still lines up on 1h.
+    const l = toLogical(t);
+    const left = Math.floor(l);
+    const x0 = ts.logicalToCoordinate(left as Logical);
+    if (l === left || x0 === null) return x0;
+    const x1 = ts.logicalToCoordinate((left + 1) as Logical);
+    return x1 === null ? null : ((x0 + (l - left) * (x1 - x0)) as typeof x0);
+  };
   const xToTime = (x: number) => {
     const l = ts.coordinateToLogical(x);
     if (l === null || !n) return null;

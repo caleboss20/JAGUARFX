@@ -37,11 +37,29 @@ import {
   studiesIndicator,
   type StudyLine,
 } from "./studies";
+import type { VelaDoc } from "./vela-drawings";
 import { changedInputs, type VelaStudy } from "./vela-indicators";
 import { jaguarTheme } from "./vela-theme";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number };
 type Options = Record<string, unknown>;
+
+export type VelaDrawingTools = {
+  /** Show exactly these drawings. */
+  show: (docs: VelaDoc[]) => void;
+  /** Pick up a tool (Vela's name for it), the eraser, or nothing. */
+  arm: (tool: string | null) => void;
+  set: (o: { magnet: boolean; keep: boolean; locked: boolean }) => void;
+  select: (id: string | null) => void;
+  /** The drawing under a spot on the chart, in pixels. */
+  at: (x: number, y: number) => string | null;
+  listen: (on: {
+    changed: (docs: VelaDoc[]) => void;
+    /** The tool was put down: after one drawing, or with a right-click. */
+    disarmed: () => void;
+    selected: (id: string | null) => void;
+  }) => void;
+};
 
 export type VelaEngine = {
   chart: IChartApi;
@@ -61,6 +79,8 @@ export type VelaEngine = {
   openIndicator: (id: string) => void;
   /** The list changed on the chart itself: its eye, its x or its settings window. */
   onIndicators: (fn: ((list: VelaStudy[]) => void) | null) => void;
+  /** Vela's drawing tools, worked from our tool column. */
+  drawings: VelaDrawingTools;
   /** A picture of the chart with its order lines and markers. */
   picture: () => Promise<HTMLCanvasElement | null>;
   destroy: () => void;
@@ -75,6 +95,8 @@ const PRICE_STYLES: Record<string, string> = {
 };
 /** lightweight-charts' line styles: 0 solid, 1 dotted, 2 dashed. */
 const DASH = ["solid", "dotted", "dashed"] as const;
+
+const ERASER = "eraser";
 
 let nextId = 1;
 
@@ -361,6 +383,64 @@ export async function createVelaEngine(
     c.on("indicator:visibility", (e) => ownEvent(e)),
     c.on("indicator:removed", (e) => ownEvent(e, true)),
   );
+
+  // ---- Vela's drawing tools: our icons pick them up, our list saves what they make ----
+  let heard: Parameters<VelaDrawingTools["listen"]>[0] | null = null;
+  let showing = false;
+  let armed: string | null = null;
+  let drawLocked = false;
+  const drawn = () => {
+    if (!showing) heard?.changed(c.drawings.all() as unknown as VelaDoc[]);
+  };
+  const reach = () => c.renderer.set("drawingsInteractive", !drawLocked || armed !== null);
+  const putDown = () => {
+    if (!armed || showing) return;
+    armed = null;
+    reach();
+    heard?.disarmed();
+  };
+  c.drawings.setClearOnSymbolChange(false); // the page swaps them with the market
+  offs.push(
+    c.on("drawing:created", drawn),
+    c.on("drawing:edited", drawn),
+    c.on("drawing:removed", drawn),
+    c.on("drawing:tool", ({ type }) => {
+      if (type === null && armed !== ERASER) putDown();
+    }),
+    c.on("drawing:mode", ({ mode }) => {
+      if (mode === null && armed === ERASER) putDown();
+    }),
+    c.on("drawing:selected", ({ id: picked }) => {
+      if (!showing) heard?.selected(picked);
+    }),
+  );
+  const drawings: VelaDrawingTools = {
+    show(docs) {
+      showing = true;
+      c.drawings.fromJSON({ version: 1, drawings: docs });
+      showing = false;
+    },
+    arm(tool) {
+      if (tool === armed) return;
+      const was = armed;
+      armed = null; // so the events this causes aren't read as the tool being put down
+      if (was === ERASER) c.drawings.setMode(null);
+      else if (was) c.drawings.setTool(null);
+      if (tool === ERASER) c.drawings.setMode("eraser");
+      else if (tool) c.drawings.setTool(tool);
+      armed = tool;
+      reach();
+    },
+    set({ magnet, keep, locked }) {
+      c.drawings.setSnapMode(magnet ? "strong" : "off");
+      c.drawings.setStayMode(keep);
+      drawLocked = locked;
+      reach();
+    },
+    select: (picked) => c.drawings.select(picked ? [picked] : null),
+    at: (x, y) => c.drawings.at(x, y)?.id ?? null,
+    listen: (on) => void (heard = on),
+  };
 
   /** A price line: drawn by us on the price pane. */
   const priceLine = (o: Options) => {
@@ -679,6 +759,7 @@ export async function createVelaEngine(
         })
         .catch(() => {});
     },
+    drawings,
     setIndicators,
     openIndicator(key) {
       const s = ownStudies.get(key);
