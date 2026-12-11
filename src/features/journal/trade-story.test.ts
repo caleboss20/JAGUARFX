@@ -88,6 +88,13 @@ describe("tradeStory", () => {
     expect(first.text).toContain("+1.4R");
   });
 
+  it("doesn't tell you to take some profit when you already did (closed in parts)", () => {
+    const banked = { ...buy, parts: [{ done: { at: 0 } }] };
+    const [first] = tradeStory(banked, { ...none, bestR: 1.4 });
+    expect(first.tone).toBe("good");
+    expect(first.text).toContain("banked part of it");
+  });
+
   it("flags a stop hit within minutes", () => {
     const quick = { ...buy, closedAt: T0 + 3 * MIN };
     expect(tradeStory(quick, none)[0].text).toContain("3 min");

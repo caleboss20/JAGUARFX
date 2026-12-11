@@ -15,6 +15,8 @@ import { quoteToUsd } from "@/features/market/symbols";
 export type StoryTrade = {
   /** The market, so USD/CAD risk is counted in dollars like the P&L. */
   symbol?: string;
+  /** Parts closed early (take profit in parts): the story says so instead of "take some profit". */
+  parts?: { done?: unknown }[];
   side: "buy" | "sell";
   entry: number;
   exit: number;
@@ -152,7 +154,13 @@ export function tradeStory(t: StoryTrade, ex: Excursions): Insight[] {
       text: `Your target was hit for ${r(res)}. The plan worked as written.`,
     });
   } else if (t.reason === "stop-loss") {
-    if (ex.bestR >= 1) {
+    const bankedParts = (t.parts ?? []).some((p) => p.done);
+    if (ex.bestR >= 1 && bankedParts) {
+      out.push({
+        tone: "good",
+        text: `Price went ${r(ex.bestR)} your way before turning back. You banked part of it on the way, so the stop only took the rest: that's the point of closing in parts.`,
+      });
+    } else if (ex.bestR >= 1) {
       out.push({
         tone: "warn",
         text: `Price went ${r(ex.bestR)} your way before turning back to your stop. Taking some profit, or moving your stop to entry at +1R, would have protected this trade.`,

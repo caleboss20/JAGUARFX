@@ -58,6 +58,7 @@ import {
   type Candle,
 } from "../trade-story";
 import { Term } from "./journal-help";
+import { PartsBreakdown } from "@/features/trade/components/parts-breakdown";
 import { TradeReplayChart, VIEWS, timeframesFor, type ViewId } from "./trade-replay-chart";
 import { RememberTradeButton } from "@/features/hunt/components/remember-trade-button";
 
@@ -237,7 +238,11 @@ function TradeReviewBody({
             </Row>
           </Group>
           <Group title="Prices">
-            <Row label="Entry to exit">
+            <Row
+              label={
+                (trade.parts ?? []).some((p) => p.done) ? "Entry to average exit" : "Entry to exit"
+              }
+            >
               <span className="inline-flex items-center gap-1.5">
                 {formatQuote(trade.entry)} <ArrowRight className="text-muted size-3.5" />{" "}
                 {formatQuote(trade.exit)}
@@ -330,6 +335,9 @@ function TradeReviewBody({
               />
             </div>
           </section>
+
+          {/* ---- A trade closed in parts: each part, then the rest ---- */}
+          <PartsBreakdown trade={trade} />
 
           {/* ---- Jaguar's read ---- */}
           <section className="border-border bg-surface rounded-xl border p-5">

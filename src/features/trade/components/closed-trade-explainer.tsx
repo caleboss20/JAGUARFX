@@ -3,6 +3,8 @@
  * "What happened in this trade?" pop-up, opened from the info icon on a
  * closed trade. Step by step, in plain words, with the maths at the end.
  */
+import { partsStory } from "../trade-parts";
+import { PartsBreakdown } from "./parts-breakdown";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -71,6 +73,13 @@ export function ClosedTradeExplainer({
             </li>
           ))}
         </ol>
+
+        {/* Closed in parts: each part, then the rest (nothing for a trade closed in one go). */}
+        {partsStory(trade) && (
+          <div className="mt-5 [&>section]:p-3">
+            <PartsBreakdown trade={trade} />
+          </div>
+        )}
 
         <div className="border-border mt-5 rounded-lg border">
           <p className="border-border border-b px-3 py-2 text-[12px] font-semibold">The maths</p>
