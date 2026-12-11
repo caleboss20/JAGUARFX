@@ -78,6 +78,39 @@ export const FOREX_SYMBOLS = [
     // Priced in Canadian dollars: profits are converted back to US dollars.
     usdBase: true,
   },
+  // From here: no live exchange feed, so prices come from Yahoo every few
+  // seconds (forex-feed.ts). Only pairs with the US dollar on one side, so
+  // profits convert with the pair's own price (quoteToUsd).
+  {
+    symbol: "NZD_USD",
+    displayName: "NZD/USD",
+    name: "New Zealand Dollar vs US Dollar",
+    color: "#0f766e",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.6,
+  },
+  {
+    symbol: "USD_JPY",
+    displayName: "USD/JPY",
+    name: "US Dollar vs Japanese Yen",
+    color: "#be123c",
+    // The yen is quoted to 2 decimals, so a pip is 0.01.
+    pip: 0.01,
+    lotUnits: 100_000,
+    spreadPips: 1.2,
+    usdBase: true,
+  },
+  {
+    symbol: "USD_CHF",
+    displayName: "USD/CHF",
+    name: "US Dollar vs Swiss Franc",
+    color: "#991b1b",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.5,
+    usdBase: true,
+  },
   {
     symbol: "XAU_USD",
     displayName: "XAU/USD",

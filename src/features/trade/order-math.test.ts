@@ -130,3 +130,29 @@ describe("USD/CAD: prices in Canadian dollars, money in US dollars", () => {
     expect(positionPnl({ ...p, symbol: "EUR_USD" }, 1.41)).toBeCloseTo(1000, 6);
   });
 });
+
+describe("USD/JPY: priced in yen, a pip is 0.01", () => {
+  // Buy USD/JPY at 150.00, stop 50 pips lower (149.50), risk $100.
+  const usdjpy: TicketInput = {
+    ...base,
+    symbol: "USD_JPY",
+    entry: 150,
+    stopLoss: 149.5,
+    takeProfit: 151,
+    riskPercent: 1,
+    marketPrice: 150,
+    leverage: 50,
+  };
+  it("sizes so the stop loses the risk in US dollars", () => {
+    const t = computeTicket(usdjpy);
+    // 0.5 yen per unit at the stop = 0.5 / 149.5 USD; 29,900 units fit, micro lots: 29,000.
+    expect(t.size).toBe(29_000);
+    expect(t.lossAtStop).toBeLessThanOrEqual(100);
+    expect(t.lossAtStop).toBeCloseTo((29_000 * 0.5) / 149.5, 6);
+  });
+  it("converts profit to dollars at the exit price", () => {
+    const p = { side: "buy" as const, entry: 150, size: 100_000, symbol: "USD_JPY" };
+    // 100 pips on 100,000 USD = 100,000 yen = 100,000 / 151 USD.
+    expect(positionPnl(p, 151)).toBeCloseTo(100_000 / 151, 6);
+  });
+});

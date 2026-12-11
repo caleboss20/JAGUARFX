@@ -20,7 +20,12 @@
  * hook lives in live-store.ts.
  */
 
-export type FeedSource = "binance" | "kraken";
+/**
+ * Where a market's live prices come from: the Binance or Kraken WebSocket, or
+ * "server", our /api/forex/prices asked every few seconds (pairs with no
+ * live exchange feed, like USD/JPY).
+ */
+export type FeedSource = "binance" | "kraken" | "server";
 
 /**
  * How strict to be. Some networks deliver prices in bursts: a second or two
@@ -30,6 +35,11 @@ export type FeedSource = "binance" | "kraken";
  */
 /** No message for this long: the connection has hung. */
 export const SILENT_MS = 6_000;
+/**
+ * The server source is asked every 3 seconds, not streamed, and the tab skips
+ * asking while hidden: it may stay quiet longer before that means trouble.
+ */
+export const SILENT_MS_SERVER = 15_000;
 /** Trades arriving this much later than usual: lagging... */
 export const LATE_MS = 4_000;
 /** ...and still lagging after this long (one late burst isn't a slow connection). */
@@ -58,7 +68,9 @@ type Feed = {
 const feeds: Record<FeedSource, Feed> = {
   binance: { lastMsgAt: 0, goodAt: 0, baseAt: 0, lateBy: 0, connected: false },
   kraken: { lastMsgAt: 0, goodAt: 0, baseAt: 0, lateBy: 0, connected: false },
+  server: { lastMsgAt: 0, goodAt: 0, baseAt: 0, lateBy: 0, connected: false },
 };
+const silentFor = (source: FeedSource) => (source === "server" ? SILENT_MS_SERVER : SILENT_MS);
 
 /** Markets with a hole in their prices: from when (last good moment), until replayed. */
 const gaps = new Map<string, number>();
@@ -98,9 +110,10 @@ export function markGap(symbol: string, from: number) {
   gaps.set(symbol, Math.min(gaps.get(symbol) ?? from, from));
 }
 
-function isSlow(f: Feed, now: number) {
+function isSlow(source: FeedSource, now: number) {
+  const f = feeds[source];
   const lagging = f.lateSince !== undefined && now - f.lateSince >= LATE_HOLD_MS;
-  return !online || !f.connected || now - f.lastMsgAt > SILENT_MS || lagging;
+  return !online || !f.connected || now - f.lastMsgAt > silentFor(source) || lagging;
 }
 
 /**
@@ -112,7 +125,7 @@ export function updateFeeds(now: number, symbolsOf: (s: FeedSource) => string[])
   for (const source of Object.keys(feeds) as FeedSource[]) {
     const f = feeds[source];
     if (!f.lastMsgAt) continue; // never connected yet: nothing to judge
-    const slow = isSlow(f, now);
+    const slow = isSlow(source, now);
     if (slow && f.slowSince === undefined) {
       f.slowSince = now;
       changed = true;
@@ -129,8 +142,7 @@ export function updateFeeds(now: number, symbolsOf: (s: FeedSource) => string[])
 
 /** Is this source slow at this very moment (checked on every price, not once a second)? */
 export function sourceSlowNow(source: FeedSource, now: number): boolean {
-  const f = feeds[source];
-  return f.lastMsgAt > 0 && isSlow(f, now);
+  return feeds[source].lastMsgAt > 0 && isSlow(source, now);
 }
 
 /** Is this source slow right now (and since when)? */

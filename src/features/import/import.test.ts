@@ -141,7 +141,8 @@ describe("MetaTrader 5 report", () => {
       pnl: -503.5,
     });
     const jpy = r.trades[2];
-    expect(jpy).toMatchObject({ symbol: "USDJPY", swap: -12.4, profit: 1183.43 });
+    // USDJPY is a Jaguar market now, so it is read as USD_JPY.
+    expect(jpy).toMatchObject({ symbol: "USD_JPY", swap: -12.4, profit: 1183.43 });
     expect(round(jpy.pnl)).toBe(1157.03);
     expect(r.trades[4]).toMatchObject({ symbol: "US30", lots: 1, size: 1 });
     expect(r.trades[5]).toMatchObject({ symbol: "BTCUSDT", takeProfit: undefined });

@@ -258,6 +258,7 @@ async function pollForex(run: number) {
       if (!res.ok || !data.prices) throw new Error(data.error ?? "No forex prices");
       forexFailures = 0;
       forexProblem = null;
+      feedMessage("server", Date.now());
       for (const [s, o] of Object.entries(data.opens ?? {})) opens.set(s, o);
       for (const { s, b, a, t } of data.prices) {
         // A live feed is already pricing this market: keep its fresher prices.
@@ -285,12 +286,23 @@ async function pollForex(run: number) {
   forex = setTimeout(() => pollForex(run), FOREX_POLL_MS);
 }
 
-/** Which feed prices each market: crypto and gold on Binance, the forex pairs on Kraken. */
+/** Forex pairs with no live exchange feed: priced by our server every few seconds. */
+const SERVER_PRICED = FOREX_SYMBOLS.map((m) => m.symbol as string).filter(
+  (s) => s !== "XAU_USD" && !Object.values(KRAKEN_LIVE).includes(s),
+);
+
+/** Which feed prices each market: crypto and gold on Binance, four pairs on Kraken, the rest our server. */
 export function sourceOf(symbol: string): FeedSource {
-  return Object.values(KRAKEN_LIVE).includes(symbol) ? "kraken" : "binance";
+  if (Object.values(KRAKEN_LIVE).includes(symbol)) return "kraken";
+  if (SERVER_PRICED.includes(symbol)) return "server";
+  return "binance";
 }
 const symbolsOf = (s: FeedSource) =>
-  s === "kraken" ? Object.values(KRAKEN_LIVE) : [...TICKER_SYMBOLS.map((m) => m.symbol), "XAU_USD"];
+  s === "kraken"
+    ? Object.values(KRAKEN_LIVE)
+    : s === "server"
+      ? SERVER_PRICED
+      : [...TICKER_SYMBOLS.map((m) => m.symbol), "XAU_USD"];
 
 /** Feed health: which sources are slow right now (a new object only when it changes). */
 let health: { slow: FeedSource[]; at: number } = { slow: [], at: 0 };
@@ -302,7 +314,9 @@ function checkHealth() {
   if (typeof navigator !== "undefined") setOnline(navigator.onLine);
   if (updateFeeds(now, symbolsOf)) {
     health = {
-      slow: (["binance", "kraken"] as const).filter((s) => sourceSlowSince(s) !== undefined),
+      slow: (["binance", "kraken", "server"] as const).filter(
+        (s) => sourceSlowSince(s) !== undefined,
+      ),
       at: now,
     };
     healthListeners.forEach((l) => l());

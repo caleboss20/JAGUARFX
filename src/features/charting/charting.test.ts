@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { MARKETS } from "@/features/market/symbols";
 import { intervalSpec } from "@/features/market/symbols";
 import { applyPrice, mergeBars, periodStart, toBar, toBars, type VelaBar } from "./bars";
 import { inkOn, spreadTags, TAG_H } from "./overlay";
@@ -189,7 +190,7 @@ describe("the Jaguar provider", () => {
   it("lists only Jaguar's markets", async () => {
     const list = await createJaguarProvider().listSymbols!();
     expect(list.map((s) => s.ticker)).toContain("EUR_USD");
-    expect(list).toHaveLength(15);
+    expect(list).toHaveLength(MARKETS.length);
   });
 
   it("knows every timeframe the menu offers", () => {
