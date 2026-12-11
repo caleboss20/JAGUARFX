@@ -24,6 +24,7 @@ import { AccountMenu } from "./account-menu";
 import { AlertSettingsMenu } from "./alert-settings";
 import { MarketPicker } from "./market-picker";
 import { RoutineButton } from "./routine-banner";
+import { WorkModeSwitch } from "./work-mode";
 
 export function AccountBar({
   orderPanelOpen,
@@ -129,6 +130,7 @@ export function AccountBar({
       </dl>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        <WorkModeSwitch />
         {showRoutine && <RoutineButton />}
         <AlertSettingsMenu priceAlerts={priceAlerts} />
         <AccountMenu />

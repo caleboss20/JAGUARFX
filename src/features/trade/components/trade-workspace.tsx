@@ -59,6 +59,8 @@ import {
 } from "../paper-account";
 import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
+import { MarketPicker } from "./market-picker";
+import { useWorkMode, WorkModeSwitch } from "./work-mode";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
 import { FeelingCheck } from "@/features/journal/components/feeling-check";
@@ -251,6 +253,9 @@ export function TradeWorkspace({
   useEffect(() => slimSidebar(), []);
 
   // Layout preferences, remembered between visits.
+  // Analysis mode: the chart and its tools only (work-mode.tsx).
+  const [workMode] = useWorkMode();
+  const analysis = workMode === "analysis";
   const [orderPanelOpen, setOrderPanelOpen] = useLocalPref<boolean>(
     "jaguar-trade-order-panel",
     true,
@@ -852,25 +857,31 @@ export function TradeWorkspace({
 
   return (
     <div className="bg-background flex h-dvh flex-col">
-      <AccountBar
-        showRoutine={!challenge}
-        orderPanelOpen={orderPanelOpen}
-        onOrderPanelChange={setOrderPanelOpen}
-        planOpen={planOpen}
-        onPlanChange={setPlanOpen}
-        symbol={symbol}
-        onSymbolChange={setSymbol}
-        priceAlerts={{ symbol, price: mid, onPickOnChart: () => setPlaceMode("alert") }}
-        extra={
-          chartBarHidden && (
-            <>
-              <span className="bg-border mx-1 h-5 w-px" aria-hidden />
-              <TimeframePicker interval={interval} onChange={setInterval} forex={isForex(symbol)} />
-            </>
-          )
-        }
-      />
-      {challenge ? <ChallengeStrip /> : <RoutineBanner />}
+      {!analysis && (
+        <AccountBar
+          showRoutine={!challenge}
+          orderPanelOpen={orderPanelOpen}
+          onOrderPanelChange={setOrderPanelOpen}
+          planOpen={planOpen}
+          onPlanChange={setPlanOpen}
+          symbol={symbol}
+          onSymbolChange={setSymbol}
+          priceAlerts={{ symbol, price: mid, onPickOnChart: () => setPlaceMode("alert") }}
+          extra={
+            chartBarHidden && (
+              <>
+                <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+                <TimeframePicker
+                  interval={interval}
+                  onChange={setInterval}
+                  forex={isForex(symbol)}
+                />
+              </>
+            )
+          }
+        />
+      )}
+      {!analysis && (challenge ? <ChallengeStrip /> : <RoutineBanner />)}
 
       {/* Edge to edge: only a hairline separates the chart from the panels, so the
           chart gets every pixel the panels don't need. */}
@@ -940,7 +951,8 @@ export function TradeWorkspace({
                   const pane = panes[i];
                   const layoutButton = (
                     <>
-                      {positionsHidden && (
+                      {analysis && <WorkModeSwitch />}
+                      {positionsHidden && !analysis && (
                         <button
                           type="button"
                           onClick={() => setPositionsHidden(false)}
@@ -979,18 +991,34 @@ export function TradeWorkspace({
                           showLegend={count > 1}
                           interval={interval}
                           onIntervalChange={setInterval}
-                          lines={chartLines}
+                          lines={
+                            analysis
+                              ? chartLines.filter((l) => !l.id.startsWith("ticket-"))
+                              : chartLines
+                          }
                           markers={chartMarkers}
                           focusRange={focusOnChart}
                           placeMode={placeMode}
                           onUseLevels={useBoxLevels}
                           riskAmount={ticket.riskAmount || undefined}
                           quote={quote}
-                          onQuickTrade={quickTrade}
+                          onQuickTrade={analysis ? undefined : quickTrade}
                           onPlaceModeChange={setPlaceMode}
-                          onPlace={placeOnChart}
+                          onPlace={analysis ? undefined : placeOnChart}
                           toolbarExtra={layoutButton}
-                          toolbarHidden={chartBarHidden}
+                          toolbarStart={
+                            analysis && (
+                              <>
+                                <MarketPicker
+                                  variant="header"
+                                  symbol={symbol}
+                                  onChange={setSymbol}
+                                />
+                                <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+                              </>
+                            )
+                          }
+                          toolbarHidden={chartBarHidden && !analysis}
                           onToolbarHiddenChange={setChartBarHidden}
                           toolsSlot={count > 1 ? toolsSlot : null}
                           hours={hourBands}
@@ -1010,7 +1038,7 @@ export function TradeWorkspace({
               </div>
             </div>
           </section>
-          {!positionsHidden && (
+          {!positionsHidden && !analysis && (
             <section
               aria-label="Positions"
               className={cn(
@@ -1053,7 +1081,7 @@ export function TradeWorkspace({
         </div>
 
         {/* ---- Your whole plan, readable while you look at the chart ---- */}
-        {planOpen && (
+        {planOpen && !analysis && (
           <aside
             aria-label="My plan"
             className="bg-surface w-[272px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:left-0 max-xl:z-40 max-xl:shadow-2xl"
@@ -1065,7 +1093,7 @@ export function TradeWorkspace({
         {/* ---- Order panel (folded away completely; the top bar's Trade button brings it back).
              Laptops: a column beside the chart. Tablets (< lg): it floats over the
              chart's right side instead, so the chart keeps its full width. ---- */}
-        {orderPanelOpen && (
+        {orderPanelOpen && !analysis && (
           <aside
             aria-label="Order panel"
             className="bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-2xl"

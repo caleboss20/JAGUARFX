@@ -399,6 +399,21 @@ await check("no connection: saved candles show, with a note", async () => {
     : "no saved candles";
 });
 
+await check("analysis mode: only the chart, and trading still works underneath", async () => {
+  await fresh({
+    "jaguar-work-mode": "analysis",
+    "jaguar-paper-v1": account([position({ stopLoss: price + 2000 })]),
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  const text = await js("return document.body.innerText");
+  for (const word of ["Balance", "Equity", "Open positions", "New order"])
+    if (text.includes(word)) return `"${word}" still shows`;
+  return (await until(`JSON.parse(localStorage["jaguar-paper-v1"]).closed?.length===1`, 8000))
+    ? ""
+    : "the stop didn't close the trade";
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs

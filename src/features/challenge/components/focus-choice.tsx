@@ -1,17 +1,26 @@
 "use client";
 /**
- * First visit: "What brings you to Jaguar?" Prop-firm challenges only, or
- * everything. Asked once; change it any time in Settings.
+ * First visit: "What brings you to Jaguar?" Prop-firm challenges, chart
+ * analysis only (the Trade page in Analysis mode), or everything. Asked once;
+ * change it any time in Settings, or with the switch on the Trade page.
  */
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { WORK_MODE_KEY } from "@/features/trade/components/work-mode";
 import { setFocus, useFocus, type Focus } from "../focus";
 
 export function FocusChoice() {
   const focus = useFocus();
   const router = useRouter();
   if (focus !== null) return null;
-  const pick = (f: Focus) => {
+  const pick = (f: Focus | "analysis") => {
+    if (f === "analysis") {
+      try {
+        localStorage.setItem(WORK_MODE_KEY, "analysis");
+      } catch {}
+      setFocus("everything");
+      return router.push("/trade");
+    }
     setFocus(f);
     if (f === "challenges") router.push("/challenges");
   };
@@ -22,7 +31,7 @@ export function FocusChoice() {
       aria-labelledby="focus-title"
       className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4"
     >
-      <div className="bg-surface w-full max-w-2xl rounded-2xl p-6 shadow-2xl sm:p-8">
+      <div className="bg-surface w-full max-w-3xl rounded-2xl p-6 shadow-2xl sm:p-8">
         <h2 id="focus-title" className="text-[26px] font-bold tracking-tight">
           What brings you to Jaguar?
         </h2>
@@ -30,11 +39,16 @@ export function FocusChoice() {
           We&apos;ll put that first. Nothing is locked: everything else stays one click away, and
           you can change this any time in Settings.
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <Choice
             title="Prop-firm challenges first"
             text="Practise Equity Edge and FTMO challenges with their exact rules, until you pass them."
             onClick={() => pick("challenges")}
+          />
+          <Choice
+            title="Chart analysis"
+            text="Read charts with all the drawing tools and indicators, without a paper account in the way."
+            onClick={() => pick("analysis")}
           />
           <Choice
             title="Everything"
