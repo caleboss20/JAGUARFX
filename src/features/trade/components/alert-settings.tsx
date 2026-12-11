@@ -6,6 +6,7 @@
  */
 import { Bell, BellOff, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import {
   ALERT_EVENT_LABELS,
@@ -142,14 +143,12 @@ export function AlertSettingsMenu({
               <div className={cn("space-y-2.5", !s.sound && "pointer-events-none opacity-40")}>
                 <div className="flex items-center gap-2">
                   <span className="text-muted w-14 shrink-0">Volume</span>
-                  <input
-                    type="range"
+                  <Slider
+                    value={Math.round(s.volume * 100)}
                     min={0}
                     max={100}
-                    value={Math.round(s.volume * 100)}
-                    onChange={(e) => save({ ...s, volume: Number(e.target.value) / 100 })}
-                    aria-label="Alert volume"
-                    className="accent-brand h-1 flex-1"
+                    onChange={(v) => save({ ...s, volume: v / 100 })}
+                    label="Alert volume"
                   />
                   <span className="tabular text-muted w-8 text-right">
                     {Math.round(s.volume * 100)}%
