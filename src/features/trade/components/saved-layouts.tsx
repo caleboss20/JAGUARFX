@@ -9,7 +9,7 @@
  */
 import { Bookmark, Check, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { marketInfo, intervalSpec } from "@/features/market/symbols";
+import { isOffered, marketInfo, intervalSpec } from "@/features/market/symbols";
 import { cn } from "@/lib/utils";
 import { readIndicators, indicatorLabel } from "../indicators";
 import { readVelaStudies, velaStudyLabel } from "@/features/charting/vela-indicators";
@@ -43,7 +43,7 @@ export function readLayouts(raw: string): SavedLayout[] {
             l &&
             typeof l.name === "string" &&
             Array.isArray(l.panes) &&
-            l.panes.every((p) => marketInfo(p.symbol) && intervalSpec(p.interval)),
+            l.panes.every((p) => isOffered(p.symbol) && intervalSpec(p.interval)),
         )
       : [];
   } catch {

@@ -30,6 +30,7 @@ import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-st
 import { cn } from "@/lib/utils";
 import {
   isForex,
+  isOffered,
   marketInfo,
   TICKER_SYMBOLS,
   intervalSpec,
@@ -121,7 +122,7 @@ function readPanes(raw: string): Pane[] {
     // A market Jaguar no longer offers (e.g. NZD/USD) falls back to that pane's default.
     // Older saves held 5 panes: the rest get their defaults.
     if (Array.isArray(p))
-      return DEFAULT_PANES.map((d, i) => (p[i] && marketInfo(p[i].symbol) ? p[i] : d));
+      return DEFAULT_PANES.map((d, i) => (p[i] && isOffered(p[i].symbol) ? p[i] : d));
   } catch {}
   return DEFAULT_PANES;
 }

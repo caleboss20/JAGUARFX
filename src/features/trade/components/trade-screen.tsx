@@ -11,7 +11,7 @@
  */
 import { useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
-import { marketInfo } from "@/features/market/symbols";
+import { isOffered } from "@/features/market/symbols";
 import { TradeWorkspace } from "./trade-workspace";
 
 const QUERY = "(min-width: 768px)"; // Tailwind's `md`
@@ -31,7 +31,7 @@ export function TradeScreen() {
   );
   const params = useSearchParams();
   const linked = params.get("symbol") ?? undefined;
-  const symbol = linked && marketInfo(linked) ? linked : undefined;
+  const symbol = linked && isOffered(linked) ? linked : undefined;
   // ?hunt=<match id>: "Hunt it" from a Hunt alert, the order ticket comes pre-filled.
   const hunt = params.get("hunt") ?? undefined;
   return isDesktop ? (

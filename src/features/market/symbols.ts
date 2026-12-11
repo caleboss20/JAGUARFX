@@ -119,6 +119,10 @@ export const FOREX_SYMBOLS = [
     pip: 0.1,
     lotUnits: 100,
     spreadPips: 2.5,
+    // Not offered for now (the founder, 12 Dec 2026): its price is Binance's PAXG
+    // token, about $20 off real spot gold. Kept so old gold trades still show
+    // and an open gold trade still closes; it comes back with a real gold feed.
+    offered: false,
   },
 ] as const;
 
@@ -136,17 +140,28 @@ export type MarketInfo = {
   spreadPips?: number;
   /** USD/XXX pairs (USD/CAD): the price is in the other currency, not dollars. */
   usdBase?: boolean;
+  /** false: known (old trades still read) but not offered in any list or for new trades. */
+  offered?: boolean;
 };
 
 /** Every market Jaguar trades: crypto (Binance prices) then forex (Yahoo Finance prices). */
-export const MARKETS: readonly MarketInfo[] = [
+/** Every market Jaguar knows, offered or not (old trades, the journal, open positions). */
+export const ALL_MARKETS: readonly MarketInfo[] = [
   ...TICKER_SYMBOLS.map((m) => ({ ...m, kind: "crypto" as const })),
   ...FOREX_SYMBOLS.map((m) => ({ ...m, kind: "forex" as const })),
 ];
 
-/** Look up a supported market by its provider symbol ("BTCUSDT", "EUR_USD"). */
+/** The markets you can pick and trade: every list, picker and new trade uses these. */
+export const MARKETS: readonly MarketInfo[] = ALL_MARKETS.filter((m) => m.offered !== false);
+
+/** Look up any market Jaguar knows by its provider symbol ("BTCUSDT", "EUR_USD"). */
 export function marketInfo(symbol: string): MarketInfo | undefined {
-  return MARKETS.find((s) => s.symbol === symbol);
+  return ALL_MARKETS.find((s) => s.symbol === symbol);
+}
+
+/** Can you open this market and trade it now? (Old ones like gold stay readable, not offered.) */
+export function isOffered(symbol: string): boolean {
+  return MARKETS.some((s) => s.symbol === symbol);
 }
 
 /** True for forex markets (currency pairs and gold). */

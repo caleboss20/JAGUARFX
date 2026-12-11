@@ -14,7 +14,7 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { formatQuote } from "@/lib/format";
 import { useLiveTick } from "@/features/market/live-store";
-import { MARKETS, marketInfo } from "@/features/market/symbols";
+import { isOffered, MARKETS, marketInfo } from "@/features/market/symbols";
 import { isAbout, pictureSrc, timeAgo, type Headline } from "../headlines";
 import { compactNumber, dayChange, GROUP_LABELS, WATCHLIST, type Quote } from "../quotes";
 import { MarketIcon } from "./market-icon";
@@ -43,7 +43,7 @@ export const ALL_ROWS: BoardRow[] = [
     name: w.name,
     group: w.group,
     unit: w.unit,
-    trade: w.trade && marketInfo(w.trade) ? w.trade : undefined,
+    trade: w.trade && isOffered(w.trade) ? w.trade : undefined,
   })),
   ...MARKETS.filter((m) => m.kind === "crypto").map((m) => ({
     id: m.symbol,
