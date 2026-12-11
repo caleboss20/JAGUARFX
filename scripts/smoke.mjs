@@ -1,0 +1,425 @@
+/**
+ * The inversion test: "what would guarantee Jaguar fails?", tried for real in a
+ * hidden browser. Damaged saved data, a chart that can't start, a drawing the
+ * chart no longer knows, no connection.
+ *
+ *   npm run dev          (or next start)
+ *   npm run smoke        BASE=http://localhost:3100 for another address
+ *
+ * Prices are made up, Supabase is blocked and the account is a stand-in, so
+ * nothing real is read or changed. Needs Chrome or Edge (BROWSER=path if it
+ * isn't found).
+ */
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const BASE = process.env.BASE ?? "http://localhost:3000";
+const ONLY = process.env.ONLY;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser =
+  process.env.BROWSER ??
+  [
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "/usr/bin/google-chrome",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ].find((p) => fs.existsSync(p));
+if (!browser) throw new Error("No Chrome or Edge found: set BROWSER to its path");
+const envFile = fs.existsSync(".env.local") ? fs.readFileSync(".env.local", "utf8") : "";
+const projectRef = /NEXT_PUBLIC_SUPABASE_URL=["']?https:\/\/([a-z0-9]+)\./.exec(envFile)?.[1];
+
+// ---- Made-up prices, in the page ----
+function fakePrices() {
+  const price = (t) => 46800 + 300 * Math.sin(t / 45e5) + 60 * Math.sin(t / 51e4);
+  const size = { "1m": 6e4, "5m": 3e5, "15m": 9e5, "30m": 18e5, "1h": 36e5, "4h": 144e5 };
+  const candles = (n, end, M) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = end - (n - 1 - i) * M;
+      const [o, c] = [price(t - M), price(t)];
+      return [
+        t,
+        `${o}`,
+        `${Math.max(o, c) + 20}`,
+        `${Math.min(o, c) - 20}`,
+        `${c}`,
+        "5",
+        t + M - 1,
+      ];
+    });
+  const real = window.fetch;
+  window.fetch = async (...a) => {
+    const url = String(a[0]?.url ?? a[0]);
+    if (!/klines|\/api\/forex\/candles/.test(url)) return real(...a);
+    if (window.name === "offline") throw new TypeError("offline");
+    const q = new URL(url, location.href).searchParams;
+    const M = size[q.get("interval")] ?? 864e5;
+    const end = Math.floor((Number(q.get("endTime")) || Date.now()) / M) * M;
+    return new Response(JSON.stringify(candles(Number(q.get("limit")) || 500, end, M)));
+  };
+  const RealSocket = window.WebSocket;
+  window.WebSocket = class extends EventTarget {
+    static OPEN = 1;
+    readyState = 0;
+    constructor(url, p) {
+      super();
+      if (!/binance/.test(url)) return new RealSocket(url, p);
+      const trades = [...url.matchAll(/([a-z]+)@(?:trade|aggTrade)/g)].map((m) => m[1]);
+      const tick = () => {
+        if (window.name === "offline" || this.readyState !== 1) return;
+        for (const s of trades) {
+          const t = Date.now();
+          const data = { e: "trade", E: t, T: t, s: s.toUpperCase(), p: `${price(t)}`, q: "1" };
+          const event = new MessageEvent("message", {
+            data: JSON.stringify({ stream: `${s}@trade`, data }),
+          });
+          this.onmessage?.(event);
+          this.dispatchEvent(event);
+        }
+      };
+      setTimeout(() => {
+        this.readyState = 1;
+        this.onopen?.(new Event("open"));
+        this.dispatchEvent(new Event("open"));
+        this.timer = setInterval(tick, 300);
+      }, 50);
+    }
+    send() {}
+    close() {
+      this.readyState = 3;
+      clearInterval(this.timer);
+    }
+  };
+  if (window.name === "nochart") {
+    HTMLCanvasElement.prototype.getContext = () => {
+      throw new Error("no drawing here");
+    };
+  }
+}
+
+// ---- The browser ----
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jaguar-smoke-"));
+const port = 9000 + Math.floor(Math.random() * 900);
+const proc = spawn(
+  browser,
+  [
+    "--headless=new",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${dir}`,
+    "--no-first-run",
+    "about:blank",
+  ],
+  { stdio: "ignore" },
+);
+let page;
+for (let i = 0; i < 60 && !page; i++) {
+  await sleep(250);
+  page = await fetch(`http://127.0.0.1:${port}/json`)
+    .then((r) => r.json())
+    .then((l) => l.find((x) => x.type === "page"))
+    .catch(() => undefined);
+}
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0;
+const waiting = new Map();
+let errors = [];
+/** console.error lines: not failures by themselves, but they say why a page broke. */
+let logged = [];
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data);
+  if (d.id) waiting.get(d.id)?.(d.result);
+  else if (d.method === "Runtime.exceptionThrown")
+    errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 240));
+  else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error")
+    logged.push(d.params.args.map((a) => a.description ?? a.value).join(" "));
+};
+const send = (method, params = {}) =>
+  new Promise((r) => {
+    waiting.set(++id, r);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+const js = async (code) => {
+  const r = await send("Runtime.evaluate", {
+    expression: `(async()=>{${code}})()`,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
+  return r.result.value;
+};
+const go = async (url) => {
+  errors = [];
+  logged = [];
+  await send("Page.navigate", { url: BASE + url });
+  for (let i = 0; i < 80; i++) {
+    await sleep(250);
+    if (await js(`return document.readyState==="complete" && location.pathname!=="blank"`)) break;
+  }
+  await sleep(1200);
+};
+const until = async (code, ms = 15000) => {
+  for (let t = 0; t < ms; t += 250) {
+    if (await js(`return !!(${code})`)) return true;
+    await sleep(250);
+  }
+  return false;
+};
+const mouse = (type, x, y) =>
+  send("Input.dispatchMouseEvent", {
+    type,
+    x,
+    y,
+    button: type === "mouseMoved" ? "none" : "left",
+    buttons: type === "mousePressed" ? 1 : 0,
+    clickCount: 1,
+  });
+const click = async (x, y) => {
+  await mouse("mouseMoved", x, y);
+  await mouse("mousePressed", x, y);
+  await mouse("mouseReleased", x, y);
+  await sleep(150);
+};
+const drag = async (x, y, a, b) => {
+  await mouse("mouseMoved", x, y);
+  await sleep(100);
+  await mouse("mousePressed", x, y);
+  for (let i = 1; i <= 10; i++) {
+    await send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: x + ((a - x) * i) / 10,
+      y: y + ((b - y) * i) / 10,
+      button: "left",
+      buttons: 1,
+    });
+    await sleep(20);
+  }
+  await mouse("mouseReleased", a, b);
+  await sleep(400);
+};
+
+const get = (key) => js(`return JSON.parse(localStorage[${JSON.stringify(key)}] ?? "null")`);
+/** A clean device with a stand-in account, then these values. */
+const fresh = async (values = {}) => {
+  await js(`window.name=""`);
+  const account = {
+    access_token: "x.y.z",
+    refresh_token: "r",
+    token_type: "bearer",
+    expires_in: 99999,
+    expires_at: Math.floor(Date.now() / 1000) + 99999,
+    user: { id: "test-user", email: "t@example.test", user_metadata: {}, app_metadata: {} },
+  };
+  const all = {
+    "jaguar-focus": "everything",
+    "jaguar-data-owner": "test-user",
+    "jaguar-trade-order-panel": "false",
+    ...(projectRef ? { [`sb-${projectRef}-auth-token`]: JSON.stringify(account) } : {}),
+    ...values,
+  };
+  await js(`localStorage.clear(); const v=${JSON.stringify(all)};
+    for (const k in v) localStorage[k] = typeof v[k]==="string" ? v[k] : JSON.stringify(v[k]);`);
+};
+const BROKEN = `document.body.innerText.includes("stopped working")||document.body.innerText.includes("Application error")`;
+const CHART = `document.querySelector('[aria-label="Zoom in"]')`;
+
+await send("Page.enable");
+await send("Runtime.enable");
+await send("Network.enable");
+await send("Network.setBlockedURLs", { urls: ["*supabase.co*"] });
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${fakePrices})()` });
+await send("Emulation.setDeviceMetricsOverride", {
+  width: 1440,
+  height: 900,
+  deviceScaleFactor: 1,
+  mobile: false,
+});
+await go("/login");
+
+// ---- The checks ----
+let failed = 0;
+const check = async (name, run) => {
+  if (ONLY && !name.includes(ONLY)) return;
+  let why;
+  try {
+    why = await run();
+  } catch (e) {
+    why = String(e).slice(0, 300);
+  }
+  if (why) failed++;
+  console.log(why ? `FAIL  ${name}\n      ${why}` : `ok    ${name}`);
+};
+
+const PAGES =
+  "/dashboard /trade /backtest /backtest/auto /challenges /hunt /journal /mirror /news /notes /performance /plan /reports /settings /import /guide /real".split(
+    " ",
+  );
+/** Old addresses that lead to their new page. */
+const MOVED = { "/performance": "/reports", "/import": "/real/import" };
+const price = 46800;
+const position = (more = {}) => ({
+  id: "p1",
+  symbol: "BTCUSDT",
+  side: "buy",
+  size: 0.01,
+  entry: price,
+  stopLoss: price - 800,
+  initialStopLoss: price - 800,
+  takeProfit: price + 900,
+  openedAt: Date.now() - 36e5,
+  leverage: 10,
+  startSize: 0.01,
+  balanceAtOpen: 10000,
+  ...more,
+});
+const account = (positions) => ({
+  startingBalance: 10000,
+  balance: 10000,
+  positions,
+  pending: [],
+  closed: [],
+});
+const velaDoc = (id, type) => ({
+  id,
+  type: "vela",
+  a: { time: Date.now() / 1000 - 9000, price },
+  doc: {
+    id,
+    type,
+    paneId: "price",
+    anchors: [
+      { time: Date.now() - 9e6, price },
+      { time: Date.now() - 3e6, price: price + 100 },
+    ],
+    style: { lineColor: "#2962ff", lineWidth: 2 },
+    locked: false,
+    visible: true,
+  },
+});
+
+await check("every page opens", async () => {
+  await fresh();
+  const bad = [];
+  for (const p of PAGES) {
+    await go(p);
+    const at = await js("return location.pathname");
+    if (at !== (MOVED[p] ?? p)) bad.push(`${p} went to ${at}`);
+    if (errors.length) bad.push(`${p}: ${errors[0]}`);
+    if (await js(`return ${BROKEN}`)) bad.push(`${p} broke`);
+  }
+  return bad.join("\n      ");
+});
+
+await check("damaged saved data: every page still opens", async () => {
+  const keys = [...new Set(source().match(/"jaguar-[a-z0-9-]+"/g))].map((k) => JSON.parse(k));
+  const skip = ["jaguar-data-owner", "jaguar-focus"];
+  const bad = [];
+  for (const junk of ['{"cut off', "null", "[null]", '{"a":1}', "5"]) {
+    for (const p of PAGES) {
+      await fresh(Object.fromEntries(keys.filter((k) => !skip.includes(k)).map((k) => [k, junk])));
+      await go(p);
+      if (errors.length)
+        bad.push(`${junk} on ${p}: ${errors[0]?.split("\n").slice(0, 3).join(" ")}`);
+      else if (await js(`return ${BROKEN}`))
+        bad.push(`${junk} on ${p}: ${logged.join(" ").slice(0, 400)}`);
+    }
+  }
+  return bad.join("\n      ");
+});
+
+await check("stop loss can be dragged on the chart", async () => {
+  await fresh({
+    "jaguar-paper-v1": account([position({ stopLoss: price - 150, initialStopLoss: price - 150 })]),
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(1500);
+  const before = (await get("jaguar-paper-v1")).positions[0].stopLoss;
+  // Find the line: the pointer turns into a resize arrow over it.
+  for (let y = 120; y < 860; y += 3) {
+    await mouse("mouseMoved", 700, y);
+    const over = await js(
+      `return [...document.querySelectorAll("[data-jaguar-chart] *, [data-jaguar-chart]")].some(e=>e.style?.cursor==="ns-resize")`,
+    );
+    if (!over) continue;
+    await drag(700, y, 700, y - 40);
+    const now = (await get("jaguar-paper-v1")).positions[0]?.stopLoss;
+    if (now === before) return "grabbed the line, but the stop didn't move";
+    return now > before ? "" : `moved the wrong way: ${before} to ${now}`;
+  }
+  return "nothing moved it";
+});
+
+await check("drawings and indicators this Vela doesn't know are kept", async () => {
+  await fresh({
+    "jaguar-drawings-BTCUSDT": [velaDoc("old", "tool-from-the-future"), velaDoc("ok", "trendline")],
+    "jaguar-vela-indicators": [
+      { id: "a", type: "indicator-from-the-future", inputs: {} },
+      { id: "b", type: "rsi", inputs: {} },
+    ],
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(1000);
+  await js(`document.querySelector('[aria-label^="More line"]').click(); await new Promise(r=>setTimeout(r,200));
+    [...document.querySelectorAll('[role=menuitem]')].find(x=>x.textContent.startsWith("Trend line")).click()`);
+  await click(500, 400);
+  await click(700, 300);
+  await sleep(500);
+  const ids = (await get("jaguar-drawings-BTCUSDT")).map((d) => d.id);
+  if (ids.length !== 3) return `${ids.length} drawings saved instead of 3`;
+  if (!ids.includes("old")) return "the unknown drawing was lost";
+  const studies = (await get("jaguar-vela-indicators")).map((s) => s.id).join();
+  return studies === "a,b" ? "" : `indicators left: ${studies}`;
+});
+
+await check("no chart at all: trades carry on, and a stop still closes them", async () => {
+  await fresh({ "jaguar-paper-v1": account([position({ stopLoss: price + 2000, side: "buy" })]) });
+  await js(`window.name="nochart"`);
+  await go("/trade");
+  const closed = await until(
+    `JSON.parse(localStorage["jaguar-paper-v1"]).closed?.length===1`,
+    10000,
+  );
+  const text = await js("return document.body.innerText");
+  if (!text.includes("Open positions")) return "the page went down with the chart";
+  return closed ? "" : "the stop didn't close the trade";
+});
+
+await check("no connection: saved candles show, with a note", async () => {
+  await fresh();
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(500);
+  await js(`window.name="offline"`);
+  await go("/trade");
+  return (await until(`document.body.innerText.includes("Showing saved candles")`, 8000))
+    ? ""
+    : "no saved candles";
+});
+
+/** All the app's source, to find every saved key. */
+function source(folder = "src") {
+  return fs
+    .readdirSync(folder, { withFileTypes: true })
+    .map((f) =>
+      f.isDirectory()
+        ? source(`${folder}/${f.name}`)
+        : /\.tsx?$/.test(f.name)
+          ? fs.readFileSync(`${folder}/${f.name}`, "utf8")
+          : "",
+    )
+    .join("\n");
+}
+
+await send("Browser.close");
+await sleep(500);
+proc.kill();
+try {
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+} catch {
+  // Windows still holds a file: the temp folder is cleaned up by the system.
+}
+console.log(failed ? `\n${failed} failed` : "\nAll good");
+process.exit(failed ? 1 : 0);

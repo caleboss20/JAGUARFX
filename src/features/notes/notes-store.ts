@@ -5,6 +5,7 @@
  * "- " bullets and "[ ] " / "[x] " tick boxes (the editor's toolbar adds them).
  * Pinned notes stay at the top of the list.
  */
+import { asList } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 
 /** Colour tags. Not green or red: those mean profit and loss in Jaguar. */
@@ -55,7 +56,7 @@ export function getNotes(): Note[] {
   if (raw !== cache.raw) {
     let value = EMPTY;
     try {
-      value = raw ? (JSON.parse(raw) as Note[]) : EMPTY;
+      value = raw ? asList<Note>(JSON.parse(raw)) : EMPTY;
     } catch {
       /* corrupted: start fresh */
     }

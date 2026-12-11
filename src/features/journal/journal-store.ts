@@ -10,6 +10,7 @@
  * Both are keyed by the trade id (a position keeps its id when it closes).
  * The trades themselves live in the paper engine's history (ClosedTrade).
  */
+import { asList, parseStored } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
 import { planSnapshot, type PlanSnapshot } from "@/features/plan/plan-store";
@@ -132,7 +133,8 @@ function read<T>(key: string, fallback: T): T {
   if (hit && hit.raw === raw) return hit.value as T; // stable snapshot for React
   let value: T = fallback;
   try {
-    if (raw) value = JSON.parse(raw) as T;
+    value = parseStored(raw, fallback);
+    if (Array.isArray(value)) value = asList(value) as T;
   } catch {}
   cache.set(key, { raw, value });
   return value;

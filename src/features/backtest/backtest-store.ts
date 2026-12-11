@@ -5,6 +5,7 @@
  * practice balance and every trade, so you can stop and carry on later. It is
  * completely separate from the paper account.
  */
+import { asList } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 import { markPracticeDay } from "@/features/dashboard/streak";
 import type { BtOpen, BtPending, BtTrade } from "./backtest-engine";
@@ -58,7 +59,7 @@ export function getSessions(): Session[] {
     let value: Session[] = [];
     try {
       const parsed = raw ? JSON.parse(raw) : [];
-      value = Array.isArray(parsed) ? parsed : [];
+      value = asList<Session>(parsed);
     } catch {
       value = [];
     }

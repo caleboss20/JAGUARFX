@@ -16,6 +16,7 @@
  *
  * Guests: nothing is sent anywhere. Logged in: only you can read your rows.
  */
+import { parseStored } from "@/lib/stored";
 import { supabase } from "@/lib/supabase";
 import { isDataKey, OWNER_KEY } from "@/features/auth/data-owner";
 
@@ -44,7 +45,7 @@ export function syncable(key: string) {
 
 function readBase(): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem(BASE_KEY) ?? "{}");
+    return parseStored<Record<string, string>>(localStorage.getItem(BASE_KEY), {});
   } catch {
     return {};
   }

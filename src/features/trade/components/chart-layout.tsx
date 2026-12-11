@@ -21,10 +21,10 @@ const LAYOUTS: Record<ChartCount, { label: string; grid: string; firstSpan: stri
 };
 
 export function layoutGrid(n: ChartCount) {
-  return LAYOUTS[n].grid;
+  return (LAYOUTS[n] ?? LAYOUTS[1]).grid;
 }
 export function paneSpan(n: ChartCount, index: number) {
-  return index === 0 ? LAYOUTS[n].firstSpan : "";
+  return index === 0 ? (LAYOUTS[n]?.firstSpan ?? "") : "";
 }
 
 /** Tiny picture of a layout, drawn with the same grid as the real one. */

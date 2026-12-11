@@ -21,6 +21,7 @@
  *     Stops, targets and pending orders trigger on the correct side of the spread.
  *   - No leverage: positions can't be bigger than the balance.
  */
+import { asList, asRecord } from "@/lib/stored";
 import { newsLockEvent, newsLockMessage, readNewsLock } from "@/features/news/news-lock";
 import { missedEvents, type MidCandle } from "./catch-up";
 import { watchAccount, watchFrom } from "./server-watch";
@@ -221,11 +222,27 @@ let state: PaperState | null = null; // loaded lazily, in the browser only
 const listeners = new Set<() => void>();
 const eventListeners = new Set<(e: EngineEvent) => void>();
 
+/** A saved account, with anything damaged put back to empty rather than breaking the page. */
+function readState(raw: string): PaperState {
+  const saved = asRecord<PaperState>(JSON.parse(raw));
+  if (!saved) return INITIAL;
+  const money = (v: unknown, or: number) => (typeof v === "number" && Number.isFinite(v) ? v : or);
+  return {
+    ...INITIAL,
+    ...saved,
+    startingBalance: money(saved.startingBalance, INITIAL.startingBalance),
+    balance: money(saved.balance, money(saved.startingBalance, INITIAL.balance)),
+    positions: asList(saved.positions),
+    pending: asList(saved.pending),
+    closed: asList(saved.closed),
+  };
+}
+
 function load(): PaperState {
   if (state) return state;
   try {
     const raw = localStorage.getItem(keyFor(loadAccounts().active));
-    state = raw ? { ...INITIAL, ...(JSON.parse(raw) as PaperState) } : INITIAL;
+    state = raw ? readState(raw) : INITIAL;
   } catch {
     state = INITIAL;
   }
@@ -513,7 +530,8 @@ function loadAccounts(): AccountsState {
   if (accounts) return accounts;
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
-    const parsed = raw ? (JSON.parse(raw) as AccountsState) : null;
+    const parsed = raw ? asRecord<AccountsState>(JSON.parse(raw)) : null;
+    if (parsed) parsed.list = asList(parsed.list);
     accounts =
       parsed && parsed.list?.length && parsed.list.some((a) => a.id === parsed.active)
         ? {
@@ -1046,7 +1064,7 @@ export function peekAccount(id: string): PaperState {
   if (id === loadAccounts().active) return load();
   try {
     const raw = localStorage.getItem(keyFor(id));
-    return raw ? { ...INITIAL, ...(JSON.parse(raw) as PaperState) } : INITIAL;
+    return raw ? readState(raw) : INITIAL;
   } catch {
     return INITIAL;
   }

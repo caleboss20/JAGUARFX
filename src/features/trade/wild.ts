@@ -12,6 +12,7 @@
  * open / closed state. The account flags live with the accounts in
  * paper-engine.ts.
  */
+import { asList } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 
 /** Wild deposits: any size from $10 to $100,000. Big is allowed; it just has to feel big. */
@@ -71,7 +72,7 @@ export function getWildRecord(): WildRecordEntry[] {
     let list: WildRecordEntry[] = [];
     try {
       const v = raw ? JSON.parse(raw) : [];
-      list = Array.isArray(v) ? v : [];
+      list = asList<WildRecordEntry>(v);
     } catch {}
     cache = { raw, list };
   }

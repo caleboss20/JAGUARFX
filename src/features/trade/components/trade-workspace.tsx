@@ -159,7 +159,7 @@ export function TradeWorkspace({
     "jaguar-chart-bar-hidden",
     false,
   );
-  const count = Math.min(5, Math.max(1, chartCount)) as ChartCount;
+  const count = Math.min(5, Math.max(1, Math.round(chartCount))) as ChartCount;
   const [panesRaw, setPanesRaw] = useLocalPref<string>("jaguar-chart-panes", "");
   const panes = readPanes(panesRaw);
   const [activePaneRaw, setActivePane] = useState(0);

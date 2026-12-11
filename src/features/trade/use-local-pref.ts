@@ -43,8 +43,10 @@ export function useLocalPref<T extends string | number | boolean>(
 
   let value = fallback;
   if (raw !== null) {
-    if (typeof fallback === "number") value = Number(raw) as T;
-    else if (typeof fallback === "boolean") value = (raw === "true") as T;
+    if (typeof fallback === "number") {
+      const n = Number(raw);
+      if (raw.trim() !== "" && Number.isFinite(n)) value = n as T; // damaged: keep the fallback
+    } else if (typeof fallback === "boolean") value = (raw === "true") as T;
     else value = raw as T;
   }
 

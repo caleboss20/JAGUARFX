@@ -8,6 +8,7 @@
  *   warn  the checklist shows until it's ticked; you can still trade
  *   lock  orders wait until every item is ticked for today
  */
+import { parseStored } from "@/lib/stored";
 import { Check, ListChecks, X } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
@@ -34,8 +35,7 @@ const today = () => new Date().toDateString();
 
 function read<T>(store: Storage | undefined, key: string, fallback: T): T {
   try {
-    const v = store?.getItem(key);
-    return v ? (JSON.parse(v) as T) : fallback;
+    return parseStored(store?.getItem(key) ?? null, fallback);
   } catch {
     return fallback;
   }
@@ -69,7 +69,8 @@ function useRoutineState() {
   const done = server
     ? { day: "", ticked: [] as string[] }
     : read(localStorage, DONE_KEY, { day: "", ticked: [] as string[] });
-  const ticked = done.day === today() ? done.ticked : [];
+  if (!Array.isArray(routine.items)) routine.items = DEFAULT_ITEMS;
+  const ticked = done.day === today() && Array.isArray(done.ticked) ? done.ticked : [];
   const complete = routine.items.every((i) => ticked.includes(i));
   const dismissed = server || read(globalThis.sessionStorage, DISMISS_KEY, false);
   return { server, routine, ticked, complete, dismissed };
