@@ -13,6 +13,20 @@ import { cn } from "@/lib/utils";
 
 export type CandleStyle = "color" | "ash" | "hollow";
 
+/** Chart backgrounds you can pick (null = Jaguar's own, which follows light and dark). */
+export const CHART_BACKGROUNDS: { id: string; label: string; color: string | null }[] = [
+  { id: "jaguar", label: "Jaguar's own (follows light and dark)", color: null },
+  { id: "white", label: "White", color: "#ffffff" },
+  { id: "paper", label: "Paper", color: "#fbf7ee" },
+  { id: "mist", label: "Mist", color: "#eef1f5" },
+  { id: "navy", label: "Night blue", color: "#0f1724" },
+  { id: "black", label: "Black", color: "#0a0a0b" },
+];
+export const CHART_BACKGROUND_PREF = "jaguar-chart-background";
+/** A saved background id as its colour (unknown ids: Jaguar's own). */
+export const backgroundColor = (id: string) =>
+  CHART_BACKGROUNDS.find((b) => b.id === id)?.color ?? null;
+
 type Palette = { surface: string; foreground: string; profit: string; loss: string };
 
 const ASH = "#b2b5be";
@@ -91,7 +105,12 @@ export function CandleStyleMenu({
   onShowVolumeChange,
   showHours,
   onShowHoursChange,
+  background,
+  onBackgroundChange,
 }: {
+  /** A CHART_BACKGROUNDS id. */
+  background?: string;
+  onBackgroundChange?: (id: string) => void;
   /** Undefined: not enough trades yet, so the option isn't shown. */
   showHours?: boolean;
   onShowHoursChange?: (v: boolean) => void;
@@ -172,6 +191,31 @@ export function CandleStyleMenu({
                 </span>
               </span>
             </label>
+          )}
+          {onBackgroundChange && (
+            <div className="border-border mt-1 border-t px-2 pt-2 pb-1">
+              <p className="text-muted text-[11px]">Background</p>
+              <div className="mt-1.5 flex gap-1.5" role="group" aria-label="Chart background">
+                {CHART_BACKGROUNDS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => onBackgroundChange(b.id)}
+                    aria-pressed={(background ?? "jaguar") === b.id}
+                    aria-label={b.label}
+                    title={b.label}
+                    className={cn(
+                      "border-border size-6 rounded-md border",
+                      (background ?? "jaguar") === b.id && "ring-brand ring-2 ring-offset-1",
+                      !b.color && "bg-surface grid place-items-center",
+                    )}
+                    style={b.color ? { background: b.color } : undefined}
+                  >
+                    {!b.color && <span className="bg-brand size-2 rounded-full" />}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       )}

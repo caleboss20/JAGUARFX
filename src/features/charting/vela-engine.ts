@@ -92,6 +92,8 @@ export type VelaEngine = {
   /** Given candles: the next one, or the newest again with its latest prices. */
   addBar: (bar: VelaBar) => void;
   setVolumeColors: (up: string, down: string) => void;
+  /** The chart's background: a colour, or null for Jaguar's own (follows light and dark). */
+  setBackground: (color: string | null) => void;
   /** Bar replay: hide everything after this time (ms). */
   replayTo: (time: number) => Promise<void>;
   replayStep: () => void;
@@ -112,6 +114,16 @@ export type VelaEngine = {
 const ERASER = "eraser";
 
 let nextId = 1;
+
+/** Is a "#rrggbb" colour dark (so lines and text on it should be light)? */
+function isDarkColor(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  // Perceived brightness (ITU-R BT.601), 0-255.
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
 
 export async function createVelaEngine(
   el: HTMLElement,
@@ -659,19 +671,27 @@ export async function createVelaEngine(
   };
 
   // ---- Light and dark ----
+  /** A background you chose for the chart (candle-style menu); null = Jaguar's own. */
+  let background: string | null = null;
   const dress = () => {
     palette = colors();
     c.setTheme(theme());
-    const line = `color-mix(in srgb, ${palette.foreground} 5%, ${palette.surface})`;
-    const grid = mixed(line) ?? palette.surface;
+    // Grid lines a shade off the background: Jaguar's own, or the one you chose.
+    const base = background ?? palette.surface;
+    const ink = background ? (isDarkColor(background) ? "#ffffff" : "#000000") : palette.foreground;
+    const line = `color-mix(in srgb, ${ink} ${background ? 8 : 5}%, ${base})`;
+    const grid = mixed(line) ?? base;
     c.renderer.applyConfig({
       // Smaller price and time labels: a narrower price scale, more room for the candles.
-      layout: { textColor: css("--color-muted"), fontSize: 10 },
+      layout: background
+        ? // Your own background: Vela picks text that reads on it (no fixed text colour).
+          { background, fontSize: 10 }
+        : { background: palette.surface, textColor: css("--color-muted"), fontSize: 10 },
       grid: {
         vertLines: { visible: true, color: grid },
         horzLines: { visible: true, color: grid },
       },
-      priceScale: { borderColor: palette.surface },
+      priceScale: { borderColor: base },
       panes: { separatorColor: css("--color-border") },
       margins: { top: 18, bottom: 10 }, // room above for the SELL and BUY buttons
     } as never);
@@ -742,6 +762,11 @@ export async function createVelaEngine(
       volumeUp = up;
       volumeDown = down;
       refresh();
+    },
+    setBackground(color) {
+      if (color === background) return;
+      background = color;
+      dress();
     },
     replayTo(time) {
       const work = replayWork.then(() => c.replay.start({ from: time })).catch(() => {});

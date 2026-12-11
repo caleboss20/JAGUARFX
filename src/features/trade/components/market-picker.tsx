@@ -61,6 +61,41 @@ export function MarketPicker({
     };
   }, [open]);
 
+  /** Put the floating list under the box (header) or beside the order panel. */
+  function placeList() {
+    const btn = rootRef.current?.getBoundingClientRect();
+    const panel = rootRef.current?.closest("aside")?.getBoundingClientRect();
+    if (!btn) return;
+    setPos(
+      header
+        ? { top: btn.bottom + 6, left: btn.left }
+        : {
+            top: Math.max(8, Math.min(btn.top, window.innerHeight - 440)),
+            right: window.innerWidth - (panel?.left ?? btn.left) + 8,
+          },
+    );
+  }
+
+  // Symbol search, like TradingView: start typing a market's name anywhere on the
+  // page (not in a text box) and the list opens with what you typed.
+  useEffect(() => {
+    if (!header) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (open || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable], [role=dialog], dialog")) return;
+      e.preventDefault();
+      placeList();
+      setQuery(e.key);
+      setActive(0);
+      setOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // placeList reads the box's position at the moment you type.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [header, open]);
+
   function pick(next: string) {
     onChange(next);
     setOpen(false);
@@ -86,18 +121,7 @@ export function MarketPicker({
       <button
         type="button"
         onClick={() => {
-          const btn = rootRef.current?.getBoundingClientRect();
-          const panel = rootRef.current?.closest("aside")?.getBoundingClientRect();
-          if (btn) {
-            setPos(
-              header
-                ? { top: btn.bottom + 6, left: btn.left }
-                : {
-                    top: Math.max(8, Math.min(btn.top, window.innerHeight - 440)),
-                    right: window.innerWidth - (panel?.left ?? btn.left) + 8,
-                  },
-            );
-          }
+          placeList();
           setOpen((o) => !o);
           setActive(0);
         }}

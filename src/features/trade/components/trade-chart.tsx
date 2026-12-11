@@ -68,7 +68,12 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { CandleStyleMenu, volumeBase } from "./candle-style";
+import {
+  backgroundColor,
+  CandleStyleMenu,
+  CHART_BACKGROUND_PREF,
+  volumeBase,
+} from "./candle-style";
 import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
 import { useChartStudies } from "./use-chart-studies";
 import { ChartLoader } from "./chart-loader";
@@ -1097,6 +1102,15 @@ function Chart({
     [],
   );
 
+  // ---- The chart's background (candle-style menu) ----
+  const [chartBackground, setChartBackground] = useLocalPref<string>(
+    CHART_BACKGROUND_PREF,
+    "jaguar",
+  );
+  useEffect(() => {
+    velaRef.current?.setBackground(backgroundColor(chartBackground));
+  }, [chartBackground, chartGen]);
+
   // ---- TradingView-style helpers: jaguar at the start, back to your place, background text, + at the price ----
   const extras = useMemo(
     () => ({
@@ -1370,6 +1384,8 @@ function Chart({
               onShowVolumeChange={setShowVolume}
               showHours={hours ? showHours : undefined}
               onShowHoursChange={setShowHours}
+              background={chartBackground}
+              onBackgroundChange={setChartBackground}
             />
             <span className="contents @max-[68rem]:hidden">
               <span className="bg-border mx-1 h-4 w-px" aria-hidden />
