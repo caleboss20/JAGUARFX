@@ -522,3 +522,35 @@ export function onePerMoment(
   }
   return [...best.values()];
 }
+
+/**
+ * The setup Hunt just spotted on this chart, if any: a new match on this
+ * market and timeframe from the last two candles (at least two minutes).
+ * The eye in the chart's bar and the arrow on the chart both use it, so they
+ * always agree.
+ */
+export function freshPrey(
+  matches: HuntMatch[],
+  setups: HuntSetup[],
+  symbol: string,
+  interval: string,
+  barMs: number,
+  now: number,
+): { match: HuntMatch; setup: HuntSetup } | null {
+  const match = matches.find(
+    (m) =>
+      m.symbol === symbol &&
+      m.interval === interval &&
+      m.status === "new" &&
+      now - m.firedAt < Math.max(2 * barMs, 120_000),
+  );
+  const setup = match && setups.find((s) => s.id === match.setupId);
+  return match && setup ? { match, setup } : null;
+}
+
+/** "Last time +1.6%" (or "−1.6%" after a short): how far price moved after your moment. */
+export function lastTimeLabel(setup: Pick<HuntSetup, "movePct" | "direction" | "avoid">): string {
+  const sign = setup.direction === "short" ? "−" : "+";
+  const move = setup.movePct !== undefined ? ` ${sign}${setup.movePct}%` : "";
+  return `${setup.avoid ? "Careful: last time" : "Last time"}${move}`;
+}

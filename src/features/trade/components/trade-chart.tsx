@@ -15,6 +15,8 @@
  * Vela's licence asks for its visible mark on every screen with a chart: keep
  * the small logo it draws in the corner.
  */
+import { freshPrey, lastTimeLabel } from "@/features/hunt/hunt";
+import { useHunt } from "@/features/hunt/hunt-store";
 import type { VelaEngine } from "@/features/charting/vela-engine";
 import {
   readVelaStudies,
@@ -1210,6 +1212,22 @@ function Chart({
     else void rootRef.current?.requestFullscreen();
   }
 
+  // ---- Hunt just spotted one of your setups here: an arrow the way price went last time ----
+  const hunt = useHunt();
+  const huntNow = useNow();
+  const spotted =
+    !compact && !backtestMode && !replay && huntNow
+      ? freshPrey(
+          hunt.matches,
+          hunt.setups,
+          symbol,
+          interval,
+          intervalSpec(interval)?.ms ?? 60_000,
+          huntNow,
+        )
+      : null;
+  const huntMarkKey = spotted ? `${spotted.match.id}|${spotted.match.time}` : "";
+
   // ---- Trade markers (entry / exit arrows), snapped to the candle they happened in ----
   const markersKey = JSON.stringify(markers ?? []);
   useEffect(() => {
@@ -1242,9 +1260,19 @@ function Chart({
           : { time, position: "aboveBar", shape: "circle", color, text: m.text };
       })
       .sort((a, b) => a.time - b.time);
+    if (spotted) {
+      const up = spotted.setup.direction === "long";
+      list.push({
+        time: bucketStart(spotted.match.time, ms) / 1000,
+        position: up ? "belowBar" : "aboveBar",
+        shape: up ? "arrowUp" : "arrowDown",
+        color: p.brand,
+        text: lastTimeLabel(spotted.setup),
+      });
+    }
     engine.setMarkers(list);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- markersKey stands in for `markers`
-  }, [markersKey, status, interval, chartGen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- markersKey and huntMarkKey stand in for `markers` and `spotted`
+  }, [markersKey, huntMarkKey, status, interval, chartGen]);
 
   // ---- Scroll to a trade when one is selected ----
   useEffect(() => {

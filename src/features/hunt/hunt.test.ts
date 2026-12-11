@@ -15,6 +15,8 @@ import {
   shapeScore,
   sweepAt,
   type Bar,
+  freshPrey,
+  lastTimeLabel,
   type HuntMatch,
   type HuntSetup,
 } from "./hunt";
@@ -204,5 +206,30 @@ describe("setups from a picture", () => {
     b[b.length - 1] = { ...b.at(-1)!, c: 114 };
     expect(breakAt(b, b.length - 1)?.trigger).toBe("break-high");
     expect(matchSetup(s, b)).not.toBeNull();
+  });
+});
+
+describe("Hunt on the chart", () => {
+  const setup = { id: "s", direction: "short", movePct: 1.6 } as HuntSetup;
+  const match = {
+    id: "m",
+    setupId: "s",
+    symbol: "BTCUSDT",
+    interval: "5m",
+    status: "new",
+    firedAt: 1_000_000,
+  } as HuntMatch;
+  it("finds a match fresh on this chart, and only that", () => {
+    expect(freshPrey([match], [setup], "BTCUSDT", "5m", 300_000, 1_100_000)?.setup).toBe(setup);
+    expect(freshPrey([match], [setup], "ETHUSDT", "5m", 300_000, 1_100_000)).toBeNull();
+    expect(freshPrey([match], [setup], "BTCUSDT", "5m", 300_000, 1_000_000 + 700_000)).toBeNull();
+    expect(
+      freshPrey([{ ...match, status: "let-go" }], [setup], "BTCUSDT", "5m", 300_000, 1_100_000),
+    ).toBeNull();
+  });
+  it("says how price went last time", () => {
+    expect(lastTimeLabel(setup)).toBe("Last time −1.6%");
+    expect(lastTimeLabel({ direction: "long", movePct: 2 })).toBe("Last time +2%");
+    expect(lastTimeLabel({ direction: "long", avoid: true })).toBe("Careful: last time");
   });
 });

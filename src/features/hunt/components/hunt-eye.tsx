@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { intervalSpec } from "@/features/market/symbols";
 import { cn } from "@/lib/utils";
-import { shapeScore, type Bar } from "../hunt";
+import { freshPrey, shapeScore, type Bar } from "../hunt";
 import { useHunt } from "../hunt-store";
 import { watchable } from "./hunt-watcher";
 
@@ -58,14 +58,9 @@ export function HuntEye({
   }, [hereKey, on, getBars]);
 
   const ms = intervalSpec(interval)?.ms ?? 60_000;
-  const prey = matches.find(
-    (m) =>
-      m.symbol === symbol &&
-      m.interval === interval &&
-      m.status === "new" &&
-      clock - m.firedAt < Math.max(2 * ms, 120_000),
-  );
-  const preySetup = prey && setups.find((s) => s.id === prey.setupId);
+  const spotted = freshPrey(matches, setups, symbol, interval, ms, clock);
+  const prey = spotted?.match;
+  const preySetup = spotted?.setup;
 
   // A small eye in the chart's top bar: the chart itself stays clear.
   const eye = (title: string, look: string, icon: ReactNode, href = "/hunt") => (
