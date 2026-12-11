@@ -564,8 +564,8 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 ### 11a. Fix first
 | What | Status | Notes |
 |---|---|---|
-| Replay on the chart jumps back to the present after about 30 seconds | Bug | Possible cause, not proven: cloud save reloads the page when it pulls a newer value (`cloud-sync.ts`), and the replay point isn't saved |
-| Notes go back to the start page while you're typing in a sheet | Bug | Same possible cause: the open note isn't remembered after a reload. Check that no text is lost |
+| Replay on the chart jumps back to the present after about 30 seconds | Fixed 11 Dec 2026, confirm on the live site | Cause: cloud save's push and pull ran at the same time; the pull took this browser's own copy from seconds before for a change from elsewhere, wrote it back and reloaded the page. They now take turns, your newer work wins over the cloud (except trading accounts), and a reload waits until you leave a text box. Test: `cloud-race.test.ts` |
+| Notes go back to the start page while you're typing in a sheet | Fixed 11 Dec 2026, confirm on the live site | Same cause and fix as the replay bug above: the old copy overwrote what you were typing, then the page reloaded |
 | Backtest: once you leave the first screen you can't see or change the time; you should reach any date, and see the charts from before your date up to today | Bug | The start screen has a date and a random date; the session needs them too |
 | Backtesting in general has big problems: test everything and make it work well | Bug | Needs a full run-through, market by market |
 | Drawings made on a high timeframe (trend lines, premium and discount) become huge or messy on a low one, so you zoom in and out all the time | Bug | They should look fitted to the timeframe, with the chart still easy to scroll. Drawings can already be limited to chosen timeframes. 11 Dec 2026: fixed points between two candles jumping to the left edge on a higher timeframe; the size on low timeframes is still open |

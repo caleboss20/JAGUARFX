@@ -14,8 +14,14 @@ describe("cloud save: what a pull does", () => {
     expect(pullDecision(null, "v1", undefined)).toBe("take");
     expect(pullDecision("guest stuff", "account stuff", undefined)).toBe("take");
   });
-  it("both changed: the cloud wins", () => {
-    expect(pullDecision("v2-local", "v2-cloud", fingerprint("v1"))).toBe("take");
+  it("both changed: your work here wins, but a trading account takes the watcher's closes", () => {
+    expect(
+      pullDecision("note typed here", "note from elsewhere", fingerprint("v1"), "jaguar-notes-v1"),
+    ).toBe("keep");
+    expect(pullDecision("v2-local", "v2-cloud", fingerprint("v1"), "jaguar-paper-v1")).toBe("take");
+    expect(pullDecision("v2-local", "v2-cloud", fingerprint("v1"), "jaguar-paper-v1:wild")).toBe(
+      "take",
+    );
   });
   it("syncs data, not device settings or its own notes", () => {
     expect(syncable("jaguar-paper-v1")).toBe(true);

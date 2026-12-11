@@ -11,8 +11,15 @@
  *
  * Works item by item (the same items the browser keeps, see data-owner.ts).
  * A small fingerprint of each item's last synced value tells "changed here"
- * from "changed in the cloud". When both changed, the cloud wins: it is
- * either the watcher (a broker's close) or your newer device.
+ * from "changed in the cloud". When both changed, your work here wins, except
+ * a trading account: there the cloud wins, because the server watcher may
+ * have closed a trade at its stop or target.
+ *
+ * Push and pull take turns (one queue). Running together, they overwrote each
+ * other's fingerprints, and a pull then took this browser's own copy from a
+ * few seconds ago for news from elsewhere: it wrote it back over what you had
+ * just typed and reloaded the page (replays jumped back to now, notes went
+ * back to the start).
  *
  * Guests: nothing is sent anywhere. Logged in: only you can read your rows.
  */
@@ -56,21 +63,36 @@ function writeBase(b: Record<string, string>) {
   } catch {}
 }
 
+/** Trading accounts: the server watcher may change these (stops and targets). */
+export const isAccountKey = (key: string) => key.startsWith("jaguar-paper-v1");
+
 /**
  * What a pull should do with one cloud item. Pure (tested).
  *   "keep"  the cloud only has what this browser last synced (or the same
  *           value): any newer change here goes up on the next push
  *   "take"  the cloud changed (another device, or the watcher): bring it in.
- *           If this browser changed it too, the cloud still wins.
+ * Both changed: your work here wins (it goes up next), except a trading
+ * account, where the watcher's closes must win.
  */
 export function pullDecision(
   local: string | null,
   cloud: string,
   baseFp: string | undefined,
+  key = "",
 ): "take" | "keep" {
   if (local === cloud) return "keep";
   if (baseFp !== undefined && fingerprint(cloud) === baseFp) return "keep";
+  const changedHere = local !== null && baseFp !== undefined && fingerprint(local) !== baseFp;
+  if (changedHere && !isAccountKey(key)) return "keep";
   return "take";
+}
+
+/** One at a time: push and pull never run together (see the top of this file). */
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
 }
 
 let running: string | null = null;
@@ -93,7 +115,7 @@ const owner = () => {
  */
 export function pullNow(): Promise<boolean> {
   if (!running || owner() !== running) return Promise.resolve(false);
-  pullPromise ??= (async () => {
+  pullPromise ??= inTurn(async () => {
     const sb = supabase();
     if (!sb || !running) return false;
     const since = localStorage.getItem(PULLED_KEY);
@@ -107,7 +129,7 @@ export function pullNow(): Promise<boolean> {
     for (const row of data as { key: string; value: string; updated_at: string }[]) {
       if (!syncable(row.key)) continue;
       const local = localStorage.getItem(row.key);
-      const decision = pullDecision(local, row.value, base[row.key]);
+      const decision = pullDecision(local, row.value, base[row.key], row.key);
       if (decision === "take") {
         try {
           localStorage.setItem(row.key, row.value);
@@ -121,12 +143,28 @@ export function pullNow(): Promise<boolean> {
     }
     writeBase(base);
     if (newest) localStorage.setItem(PULLED_KEY, newest);
-    if (changed) reloadOnce();
+    if (changed) reloadWhenFree();
     return changed;
-  })().finally(() => {
+  }).finally(() => {
     pullPromise = null;
   });
   return pullPromise;
+}
+
+/** Reload, but never under someone typing: wait until they leave the text box. */
+function reloadWhenFree() {
+  const typing = () => {
+    const el = document.activeElement as HTMLElement | null;
+    return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  };
+  if (!typing()) return reloadOnce();
+  const later = () => {
+    if (typing()) return;
+    document.removeEventListener("focusout", soon);
+    reloadOnce();
+  };
+  const soon = () => window.setTimeout(later, 300);
+  document.addEventListener("focusout", soon);
 }
 
 function reloadOnce() {
@@ -139,34 +177,37 @@ function reloadOnce() {
 }
 
 /** Send what changed in this browser since the last sync. */
-async function pushNow() {
-  const sb = supabase();
-  if (!sb || !running || pushing || owner() !== running) return;
+export function pushNow() {
+  if (pushing) return Promise.resolve();
   pushing = true;
-  try {
-    const base = readBase();
-    const seen = new Set<string>();
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key || !syncable(key)) continue;
-      seen.add(key);
-      const value = localStorage.getItem(key);
-      if (value === null) continue;
-      const fp = fingerprint(value);
-      if (base[key] === fp) continue;
-      const { error } = await sb.from("user_data").upsert({ key, value });
-      if (!error) base[key] = fp;
-    }
-    // Removed here: remove from the account too.
-    for (const key of Object.keys(base)) {
-      if (seen.has(key)) continue;
-      const { error } = await sb.from("user_data").delete().eq("key", key);
-      if (!error) delete base[key];
-    }
-    writeBase(base);
-  } finally {
+  return inTurn(pushTurn).finally(() => {
     pushing = false;
+  });
+}
+
+async function pushTurn() {
+  const sb = supabase();
+  if (!sb || !running || owner() !== running) return;
+  const base = readBase();
+  const seen = new Set<string>();
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !syncable(key)) continue;
+    seen.add(key);
+    const value = localStorage.getItem(key);
+    if (value === null) continue;
+    const fp = fingerprint(value);
+    if (base[key] === fp) continue;
+    const { error } = await sb.from("user_data").upsert({ key, value });
+    if (!error) base[key] = fp;
   }
+  // Removed here: remove from the account too.
+  for (const key of Object.keys(base)) {
+    if (seen.has(key)) continue;
+    const { error } = await sb.from("user_data").delete().eq("key", key);
+    if (!error) delete base[key];
+  }
+  writeBase(base);
 }
 
 async function heartbeat() {
