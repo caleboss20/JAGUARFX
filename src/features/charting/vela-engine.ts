@@ -665,7 +665,8 @@ export async function createVelaEngine(
     const line = `color-mix(in srgb, ${palette.foreground} 5%, ${palette.surface})`;
     const grid = mixed(line) ?? palette.surface;
     c.renderer.applyConfig({
-      layout: { textColor: css("--color-muted"), fontSize: 12 },
+      // Smaller price and time labels: a narrower price scale, more room for the candles.
+      layout: { textColor: css("--color-muted"), fontSize: 10.5 },
       grid: {
         vertLines: { visible: true, color: grid },
         horzLines: { visible: true, color: grid },

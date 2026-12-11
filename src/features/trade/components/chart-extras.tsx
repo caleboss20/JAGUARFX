@@ -1,0 +1,473 @@
+"use client";
+/**
+ * Small helpers on top of the chart, like TradingView's:
+ *
+ *   HistoryStart    a little jaguar where the market's history begins (their dinosaur)
+ *   BackToPlace     lost after scrolling or zooming? one click takes you back
+ *   Watermark       your own text behind the candles: size, fade, blur, bold
+ *   CrosshairPlus   a + beside the price under the mouse: alert or line there
+ *
+ * Positions come from the chart (chart-api.ts), so they work on every engine.
+ */
+import { BellPlus, ChevronsLeft, ChevronsRight, Minus, Plus, Type } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { BackdropDraw, CandleSeries, ChartApi } from "@/features/charting/chart-api";
+import { parseStored } from "@/lib/stored";
+import { cn } from "@/lib/utils";
+import { useLocalPref } from "../use-local-pref";
+
+/** The chart, fetched when needed (it changes when the chart is rebuilt: `gen`). */
+type Apis = { get: () => { chart: ChartApi | null; candles: CandleSeries | null }; gen: number };
+
+/** Runs `f` whenever the view moves (scroll, zoom, new candles), at most once a frame. */
+function useViewChange(apis: Apis, f: () => void) {
+  const fn = useRef(f);
+  useEffect(() => {
+    fn.current = f;
+  });
+  useEffect(() => {
+    const { chart, candles } = apis.get();
+    if (!chart || !candles) return;
+    let frame = 0;
+    const run = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        fn.current();
+      });
+    };
+    const ts = chart.timeScale();
+    ts.subscribeVisibleLogicalRangeChange(run);
+    candles.subscribeDataChanged(run);
+    run();
+    return () => {
+      cancelAnimationFrame(frame);
+      ts.unsubscribeVisibleLogicalRangeChange(run);
+      candles.unsubscribeDataChanged(run);
+    };
+  }, [apis, apis.gen]);
+}
+
+// ---------------------------------------------------------------------------
+// The jaguar at the start of history
+// ---------------------------------------------------------------------------
+
+/** Where the history Jaguar has for this market begins: nothing older behind it. */
+export function HistoryStart(apis: Apis) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useViewChange(apis, () => {
+    const ts = apis.get().chart?.timeScale();
+    const x0 = ts?.logicalToCoordinate(0);
+    if (!ts || x0 === null || x0 === undefined || !apis.get().candles?.data().length)
+      return setAt(null);
+    const x = x0 - Math.max(ts.spacing(), 6) - 16;
+    setAt(x > 4 && x < ts.width() ? { x, y: ts.height() + 4 } : null);
+  });
+  if (!at) return null;
+  return (
+    <div
+      className="text-muted/70 pointer-events-auto absolute z-[4]"
+      style={{ left: at.x - 18, bottom: at.y }}
+      title="This is where the history for this market begins: there are no older candles."
+    >
+      <JaguarMark className="h-6 w-9" />
+    </div>
+  );
+}
+
+/** A small walking jaguar, side on, with a few spots. */
+export function JaguarMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 30" className={className} aria-label="Start of history" role="img">
+      <path
+        fill="currentColor"
+        d="M7 13c2-4 6-6 11-6h12c3 0 5-2 7-3l2-2 1 3 2-1 0 3c2 1 3 3 3 5 0 2-2 3-4 3h-2l-1 3v8h-3l-1-6-3 1v5h-3l-1-6h-8l-2 6h-3l1-7c-2 0-3-1-4-2-1 3-3 5-6 5-2 0-3-1-3-2l1-1c2 0 4-1 5-4z"
+      />
+      <g className="fill-surface">
+        <circle cx="16" cy="12" r="1.3" />
+        <circle cx="21" cy="15" r="1.3" />
+        <circle cx="26" cy="11" r="1.3" />
+        <circle cx="30" cy="15" r="1.2" />
+        <circle cx="41" cy="8" r="0.9" />
+      </g>
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Back to where you were
+// ---------------------------------------------------------------------------
+
+/** A place on the chart, by candle time, so it survives older candles loading in front. */
+type Place = { time: number; offset: number; span: number };
+
+/** Still for this long = you meant to be here. */
+const SETTLE_MS = 1500;
+
+export function BackToPlace(apis: Apis) {
+  const settled = useRef<Place | null>(null);
+  const timer = useRef(0);
+  /** Where you were before you started moving; null when you haven't wandered off. */
+  const [from, setFrom] = useState<Place | null>(null);
+  const [far, setFar] = useState<"left" | "right" | null>(null);
+  const restoring = useRef(false);
+  /** The view last time we looked. */
+  const seen = useRef<Place | null>(null);
+
+  const here = (): Place | null => {
+    const ts = apis.get().chart?.timeScale();
+    const r = ts?.getVisibleLogicalRange();
+    const data = apis.get().candles?.data() ?? [];
+    if (!r || !data.length) return null;
+    const i = Math.max(0, Math.min(data.length - 1, Math.floor(r.from)));
+    return { time: data[i].time, offset: r.from - i, span: r.to - r.from };
+  };
+  const indexOf = (time: number) => {
+    const data = apis.get().candles?.data() ?? [];
+    let lo = 0;
+    let hi = data.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (data[mid].time <= time) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+
+  useViewChange(apis, () => {
+    const now = here();
+    if (!now) return;
+    if (restoring.current) {
+      restoring.current = false;
+      settled.current = now;
+      return;
+    }
+    // Live prices fire this several times a second: only a real move counts.
+    const last = seen.current;
+    const moved =
+      !last ||
+      last.time !== now.time ||
+      Math.abs(last.offset - now.offset) > 0.05 ||
+      Math.abs(last.span - now.span) > 0.05;
+    seen.current = now;
+    if (moved) {
+      // Leaving a settled place: remember it.
+      if (!from && settled.current && settled.current.time !== now.time) setFrom(settled.current);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => {
+        settled.current = here();
+      }, SETTLE_MS);
+    }
+    const start = from ?? settled.current;
+    if (start) {
+      const a = indexOf(start.time) + start.offset;
+      const b = indexOf(now.time) + now.offset;
+      // Far: more than half a screen away, or zoomed in or out a lot.
+      const away =
+        Math.abs(a - b) > start.span / 2 ||
+        now.span > start.span * 2.5 ||
+        now.span < start.span / 2.5;
+      setFar(away ? (a > b ? "right" : "left") : null);
+      if (!away && from) setFrom(null);
+    }
+  });
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  if (!from || !far) return null;
+  const Icon = far === "right" ? ChevronsRight : ChevronsLeft;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const ts = apis.get().chart?.timeScale();
+        if (!ts) return;
+        const start = indexOf(from.time) + from.offset;
+        restoring.current = true;
+        ts.setVisibleLogicalRange({ from: start, to: start + from.span });
+        setFrom(null);
+        setFar(null);
+      }}
+      title="Back to where you were before you moved the chart"
+      className="border-border bg-surface/95 text-foreground hover:bg-surface absolute bottom-16 z-[7] flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium shadow-sm"
+      style={{ right: (apis.get().chart?.axisWidth() ?? 60) + 12 }}
+    >
+      <Icon className="size-4" />
+      Back to where you were
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Your own text behind the candles
+// ---------------------------------------------------------------------------
+
+export type WatermarkLook = {
+  text: string;
+  /** Font size in px. */
+  size: number;
+  /** 0-100: how visible. */
+  opacity: number;
+  /** Blur in px. */
+  blur: number;
+  bold: boolean;
+};
+export const WATERMARK_PREF = "jaguar-chart-watermark";
+const NO_WATERMARK: WatermarkLook = { text: "", size: 72, opacity: 12, blur: 0, bold: true };
+
+export function readWatermark(raw: string): WatermarkLook {
+  const v = parseStored<Partial<WatermarkLook>>(raw, {});
+  const num = (n: unknown, lo: number, hi: number, or: number) =>
+    typeof n === "number" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or;
+  return {
+    text: typeof v.text === "string" ? v.text.slice(0, 40) : "",
+    size: num(v.size, 16, 200, NO_WATERMARK.size),
+    opacity: num(v.opacity, 3, 60, NO_WATERMARK.opacity),
+    blur: num(v.blur, 0, 12, 0),
+    bold: v.bold !== false,
+  };
+}
+
+/** Paints the text in the middle of the price pane, behind the candles. */
+export function useWatermark(apis: Apis, look: WatermarkLook, color: string) {
+  const lookRef = useRef(look);
+  const redraw = useRef<() => void>(() => {});
+  useEffect(() => {
+    lookRef.current = look;
+    redraw.current();
+  }, [look]);
+  useEffect(() => {
+    const { chart, candles } = apis.get();
+    if (!candles || !chart) return;
+    const draw: BackdropDraw = (g, ratio) => {
+      const l = lookRef.current;
+      if (!l.text.trim()) return;
+      const ts = chart.timeScale();
+      g.save();
+      g.globalAlpha = l.opacity / 100;
+      g.fillStyle = color;
+      if (l.blur) g.filter = `blur(${l.blur * ratio}px)`;
+      g.font = `${l.bold ? 700 : 400} ${l.size * ratio}px ui-sans-serif, system-ui, sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(
+        l.text,
+        (ts.width() / 2) * ratio,
+        // ts.height() is the time axis under the prices: centre on what is above it.
+        (g.canvas.height - ts.height() * ratio) / 2,
+        ts.width() * ratio * 0.9,
+      );
+      g.restore();
+    };
+    redraw.current = candles.drawBehind(draw);
+    return () => {
+      redraw.current = () => {};
+    };
+  }, [apis, apis.gen, color]);
+}
+
+/** The toolbar button and its settings. */
+export function WatermarkMenu({ market }: { market: string }) {
+  const [raw, setRaw] = useLocalPref<string>(WATERMARK_PREF, "");
+  const look = readWatermark(raw);
+  const set = (patch: Partial<WatermarkLook>) => setRaw(JSON.stringify({ ...look, ...patch }));
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [open]);
+  const slider = (label: string, key: "size" | "opacity" | "blur", min: number, max: number) => (
+    <label className="flex items-center gap-2 text-[12px]">
+      <span className="text-muted w-14 shrink-0">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={look[key]}
+        onChange={(e) => set({ [key]: Number(e.target.value) })}
+        className="accent-brand min-w-0 flex-1"
+      />
+      <span className="tabular w-8 text-right">{look[key]}</span>
+    </label>
+  );
+  return (
+    <div ref={ref} className="relative @max-[40rem]:static">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label="Text on the chart background"
+        title="Text on the chart background: a market name or anything, faded behind the candles"
+        className={cn(
+          "grid size-7 place-items-center rounded-md transition-colors",
+          open || look.text
+            ? "text-foreground bg-foreground/5"
+            : "text-muted hover:text-foreground hover:bg-foreground/5",
+        )}
+      >
+        <Type className="size-4" />
+      </button>
+      {open && (
+        <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 w-72 max-w-[100cqw] space-y-2.5 rounded-lg border p-3 shadow-xl">
+          <p className="text-[12.5px] font-semibold">Text on the chart background</p>
+          <div className="flex gap-1.5">
+            <input
+              value={look.text}
+              onChange={(e) => set({ text: e.target.value.slice(0, 40) })}
+              placeholder="e.g. BTC/USD or my plan"
+              aria-label="Background text"
+              className="border-border bg-surface focus:border-brand h-8 min-w-0 flex-1 rounded-md border px-2 text-[12.5px] outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => set({ text: market })}
+              className="border-border hover:bg-foreground/5 h-8 shrink-0 rounded-md border px-2 text-[11.5px]"
+            >
+              Market
+            </button>
+          </div>
+          {slider("Size", "size", 16, 200)}
+          {slider("Visible", "opacity", 3, 60)}
+          {slider("Blur", "blur", 0, 12)}
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-[12px]">
+              <input
+                type="checkbox"
+                checked={look.bold}
+                onChange={(e) => set({ bold: e.target.checked })}
+              />
+              Bold
+            </label>
+            {look.text && (
+              <button
+                type="button"
+                onClick={() => set({ text: "" })}
+                className="text-muted hover:text-foreground text-[11.5px] underline-offset-2 hover:underline"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The + beside the price under the mouse
+// ---------------------------------------------------------------------------
+
+export function CrosshairPlus({
+  apis,
+  box,
+  format,
+  onAlert,
+  onLine,
+}: {
+  apis: Apis;
+  /** The chart's box: the + follows the mouse inside it. */
+  box: React.RefObject<HTMLDivElement | null>;
+  format: (price: number) => string;
+  /** Missing in analysis mode and backtests (no alerts there). */
+  onAlert?: (price: number) => void;
+  onLine: (price: number) => void;
+}) {
+  const [y, setY] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ y: number; price: number } | null>(null);
+  const holding = useRef(false);
+  useEffect(() => {
+    const el = box.current;
+    const { candles } = apis.get();
+    if (!el || !candles) return;
+    const move = (e: PointerEvent) => {
+      if (holding.current || e.buttons) return;
+      const r = el.getBoundingClientRect();
+      const yy = e.clientY - r.top;
+      const axis = apis.get().chart?.timeScale().height() ?? 28;
+      const inPane = yy > 4 && yy < r.height - axis - 4;
+      setY(inPane && candles.coordinateToPrice(yy) !== null ? yy : null);
+    };
+    const leave = () => !holding.current && setY(null);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+    };
+  }, [box, apis, apis.gen]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => {
+      holding.current = false;
+      setMenu(null);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [menu]);
+
+  const right = (apis.get().chart?.axisWidth() ?? 60) + 4;
+  const at = menu?.y ?? y;
+  if (at === null) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onPointerEnter={() => (holding.current = true)}
+        onPointerLeave={() => (holding.current = !!menu)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => {
+          const price = apis.get().candles?.coordinateToPrice(at);
+          if (price === null || price === undefined) return;
+          holding.current = true;
+          setMenu({ y: at, price });
+        }}
+        aria-label="Add an alert or a line at this price"
+        title="Add an alert or a horizontal line at this price"
+        className="border-border bg-surface text-muted hover:text-foreground hover:border-foreground/40 absolute z-[8] grid size-[18px] -translate-y-1/2 place-items-center rounded-full border shadow-sm"
+        style={{ top: at, right }}
+      >
+        <Plus className="size-3" />
+      </button>
+      {menu && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="border-border bg-surface absolute z-[9] w-56 rounded-lg border p-1 text-[12.5px] shadow-xl"
+          style={{ top: menu.y + 12, right }}
+        >
+          <p className="text-muted tabular px-2 py-1 text-[11px]">At {format(menu.price)}</p>
+          {onAlert && (
+            <button
+              type="button"
+              onClick={() => {
+                onAlert(menu.price);
+                holding.current = false;
+                setMenu(null);
+              }}
+              className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left"
+            >
+              <BellPlus className="size-4" /> Add an alert here
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onLine(menu.price);
+              holding.current = false;
+              setMenu(null);
+            }}
+            className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left"
+          >
+            <Minus className="size-4" /> Horizontal line here
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

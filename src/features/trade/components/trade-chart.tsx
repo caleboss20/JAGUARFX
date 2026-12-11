@@ -30,6 +30,15 @@ import type {
   VolumeSeries,
 } from "@/features/charting/chart-api";
 import { readPalette, TP_BLUE, withAlpha } from "@/features/charting/chart-palette";
+import {
+  BackToPlace,
+  CrosshairPlus,
+  HistoryStart,
+  readWatermark,
+  useWatermark,
+  WATERMARK_PREF,
+  WatermarkMenu,
+} from "./chart-extras";
 import { nextBars, type Revealed } from "@/features/charting/given-bars";
 import { HoursShade, type HourBands } from "./hours-shade";
 import {
@@ -88,6 +97,8 @@ import {
   copiedDrawing,
   copyDrawing,
   placeCopy,
+  newDrawingId,
+  type Drawing,
 } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
@@ -1022,6 +1033,51 @@ function Chart({
   }, []);
 
   /** factor > 1 zooms out (more candles), < 1 zooms in. Anchored to the newest candle. */
+  // ---- TradingView-style helpers: jaguar at the start, back to your place, background text, + at the price ----
+  const extras = useMemo(
+    () => ({
+      get: () => ({ chart: chartRef.current, candles: candlesRef.current }),
+      gen: chartGen,
+    }),
+    [chartGen],
+  );
+  const [watermarkRaw] = useLocalPref<string>(WATERMARK_PREF, "");
+  const watermark = useMemo(() => readWatermark(watermarkRaw), [watermarkRaw]);
+  const [inkColor, setInkColor] = useState("#888888");
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const read = () => setInkColor(readPalette(el).foreground || "#888888");
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => watch.disconnect();
+  }, []);
+  useWatermark(extras, watermark, inkColor);
+  /** A horizontal line from the +: a Vela line in your drawings list. */
+  function addHorizontalLine(price: number) {
+    const last = candlesRef.current?.data().at(-1)?.time;
+    const time = (last ?? Date.now() / 1000) * 1000;
+    const id = newDrawingId();
+    saveDrawings(symbol, [
+      ...getDrawings(symbol),
+      {
+        id,
+        type: "vela",
+        a: { time: time / 1000, price },
+        doc: {
+          id,
+          type: "hline",
+          paneId: "price",
+          anchors: [{ time, price }],
+          style: { lineColor: "#2962ff", lineWidth: 1 },
+          locked: false,
+          visible: true,
+        },
+      } as Drawing,
+    ]);
+  }
+
   function zoom(factor: number) {
     const ts = chartRef.current?.timeScale();
     const range = ts?.getVisibleLogicalRange();
@@ -1242,6 +1298,7 @@ function Chart({
               }}
             />
             <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
+            {!compact && <WatermarkMenu market={displayName} />}
             <CandleStyleMenu
               style={candleStyle}
               onChange={setCandleStyle}
@@ -1310,6 +1367,23 @@ function Chart({
             className="absolute inset-0"
             style={{ "--legend-top": `${velaLegendTop}px` } as CSSProperties}
           />
+          {status === "ready" && !compact && (
+            <>
+              <HistoryStart {...extras} />
+              {!backtestMode && <BackToPlace {...extras} />}
+              {!replay && (
+                <CrosshairPlus
+                  apis={extras}
+                  box={containerRef}
+                  format={formatQuote}
+                  onAlert={
+                    onPlace && !backtestMode ? (price) => onPlace("alert", price) : undefined
+                  }
+                  onLine={addHorizontalLine}
+                />
+              )}
+            </>
+          )}
           {/* Zoom sits on the chart and only shows while the mouse is over it, so
               the bar above stays short. */}
           {status === "ready" && (

@@ -578,11 +578,11 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 - **Wide, open Trade page (11 Dec 2026, BUILT):** edge-to-edge chart, icon-only sidebar, shorter bars, space after the last candle, smaller text in the order panel.
 
 1. **Not building (the founder, 11 Dec 2026).** **Suggested trade for new visitors (with stop and target):** people don't like it. Take it off, or ask first in a popup and show it only if they agree.
-2. **More room:** smaller price font and a narrower price scale on the right.
-3. **A jaguar at the start of the chart:** where the data begins, a jaguar icon sits at the bottom just above the time axis, like TradingView's dinosaur.
-4. **Back to where I was:** left and right arrows that return you to your last place on the chart when you're lost.
-5. **Name on the chart background:** type any text (a pair, a coin), set its size, blur it, fade it or make it bold.
-6. **Plus button beside the price on the crosshair:** add an alert or a horizontal line there.
+2. **More room:** smaller price font and a narrower price scale on the right. **BUILT 11 Dec 2026** (labels 12px to 10.5px).
+3. **BUILT 11 Dec 2026.** **A jaguar at the start of the chart:** where the data begins, a jaguar icon sits at the bottom just above the time axis, like TradingView's dinosaur.
+4. **BUILT 11 Dec 2026** (a "Back to where you were" button appears once you've moved far). **Back to where I was:** left and right arrows that return you to your last place on the chart when you're lost.
+5. **BUILT 11 Dec 2026** (the T button in the chart's top bar). **Name on the chart background:** type any text (a pair, a coin), set its size, blur it, fade it or make it bold.
+6. **BUILT 11 Dec 2026.** **Plus button beside the price on the crosshair:** add an alert or a horizontal line there.
 7. **Manage layouts and drawings for each chart.** (Partly: saved layouts and the object tree)
 8. **Symbol search on the chart.** (Partly: there's a market picker; in analysis mode it sits in the chart's top bar)
 9. **Customise the chart:** background colour and more. (Partly: candle colours)
