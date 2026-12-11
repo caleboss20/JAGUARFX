@@ -768,6 +768,29 @@ body {
  * class on the input still sets its size (1rem without one).
  */
 @layer base {
+  /* Text wrapping everywhere: headings split into even lines, paragraphs don't
+     leave one word alone on the last line, long words break instead of spilling. */
+  body {
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
+    text-wrap: pretty;
+  }
+  /* Not while you type: lines would jump about in your notes. */
+  [contenteditable] * {
+    text-wrap: wrap;
+  }
+
   input[type="checkbox"] {
     appearance: none;
     width: 1rem;

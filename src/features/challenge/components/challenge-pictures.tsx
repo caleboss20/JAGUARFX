@@ -26,7 +26,7 @@ export function ChallengeJourney() {
   ];
   return (
     <figure className="border-border bg-surface-raised/40 rounded-2xl border p-5 sm:p-6">
-      <ol className="flex flex-wrap items-stretch gap-2 lg:flex-nowrap">
+      <ol className="flex flex-wrap items-stretch gap-2 xl:flex-nowrap">
         {steps.map((s, i) => (
           <li key={s.title} className="flex min-w-[9.5rem] flex-1 items-center gap-2">
             <div
@@ -48,7 +48,7 @@ export function ChallengeJourney() {
               <span className="text-muted mt-1 text-[13px] leading-5">{s.text}</span>
             </div>
             {i < steps.length - 1 && (
-              <ChevronRight className="text-muted hidden size-5 shrink-0 lg:block" aria-hidden />
+              <ChevronRight className="text-muted hidden size-5 shrink-0 xl:block" aria-hidden />
             )}
           </li>
         ))}

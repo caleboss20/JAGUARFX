@@ -116,7 +116,10 @@ export function ChallengesPage() {
             as you need: each fee is counted like at the firm, and nothing is charged to you.
           </p>
           <p className="mt-3 max-w-2xl text-[14.5px] leading-6">
-            <span className="font-semibold">Practice only.</span> Jaguar is not a prop firm. Everything here is practice money: we don't give funding or pay out any profits. We help you practise a firm's challenge for free, before you buy the real one from the firm.
+            <span className="font-semibold">Practice only.</span> Jaguar is not a prop firm.
+            Everything here is practice money: we don&apos;t give funding or pay out any profits. We
+            help you practise a firm&apos;s challenge for free, before you buy the real one from the
+            firm.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
@@ -165,9 +168,8 @@ export function ChallengesPage() {
               <p className="text-muted text-[13.5px]">
                 {lost ? (
                   <>
-                    At the firm, your {failed.length} failed{" "}
-                    {failed.length === 1 ? "try" : "tries"} would have cost you{" "}
-                    <b className="text-loss tabular">{lost}</b>. Here: $0.
+                    At the firm, your {failed.length} failed {failed.length === 1 ? "try" : "tries"}{" "}
+                    would have cost you <b className="text-loss tabular">{lost}</b>. Here: $0.
                   </>
                 ) : (
                   <>

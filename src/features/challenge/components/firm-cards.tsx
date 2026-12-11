@@ -122,7 +122,8 @@ export function FirmCards({
   below?: Partial<Record<FirmId, React.ReactNode>>;
 }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    /* In the app the sidebar takes width, so two cards fit side by side later. */
+    <div className={cn("grid gap-5", plain ? "lg:grid-cols-2" : "xl:grid-cols-2")}>
       {CARDS.map((c, i) => (
         <article
           key={c.firm}
@@ -177,7 +178,9 @@ export function FirmCards({
               <p
                 className={cn(
                   "mt-3 mb-6",
-                  plain ? "text-muted text-[17px] leading-7" : "text-[14.5px] leading-6 text-white/80",
+                  plain
+                    ? "text-muted text-[17px] leading-7"
+                    : "text-[14.5px] leading-6 text-white/80",
                 )}
               >
                 {c.text}

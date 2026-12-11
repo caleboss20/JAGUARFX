@@ -272,7 +272,7 @@ function Explainer() {
         Testing a trading idea on old charts before you trust it with money. Professional traders do
         it before trading any new strategy.
       </p>
-      <ul className="mt-4 grid gap-4 text-sm md:grid-cols-3">
+      <ul className="mt-4 grid gap-4 text-sm lg:grid-cols-3">
         {points.map(([Icon, title, text]) => (
           <li key={title} className="flex gap-3">
             <span className="bg-brand/10 text-brand-ink grid size-9 shrink-0 place-items-center rounded-lg">

@@ -350,7 +350,9 @@ function ListItem(props: {
             <span className="text-muted ml-auto shrink-0 text-[10.5px]">{props.tag}</span>
           )}
         </span>
-        {props.sub && <span className="text-muted block truncate text-[11.5px]">{props.sub}</span>}
+        {props.sub && (
+          <span className="text-muted block text-[11.5px] leading-snug">{props.sub}</span>
+        )}
       </span>
     </button>
   );
@@ -1021,14 +1023,15 @@ export function NumberRule(props: {
         )}
         <span
           className={cn(
-            "flex min-w-0 flex-1 items-center whitespace-nowrap",
-            props.compact ? "text-[11px]" : "text-[12.5px]",
+            "flex min-w-0 flex-1 items-center",
+            // In the narrow order panel a long amount may push the name onto two lines.
+            props.compact ? "text-[11px] leading-tight" : "text-[12.5px] whitespace-nowrap",
             !on && "text-muted",
           )}
         >
           {props.label}
           {props.tip && (
-            <InfoTip title={props.label} className="ml-1">
+            <InfoTip title={props.label} className="ml-1 shrink-0">
               {props.tip}
             </InfoTip>
           )}

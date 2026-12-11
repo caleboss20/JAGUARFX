@@ -958,8 +958,8 @@ function EventTable({
           <th className={cn(th, "w-[92px]")}>Currency</th>
           <th className={cn(th, "w-[72px]")}>Impact</th>
           <th className={th}>Report</th>
-          <th className={cn(th, "hidden w-[110px] text-right md:table-cell")}>Expected</th>
-          <th className={cn(th, "hidden w-[110px] pr-3 text-right md:table-cell")}>Last time</th>
+          <th className={cn(th, "hidden w-[84px] text-right md:table-cell lg:w-[110px]")}>Expected</th>
+          <th className={cn(th, "hidden w-[96px] pr-3 text-right md:table-cell lg:w-[110px]")}>Last time</th>
         </tr>
       </thead>
       <tbody>
@@ -997,7 +997,7 @@ function EventTable({
               </td>
               <td className="py-3.5 text-[15px]">
                 <span className="flex items-center gap-2">
-                  <span className="truncate">{e.title}</span>
+                  <span className="min-w-0">{e.title}</span>
                   {e.id === nextId && now > 0 && (
                     <span className="bg-brand/15 text-brand-ink shrink-0 rounded px-1.5 py-0.5 text-[11.5px] font-semibold">
                       {countdown(e.at, now)}
@@ -1089,7 +1089,7 @@ function Movers({
             <MarketIcon id={row.id} className="size-7" />
             <span className="text-[14px] font-bold">{row.code}</span>
           </span>
-          <span className="text-muted mt-2 block truncate text-[12.5px]">{row.name}</span>
+          <span className="text-muted mt-2 block text-[12.5px] leading-snug">{row.name}</span>
           <span
             className={cn(
               "tabular mt-1 block text-[20px] font-bold",

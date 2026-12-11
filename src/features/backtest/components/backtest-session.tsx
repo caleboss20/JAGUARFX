@@ -1023,7 +1023,7 @@ export function BacktestSession({
                   yourself.
                 </InfoTip>
               </span>
-              <div className="mt-1 flex flex-wrap gap-1.5">
+              <div className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))] gap-1.5">
                 {RRS.map((rr) => (
                   <button
                     key={rr}
