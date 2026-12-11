@@ -21,9 +21,9 @@ import { revengeCheckDue } from "@/features/plan/plan-rules";
 import { useActivePlan } from "@/features/plan/plan-store";
 import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
 import { useNow } from "@/features/plan/use-now";
-import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
+import { TradeSidePanel } from "./trade-side-panel";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ListOrdered } from "lucide-react";
+import { ListChecks, ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
@@ -997,6 +997,23 @@ export function TradeWorkspace({
                   const pane = panes[i];
                   const layoutButton = (
                     <>
+                      {analysis && (
+                        <button
+                          type="button"
+                          onClick={() => setPlanOpen(!planOpen)}
+                          aria-pressed={planOpen}
+                          aria-label="Watchlist, alerts and plan"
+                          title="Watchlist, alerts and your plan, in a panel on the right"
+                          className={cn(
+                            "grid size-7 place-items-center rounded-md transition-colors",
+                            planOpen
+                              ? "bg-foreground text-background"
+                              : "text-muted hover:text-foreground hover:bg-foreground/5",
+                          )}
+                        >
+                          <ListChecks className="size-4" />
+                        </button>
+                      )}
                       {analysis && <WorkModeSwitch />}
                       {positionsHidden && !analysis && (
                         <button
@@ -1150,12 +1167,17 @@ export function TradeWorkspace({
         </div>
 
         {/* ---- Your whole plan, readable while you look at the chart ---- */}
-        {planOpen && !analysis && (
+        {/* Watchlist, alerts and your plan, in tabs (trade-side-panel.tsx). */}
+        {planOpen && (
           <aside
-            aria-label="My plan"
-            className="bg-surface w-[272px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:left-0 max-xl:z-40 max-xl:shadow-2xl"
+            aria-label="Side panel"
+            className="bg-surface w-[284px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:shadow-2xl"
           >
-            <PlanSidePanel onClose={() => setPlanOpen(false)} />
+            <TradeSidePanel
+              symbol={symbol}
+              onSymbolChange={setSymbol}
+              onClose={() => setPlanOpen(false)}
+            />
           </aside>
         )}
 

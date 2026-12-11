@@ -25,7 +25,14 @@ import { todayStats, useDailyLimits, usePaperAccount } from "@/features/trade/pa
 import { toggleTick, updatePlan, usePlans } from "../plan-store";
 import { useNow } from "../use-now";
 
-export function PlanSidePanel({ onClose }: { onClose: () => void }) {
+export function PlanSidePanel({
+  onClose,
+  bare = false,
+}: {
+  onClose: () => void;
+  /** Inside the tabbed side panel: no header of its own (the tabs are the header). */
+  bare?: boolean;
+}) {
   const { plans, activeId, ticks } = usePlans();
   const account = usePaperAccount();
   const limits = useDailyLimits();
@@ -33,7 +40,7 @@ export function PlanSidePanel({ onClose }: { onClose: () => void }) {
   const plan = plans.find((p) => p.id === activeId);
   const [big, setBig] = useState<number | null>(null);
 
-  const header = (
+  const header = bare ? null : (
     <div className="border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
       <Target className="text-muted size-4" />
       <p className="text-[12.5px] font-semibold">My plan</p>

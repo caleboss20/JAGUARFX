@@ -195,7 +195,8 @@ export function MarketPicker({
   );
 }
 
-function LivePrice({
+/** A market's live price and day change, stacked (the market list and the watchlist). */
+export function LivePrice({
   symbol,
   align,
   small = false,
