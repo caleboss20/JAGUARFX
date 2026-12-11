@@ -10,7 +10,8 @@
  * Trades closed here carry `closedWhileAway`, so the app can tell you about
  * them when you come back.
  */
-import { missedEvents, type MidCandle } from "./catch-up";
+import { catchParts, missedEvents, type MidCandle } from "./catch-up";
+import { bankPart } from "./take-part";
 import { FEE_RATE_PER_SIDE, positionPnl } from "./order-math";
 import { brokerQuote, exitPrice } from "./paper-account";
 import { lotUnitsOf, valueUsd } from "@/features/market/symbols";
@@ -56,6 +57,7 @@ export function watchFrom(s: PaperState, checkedTo: number) {
       takeProfit: p.takeProfit,
       from: Math.max(p.openedAt, p.levelsAt ?? 0, checkedTo),
       symbol: p.symbol,
+      ...catchParts(p),
     })),
     orders: s.pending.map((o) => ({
       id: o.id,
@@ -66,6 +68,7 @@ export function watchFrom(s: PaperState, checkedTo: number) {
       takeProfit: o.takeProfit,
       from: Math.max(o.createdAt, checkedTo),
       symbol: o.symbol,
+      ...catchParts(o),
     })),
   };
 }
@@ -122,6 +125,17 @@ export function watchMarket(
         positions: [...state.positions, pos],
       };
       filled.push(o.id);
+    } else if (e.kind === "part") {
+      // Take profit in parts: the same banking as the app (take-part.ts).
+      const p = state.positions.find((x) => x.id === e.id);
+      const banked =
+        p && bankPart(p, e.index, e.at, (sym, size, price) => stateFee(state, sym, size, price));
+      if (!banked) continue;
+      state = {
+        ...state,
+        balance: state.balance + banked.net,
+        positions: state.positions.map((x) => (x.id === e.id ? banked.pos : x)),
+      };
     } else {
       const p = state.positions.find((x) => x.id === e.id);
       if (!p) continue;

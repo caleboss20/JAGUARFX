@@ -21,6 +21,8 @@
  *     Stops, targets and pending orders trigger on the correct side of the spread.
  *   - No leverage: positions can't be bigger than the balance.
  */
+import { bankPart, type BankedPart } from "./take-part";
+import { catchParts } from "./catch-up";
 import { asList, asRecord } from "@/lib/stored";
 import { newsLockEvent, newsLockMessage, readNewsLock } from "@/features/news/news-lock";
 import { missedEvents, type MidCandle } from "./catch-up";
@@ -2115,6 +2117,7 @@ export async function catchUpMissed(
         stopLoss: p.stopLoss,
         takeProfit: p.takeProfit,
         from: Math.max(p.openedAt, p.levelsAt ?? 0, live),
+        ...catchParts(p),
       }));
     const orders = st.pending
       .filter((o) => o.symbol === symbol)
@@ -2126,6 +2129,7 @@ export async function catchUpMissed(
         stopLoss: o.stopLoss,
         takeProfit: o.takeProfit,
         from: Math.max(o.createdAt, live),
+        ...catchParts(o),
       }));
     const from = Math.min(...positions.map((p) => p.from), ...orders.map((o) => o.from));
     if (!Number.isFinite(from)) {
@@ -2152,6 +2156,8 @@ export async function catchUpMissed(
       if (e.kind === "fill") {
         const o = s.pending.find((x) => x.id === e.id);
         if (o && !lockReason(s)) s = fillPendingIn(s, o, e.price, e.at);
+      } else if (e.kind === "part") {
+        s = takePartIn(s, e.id, e.index, e.at);
       } else if (s.positions.some((x) => x.id === e.id)) {
         s = closeIn(s, e.id, e.price, e.reason, e.at);
         const t = s.closed.find((x) => x.id === e.id);
@@ -2381,6 +2387,30 @@ export function announceClosedWhileAway(): number {
   return fresh.length;
 }
 
+/** "Part 1 taken: +$12.40": the same message for live prices and catch-up. */
+function announcePart(symbol: string, index: number, banked: BankedPart, late = false) {
+  emit({
+    tone: "profit",
+    kind: "tp",
+    title: `Part ${index + 1} taken: +$${banked.net.toFixed(2)}`,
+    detail: `${marketInfo(symbol)?.displayName ?? symbol}: ${Math.round(banked.share * 100)}% closed at ${banked.price.toLocaleString("en-US", { maximumFractionDigits: 5 })}${late ? " while Jaguar wasn't watching" : ""}.${banked.breakeven ? " Stop moved to breakeven." : ""} The rest is still running.`,
+  });
+}
+
+/** Catch-up: one part reached while Jaguar wasn't watching, banked at its level and time. */
+function takePartIn(s: PaperState, id: string, index: number, at: number): PaperState {
+  const p = s.positions.find((x) => x.id === id);
+  if (!p) return s;
+  const banked = bankPart(p, index, at, sideFee);
+  if (!banked) return s;
+  announcePart(p.symbol, index, banked, true);
+  return {
+    ...s,
+    balance: s.balance + banked.net,
+    positions: s.positions.map((x) => (x.id === id ? banked.pos : x)),
+  };
+}
+
 /**
  * Close the parts of a split take-profit that price has reached (in order).
  * Each part banks its profit now; the trade stays one trade (see closeIn).
@@ -2398,32 +2428,11 @@ function takeParts(
   for (let i = 0; i < pos.parts!.length; i++) {
     const part = pos.parts![i];
     if (part.done || !partHit(pos.side, part.price, quote)) continue;
-    const size = Math.min((pos.startSize ?? pos.size) * part.share, pos.size);
-    if (!(size > 0) || size >= pos.size - 1e-12) continue; // the last of it closes at the target
-    const gross = unrealizedPnl({ ...pos, size }, part.price);
-    const fee = sideFee(pos.symbol, size, part.price);
-    balance += gross - fee;
-    const first = !pos.parts!.some((x) => x.done);
-    const parts = pos.parts!.map((x, k) =>
-      k === i ? { ...x, done: { at, price: part.price, size, pnl: gross - fee, fee } } : x,
-    );
-    // Stop to breakeven after the first part, if you asked (only ever tighter).
-    const be =
-      first &&
-      !!pos.beAfterFirst &&
-      (pos.side === "buy" ? pos.stopLoss < pos.entry : pos.stopLoss > pos.entry);
-    pos = {
-      ...pos,
-      size: pos.size - size,
-      parts,
-      ...(be ? { stopLoss: pos.entry, stopBeforeBreakeven: pos.stopLoss, levelsAt: at } : {}),
-    };
-    emit({
-      tone: "profit",
-      kind: "tp",
-      title: `Part ${i + 1} taken: +$${(gross - fee).toFixed(2)}`,
-      detail: `${marketInfo(pos.symbol)?.displayName ?? pos.symbol}: ${Math.round(part.share * 100)}% closed at ${part.price.toLocaleString("en-US", { maximumFractionDigits: 5 })}.${be ? " Stop moved to breakeven." : ""} The rest is still running.`,
-    });
+    const banked = bankPart(pos, i, at, sideFee);
+    if (!banked) continue; // the last of it closes at the target
+    pos = banked.pos;
+    balance += banked.net;
+    announcePart(pos.symbol, i, banked);
   }
   if (pos === p) return s;
   return { ...s, balance, positions: s.positions.map((x) => (x.id === id ? pos : x)) };

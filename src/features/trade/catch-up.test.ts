@@ -79,3 +79,42 @@ describe("catching up on missed prices", () => {
     expect(ev[0]).toMatchObject({ kind: "fill", price: 100 });
   });
 });
+
+describe("take profit in parts, while Jaguar wasn't watching", () => {
+  // A long from 100, stop 90 (1R = 10), half at 110, stop to entry after it.
+  const split = {
+    id: "s",
+    side: "buy" as const,
+    stopLoss: 90,
+    takeProfit: 130,
+    from: 0,
+    entry: 100,
+    parts: [{ price: 110 }],
+    beAfterFirst: true,
+  };
+
+  it("banks the part at its level, then the stop at entry closes the rest", () => {
+    const ev = missedEvents([c(1, 100, 112, 99, 111), c(2, 111, 111, 95, 96)], M, [], [split], q);
+    expect(ev).toEqual([
+      { kind: "part", id: "s", index: 0, at: M, price: 110 },
+      // Before this fix the whole trade closed at the original stop, 90.
+      { kind: "exit", id: "s", at: 2 * M, price: 100, reason: "stop-loss" },
+    ]);
+  });
+
+  it("the stop wins when one candle touches both the stop and a part", () => {
+    const ev = missedEvents([c(1, 100, 112, 88, 100)], M, [], [split], q);
+    expect(ev).toEqual([{ kind: "exit", id: "s", at: M, price: 90, reason: "stop-loss" }]);
+  });
+
+  it("moves the stop to entry only from the next candle", () => {
+    // Reaches the part and dips to 99 in the same candle: the stop (still 90) isn't hit.
+    const ev = missedEvents([c(1, 100, 112, 99, 105)], M, [], [split], q);
+    expect(ev).toEqual([{ kind: "part", id: "s", index: 0, at: M, price: 110 }]);
+  });
+
+  it("never changes the trade it was given", () => {
+    missedEvents([c(1, 100, 112, 99, 111)], M, [], [split], q);
+    expect(split.parts[0]).toEqual({ price: 110 });
+  });
+});

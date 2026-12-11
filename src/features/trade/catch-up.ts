@@ -14,16 +14,47 @@
  *     touches both (we can't see inside a candle: the cautious choice). A
  *     candle that opens past the stop fills at its open, like a real gap.
  *
+ *   - take profit in parts: each part closes on the candle that reached its
+ *     level, at that level (a "part" event). A part reached on the same candle
+ *     as the stop counts only if the stop wasn't touched (the cautious
+ *     reading), and "stop to breakeven after the first part" applies from the
+ *     next candle (we can't see the order inside a candle).
+ *
  * Only candles that START after a trade was last checked count (opened,
  * levels moved, or last live price), so moving your stop never re-checks old
  * prices against the new level. Pure function: tested in catch-up.test.ts.
  */
 import { exitFill, pendingFill } from "./order-math";
+import { partHit } from "./split-targets";
+
+/** A split take-profit, as catch-up needs it: each part's level, and which are done. */
+export type CatchParts = {
+  entry?: number;
+  parts?: { price: number; done?: boolean }[];
+  beAfterFirst?: boolean;
+};
+
+/** The parts fields of a position or pending order (nothing when it has none). */
+export function catchParts(x: {
+  entry?: number;
+  price?: number;
+  parts?: { price: number; done?: unknown; manual?: boolean }[];
+  beAfterFirst?: boolean;
+}): CatchParts {
+  if (!x.parts?.length) return {};
+  return {
+    // A pending order's entry is its price until it fills (the fill sets the real one).
+    entry: x.entry ?? x.price,
+    // Parts closed by hand are done for catch-up too: they have no level to wait for.
+    parts: x.parts.map((p) => ({ price: p.price, done: !!p.done || !!p.manual })),
+    beAfterFirst: x.beAfterFirst,
+  };
+}
 
 export type MidCandle = { time: number; open: number; high: number; low: number; close: number };
 type Quote = { bid: number; ask: number };
 
-export type CatchOrder = {
+export type CatchOrder = CatchParts & {
   id: string;
   side: "buy" | "sell";
   type: "limit" | "stop";
@@ -33,7 +64,7 @@ export type CatchOrder = {
   /** Don't look at candles that start before this (ms). */
   from: number;
 };
-export type CatchPosition = {
+export type CatchPosition = CatchParts & {
   id: string;
   side: "buy" | "sell";
   stopLoss: number;
@@ -43,6 +74,8 @@ export type CatchPosition = {
 
 export type CatchEvent =
   | { kind: "fill"; id: string; at: number; price: number }
+  /** Part `index` of a split take-profit closed at its level. */
+  | { kind: "part"; id: string; index: number; at: number; price: number }
   | { kind: "exit"; id: string; at: number; price: number; reason: "stop-loss" | "take-profit" };
 
 /**
@@ -58,7 +91,11 @@ export function missedEvents(
 ): CatchEvent[] {
   const events: CatchEvent[] = [];
   const waiting = [...orders];
-  const open = positions.map((p) => ({ ...p }));
+  // Copies: parts are marked done as they close, never in the caller's objects.
+  const open: CatchPosition[] = positions.map((p) => ({
+    ...p,
+    parts: p.parts?.map((x) => ({ ...x })),
+  }));
 
   for (const c of candles) {
     // ---- Stops and targets of trades already open before this candle ----
@@ -68,15 +105,29 @@ export function missedEvents(
       const buy = p.side === "buy";
       // Opened past a level: fills at the open (a gap), like live trading.
       let hit = exitFill(p, quote(c.open));
+      let breakevenNext = false;
       if (!hit) {
         const worst = quote(buy ? c.low : c.high);
         const best = quote(buy ? c.high : c.low);
         const stop = exitFill(p, worst);
         if (stop?.reason === "stop-loss") hit = { price: p.stopLoss, reason: "stop-loss" };
         else {
+          // Parts reached on this candle close at their own levels, in order.
+          p.parts?.forEach((part, index) => {
+            if (part.done || !partHit(p.side, part.price, best)) return;
+            const first = !p.parts!.some((x) => x.done);
+            part.done = true;
+            events.push({ kind: "part", id: p.id, index, at: c.time, price: part.price });
+            if (first && p.beAfterFirst) breakevenNext = true;
+          });
           const target = exitFill(p, best);
           if (target?.reason === "take-profit") hit = target;
         }
+      }
+      // Stop to breakeven after the first part: from the next candle on, and only ever tighter.
+      if (!hit && breakevenNext && p.entry !== undefined) {
+        const tighter = buy ? p.entry > p.stopLoss : p.entry < p.stopLoss;
+        if (tighter) p.stopLoss = p.entry;
       }
       if (hit) {
         events.push({ kind: "exit", id: p.id, at: c.time, price: hit.price, reason: hit.reason });
@@ -104,6 +155,9 @@ export function missedEvents(
           stopLoss: o.stopLoss,
           takeProfit: o.takeProfit,
           from: c.time + barMs,
+          ...(o.parts
+            ? { entry: price, parts: o.parts.map((x) => ({ ...x })), beAfterFirst: o.beAfterFirst }
+            : {}),
         });
       }
     }

@@ -200,3 +200,50 @@ describe("the minute watcher on a prop-firm challenge", () => {
     expect(r.state.challenge?.checkedAt).toBe(T0 + 2 * MIN);
   });
 });
+
+describe("take profit in parts while no tab is open", () => {
+  it("the server and the app's catch-up bank the part and close the rest at entry, the same", async () => {
+    vi.useFakeTimers();
+    const opened = new Date(2026, 11, 6, 9, 0).getTime();
+    vi.setSystemTime(opened);
+    resetAccount(10_000);
+    placeOrder({
+      symbol: "BTCUSDT",
+      displayName: "BTC/USD",
+      side: "buy",
+      type: "market",
+      price: 48_000,
+      size: 0.1,
+      stopLoss: 47_000,
+      takeProfit: 51_000,
+      leverage: 10,
+      parts: [{ price: 49_000, share: 0.5 }],
+      beAfterFirst: true,
+    });
+    const before: PaperState = JSON.parse(JSON.stringify(getPaperState()));
+    const entry = before.positions[0].entry;
+    const t0 = Math.ceil(opened / (15 * MIN)) * 15 * MIN;
+    const candles: MidCandle[] = [
+      { time: t0, open: 48_000, high: 49_200, low: 47_900, close: 49_100 }, // reaches 1R
+      { time: t0 + 15 * MIN, open: 49_100, high: 49_150, low: 46_500, close: 46_600 }, // falls through entry
+    ];
+    const back = t0 + 60 * MIN;
+
+    const server = watchMarket(before, "BTCUSDT", candles, 15 * MIN, 0);
+    vi.setSystemTime(back);
+    await catchUpMissed(async () => ({ candles, barMs: 15 * MIN }));
+    const app = getPaperState();
+
+    for (const s of [server.state, app]) {
+      expect(s.positions).toHaveLength(0);
+      const t = s.closed[0];
+      expect(t.parts?.[0].done?.price).toBe(49_000);
+      expect(t.reason).toBe("stop-loss");
+      // Half at 49,000, half back at the entry: not a full loss at the original stop.
+      expect(t.exit).toBeCloseTo((49_000 + entry) / 2, 6);
+      expect(t.pnl).toBeGreaterThan(0);
+    }
+    expect(server.state.balance).toBeCloseTo(app.balance, 9);
+    expect(server.state.closed[0].pnl).toBeCloseTo(app.closed[0].pnl, 9);
+  });
+});
