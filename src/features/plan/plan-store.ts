@@ -30,6 +30,8 @@ export type Plan = {
   risk: RiskControls;
   /** Example chart pictures you added (small JPEG data URLs). */
   examples: string[];
+  /** Pictures of this setup going wrong, or setups not to take. */
+  badExamples?: string[];
   createdAt: number;
   reviewedAt?: number;
   /** Which template it came from, if any. */
@@ -83,14 +85,18 @@ export function getPlanState(): State {
   return cache.value;
 }
 
-function commit(next: State) {
+/** Saves; false when the browser refused (storage full or blocked: kept for this visit only). */
+function commit(next: State): boolean {
   const raw = JSON.stringify(next);
+  let saved = true;
   try {
     localStorage.setItem(KEY, raw);
   } catch {
     memory.set(KEY, raw);
+    saved = false;
   }
   listeners.forEach((l) => l());
+  return saved;
 }
 
 function subscribe(onChange: () => void) {
@@ -162,8 +168,24 @@ export function updatePlan(id: string, patch: Partial<Plan>) {
   commit({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 }
 
-/** Chart pictures a strategy keeps ("What a good setup looks like"). */
-export const MAX_EXAMPLES = 4;
+/**
+ * A strategy's chart pictures ("What a good setup looks like"). As many as fit:
+ * they're saved in this browser, which has room for a few megabytes. When it's
+ * full the pictures are put back as they were and you're told, so nothing that
+ * looked saved is lost on reload.
+ */
+export function setExamples(
+  id: string,
+  examples: string[],
+  which: "examples" | "badExamples" = "examples",
+): boolean {
+  const before = getPlanState();
+  const plans = before.plans.map((p) => (p.id === id ? { ...p, [which]: examples } : p));
+  if (commit({ ...before, plans })) return true;
+  memory.delete(KEY);
+  commit(before);
+  return false;
+}
 
 /**
  * One tap from the chart: add a picture of it to your active strategy (or
@@ -171,13 +193,16 @@ export const MAX_EXAMPLES = 4;
  */
 export function addExample(
   src: string,
+  /** A bad setup: under "What a bad setup looks like". */
+  bad = false,
 ): { ok: true; plan: Plan } | { ok: false; reason: "no-plan" | "full"; plan?: Plan } {
   const s = getPlanState();
   const plan = s.plans.find((p) => p.id === s.activeId) ?? s.plans[0];
   if (!plan) return { ok: false, reason: "no-plan" };
-  if (plan.examples.length >= MAX_EXAMPLES) return { ok: false, reason: "full", plan };
-  updatePlan(plan.id, { examples: [...plan.examples, src] });
-  return { ok: true, plan };
+  const which = bad ? "badExamples" : "examples";
+  return setExamples(plan.id, [...(plan[which] ?? []), src], which)
+    ? { ok: true, plan }
+    : { ok: false, reason: "full", plan };
 }
 
 /** Change some guardrails, merged with the SAVED ones (so quick changes never undo each other). */

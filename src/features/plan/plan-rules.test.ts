@@ -33,9 +33,9 @@ describe("checkOrder", () => {
       id: "profit",
       level: "warn",
     });
-    expect(
-      checkOrder({ ...on, profitMode: "lock" }, { ...ok, profitToday: 250 })[0],
-    ).toMatchObject({ id: "profit", level: "stop" });
+    expect(checkOrder({ ...on, profitMode: "lock" }, { ...ok, profitToday: 250 })[0]).toMatchObject(
+      { id: "profit", level: "stop" },
+    );
   });
 
   it("warns when risking too much, with a one-click fix", () => {

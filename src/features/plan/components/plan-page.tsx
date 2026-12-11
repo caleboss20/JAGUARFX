@@ -37,7 +37,7 @@ import { PictureViewer } from "@/components/ui/picture-viewer";
 import {
   createPlan,
   deletePlan,
-  MAX_EXAMPLES,
+  setExamples,
   setActivePlan,
   updatePlan,
   updateRisk,
@@ -541,7 +541,20 @@ function PlanView({
           />
         </div>
 
-        <Examples plan={plan} onChange={(examples) => set({ examples })} />
+        <Examples
+          plan={plan}
+          which="examples"
+          onChange={(examples) => set({ examples })}
+          title="What a good setup looks like"
+          text="Add chart pictures of this setup done right, as many as you like, so you recognise it fast."
+        />
+        <Examples
+          plan={plan}
+          which="badExamples"
+          onChange={(badExamples) => set({ badExamples })}
+          title="What a bad setup looks like"
+          text="Add pictures of setups that lost you money or that you shouldn't take, so you spot them before you trade. On the chart: right-click, then Add to my strategy as a bad setup."
+        />
 
         <div className="border-border mt-6 flex flex-wrap items-center gap-3 border-t pt-4">
           <button
@@ -643,20 +656,40 @@ function EditableList({
 }
 
 /** Example chart pictures: shrunk to a small JPEG so they fit in browser storage. */
-function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[]) => void }) {
+function Examples({
+  plan,
+  which,
+  onChange,
+  title,
+  text,
+}: {
+  plan: Plan;
+  which: "examples" | "badExamples";
+  onChange: (examples: string[]) => void;
+  title: string;
+  text: string;
+}) {
+  const pictures = plan[which] ?? [];
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [big, setBig] = useState<number | null>(null);
-  const MAX = MAX_EXAMPLES;
-
   async function addFiles(files: FileList | null) {
     if (!files) return;
     setError(null);
-    const room = MAX - plan.examples.length;
-    const picked = [...files].filter((f) => f.type.startsWith("image/")).slice(0, room);
+    const picked = [...files].filter((f) => f.type.startsWith("image/"));
     try {
       const shrunk = await Promise.all(picked.map(shrinkImage));
-      onChange([...plan.examples, ...shrunk]);
+      // One at a time, so as many as fit are kept when the browser runs out of room.
+      let list = pictures;
+      for (const src of shrunk) {
+        if (!setExamples(plan.id, [...list, src], which)) {
+          setError(
+            "This browser has no room left for more pictures. Remove an old one, or use smaller ones.",
+          );
+          break;
+        }
+        list = [...list, src];
+      }
     } catch {
       setError("Couldn't add that picture. Try a smaller PNG or JPG.");
     }
@@ -664,12 +697,10 @@ function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[
 
   return (
     <div className="border-border mt-6 border-t pt-5">
-      <p className="text-[14px] font-semibold">What a good setup looks like</p>
-      <p className="text-muted text-[12px]">
-        Add up to {MAX} chart pictures of this setup done right, so you recognise it fast.
-      </p>
+      <p className="text-[14px] font-semibold">{title}</p>
+      <p className="text-muted text-[12px]">{text}</p>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {plan.examples.map((src, i) => (
+        {pictures.map((src, i) => (
           <div
             key={i}
             className="border-border group relative aspect-[4/3] overflow-hidden rounded-lg border"
@@ -686,14 +717,14 @@ function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[
             <button
               type="button"
               aria-label="Remove picture"
-              onClick={() => onChange(plan.examples.filter((_, j) => j !== i))}
+              onClick={() => onChange(pictures.filter((_, j) => j !== i))}
               className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100"
             >
               <X className="size-3.5" />
             </button>
           </div>
         ))}
-        {plan.examples.length < MAX && (
+        {
           <button
             type="button"
             onClick={() => input.current?.click()}
@@ -702,12 +733,12 @@ function Examples({ plan, onChange }: { plan: Plan; onChange: (examples: string[
             <ImagePlus className="size-5" />
             Add picture
           </button>
-        )}
+        }
       </div>
       {error && <p className="text-loss mt-2 text-[12px]">{error}</p>}
-      {big !== null && plan.examples[big] && (
+      {big !== null && pictures[big] && (
         <PictureViewer
-          pictures={plan.examples}
+          pictures={pictures}
           index={big}
           onIndex={setBig}
           onClose={() => setBig(null)}
