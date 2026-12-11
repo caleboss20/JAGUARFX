@@ -70,6 +70,7 @@ import {
   type TradeSelection,
 } from "./positions-panel";
 import { RoutineBanner, useRoutineLock } from "./routine-banner";
+import { VELA_INDICATORS_KEY } from "@/features/charting/vela-indicators";
 import { slimSidebar } from "@/components/layout/platform-sidebar";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { commissionText, leverageFor, marketGroup } from "@/features/challenge/rules";
@@ -183,6 +184,7 @@ export function TradeWorkspace({
   // Saved layouts also keep the chart type, indicators and volume (shared by all charts).
   const [chartType, setChartType] = useLocalPref<string>("jaguar-chart-type", "candles");
   const [indicatorsRaw, setIndicatorsRaw] = useLocalPref<string>("jaguar-indicators", "");
+  const [velaStudiesRaw, setVelaStudiesRaw] = useLocalPref<string>(VELA_INDICATORS_KEY, "");
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
   function layoutSnapshot() {
     const all = [...panes];
@@ -193,6 +195,7 @@ export function TradeWorkspace({
       active: activePane,
       chartType,
       indicators: indicatorsRaw,
+      velaIndicators: velaStudiesRaw,
       showVolume,
     };
   }
@@ -207,6 +210,7 @@ export function TradeWorkspace({
     setInterval(all[j].interval);
     setChartType(l.chartType);
     setIndicatorsRaw(l.indicators);
+    setVelaStudiesRaw(l.velaIndicators ?? "");
     setShowVolume(l.showVolume);
     setPlaceMode(null);
   }

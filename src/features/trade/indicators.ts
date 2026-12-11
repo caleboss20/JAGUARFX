@@ -11,6 +11,8 @@
  * The old format ({ sma: { on, period }, ... }) is read and converted.
  */
 
+import { readVelaStudies, type VelaStudy } from "@/features/charting/vela-indicators";
+
 export type IndicatorType =
   | "sma"
   | "ema"
@@ -464,6 +466,8 @@ export function readIndicators(raw: string): Indicator[] {
 export type IndicatorTemplate = {
   name: string;
   indicators: Omit<Indicator, "id">[];
+  /** Vela's own indicators in the set (only the Vela chart draws them). */
+  vela?: VelaStudy[];
   builtIn?: boolean;
 };
 
@@ -518,6 +522,7 @@ export function readTemplates(raw: string): IndicatorTemplate[] {
           .map(clean)
           .filter((i): i is Indicator => i !== null)
           .map((i) => withoutId(i)),
+        ...(x.vela ? { vela: readVelaStudies(JSON.stringify(x.vela)) } : {}),
       }));
   } catch {
     return [];

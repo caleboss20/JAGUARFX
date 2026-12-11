@@ -26,6 +26,11 @@
  * Keep that footer link.
  */
 import type { VelaEngine } from "@/features/charting/vela-engine";
+import {
+  readVelaStudies,
+  VELA_INDICATORS_KEY,
+  type VelaStudy,
+} from "@/features/charting/vela-indicators";
 import { useChartEngine } from "@/features/charting/engine-pref";
 import { HoursShade, type HourBands } from "./hours-shade";
 import {
@@ -67,7 +72,7 @@ import {
   WifiOff,
   Eye,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { CandleStyleMenu, volumeBase } from "./candle-style";
 import { ChartTypeMenu, IndicatorsMenu, StudyChips } from "./chart-studies-menus";
@@ -385,6 +390,13 @@ function ChartView({
   const [indicatorsRaw, setIndicatorsRaw] = useLocalPref<string>("jaguar-indicators", "");
   const indicators = readIndicators(indicatorsRaw);
   const setIndicators = (s: typeof indicators) => setIndicatorsRaw(JSON.stringify(s));
+  // Vela's own indicators, when Vela draws the chart.
+  const [velaStudiesRaw, setVelaStudiesRaw] = useLocalPref<string>(VELA_INDICATORS_KEY, "");
+  const velaStudies = useMemo(() => readVelaStudies(velaStudiesRaw), [velaStudiesRaw]);
+  const setVelaStudies = useCallback(
+    (s: VelaStudy[]) => setVelaStudiesRaw(JSON.stringify(s)),
+    [setVelaStudiesRaw],
+  );
   // Date-range buttons (1D ... All): the range waiting for its candles to load.
   const rangeRef = useRef<RangeId | null>(null);
   const [activeRange, setActiveRange] = useState<RangeId | null>(null);
@@ -636,6 +648,13 @@ function ChartView({
     candleStyle,
     indicators,
   });
+
+  useEffect(() => {
+    velaRef.current?.setIndicators(velaStudies);
+  }, [velaStudies, chartGen]);
+  useEffect(() => {
+    velaRef.current?.onIndicators(setVelaStudies);
+  }, [setVelaStudies, chartGen]);
 
   useEffect(() => {
     showVolumeRef.current = showVolume;
@@ -1553,6 +1572,9 @@ function ChartView({
   }, [focusRange?.key, status, interval]);
 
   const change = tick?.changePercent24h ?? 0;
+  // Vela lists its indicators under our price buttons, market name and own chips.
+  const velaLegendTop =
+    8 + (quote && onQuickTrade && !replay ? 38 : 0) + (showLegend || indicators.length ? 24 : 0);
 
   return (
     <div ref={rootRef} className="bg-surface flex h-full min-h-0 flex-col overflow-x-clip">
@@ -1642,7 +1664,19 @@ function ChartView({
             </>
           )}
           {toolbarExtra}
-          <IndicatorsMenu value={indicators} onChange={setIndicators} />
+          <IndicatorsMenu
+            value={indicators}
+            onChange={setIndicators}
+            vela={
+              vela
+                ? {
+                    list: velaStudies,
+                    onChange: setVelaStudies,
+                    onSettings: (id) => velaRef.current?.openIndicator(id),
+                  }
+                : undefined
+            }
+          />
           <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
           <CandleStyleMenu
             style={candleStyle}
@@ -1706,7 +1740,11 @@ function ChartView({
           style={{ cursor: CURSOR_CSS[cursorStyle] ?? "crosshair" }}
           onContextMenu={openMenu}
         >
-          <div ref={containerRef} className="absolute inset-0" />
+          <div
+            ref={containerRef}
+            className="absolute inset-0"
+            style={{ "--legend-top": `${velaLegendTop}px` } as CSSProperties}
+          />
           {/* Zoom sits on the chart and only shows while the mouse is over it, so
               the bar above stays short. */}
           {status === "ready" && (

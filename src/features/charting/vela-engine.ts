@@ -24,6 +24,7 @@ import {
   type ChartFrame,
 } from "./frame-layer";
 import { createJaguarProvider } from "./jaguar-provider";
+import { pickMarket } from "./pick-market";
 import { HISTORY, loadOlderOnScroll } from "./older-history";
 import { paintOverlay, prepareCanvas, type OverlayLine, type OverlayMarker } from "./overlay";
 import {
@@ -36,6 +37,7 @@ import {
   studiesIndicator,
   type StudyLine,
 } from "./studies";
+import { changedInputs, type VelaStudy } from "./vela-indicators";
 import { jaguarTheme } from "./vela-theme";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number };
@@ -53,6 +55,12 @@ export type VelaEngine = {
   replayTo: (time: number) => Promise<void>;
   replayStep: () => void;
   replayStop: () => void;
+  /** Put exactly these Vela indicators on the chart. */
+  setIndicators: (list: VelaStudy[]) => void;
+  /** Vela's own settings window for one of them (by our id). */
+  openIndicator: (id: string) => void;
+  /** The list changed on the chart itself: its eye, its x or its settings window. */
+  onIndicators: (fn: ((list: VelaStudy[]) => void) | null) => void;
   /** A picture of the chart with its order lines and markers. */
   picture: () => Promise<HTMLCanvasElement | null>;
   destroy: () => void;
@@ -110,11 +118,13 @@ export async function createVelaEngine(
   });
   c.renderer.set({
     timezone: "UTC", // like the clock under the chart
-    indicatorNameLabels: true, // "RSI 14" beside its value
+    indicatorNameLabels: false, // names are in the list at the top left
     countdown: false, // the bar under the chart has one
     keyboard: false, // Jaguar's own shortcuts
     historyChords: false,
   });
+
+  c.renderer.setSymbolPicker(pickMarket);
 
   const css = (name: string) => getComputedStyle(el).getPropertyValue(name).trim();
   const colors = () => ({
@@ -283,6 +293,7 @@ export async function createVelaEngine(
     studyFrame = requestAnimationFrame(() => {
       studyFrame = 0;
       const panes = new Set(studies.map((s) => s.pane));
+      c.renderer.set("indicatorNameLabels", studies.length > 0); // ours have no list entry
       for (const [pane, handle] of carriers)
         if (!panes.has(pane)) {
           handle.remove();
@@ -300,6 +311,56 @@ export async function createVelaEngine(
       }
     });
   };
+
+  // ---- Vela's own indicators: the saved list, kept the same on the chart ----
+  const ownStudies = new Map<string, { type: string; handle: IndicatorHandle }>();
+  let ownSyncing = false;
+  let ownChanged: ((list: VelaStudy[]) => void) | null = null;
+  const ownList = (): VelaStudy[] =>
+    [...ownStudies].map(([key, { type, handle }]) => ({
+      id: key,
+      type,
+      inputs: changedInputs(handle.inputs, handle.inputValues()),
+      ...(handle.visible ? {} : { hidden: true }),
+    }));
+  const setIndicators = (list: VelaStudy[]) => {
+    ownSyncing = true;
+    const wanted = new Map(list.map((s) => [s.id, s]));
+    for (const [key, { handle }] of ownStudies)
+      if (!wanted.has(key)) {
+        ownStudies.delete(key);
+        handle.remove();
+      }
+    for (const s of list) {
+      const there = ownStudies.get(s.id);
+      const handle = there?.handle ?? c.addNativeIndicator(s.type, { inputs: s.inputs });
+      if (!there) ownStudies.set(s.id, { type: s.type, handle });
+      else {
+        // Back to the defaults, plus what was changed: only touch what differs.
+        const now = handle.inputValues();
+        const next: typeof now = {};
+        for (const { key, defval } of handle.inputs) {
+          const v = s.inputs[key] ?? defval;
+          if (now[key] !== v) next[key] = v;
+        }
+        if (Object.keys(next).length) handle.setInputs(next);
+      }
+      if (handle.visible !== !s.hidden) handle.setVisible(!s.hidden);
+    }
+    ownSyncing = false;
+  };
+  const ownEvent = ({ id: handleId }: { id: string }, gone = false) => {
+    if (ownSyncing) return;
+    const entry = [...ownStudies].find(([, s]) => s.handle.id === handleId);
+    if (!entry) return;
+    if (gone) ownStudies.delete(entry[0]);
+    ownChanged?.(ownList());
+  };
+  offs.push(
+    c.on("indicator:inputs", (e) => ownEvent(e)),
+    c.on("indicator:visibility", (e) => ownEvent(e)),
+    c.on("indicator:removed", (e) => ownEvent(e, true)),
+  );
 
   /** A price line: drawn by us on the price pane. */
   const priceLine = (o: Options) => {
@@ -617,6 +678,14 @@ export async function createVelaEngine(
           if (c.replay.state.active) c.replay.stop();
         })
         .catch(() => {});
+    },
+    setIndicators,
+    openIndicator(key) {
+      const s = ownStudies.get(key);
+      if (s) c.renderer.openIndicatorSettings(s.handle.id);
+    },
+    onIndicators(fn) {
+      ownChanged = fn;
     },
     async picture() {
       const url = c.renderer.screenshot();

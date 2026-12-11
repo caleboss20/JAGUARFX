@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { marketInfo, intervalSpec } from "@/features/market/symbols";
 import { cn } from "@/lib/utils";
 import { readIndicators, indicatorLabel } from "../indicators";
+import { readVelaStudies, velaStudyLabel } from "@/features/charting/vela-indicators";
 import { useLocalPref } from "../use-local-pref";
 
 export type SavedLayout = {
@@ -26,6 +27,8 @@ export type SavedLayout = {
   chartType: string;
   /** Saved indicator list (JSON, as in "jaguar-indicators"). */
   indicators: string;
+  /** Vela's own indicators (JSON, as in "jaguar-vela-indicators"). */
+  velaIndicators?: string;
   showVolume: boolean;
 };
 
@@ -57,7 +60,10 @@ function describe(l: SavedLayout) {
         `${marketInfo(p.symbol)?.displayName ?? p.symbol} ${intervalSpec(p.interval)?.label ?? p.interval}`,
     )
     .join(", ");
-  const ind = readIndicators(l.indicators).map(indicatorLabel);
+  const ind = [
+    ...readIndicators(l.indicators).map(indicatorLabel),
+    ...readVelaStudies(l.velaIndicators).map(velaStudyLabel),
+  ];
   return [
     `${l.count} chart${l.count === 1 ? "" : "s"}: ${charts}`,
     ind.length

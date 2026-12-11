@@ -43,6 +43,14 @@ import {
   withoutId,
 } from "../indicators";
 import { useLocalPref } from "../use-local-pref";
+import {
+  MAX_VELA_INDICATORS,
+  newVelaStudy,
+  VELA_GROUPS,
+  VELA_INDICATORS,
+  velaStudyLabel,
+  type VelaStudy,
+} from "@/features/charting/vela-indicators";
 import { cn } from "@/lib/utils";
 
 /** Closes a dropdown on a click outside it or on Esc. */
@@ -214,9 +222,12 @@ function NumberField({
 export function IndicatorsMenu({
   value,
   onChange,
+  vela,
 }: {
   value: Indicator[];
   onChange: (list: Indicator[]) => void;
+  /** On the Vela chart the library is Vela's own, with Vela's settings window. */
+  vela?: VelaMenu;
 }) {
   const { open, setOpen, ref } = useDropdown();
   const [editing, setEditing] = useState<string | null>(null);
@@ -225,8 +236,8 @@ export function IndicatorsMenu({
   const [templatesRaw, setTemplatesRaw] = useLocalPref<string>("jaguar-indicator-templates", "");
   const saved = readTemplates(templatesRaw);
   const [naming, setNaming] = useState<string | null>(null);
-  const count = value.length;
-  const full = count >= MAX_INDICATORS;
+  const count = value.length + (vela?.list.length ?? 0);
+  const full = value.length >= MAX_INDICATORS;
 
   const update = (id: string, patch: Partial<Indicator>) =>
     onChange(value.map((i) => (i.id === id ? { ...i, ...patch } : i)));
@@ -238,10 +249,11 @@ export function IndicatorsMenu({
   };
   const saveTemplate = (name: string) => {
     const clean = name.trim().slice(0, 40);
-    if (!clean || !value.length) return;
+    if (!clean || !count) return;
     const tpl: IndicatorTemplate = {
       name: clean,
       indicators: value.map((i) => withoutId(i)),
+      ...(vela?.list.length ? { vela: vela.list } : {}),
     };
     setTemplatesRaw(JSON.stringify([...saved.filter((t) => t.name !== clean), tpl]));
     setNaming(null);
@@ -280,7 +292,10 @@ export function IndicatorsMenu({
             {count > 0 && (
               <button
                 type="button"
-                onClick={() => onChange([])}
+                onClick={() => {
+                  onChange([]);
+                  vela?.onChange([]);
+                }}
                 className="text-muted hover:text-foreground ml-auto text-[11.5px] font-medium"
               >
                 Remove all
@@ -314,6 +329,17 @@ export function IndicatorsMenu({
                     }
                   />
                 ))}
+                {vela?.list.map((s) => (
+                  <VelaRow
+                    key={s.id}
+                    study={s}
+                    menu={vela}
+                    onSettings={() => {
+                      setOpen(false);
+                      vela.onSettings(s.id);
+                    }}
+                  />
+                ))}
               </ul>
             </Section>
           )}
@@ -328,10 +354,14 @@ export function IndicatorsMenu({
                 >
                   <button
                     type="button"
-                    onClick={() => onChange(fromTemplate(tpl))}
-                    title={`Use: ${tpl.indicators
-                      .map((i) => INDICATORS[i.type].label(i.params))
-                      .join(", ")} (replaces what's on the chart)`}
+                    onClick={() => {
+                      onChange(fromTemplate(tpl));
+                      vela?.onChange((tpl.vela ?? []).map((s) => newVelaStudy(s.type, s.inputs)));
+                    }}
+                    title={`Use: ${[
+                      ...tpl.indicators.map((i) => INDICATORS[i.type].label(i.params)),
+                      ...(tpl.vela ?? []).map(velaStudyLabel),
+                    ].join(", ")} (replaces what's on the chart)`}
                     className="hover:bg-foreground/5 h-full rounded-md px-2 font-medium"
                   >
                     {tpl.name}
@@ -403,73 +433,204 @@ export function IndicatorsMenu({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search: RSI, trend, volume..."
+                placeholder={
+                  vela
+                    ? `Search ${VELA_INDICATORS.length}: RSI, trend, volume...`
+                    : "Search: RSI, trend, volume..."
+                }
                 aria-label="Search indicators"
                 className="border-border bg-surface focus:border-brand h-8 w-full rounded-md border pr-2 pl-7 text-[12px] outline-none"
               />
             </div>
-            {full && (
+            {vela && <VelaLibrary menu={vela} query={q} />}
+            {!vela && full && (
               <p className="text-muted px-2 pb-1 text-[11px]">
                 {MAX_INDICATORS} on one chart is the most. Remove one to add another.
               </p>
             )}
-            {GROUPS.map((g) => {
-              const types = matches.filter((t) => INDICATORS[t].group === g);
-              if (!types.length) return null;
-              return (
-                <div key={g} className="mb-1">
-                  <p className="text-muted px-2 pt-1.5 pb-0.5 text-[10.5px] font-semibold tracking-wide uppercase">
-                    {g}
-                  </p>
-                  {types.map((t) => {
-                    const d = INDICATORS[t];
-                    const n = value.filter((i) => i.type === t).length;
-                    return (
-                      <div key={t} className="hover:bg-foreground/[0.035] rounded-lg px-2 py-1.5">
-                        <div className="flex items-start gap-2">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[12.5px] font-semibold">
-                              {d.name}
-                              {n > 0 && (
-                                <span className="text-muted ml-1.5 text-[11px] font-medium">
-                                  {n} on chart
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-muted text-[11.5px] leading-snug">{d.short}</p>
+            {!vela &&
+              GROUPS.map((g) => {
+                const types = matches.filter((t) => INDICATORS[t].group === g);
+                if (!types.length) return null;
+                return (
+                  <div key={g} className="mb-1">
+                    <p className="text-muted px-2 pt-1.5 pb-0.5 text-[10.5px] font-semibold tracking-wide uppercase">
+                      {g}
+                    </p>
+                    {types.map((t) => {
+                      const d = INDICATORS[t];
+                      const n = value.filter((i) => i.type === t).length;
+                      return (
+                        <div key={t} className="hover:bg-foreground/[0.035] rounded-lg px-2 py-1.5">
+                          <div className="flex items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[12.5px] font-semibold">
+                                {d.name}
+                                {n > 0 && (
+                                  <span className="text-muted ml-1.5 text-[11px] font-medium">
+                                    {n} on chart
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-muted text-[11.5px] leading-snug">{d.short}</p>
+                              <button
+                                type="button"
+                                aria-expanded={explain === t}
+                                onClick={() => setExplain(explain === t ? null : t)}
+                                className="text-brand-ink text-[11px] font-medium underline-offset-2 hover:underline"
+                              >
+                                {explain === t ? "Hide explanation" : "What is this?"}
+                              </button>
+                            </div>
                             <button
                               type="button"
-                              aria-expanded={explain === t}
-                              onClick={() => setExplain(explain === t ? null : t)}
-                              className="text-brand-ink text-[11px] font-medium underline-offset-2 hover:underline"
+                              onClick={() => add(t)}
+                              disabled={full}
+                              aria-label={`Add ${d.name}`}
+                              className="border-border hover:bg-foreground/5 flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-semibold disabled:opacity-40"
                             >
-                              {explain === t ? "Hide explanation" : "What is this?"}
+                              <Plus className="size-3.5" /> Add
                             </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => add(t)}
-                            disabled={full}
-                            aria-label={`Add ${d.name}`}
-                            className="border-border hover:bg-foreground/5 flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-semibold disabled:opacity-40"
-                          >
-                            <Plus className="size-3.5" /> Add
-                          </button>
+                          {explain === t && <Explain type={t} />}
                         </div>
-                        {explain === t && <Explain type={t} />}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-            {!matches.length && (
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            {!vela && !matches.length && (
               <p className="text-muted px-2 py-2 text-[12px]">Nothing matches that search.</p>
             )}
           </Section>
         </div>
       )}
     </div>
+  );
+}
+
+type VelaMenu = {
+  list: VelaStudy[];
+  onChange: (list: VelaStudy[]) => void;
+  /** Opens Vela's settings window for one indicator. */
+  onSettings: (id: string) => void;
+};
+
+/** Vela's own indicators, grouped, with a line each on what they tell you. */
+function VelaLibrary({ menu, query }: { menu: VelaMenu; query: string }) {
+  const { list, onChange } = menu;
+  const full = list.length >= MAX_VELA_INDICATORS;
+  const matches = VELA_INDICATORS.filter((i) =>
+    `${i.name} ${i.short} ${i.group} ${i.type}`.toLowerCase().includes(query),
+  );
+  return (
+    <>
+      {full && (
+        <p className="text-muted px-2 pb-1 text-[11px]">
+          {MAX_VELA_INDICATORS} on one chart is the most. Remove one to add another.
+        </p>
+      )}
+      {VELA_GROUPS.map((g) => {
+        const rows = matches.filter((i) => i.group === g);
+        if (!rows.length) return null;
+        return (
+          <div key={g} className="mb-1">
+            <p className="text-muted px-2 pt-1.5 pb-0.5 text-[10.5px] font-semibold tracking-wide uppercase">
+              {g}
+            </p>
+            {rows.map((i) => {
+              const n = list.filter((s) => s.type === i.type).length;
+              // The volume profile is one per chart.
+              const single = i.type === "vpvr" && n > 0;
+              return (
+                <div
+                  key={i.type}
+                  className="hover:bg-foreground/[0.035] flex items-center gap-2 rounded-lg px-2 py-1.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[12.5px] font-semibold">
+                      {i.name}
+                      {n > 0 && (
+                        <span className="text-muted ml-1.5 text-[11px] font-medium">
+                          {n} on chart
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-muted text-[11.5px] leading-snug">{i.short}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onChange([...list, newVelaStudy(i.type)])}
+                    disabled={full || single}
+                    aria-label={`Add ${i.name}`}
+                    className="border-border hover:bg-foreground/5 flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-semibold disabled:opacity-40"
+                  >
+                    <Plus className="size-3.5" /> Add
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      {!matches.length && (
+        <p className="text-muted px-2 py-2 text-[12px]">Nothing matches that search.</p>
+      )}
+    </>
+  );
+}
+
+/** One of Vela's indicators on the chart: show / hide, settings, copy, remove. */
+function VelaRow({
+  study,
+  menu,
+  onSettings,
+}: {
+  study: VelaStudy;
+  menu: VelaMenu;
+  onSettings: () => void;
+}) {
+  const { list, onChange } = menu;
+  const label = velaStudyLabel(study);
+  return (
+    <li className="flex items-center gap-2 rounded-lg px-2 py-1">
+      <button
+        type="button"
+        onClick={onSettings}
+        className={cn(
+          "min-w-0 flex-1 truncate text-left text-[12.5px] font-medium",
+          study.hidden && "text-muted line-through",
+        )}
+        title={`${label}: click for its settings`}
+      >
+        {label}
+      </button>
+      <IconBtn
+        label={study.hidden ? "Show on chart" : "Hide from chart"}
+        onClick={() =>
+          onChange(list.map((s) => (s.id === study.id ? { ...s, hidden: !s.hidden } : s)))
+        }
+      >
+        {study.hidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+      </IconBtn>
+      <IconBtn label="Settings and colours" onClick={onSettings}>
+        <Settings2 className="size-3.5" />
+      </IconBtn>
+      {study.type !== "vpvr" && (
+        <IconBtn
+          label="Add a copy (same settings)"
+          onClick={() =>
+            list.length < MAX_VELA_INDICATORS &&
+            onChange([...list, newVelaStudy(study.type, study.inputs)])
+          }
+        >
+          <Copy className="size-3.5" />
+        </IconBtn>
+      )}
+      <IconBtn label="Remove" onClick={() => onChange(list.filter((s) => s.id !== study.id))}>
+        <X className="size-3.5" />
+      </IconBtn>
+    </li>
   );
 }
 

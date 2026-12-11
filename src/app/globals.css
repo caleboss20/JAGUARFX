@@ -465,6 +465,10 @@ html::-webkit-scrollbar {
   display: none; /* Chrome, Edge, Safari */
 }
 
+/* Vela's list of indicators sits below Jaguar's own SELL and BUY buttons. */
+[data-jaguar-chart] [data-vela-pane="price"][data-vela-pane-at-top] {
+  top: var(--legend-top, 8px) !important;
+}
 /* Same thing for single inner scroll areas elsewhere: add `no-scrollbar`. */
 @utility no-scrollbar {
   scrollbar-width: none;
