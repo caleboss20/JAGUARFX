@@ -1,0 +1,86 @@
+/**
+ * Jaguar's prices for the Vela chart.
+ *
+ *   our sources (Binance, /api/forex/candles)  ->  this adapter  ->  Vela
+ *
+ * Vela only ever asks this file for candles, so changing where prices come
+ * from never touches the chart. Vela's own exchange providers are NOT used:
+ * the markets are Jaguar's fixed list, never names sent by an exchange.
+ */
+import type { DataProvider } from "@luxalgo/vela";
+import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { intervalSpec, isForex, marketInfo, MARKETS } from "@/features/market/symbols";
+import { mergeBars, toBars, type VelaBar } from "./bars";
+import { seedLive, subscribeLive } from "./live-candles";
+
+/** Binance answers at most this many candles per request. */
+const PAGE = 1000;
+/** Most small candles fetched for one answer (custom timeframes need many). */
+const MOST = 20_000;
+/** ...and at most this many requests, whatever the source sends back. */
+const MOST_PAGES = 20;
+
+type Load = typeof fetchKlines;
+
+export function createJaguarProvider(load: Load = fetchKlines): DataProvider {
+  /** `need` small candles ending at `to`, a page at a time, going back. */
+  async function history(symbol: string, api: string, need: number, to?: number, from?: number) {
+    let bars: VelaBar[] = [];
+    let endTime = to;
+    let complete = false; // reached the first candle there is
+    for (let page = 0; page < MOST_PAGES && bars.length < need; page++) {
+      const limit = Math.min(PAGE, need - bars.length);
+      const rows = await load<unknown>(klinesUrl(symbol, api, { limit, endTime }));
+      const got = toBars(rows);
+      if (got.dropped)
+        console.warn(`[chart] ${symbol} ${api}: ${got.dropped} broken candles left out`);
+      const older = bars.length ? got.bars.filter((b) => b.time < bars[0].time) : got.bars;
+      bars = [...older, ...bars];
+      // Forex sources often send fewer than asked; only an empty reply is the end there.
+      if (!older.length || (!isForex(symbol) && Array.isArray(rows) && rows.length < limit)) {
+        complete = true;
+        break;
+      }
+      if (from !== undefined && bars[0].time <= from) break;
+      endTime = bars[0].time - 1;
+    }
+    return { bars, complete };
+  }
+
+  return {
+    listSymbols: async () =>
+      MARKETS.map((m) => ({ ticker: m.symbol, description: m.displayName, type: m.kind })),
+
+    async getSymbolInfo(ticker) {
+      const m = marketInfo(ticker);
+      if (!m) return undefined;
+      return {
+        ticker,
+        description: m.displayName,
+        timezone: "Etc/UTC",
+        volume: !isForex(ticker),
+        ...(m.pip ? { pipsize: m.pip, mintick: m.pip / 10 } : {}),
+      };
+    },
+
+    async getBars(ticker, timeframe, range) {
+      const spec = intervalSpec(timeframe);
+      if (!marketInfo(ticker) || !spec || (spec.cryptoOnly && isForex(ticker))) return [];
+      const want = range.limit ?? 500;
+      // Merged candles: one extra, because the oldest may be cut short.
+      const need = Math.min(MOST, spec.factor === 1 ? want : (want + 1) * spec.factor);
+      const { bars, complete } = await history(ticker, spec.api, need, range.to, range.from);
+      if (range.to === undefined || range.to >= Date.now()) seedLive(ticker, spec, bars);
+      if (spec.factor === 1) return bars.slice(-want);
+      const merged = mergeBars(bars, spec.ms, spec.months);
+      // The oldest merged candle may miss its first part: leave it for the next page.
+      return (complete ? merged : merged.slice(1)).slice(-want);
+    },
+
+    subscribe(ticker, timeframe, onBar) {
+      const spec = intervalSpec(timeframe);
+      if (!marketInfo(ticker) || !spec || (spec.cryptoOnly && isForex(ticker))) return () => {};
+      return subscribeLive(ticker, spec, onBar);
+    },
+  };
+}
