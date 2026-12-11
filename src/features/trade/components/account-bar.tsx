@@ -26,7 +26,11 @@ import { MarketPicker } from "./market-picker";
 import { RoutineButton } from "./routine-banner";
 import { WorkModeSwitch } from "./work-mode";
 
+/** The loss you last answered "revenge trade, or stay disciplined?" for (its close time). */
+export const REVENGE_ANSWERED_PREF = "jaguar-revenge-answered";
+
 export function AccountBar({
+  afterLoss = false,
   orderPanelOpen,
   onOrderPanelChange,
   planOpen,
@@ -39,6 +43,8 @@ export function AccountBar({
 }: {
   /** The checklist button: not during a challenge, which shows its own strip. */
   showRoutine?: boolean;
+  /** Just after a loss: the Trade button goes lighter (the question comes on click). */
+  afterLoss?: boolean;
   /** Shown right after the market box (the timeframes when the chart's top bar is hidden). */
   extra?: React.ReactNode;
   orderPanelOpen: boolean;
@@ -150,7 +156,17 @@ export function AccountBar({
           <button
             type="button"
             onClick={() => onOrderPanelChange(true)}
-            className="bg-brand text-brand-foreground hover:bg-brand/90 h-8 rounded-md px-4 text-[12px] font-semibold transition-colors"
+            title={
+              afterLoss
+                ? "You just lost a trade: take a breath before the next one"
+                : "Open the order panel"
+            }
+            className={cn(
+              "h-8 rounded-md px-4 text-[12px] font-semibold transition-colors",
+              afterLoss
+                ? "border-brand/50 text-brand-ink bg-brand/10 hover:bg-brand/20 border"
+                : "bg-brand text-brand-foreground hover:bg-brand/90",
+            )}
           >
             Trade
           </button>

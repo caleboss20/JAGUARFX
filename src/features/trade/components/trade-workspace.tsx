@@ -16,6 +16,9 @@
  *
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
+import { REVENGE_ANSWERED_PREF } from "./account-bar";
+import { revengeCheckDue } from "@/features/plan/plan-rules";
+import { useActivePlan } from "@/features/plan/plan-store";
 import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
 import { useNow } from "@/features/plan/use-now";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
@@ -713,6 +716,33 @@ export function TradeWorkspace({
    * panel. Place it from the panel, after the usual rule check and summary.
    * If the account is locked by a rule, say so straight away.
    */
+  // ---- After a loss: "revenge trade, or stay disciplined?" (a Strategy setting) ----
+  const activePlan = useActivePlan();
+  const now = useNow();
+  const [answeredLossAt, setAnsweredLossAt] = useLocalPref<number>(REVENGE_ANSWERED_PREF, 0);
+  const lossToAskAbout = now
+    ? revengeCheckDue(activePlan?.risk ?? {}, account.closed, now, answeredLossAt)
+    : undefined;
+  /** Asks once per loss; true when you choose to go on. */
+  async function passAfterLossCheck(): Promise<boolean> {
+    if (lossToAskAbout === undefined) return true;
+    const ok = await confirmAction({
+      title: "You just lost a trade. Is this one a revenge trade?",
+      body: (
+        <>
+          Trading straight after a loss to win it back is how small losses turn into big ones. Take
+          a breath. If this trade is in your plan, go ahead; if not, stepping away is the
+          disciplined move. (You can switch this question off in Strategy.)
+        </>
+      ),
+      confirmLabel: "It's in my plan",
+      cancelLabel: "Stay disciplined",
+      tone: "neutral",
+    });
+    if (ok) setAnsweredLossAt(lossToAskAbout);
+    return ok;
+  }
+
   function quickTrade(s: Side) {
     if (!quote) return;
     if (locked) {
@@ -748,6 +778,7 @@ export function TradeWorkspace({
 
   async function place() {
     if (!ticket.ok || entry === undefined) return;
+    if (!(await passAfterLossCheck())) return;
     // Hunt: did a losing trade of yours start from a chart like this one?
     if (lostCheck) {
       const match = await Promise.race([
@@ -872,7 +903,11 @@ export function TradeWorkspace({
         <AccountBar
           showRoutine={!challenge}
           orderPanelOpen={orderPanelOpen}
-          onOrderPanelChange={setOrderPanelOpen}
+          onOrderPanelChange={async (open) => {
+            if (open && !(await passAfterLossCheck())) return;
+            setOrderPanelOpen(open);
+          }}
+          afterLoss={lossToAskAbout !== undefined}
           planOpen={planOpen}
           onPlanChange={setPlanOpen}
           symbol={symbol}

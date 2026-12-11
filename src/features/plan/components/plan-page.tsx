@@ -1004,6 +1004,18 @@ function RulesCard({
         Every trade needs a stop loss
       </label>
 
+      <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-[12.5px]">
+        <Switch
+          on={risk.revengeCheck !== false}
+          onChange={(on) => onChange({ revengeCheck: on })}
+        />
+        Ask me after a loss
+        <InfoTip title="Ask me after a loss">
+          For 30 minutes after a losing trade, the Trade button goes lighter and asks: is this a
+          revenge trade, or are you staying disciplined? You answer once, then trade as normal.
+        </InfoTip>
+      </label>
+
       {/* The trader's own guardrails, in their words */}
       <div className="border-border mt-4 border-t pt-3">
         <p className="flex items-center text-[12px] font-medium">

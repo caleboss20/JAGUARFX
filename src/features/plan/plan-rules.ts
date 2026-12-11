@@ -47,6 +47,12 @@ export type RiskControls = {
   sessions: SessionName[];
   /** Every trade must have a stop loss. */
   requireStop: boolean;
+  /**
+   * Right after a loss, the Trade button goes lighter and asks "revenge trade,
+   * or stay disciplined?" before the next order. Missing = on (plans saved
+   * before 11 Dec 2026 get it too); switch it off in Strategy.
+   */
+  revengeCheck?: boolean;
 };
 
 export const DEFAULT_RISK: RiskControls = {
@@ -60,6 +66,7 @@ export const DEFAULT_RISK: RiskControls = {
   requireStop: true,
   limitMode: "lock",
   custom: [],
+  revengeCheck: true,
 };
 
 /** Is this moment inside one of the chosen sessions? */
@@ -81,6 +88,28 @@ export function lossStreak(closed: { pnl: number; closedAt: number }[]): {
     count += 1;
   }
   return { count, lastLossAt: count ? newestFirst[0].closedAt : undefined };
+}
+
+/** How long after a loss the next order still asks "revenge trade, or stay disciplined?". */
+export const REVENGE_WINDOW_MS = 30 * 60_000;
+
+/**
+ * The loss to ask about before the next trade (its close time, ms), or
+ * undefined: the check is off, the last trade wasn't a loss, it was longer
+ * ago than REVENGE_WINDOW_MS, or you already answered for that loss.
+ */
+export function revengeCheckDue(
+  risk: Pick<RiskControls, "revengeCheck">,
+  closed: { pnl: number; closedAt: number }[],
+  now: number,
+  answeredLossAt: number,
+): number | undefined {
+  if (risk.revengeCheck === false || !closed.length) return undefined;
+  const last = closed.reduce((a, b) => (b.closedAt > a.closedAt ? b : a));
+  if (last.pnl >= 0) return undefined;
+  if (now - last.closedAt > REVENGE_WINDOW_MS) return undefined;
+  if (answeredLossAt >= last.closedAt) return undefined;
+  return last.closedAt;
 }
 
 /** When the losing-streak break ends (ms), or undefined if there's no break now. */

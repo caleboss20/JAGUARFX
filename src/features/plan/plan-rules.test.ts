@@ -5,6 +5,8 @@ import {
   DEFAULT_RISK,
   inSessions,
   lossStreak,
+  REVENGE_WINDOW_MS,
+  revengeCheckDue,
   type OrderContext,
 } from "./plan-rules";
 
@@ -90,5 +92,23 @@ describe("helpers", () => {
     expect(inSessions(at(9), ["London"])).toBe(true);
     expect(inSessions(at(9), ["Asia"])).toBe(false);
     expect(inSessions(at(9), [])).toBe(true);
+  });
+});
+
+describe("the after-a-loss check", () => {
+  const MIN = 60_000;
+  const loss = { pnl: -20, closedAt: 100 * MIN };
+  const win = { pnl: 15, closedAt: 90 * MIN };
+  it("asks right after a loss", () => {
+    expect(revengeCheckDue({}, [win, loss], 110 * MIN, 0)).toBe(loss.closedAt);
+  });
+  it("stays quiet after a win, once answered, after the window, or when switched off", () => {
+    expect(
+      revengeCheckDue({}, [loss, { pnl: 5, closedAt: 105 * MIN }], 110 * MIN, 0),
+    ).toBeUndefined();
+    expect(revengeCheckDue({}, [loss], 110 * MIN, loss.closedAt)).toBeUndefined();
+    expect(revengeCheckDue({}, [loss], loss.closedAt + REVENGE_WINDOW_MS + 1, 0)).toBeUndefined();
+    expect(revengeCheckDue({ revengeCheck: false }, [loss], 110 * MIN, 0)).toBeUndefined();
+    expect(revengeCheckDue({}, [], 110 * MIN, 0)).toBeUndefined();
   });
 });
