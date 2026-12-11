@@ -17,6 +17,7 @@
  * An account is needed: <AccountGate> sends anyone else to sign up, and brings
  * them back to the page they wanted.
  */
+import { SessionReminderWatcher } from "@/features/trade/components/session-reminder-watcher";
 import { Suspense } from "react";
 import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
@@ -49,6 +50,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           <main className="min-w-0 flex-1">{children}</main>
           {/* Rings your price alerts on whichever page you're on. */}
           <PriceAlertWatcher />
+          {/* "London opens in 10 minutes" (bell menu settings) */}
+          <SessionReminderWatcher />
           <TargetNearWatcher />
           {/* Tells you when the chart plays out one of your remembered setups. */}
           <HuntWatcher />

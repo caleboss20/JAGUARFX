@@ -4,6 +4,13 @@
  * style, desktop notifications and a per-event list (entry hit, TP hit, SL
  * hit, ...). Every change is saved at once; "Test" plays the sound.
  */
+import { useLocalPref } from "../use-local-pref";
+import { SESSIONS } from "@/features/plan/plan-rules";
+import {
+  readSessionReminders,
+  REMINDER_MINUTES,
+  SESSION_REMINDERS_PREF,
+} from "../session-reminders";
 import { Bell, BellOff, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
@@ -231,11 +238,58 @@ export function AlertSettingsMenu({
                   </label>
                 ))}
               </div>
+              <SessionReminderSettings />
             </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** "London opens in 10 minutes": which sessions, and how long before (session-reminders.ts). */
+function SessionReminderSettings() {
+  const [raw, setRaw] = useLocalPref<string>(SESSION_REMINDERS_PREF, "");
+  const settings = readSessionReminders(raw);
+  const save = (next: typeof settings) => setRaw(JSON.stringify(next));
+  return (
+    <>
+      <p className="text-muted mt-3 mb-1.5 text-[10.5px] font-semibold tracking-wide uppercase">
+        Remind me before a session opens
+      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {SESSIONS.map((name) => (
+          <label key={name} className="flex cursor-pointer items-center gap-1.5 py-0.5">
+            <input
+              type="checkbox"
+              checked={settings.sessions.includes(name)}
+              onChange={(e) =>
+                save({
+                  ...settings,
+                  sessions: e.target.checked
+                    ? [...settings.sessions, name]
+                    : settings.sessions.filter((x) => x !== name),
+                })
+              }
+              className="accent-brand size-3.5"
+            />
+            {name}
+          </label>
+        ))}
+        <select
+          value={settings.minutes}
+          onChange={(e) => save({ ...settings, minutes: Number(e.target.value) })}
+          aria-label="How long before the session opens"
+          className="border-border bg-surface ml-auto h-7 rounded-md border px-1.5 text-[11.5px]"
+        >
+          {REMINDER_MINUTES.map((m) => (
+            <option key={m} value={m}>
+              {m} min before
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
   );
 }
 
