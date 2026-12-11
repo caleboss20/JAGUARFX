@@ -30,6 +30,9 @@ if (!browser) throw new Error("No Chrome or Edge found: set BROWSER to its path"
 const envFile = fs.existsSync(".env.local") ? fs.readFileSync(".env.local", "utf8") : "";
 const projectRef = /NEXT_PUBLIC_SUPABASE_URL=["']?https:\/\/([a-z0-9]+)\./.exec(envFile)?.[1];
 
+/** The made-up price at a moment (the same formula fakePrices uses in the page). */
+const fakePrice = (t) => 46800 + 300 * Math.sin(t / 45e5) + 60 * Math.sin(t / 51e4);
+
 // ---- Made-up prices, in the page ----
 function fakePrices() {
   const price = (t) => 46800 + 300 * Math.sin(t / 45e5) + 60 * Math.sin(t / 51e4);
@@ -329,8 +332,17 @@ await check("damaged saved data: every page still opens", async () => {
 });
 
 await check("stop loss can be dragged on the chart", async () => {
+  // Around the made-up price right now, so the stop isn't already hit when the page opens.
+  const live = fakePrice(Date.now());
   await fresh({
-    "jaguar-paper-v1": account([position({ stopLoss: price - 150, initialStopLoss: price - 150 })]),
+    "jaguar-paper-v1": account([
+      position({
+        entry: live,
+        stopLoss: live - 150,
+        initialStopLoss: live - 150,
+        takeProfit: live + 900,
+      }),
+    ]),
   });
   await go("/trade");
   if (!(await until(CHART))) return "the chart didn't load";
@@ -345,7 +357,12 @@ await check("stop loss can be dragged on the chart", async () => {
     if (!over) continue;
     await drag(700, y, 700, y - 40);
     const now = (await get("jaguar-paper-v1")).positions[0]?.stopLoss;
-    if (now === before) return "grabbed the line, but the stop didn't move";
+    if (now === undefined) return "the trade closed while moving its stop";
+    // Another line (the target, or the order ticket's draft stop): try the next one.
+    if (now === before) {
+      y += 12;
+      continue;
+    }
     return now > before ? "" : `moved the wrong way: ${before} to ${now}`;
   }
   return "nothing moved it";
