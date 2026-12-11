@@ -346,6 +346,7 @@ export function DrawingLayer({
   snapshot,
   interval,
   keepTool = false,
+  velaAt,
 }: {
   getApis: () => Apis | null;
   ready: boolean;
@@ -370,8 +371,29 @@ export function DrawingLayer({
   snapshot?: Drawing[];
   /** Keep drawing: the tool stays on after each drawing (Esc to stop). */
   keepTool?: boolean;
+  /**
+   * The chart's own drawing (a Vela trend line...) under a spot, in px from the
+   * chart's top left. Our filled boxes let the click through to it: the line wins.
+   */
+  velaAt?: (x: number, y: number) => string | null;
 }) {
   const [stored, setStored] = useDrawings(symbol);
+  const [velaUnder, setVelaUnder] = useState(false);
+  useEffect(() => {
+    if (!velaAt) return;
+    const onMove = (e: PointerEvent) => {
+      if (e.buttons) return; // mid-drag: keep what was picked
+      const box = rootRef.current?.getBoundingClientRect();
+      if (!box) return;
+      const x = e.clientX - box.left;
+      const y = e.clientY - box.top;
+      const inside = x >= 0 && y >= 0 && x <= box.width && y <= box.height;
+      const under = inside && !!velaAt(x, y);
+      setVelaUnder((was) => (was === under ? was : under));
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [velaAt]);
   const all = snapshot ?? stored;
   // The chart shows its own drawings itself (see vela-drawings.ts).
   const drawings = useMemo(() => all.filter((d) => d.type !== "vela"), [all]);
@@ -1348,6 +1370,12 @@ export function DrawingLayer({
   ];
   // Drawings react to the pointer with the cursor (select / move) and the eraser (delete).
   const interactive = (tool === "cursor" || tool === "eraser") && !locked;
+  /**
+   * A filled box (zone, premium and discount) lying over a chart drawing would
+   * catch its clicks. While the pointer is over such a drawing, the fills step
+   * aside so the drawing underneath can be picked, changed or deleted.
+   */
+  const fillHit = interactive && !velaUnder;
   const hit = interactive ? "stroke" : "none";
 
   /**
@@ -1990,7 +2018,7 @@ export function DrawingLayer({
                     fill={zoneColor}
                     fillOpacity={zoneOpacity(zoneColor, selected)}
                     style={{
-                      pointerEvents: interactive ? "all" : "none",
+                      pointerEvents: fillHit ? "all" : "none",
                       cursor: interactive ? "move" : undefined,
                     }}
                     onPointerDown={(e) => startDrag(e, d, "move")}
@@ -2047,7 +2075,7 @@ export function DrawingLayer({
                   fill={fill}
                   fillOpacity={opacity}
                   style={{
-                    pointerEvents: interactive ? "all" : "none",
+                    pointerEvents: fillHit ? "all" : "none",
                     cursor: interactive ? "move" : undefined,
                   }}
                   onPointerDown={(e) => startDrag(e, d, "move")}

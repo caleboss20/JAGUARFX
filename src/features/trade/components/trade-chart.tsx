@@ -120,6 +120,13 @@ import {
 
 /** Most candles on screen after zooming out with the button. */
 const MOST_VISIBLE = 500;
+/**
+ * Changing timeframe keeps the same stretch of time on screen, so a drawing made
+ * on 1h is the same size on 5m (no zooming in and out). At most this many
+ * candles, so the chart stays readable and easy to scroll.
+ */
+const KEEP_TIME_MOST = 600;
+
 /** Candles visible when a chart (re)loads; the rest is a scroll away. */
 const VISIBLE = 120;
 /** Empty space after the newest candle, in candles, so the chart doesn't feel cramped. */
@@ -476,6 +483,8 @@ function Chart({
     firstMarket.current = { symbol, interval };
   }, [symbol, interval]);
   const btDrawnRef = useRef<Revealed | null>(null);
+  /** The market and timeframe on screen, to keep the same time when the timeframe changes. */
+  const shownMarket = useRef<{ symbol: string; interval: string } | null>(null);
   // "Try again" (reloadKey) builds it afresh.
   useEffect(() => {
     const el = containerRef.current;
@@ -594,6 +603,23 @@ function Chart({
       if (!cancelled) setStatus("error");
     }, 15_000);
     setSavedCandles(null);
+    // Same market, new timeframe: remember the time on screen to show it again.
+    const before = shownMarket.current;
+    shownMarket.current = { symbol, interval };
+    let keepTime: { from: number; to: number | null } | null = null;
+    if (before?.symbol === symbol && before.interval !== interval) {
+      const view = engine.chart.timeScale().getVisibleLogicalRange();
+      const old = engine.candles.data();
+      if (view && old.length) {
+        const timeAt = (i: number) =>
+          old[Math.max(0, Math.min(old.length - 1, Math.round(i)))].time;
+        // Up to the newest candle: keep following it (null = "the end").
+        keepTime = {
+          from: timeAt(view.from),
+          to: view.to >= old.length - 1 ? null : timeAt(view.to),
+        };
+      }
+    }
     engine.onFreshness((state) => {
       if (cancelled) return;
       if (state !== "arrived") return setSavedCandles(state);
@@ -617,9 +643,24 @@ function Chart({
         setProblem(why?.startsWith("Forex") ? why : null);
         return setStatus("error");
       }
-      const count = engine.candles.data().length;
+      const data = engine.candles.data();
+      const count = data.length;
+      const indexOf = (time: number) => {
+        let lo = 0;
+        let hi = count - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (data[mid].time <= time) lo = mid;
+          else hi = mid - 1;
+        }
+        return lo;
+      };
       if (range) showRange(engine.chart, range);
-      else
+      else if (keepTime && count) {
+        const to = keepTime.to === null ? count + RIGHT_SPACE : indexOf(keepTime.to);
+        const from = Math.max(to - KEEP_TIME_MOST, indexOf(keepTime.from));
+        engine.chart.timeScale().setVisibleLogicalRange({ from, to: Math.max(to, from + 10) });
+      } else
         engine.chart
           .timeScale()
           .setVisibleLogicalRange({ from: count - VISIBLE, to: count + RIGHT_SPACE });
@@ -1048,6 +1089,12 @@ function Chart({
   }, []);
 
   /** factor > 1 zooms out (more candles), < 1 zooms in. Anchored to the newest candle. */
+  /** The chart's own drawing under a spot: our filled boxes let its clicks through. */
+  const velaAt = useCallback(
+    (x: number, y: number) => velaRef.current?.drawings.at(x, y) ?? null,
+    [],
+  );
+
   // ---- TradingView-style helpers: jaguar at the start, back to your place, background text, + at the price ----
   const extras = useMemo(
     () => ({
@@ -1510,6 +1557,7 @@ function Chart({
             onUseLevels={onUseLevels}
             riskAmount={riskAmount}
             keepTool={keepDrawing}
+            velaAt={velaAt}
           />
 
           {/* Bar replay, "select bar": a scissors line follows the mouse and the
