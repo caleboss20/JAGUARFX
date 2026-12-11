@@ -28,6 +28,9 @@ import {
 } from "../hunt";
 import { addMatches, getHunt, setMatchOutcome, setMatchStatus, useHunt } from "../hunt-store";
 import { MiniCandles } from "./mini-candles";
+import { avoidLine, avoidRecord, badSide, lastTimeMove } from "../avoid";
+import { avoidRecordFor } from "../use-avoid-record";
+import { usePaperAccount } from "@/features/trade/paper-engine";
 
 const TICK_MS = 15_000;
 const SHOW_MS = 120_000;
@@ -58,6 +61,7 @@ async function closedBars(symbol: string, interval: string, ms: number): Promise
 
 export function HuntWatcher() {
   const { setups, matches, on } = useHunt();
+  const account = usePaperAccount();
   const keys = [
     ...new Set(setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`)),
   ].join(",");
@@ -158,6 +162,14 @@ export function HuntWatcher() {
         const record = recordLine(
           setupRecord(matches.filter((m) => m.setupId === setup.id && m.id !== match.id)),
         );
+        const avoided = avoidLine(
+          avoidRecordFor(
+            setup,
+            matches.filter((m) => m.id !== match.id),
+            account,
+          ) ?? avoidRecord([], setup, [], 0),
+        );
+        const moved = setup.avoid ? lastTimeMove(setup) : null;
         return (
           <div
             key={match.id}
@@ -203,25 +215,52 @@ export function HuntWatcher() {
                   <img src={setup.image} alt="" className="mt-1 h-14 w-full rounded object-cover" />
                 </div>
               ) : (
-                <Thumb label="Then" bars={setup.bars.slice(0, setup.at + 1)} level={setup.level} />
+                <Thumb
+                  label={setup.avoid ? "Last time" : "Then"}
+                  bars={setup.avoid ? setup.bars : setup.bars.slice(0, setup.at + 1)}
+                  level={setup.level}
+                />
               )}
               <Thumb label="Now" bars={match.bars} level={match.level} />
             </div>
-            <p className="text-muted mt-2 text-[11.5px]">
-              {setup.image ? "The event in your picture." : `${match.score}% alike.`}
-              {setup.movePct !== undefined &&
-                ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
-              {record && ` Before this: ${record}.`}
-            </p>
+            {setup.avoid ? (
+              <p className="text-muted mt-2 text-[11.5px] leading-snug">
+                {setup.image ? "The event in your picture." : `${match.score}% alike.`} Last time
+                you lost a {badSide(setup) === "buy" ? "long" : "short"}
+                {moved !== null &&
+                  `: price then went ${moved}% ${setup.direction === "short" ? "down" : "up"}`}
+                .{avoided && ` ${avoided}`}
+              </p>
+            ) : (
+              <p className="text-muted mt-2 text-[11.5px]">
+                {setup.image ? "The event in your picture." : `${match.score}% alike.`}
+                {setup.movePct !== undefined &&
+                  ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
+                {record && ` Before this: ${record}.`}
+              </p>
+            )}
             <div className="mt-2.5 flex gap-2">
-              <Link
-                href={`/trade?symbol=${encodeURIComponent(match.symbol)}&hunt=${encodeURIComponent(match.id)}`}
-                onClick={() => close(match.id)}
-                title="Opens the chart with the order ready. You still press Place."
-                className="bg-brand text-brand-foreground flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
-              >
-                Hunt it
-              </Link>
+              {setup.avoid ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMatchStatus(match.id, "let-go");
+                    close(match.id);
+                  }}
+                  className="bg-foreground text-background flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
+                >
+                  I&apos;ll skip it
+                </button>
+              ) : (
+                <Link
+                  href={`/trade?symbol=${encodeURIComponent(match.symbol)}&hunt=${encodeURIComponent(match.id)}`}
+                  onClick={() => close(match.id)}
+                  title="Opens the chart with the order ready. You still press Place."
+                  className="bg-brand text-brand-foreground flex h-8 flex-1 items-center justify-center rounded-md text-xs font-semibold hover:opacity-90"
+                >
+                  Hunt it
+                </Link>
+              )}
               <Link
                 href={matchHref(match)}
                 onClick={() => close(match.id)}

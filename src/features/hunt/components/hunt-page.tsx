@@ -38,6 +38,8 @@ import { removeSetup, renameSetup, setHuntOn, setMatchStatus, useHunt } from "..
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
+import { badSide, lastTimeMove } from "../avoid";
+import { useAvoidRecord } from "../use-avoid-record";
 import { PictureSetupDialog } from "./picture-setup-dialog";
 import { PictureViewer } from "@/components/ui/picture-viewer";
 
@@ -79,7 +81,8 @@ export function HuntPage() {
   const missed = matches.filter(
     (m) => m.status !== "taken" && (m.outcome === "win" || m.outcome === "loss"),
   );
-  const weekMissed = missed.filter((m) => now - m.firedAt < WEEK);
+  // Setups to avoid have their own record (Has Hunt kept you out of it?), not missed wins.
+  const weekMissed = missed.filter((m) => now - m.firedAt < WEEK && !setupOf(m)?.avoid);
   const missedWins = weekMissed.filter((m) => m.outcome === "win");
   const goodSkips = weekMissed.filter((m) => m.outcome === "loss");
   const tabList = tab === "missed" ? missed : matches;
@@ -230,7 +233,7 @@ export function HuntPage() {
                   right={
                     <>
                       {m.outcome === "win" || m.outcome === "loss" ? (
-                        <OutcomeTag m={m} />
+                        <OutcomeTag m={m} avoid={!!s?.avoid} />
                       ) : (
                         <span className="tabular text-[12px] font-semibold">
                           {s && isPicture(s) ? "Picture" : `${m.score}%`}
@@ -309,8 +312,14 @@ function Stat({
   );
 }
 
-/** Missed win (+R, green) or good skip (a loss avoided). */
-function OutcomeTag({ m }: { m: HuntMatch }) {
+/** Missed win (+R, green) or good skip (a loss avoided). A setup to avoid: was the warning right? */
+function OutcomeTag({ m, avoid = false }: { m: HuntMatch; avoid?: boolean }) {
+  if (avoid)
+    return m.outcome === "win" ? (
+      <span className="text-[11.5px] font-semibold">Warning right</span>
+    ) : (
+      <span className="text-muted text-[11.5px] font-semibold">Would have worked</span>
+    );
   if (m.status === "taken")
     return <span className="text-[11.5px] font-semibold">You hunted it</span>;
   return m.outcome === "win" ? (
@@ -462,7 +471,21 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
       </div>
       {(match.outcome === "win" || match.outcome === "loss") && (
         <p className="border-border mt-3 rounded-lg border px-3 py-2 text-[12.5px]">
-          {match.status === "taken" ? (
+          {setup?.avoid ? (
+            match.outcome === "win" ? (
+              <>
+                <b>The warning was right.</b> Price did what it did last time, so the{" "}
+                {setup.direction === "short" ? "long" : "short"} you lost on before would have lost
+                again.
+              </>
+            ) : (
+              <>
+                <b>This time it would have worked.</b> Price went your old way. One case
+                doesn&apos;t make a rule: Has Hunt kept you out of it, on the setup, keeps the
+                score.
+              </>
+            )
+          ) : match.status === "taken" ? (
             <>
               You hunted this one. The plan Hunt filled in would have{" "}
               {match.outcome === "win" ? "reached its target" : "hit its stop"}.
@@ -482,13 +505,15 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
         </p>
       )}
       <div className="border-border mt-5 flex flex-wrap items-center gap-2 border-t pt-4">
-        <Link
-          href={huntItHref(match)}
-          title="Opens the chart with the order ready: direction, stop and target. You still press Place."
-          className="bg-brand text-brand-foreground inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold hover:opacity-90"
-        >
-          <Crosshair className="size-4" /> Hunt it
-        </Link>
+        {!setup?.avoid && (
+          <Link
+            href={huntItHref(match)}
+            title="Opens the chart with the order ready: direction, stop and target. You still press Place."
+            className="bg-brand text-brand-foreground inline-flex h-9 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold hover:opacity-90"
+          >
+            <Crosshair className="size-4" /> Hunt it
+          </Link>
+        )}
         <Link
           href={tradeHref(match.symbol)}
           className="border-border hover:bg-foreground/5 inline-flex h-9 items-center gap-1.5 rounded-md border px-3.5 text-[13px] font-medium"
@@ -536,6 +561,8 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
   const [name, setName] = useState(setup.name);
   const trigger = triggerText(setup.trigger);
   const picture = isPicture(setup);
+  const avoided = useAvoidRecord(setup, matches);
+  const moved = setup.avoid ? lastTimeMove(setup) : null;
   return (
     <div>
       <input
@@ -548,12 +575,14 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
       />
       <p className="text-muted mt-0.5 text-[12px]">
         {preyTitle(setup)} ·{" "}
-        {setup.source === "missed"
-          ? "A trade you missed"
-          : picture
-            ? "From a picture"
-            : "Remembered"}{" "}
-        · {directionLabel(setup.direction)}
+        {setup.avoid
+          ? `A setup to avoid: you lost a ${badSide(setup) === "buy" ? "long" : "short"}`
+          : setup.source === "missed"
+            ? "A trade you missed"
+            : picture
+              ? "From a picture"
+              : "Remembered"}{" "}
+        {!setup.avoid && `· ${directionLabel(setup.direction)}`}
       </p>
       <div className="mt-4">
         {setup.image ? (
@@ -575,6 +604,46 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
           </Panel>
         )}
       </div>
+      {avoided && (
+        <div className="mt-4">
+          <p className="text-[13px] font-semibold">Has Hunt kept you out of it?</p>
+          <p className="text-muted mt-0.5 text-[12px]">
+            {moved !== null &&
+              `Last time, after you lost, price went ${moved}% ${setup.direction === "short" ? "down" : "up"}. `}
+            Each warning is checked two ways: did price do the same again, and did you stay out.
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-[12.5px] sm:grid-cols-4">
+            <div>
+              <dt className="text-muted">Warnings right</dt>
+              <dd className="tabular mt-0.5 text-[18px] font-semibold">
+                {avoided.accuracy === undefined ? "-" : `${Math.round(avoided.accuracy * 100)}%`}
+              </dd>
+              <dd className="text-muted text-[11px]">
+                {avoided.decided
+                  ? `${avoided.right} of ${avoided.decided} decided`
+                  : `${avoided.warnings} warning${avoided.warnings === 1 ? "" : "s"}, none decided yet`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Losses dodged</dt>
+              <dd className="tabular mt-0.5 text-[18px] font-semibold">{avoided.saved}</dd>
+              <dd className="text-muted text-[11px]">You listened, and it would have lost</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Traded it anyway, lost</dt>
+              <dd className="tabular mt-0.5 text-[18px] font-semibold">{avoided.lostAnyway}</dd>
+              <dd className="text-muted text-[11px]">
+                {avoided.lostAnyway ? `$${avoided.lostUsd.toFixed(2)} lost` : "None so far"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Would have worked</dt>
+              <dd className="tabular mt-0.5 text-[18px] font-semibold">{avoided.missedWin}</dd>
+              <dd className="text-muted text-[11px]">Times the warning was wrong</dd>
+            </div>
+          </dl>
+        </div>
+      )}
       <dl className="mt-4 grid gap-3 text-[12.5px] sm:grid-cols-3">
         <div>
           <dt className="text-muted">Hunt looks for</dt>

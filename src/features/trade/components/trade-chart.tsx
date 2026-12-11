@@ -948,7 +948,8 @@ function Chart({
       case "remove-alerts":
         return removable.filter((l) => l.kind === "alert").forEach((l) => l.onRemove?.());
       case "remember":
-      case "avoid":
+      case "avoid-long":
+      case "avoid-short":
       case "missed-long":
       case "missed-short": {
         if (menu.time === null) return;
@@ -958,17 +959,21 @@ function Chart({
           menu.time,
           symbol,
           interval,
-          a === "remember" || a === "avoid" ? "chart" : "missed",
-          a === "missed-long" ? "long" : a === "missed-short" ? "short" : undefined,
-          a === "avoid",
+          a === "missed-long" || a === "missed-short" ? "missed" : "chart",
+          // A lost long means price then went down: the setup is the move that followed.
+          a === "missed-long" || a === "avoid-short"
+            ? "long"
+            : a === "missed-short" || a === "avoid-long"
+              ? "short"
+              : undefined,
+          a.startsWith("avoid"),
         );
         setHuntSaved(
           setup
             ? {
-                text:
-                  a === "avoid"
-                    ? `Hunt will warn you when this shows up: ${setup.name}`
-                    : `Saved to Hunt: ${setup.name}`,
+                text: a.startsWith("avoid")
+                  ? `Hunt will warn you when this shows up: ${setup.name}`
+                  : `Saved to Hunt: ${setup.name}`,
                 href: "/hunt",
                 link: "Open Hunt",
               }
@@ -1405,7 +1410,9 @@ function Chart({
             tool={ownTool}
             onToolChange={setDrawTool}
             magnet={magnet}
-            locked={drawLocked}
+            // While one of Vela's tools is in hand (text, lines...), our drawings let
+            // the click through: text can go straight on top of a zone.
+            locked={drawLocked || ownTool !== drawTool}
             hidden={drawHidden}
             interval={interval}
             selectedId={selectedDrawing}

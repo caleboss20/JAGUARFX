@@ -39,7 +39,8 @@ export type ChartMenuAction =
   | "picture"
   | "strategy"
   | "strategy-bad"
-  | "avoid"
+  | "avoid-long"
+  | "avoid-short"
   | "fullscreen"
   | "remove-alerts"
   | "remove-drawings"
@@ -170,9 +171,15 @@ export function ChartContextMenu({
           />
           <Item
             icon={<EyeOff />}
-            label="Remember as a setup to avoid"
+            label="Avoid: I lost a long (buy) here"
             hint="Hunt warns you when it shows up again"
-            onClick={run("avoid")}
+            onClick={run("avoid-long")}
+          />
+          <Item
+            icon={<EyeOff />}
+            label="Avoid: I lost a short (sell) here"
+            hint="Hunt warns you when it shows up again"
+            onClick={run("avoid-short")}
           />
           <Item
             icon={<BookmarkPlus />}

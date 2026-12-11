@@ -414,6 +414,34 @@ await check("analysis mode: only the chart, and trading still works underneath",
     : "the stop didn't close the trade";
 });
 
+await check("text can be written on top of a supply zone", async () => {
+  const t = Date.now() / 1000;
+  await fresh({
+    "jaguar-drawings-BTCUSDT": [
+      {
+        id: "z",
+        type: "supply",
+        a: { time: t - 40000, price: 47500 },
+        b: { time: t - 20000, price: 46000 },
+      },
+    ],
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(1000);
+  await js(`const g=[...document.querySelectorAll('[aria-label^="More "][aria-label$=" tools"]')];
+    for (const b of g) { b.click(); await new Promise(r=>setTimeout(r,150));
+      const m=[...document.querySelectorAll('[role=menuitem]')].find(x=>x.textContent.trim().startsWith("Text"));
+      if (m) { m.click(); break } b.click(); await new Promise(r=>setTimeout(r,80)) }`);
+  await sleep(300);
+  await click(700, 450);
+  await sleep(600);
+  const list = (await get("jaguar-drawings-BTCUSDT")) ?? [];
+  return list.some((d) => d.type === "vela" && d.doc?.type === "text")
+    ? ""
+    : `no text was placed (${list.map((d) => d.doc?.type ?? d.type).join()})`;
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs

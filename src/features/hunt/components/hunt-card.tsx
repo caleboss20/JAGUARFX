@@ -15,7 +15,9 @@ export function HuntCard() {
   const { setups, matches } = useHunt();
   const now = useNow();
   const week = matches.filter((m) => now - m.firedAt < WEEK);
-  const notTaken = week.filter((m) => m.status !== "taken");
+  // Setups to avoid aren't prey: their warnings don't count as missed wins.
+  const avoid = new Set(setups.filter((s) => s.avoid).map((s) => s.id));
+  const notTaken = week.filter((m) => m.status !== "taken" && !avoid.has(m.setupId));
   const wins = notTaken.filter((m) => m.outcome === "win");
   const skips = notTaken.filter((m) => m.outcome === "loss");
   const winR = wins.reduce((a, m) => a + (m.r ?? 0), 0);
