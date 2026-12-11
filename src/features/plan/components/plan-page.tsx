@@ -12,6 +12,7 @@
  * Everything saves as you type. The active plan follows you to the Trade
  * screen (checklist + rule warnings) and sets the paper account's daily limits.
  */
+import { REVENGE_MINUTES_CHOICES, revengeWindowMs } from "../plan-rules";
 import {
   Check,
   LayoutGrid,
@@ -1011,9 +1012,24 @@ function RulesCard({
         />
         Ask me after a loss
         <InfoTip title="Ask me after a loss">
-          For 30 minutes after a losing trade, the Trade button goes lighter and asks: is this a
+          For a few minutes after a losing trade, the Trade button goes lighter and asks: is this a
           revenge trade, or are you staying disciplined? You answer once, then trade as normal.
         </InfoTip>
+        {risk.revengeCheck !== false && (
+          <select
+            value={revengeWindowMs(risk) / 60_000}
+            onChange={(e) => onChange({ revengeMinutes: Number(e.target.value) })}
+            onClick={(e) => e.preventDefault()}
+            aria-label="For how long after a loss"
+            className="border-border bg-surface ml-auto h-7 rounded-md border px-1.5 text-[12px]"
+          >
+            {REVENGE_MINUTES_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                for {m} min
+              </option>
+            ))}
+          </select>
+        )}
       </label>
 
       {/* The trader's own guardrails, in their words */}

@@ -53,6 +53,8 @@ export type RiskControls = {
    * before 11 Dec 2026 get it too); switch it off in Strategy.
    */
   revengeCheck?: boolean;
+  /** For how many minutes after a loss it asks, 1 to 15 (missing = REVENGE_MINUTES_DEFAULT). */
+  revengeMinutes?: number;
 };
 
 export const DEFAULT_RISK: RiskControls = {
@@ -90,16 +92,25 @@ export function lossStreak(closed: { pnl: number; closedAt: number }[]): {
   return { count, lastLossAt: count ? newestFirst[0].closedAt : undefined };
 }
 
-/** How long after a loss the next order still asks "revenge trade, or stay disciplined?". */
-export const REVENGE_WINDOW_MS = 30 * 60_000;
+/** How long after a loss the next order asks "revenge trade, or stay disciplined?" (you choose). */
+export const REVENGE_MINUTES_CHOICES = [1, 3, 5, 10, 15];
+export const REVENGE_MINUTES_DEFAULT = 15;
+
+/** The window in ms: a saved choice from 1 to 15 minutes, or the default. */
+export function revengeWindowMs(risk: Pick<RiskControls, "revengeMinutes">): number {
+  const m = risk.revengeMinutes;
+  const minutes =
+    typeof m === "number" && m >= 1 && m <= 15 ? Math.round(m) : REVENGE_MINUTES_DEFAULT;
+  return minutes * 60_000;
+}
 
 /**
  * The loss to ask about before the next trade (its close time, ms), or
  * undefined: the check is off, the last trade wasn't a loss, it was longer
- * ago than REVENGE_WINDOW_MS, or you already answered for that loss.
+ * ago than your window (revengeWindowMs), or you already answered for that loss.
  */
 export function revengeCheckDue(
-  risk: Pick<RiskControls, "revengeCheck">,
+  risk: Pick<RiskControls, "revengeCheck" | "revengeMinutes">,
   closed: { pnl: number; closedAt: number }[],
   now: number,
   answeredLossAt: number,
@@ -107,7 +118,7 @@ export function revengeCheckDue(
   if (risk.revengeCheck === false || !closed.length) return undefined;
   const last = closed.reduce((a, b) => (b.closedAt > a.closedAt ? b : a));
   if (last.pnl >= 0) return undefined;
-  if (now - last.closedAt > REVENGE_WINDOW_MS) return undefined;
+  if (now - last.closedAt > revengeWindowMs(risk)) return undefined;
   if (answeredLossAt >= last.closedAt) return undefined;
   return last.closedAt;
 }

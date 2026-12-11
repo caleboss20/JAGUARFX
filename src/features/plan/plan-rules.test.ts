@@ -5,7 +5,7 @@ import {
   DEFAULT_RISK,
   inSessions,
   lossStreak,
-  REVENGE_WINDOW_MS,
+  revengeWindowMs,
   revengeCheckDue,
   type OrderContext,
 } from "./plan-rules";
@@ -107,8 +107,17 @@ describe("the after-a-loss check", () => {
       revengeCheckDue({}, [loss, { pnl: 5, closedAt: 105 * MIN }], 110 * MIN, 0),
     ).toBeUndefined();
     expect(revengeCheckDue({}, [loss], 110 * MIN, loss.closedAt)).toBeUndefined();
-    expect(revengeCheckDue({}, [loss], loss.closedAt + REVENGE_WINDOW_MS + 1, 0)).toBeUndefined();
+    expect(revengeCheckDue({}, [loss], loss.closedAt + 15 * MIN + 1, 0)).toBeUndefined();
     expect(revengeCheckDue({ revengeCheck: false }, [loss], 110 * MIN, 0)).toBeUndefined();
     expect(revengeCheckDue({}, [], 110 * MIN, 0)).toBeUndefined();
   });
+});
+
+it("the after-a-loss window is yours to choose, 1 to 15 minutes", () => {
+  expect(revengeWindowMs({})).toBe(15 * 60_000);
+  expect(revengeWindowMs({ revengeMinutes: 5 })).toBe(5 * 60_000);
+  expect(revengeWindowMs({ revengeMinutes: 90 })).toBe(15 * 60_000);
+  const loss = { pnl: -5, closedAt: 60_000 };
+  expect(revengeCheckDue({ revengeMinutes: 5 }, [loss], 7 * 60_000, 0)).toBeUndefined();
+  expect(revengeCheckDue({ revengeMinutes: 5 }, [loss], 5 * 60_000, 0)).toBe(60_000);
 });
