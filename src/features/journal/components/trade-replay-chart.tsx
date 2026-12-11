@@ -14,6 +14,7 @@
  * Data: the candles for the trade's time window: Binance for crypto (no key
  * needed), our /api/forex/candles route (Yahoo Finance) for forex.
  */
+import { exitsOf } from "@/features/trade/trade-parts";
 import { Camera, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { VelaBar } from "@/features/charting/bars";
@@ -189,14 +190,17 @@ function Chart({
         shape: buy ? "arrowUp" : "arrowDown",
         text: "Entry",
       },
-      {
-        at: trade.closedAt,
+      // Each real exit: parts closed early ("Part 1"...), then the rest. Never the
+      // average of them, which is a price you didn't get.
+      ...exitsOf(trade).map((x) => ({
+        at: x.at,
         time: 0,
-        position: buy ? "aboveBar" : "belowBar",
-        color: trade.pnl >= 0 ? p.profit : p.loss,
-        shape: "circle",
-        text: "Exit",
-      },
+        position: (buy ? "aboveBar" : "belowBar") as Marker["position"],
+        color: x.pnl >= 0 ? p.profit : p.loss,
+        shape: "circle" as const,
+        text: x.label,
+        price: x.price,
+      })),
     ];
     engine.setMarkers(
       marks.flatMap((m) => {

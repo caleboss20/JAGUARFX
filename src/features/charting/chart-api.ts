@@ -103,6 +103,12 @@ export type Marker = {
   shape: "arrowUp" | "arrowDown" | "circle" | "square";
   color: string;
   text?: string;
+  /**
+   * An exact price (an exit, a fill): the mark sits right on it, at its candle,
+   * instead of above or below the candle. `position` then only says which
+   * side its label goes.
+   */
+  price?: number;
 };
 
 export type ChartApi = {

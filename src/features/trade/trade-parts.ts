@@ -87,3 +87,20 @@ export function partsStory(t: ClosedTrade): PartsStory | null {
   }
   return { rows, total: t.pnl, breakevenAfterFirst: !!t.beAfterFirst };
 }
+
+/**
+ * Every real exit of a trade, for marks on its chart: "Exit" for a trade
+ * closed in one go; "Part 1", "Part 2"... and "Rest" for one closed in parts.
+ */
+export function exitsOf(
+  t: ClosedTrade,
+): { label: string; at: number; price: number; pnl: number }[] {
+  const story = partsStory(t);
+  if (!story) return [{ label: "Exit", at: t.closedAt, price: t.exit, pnl: t.pnl }];
+  return story.rows.map((r) => ({
+    label: r.label === "The rest" ? "Rest" : r.label,
+    at: r.at,
+    price: r.price,
+    pnl: r.pnl,
+  }));
+}

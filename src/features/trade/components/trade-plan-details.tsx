@@ -44,6 +44,11 @@ export function TradePlanDetails({ p, livePnl }: { p: Position; livePnl: number 
   // How far along: today's P&L in R of the risk you planned.
   const progressR = then.risk > 0 ? livePnl / then.risk : undefined;
 
+  // Parts already closed (take profit in parts, or closed by hand).
+  const banked = (p.parts ?? []).flatMap((x) =>
+    x.done ? [{ ...x.done, manual: !!x.manual }] : [],
+  );
+  const bankedTotal = banked.reduce((a, b) => a + b.pnl, 0);
   const cell = "px-3 py-1 text-right tabular-nums";
   const rows: { label: string; then: string; now: string; changed?: boolean }[] = [
     {
@@ -103,6 +108,40 @@ export function TradePlanDetails({ p, livePnl }: { p: Position; livePnl: number 
             ))}
           </tbody>
         </table>
+        {banked.length > 0 && (
+          <div className="mt-2 max-w-md">
+            <p className="font-semibold">Already banked</p>
+            <ul className="mt-1 space-y-0.5">
+              {banked.map((b, i) => (
+                <li key={i} className="flex justify-between gap-3">
+                  <span className="text-muted">
+                    Part {i + 1}: {Math.round((b.size / size) * 100)}% at {formatQuote(b.price)}
+                    {b.manual ? " (by hand)" : ""}
+                  </span>
+                  <span
+                    className={`tabular font-semibold ${b.pnl >= 0 ? "text-profit" : "text-loss"}`}
+                  >
+                    {b.pnl >= 0 ? "+" : "−"}
+                    {formatMoney(Math.abs(b.pnl))}
+                  </span>
+                </li>
+              ))}
+              {banked.length > 1 && (
+                <li className="border-border flex justify-between gap-3 border-t pt-0.5">
+                  <span className="text-muted">Total banked</span>
+                  <span className="tabular font-semibold">
+                    {bankedTotal >= 0 ? "+" : "−"}
+                    {formatMoney(Math.abs(bankedTotal))}
+                  </span>
+                </li>
+              )}
+            </ul>
+            <p className="text-muted mt-1 text-[11px]">
+              Already in your balance. The rest ({Math.round((p.size / size) * 100)}%) is still open
+              with the stop and target above.
+            </p>
+          </div>
+        )}
       </div>
       <div className="space-y-2 leading-snug">
         {progressR !== undefined && then.rr !== undefined && (

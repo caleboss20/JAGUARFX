@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClosedTrade } from "./paper-engine";
-import { partsStory } from "./trade-parts";
+import { exitsOf, partsStory } from "./trade-parts";
 
 // A long from 100, stop 90 (1R = 10), 1 unit, closed in parts.
 const base: ClosedTrade = {
@@ -69,4 +69,20 @@ describe("a trade closed in parts", () => {
     expect(partsStory({ ...base, exit: 110, pnl: 10 })).toBeNull();
     expect(partsStory({ ...base, parts: [{ price: 110, share: 0.5 }] })).toBeNull();
   });
+});
+
+it("marks each real exit on the chart, never the average", () => {
+  const t: ClosedTrade = {
+    ...base,
+    parts: [{ price: 110, share: 0.5, done: { at: 5, price: 110, size: 0.5, pnl: 4.9, fee: 0.1 } }],
+    exit: 105, // the average of 110 and 100
+    pnl: 4.7,
+  };
+  expect(exitsOf(t).map((x) => [x.label, x.price])).toEqual([
+    ["Part 1", 110],
+    ["Rest", 100],
+  ]);
+  expect(exitsOf({ ...base, exit: 108, pnl: 8 })).toEqual([
+    { label: "Exit", at: base.closedAt, price: 108, pnl: 8 },
+  ]);
 });

@@ -30,24 +30,22 @@ export function useWorkMode(): [WorkMode, (m: WorkMode) => void] {
 }
 
 /** What each mode is, in one line, for the notice after switching. */
-const SAID: Record<WorkMode, { title: string; text: string; Icon: typeof LineChart }> = {
+const SAID: Record<WorkMode, { title: string; text: string }> = {
   analysis: {
     title: "Analysis mode",
-    text: "Just the chart and its tools. Your trades keep running.",
-    Icon: LineChart,
+    text: "just the chart; your trades keep running",
   },
   trade: {
     title: "Trade mode",
-    text: "Your account, order panel and trades are back.",
-    Icon: CandlestickChart,
+    text: "your account and order panel are back",
   },
 };
 /** How long the notice stays. */
 const NOTICE_MS = 2600;
 
 /**
- * A short notice in the middle of the screen when you switch, so it's clear
- * what changed. It fades out by itself and never blocks a click.
+ * A small, quiet line near the top when you switch, so it's clear what
+ * changed. It fades out by itself and never blocks a click.
  */
 export function ModeNotice() {
   const [shown, setShown] = useState<{ mode: WorkMode; key: number } | null>(null);
@@ -63,21 +61,16 @@ export function ModeNotice() {
     return () => window.clearTimeout(t);
   }, [shown]);
   if (!shown) return null;
-  const { title, text, Icon } = SAID[shown.mode];
+  const { title, text } = SAID[shown.mode];
   return (
     <div
       key={shown.key}
       role="status"
       aria-live="polite"
-      className="animate-fade-up border-border bg-surface pointer-events-none fixed top-1/3 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-2xl border px-5 py-3.5 shadow-xl"
+      className="animate-fade-up bg-foreground text-background pointer-events-none fixed top-16 left-1/2 z-[80] -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[12px] shadow-md"
     >
-      <span className="bg-brand grid size-9 shrink-0 place-items-center rounded-full text-white">
-        <Icon className="size-4.5" />
-      </span>
-      <span>
-        <span className="block text-[14px] font-semibold">{title}</span>
-        <span className="text-muted block text-[12.5px]">{text}</span>
-      </span>
+      <span className="font-semibold">{title}</span>
+      <span className="opacity-70"> · {text}</span>
     </div>
   );
 }

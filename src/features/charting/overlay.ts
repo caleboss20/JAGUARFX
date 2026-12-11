@@ -103,7 +103,10 @@ export function paintOverlay(
     const slot = `${m.time}${below}`;
     const gap = used.get(slot) ?? 0;
     used.set(slot, gap + r * 2 + (m.text ? 18 : 6));
-    const y = f.yOf(below ? hl.low : hl.high) + dir * (r + 6 + gap);
+    const y =
+      m.price !== undefined && Number.isFinite(f.yOf(m.price))
+        ? f.yOf(m.price)
+        : f.yOf(below ? hl.low : hl.high) + dir * (r + 6 + gap);
     g.fillStyle = m.color;
     g.beginPath();
     if (m.shape === "circle") g.arc(x, y, r, 0, Math.PI * 2);
