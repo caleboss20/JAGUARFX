@@ -87,6 +87,7 @@ The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succe
 - Marketing pages are plain: no icon tiles, coloured cards, or bordered boxes around notes, and don't reuse the 3D objects.
 - Challenge wording must say that practice is free here and that any fee is paid to the firm, not to Jaguar.
 - The trading workspace needs 768px or wider; phones get a notice. Marketing pages work from 375px.
+- **Keep the chart clean** (the founder): the chart area is for candles and your own drawings. New features go in menus, the top bar, the side panel or short toasts, not as permanent boxes on the chart; anything shown on the chart appears only while it's needed.
 
 ## Ideas and what to build next
 
