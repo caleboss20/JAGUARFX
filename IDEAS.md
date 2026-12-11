@@ -2,7 +2,7 @@
 
 Every product idea we've talked about, kept in one place so none gets lost.
 Each one says where it stands: **Next** (build next), **Planned**, **Later**, or **Done**.
-Last updated: 4 Dec 2026.
+Last updated: 11 Dec 2026. **The current build list is section 11.**
 
 ---
 
@@ -543,3 +543,147 @@ Sources: x.com/Bradgohtrades (his own posts), theubj.com profile, Stanford GSB, 
 - Accounts and cloud saving with **Supabase**, when the main features are done.
 - **Marketing (the founder, 2026-12-05; Claude to help when the app is nearly done):** YouTube recordings of the founder learning to trade with Jaguar as a real beginner; build-in-public posts on LinkedIn (Jaguar is live, so it can be shown now).
 - **Validate:** once Hunt works, give it to 10 to 20 real traders and watch whether they come back.
+
+## 11. The big build list (the founder, 11 Dec 2026)
+Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Statuses come from a quick look through the code, not from testing each feature.
+**New** = not in Jaguar. **Partly** = some of it exists. **Have** = already there, check it's good enough. **Bug** = broken today.
+
+**Suggested order:** 11a bugs, then 11b chart room and quick wins, 11d discipline, 11e Hunt and Mirror, 11f backtesting, then the rest. The security audit (11j) comes before anything with AI, chat or sharing.
+
+### 11a. Fix first
+| What | Status | Notes |
+|---|---|---|
+| Replay on the chart jumps back to the present after about 30 seconds | Bug | Possible cause, not proven: cloud save reloads the page when it pulls a newer value (`cloud-sync.ts`), and the replay point isn't saved |
+| Notes go back to the start page while you're typing in a sheet | Bug | Same possible cause: the open note isn't remembered after a reload. Check that no text is lost |
+| Backtest: once you leave the first screen you can't see or change the time; you should reach any date, and see the charts from before your date up to today | Bug | The start screen has a date and a random date; the session needs them too |
+| Backtesting in general has big problems: test everything and make it work well | Bug | Needs a full run-through, market by market |
+| Drawings made on a high timeframe (trend lines, premium and discount) become huge or messy on a low one, so you zoom in and out all the time | Bug | They should look fitted to the timeframe, with the chart still easy to scroll. Drawings can already be limited to chosen timeframes |
+| A premium and discount box lying over a trend line blocks you from selecting, changing or deleting the line | Bug | Let the line win, or click again to reach what's underneath |
+| Partial profits: the trade details must show each part, the amount, and what the rest won or lost at the stop. The journal must tell the whole story | Partly | Parts can be closed today, but the record doesn't explain them well |
+| Double-check fills, spreads widening at big news, stop and target triggers, and partial-profit maths (breakeven moves at 1R and 2R) | Partly | Has tests; needs a review of the edge cases |
+| Login and cloud save must work across browsers and laptops with no lost data | Partly | Built; still to be tested on the live site |
+
+### 11b. Chart: room, feel and quick wins
+1. **Suggested trade for new visitors (with stop and target):** people don't like it. Take it off, or ask first in a popup and show it only if they agree.
+2. **More room:** smaller price font and a narrower price scale on the right.
+3. **A jaguar at the start of the chart:** where the data begins, a jaguar icon sits at the bottom just above the time axis, like TradingView's dinosaur.
+4. **Back to where I was:** left and right arrows that return you to your last place on the chart when you're lost.
+5. **Name on the chart background:** type any text (a pair, a coin), set its size, blur it, fade it or make it bold.
+6. **Plus button beside the price on the crosshair:** add an alert or a horizontal line there.
+7. **Manage layouts and drawings for each chart.** (Partly: saved layouts and the object tree)
+8. **Symbol search on the chart.** (Partly: there's a market picker)
+9. **Customise the chart:** background colour and more. (Partly: candle colours)
+10. **Trade panel with tabs:** watchlist with live prices, trading plan, alerts. (Partly: plan panel and alerts; no watchlist)
+11. **Deep yellow left sidebar** for contrast. Try it and judge it on screen: amber is otherwise used sparingly.
+12. **Session alerts:** a reminder just before New York, London or Asia opens.
+
+### 11c. Drawing tools and TradingView parity
+Do a deep study of TradingView's drawing tools first: https://www.tradingview.com/support/solutions/43000703396-drawing-tools-available-on-tradingview/
+
+**New or partly there**
+- **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move.
+- **Distance to take profit:** drag a box to see pips, price distance and the rest. (Partly: quick measure, price range)
+- **Supply and demand zones:** adjustable length and height. (Check what's blocked today)
+- **Text:** size, colour and style.
+- **Teaching pen:** draw for a live session and wipe it all in one click. (Partly: brush, eraser, remove drawings)
+- Split charts: sync crosshair, symbol and drawings. (Partly: up to 5 charts, no crosshair sync found)
+- Drawing templates, such as your own Fibonacci levels. (Indicator templates exist)
+- Logarithmic and inverted price scale.
+- Share a chart snapshot by link. (Partly: the chart screenshot exists)
+- Keyboard shortcuts: Alt+H horizontal line, Alt+T trend line, Alt+F Fibonacci, Ctrl+Z undo, Shift+click ruler. (Check which exist)
+- Long and short position boxes linked to the order ticket. (The boxes exist; check the link)
+- Session boxes or killzones (Asia, London, New York), EMA ribbon, cumulative volume delta, automatic fair value gaps, BOS and CHoCH markers.
+- Renko or volume footprint. (Last: complex)
+
+**Asked for and already there, check the quality**
+- Custom and seconds timeframes, bar replay with speed control, object tree, favourites toolbar, magnet.
+- Trend line, ray, horizontal line and ray, rectangle, channel, Fibonacci, price and date ranges, brush, highlighter, text, callout.
+- Stochastic, SuperTrend, Ichimoku, RSI, MACD, Bollinger Bands, moving averages, anchored VWAP, volume profiles, ATR.
+- Candles, hollow candles, Heikin Ashi, line and area.
+
+### 11d. Discipline and habits
+All optional, as always.
+1. **Treat it like your own money:** a message when someone starts paper trading. How you trade here is a reflection of you.
+2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.)
+3. **No-trade times:** pick days or weeks off, and hours when the charts lock.
+4. **After a loss:** the Trade button turns lighter, and clicking it asks: revenge trading, or staying disciplined?
+5. **Review before the next day:** on your first visit after a trading day, go through those trades first.
+6. **Goals:** daily, weekly, monthly, yearly or any period ("$10,000 in 2027", "$2,500 in 3 months"), with a calm celebration at each milestone.
+7. **The execution gap:** many traders know what to do but don't do it. Show the gap between plan and action.
+8. **Comparison is the thief of joy:** teach it, and compare you only with your past self.
+9. **Daily plan outside trading:** prayer, study, exercise. Jaguar reminds you, and if you choose, locks the session until you're back.
+10. **Real trading time:** the day you started and the days you truly traded ("78 days this year") on the Dashboard, so experience is proven, not claimed. (Partly: streak)
+11. **Welcome line:** "The charts have missed you, Caleb."
+12. **Blown Cub accounts go on the record too.** (Partly: Wild and Apex do)
+13. **From the prop-firm research:**
+    - your own safety stop before the firm's limit (for example 4% of a 5% limit), lock or warn
+    - "this is 3x the size of the trade you just lost" in the order ticket
+    - a comeback plan after a blown account
+    - a simple consistency score
+
+### 11e. Hunt and Mirror
+**Hunt**
+1. Separate switches: popup on or off, and watching on or off. (Partly: one switch today)
+2. Watch in the background on the server, with push notifications and sound. (Today it needs an open tab)
+3. Show match confidence and your record: "82% match, won 3 of last 4". (Partly)
+4. Tag setups by session (London, New York, Asia) and volatility, so alerts stay quiet in dead hours.
+5. Archive or expire old setups that haven't triggered or performed.
+6. Work from other people's strategies too, not only your own.
+7. **Automatic trades (still being thought through):** when Hunt sees something like 1:4, place it with a stop and target. Open question: where the stop goes, and whether results are accurate enough. Backtest it first, paper accounts only.
+
+**Mirror**
+1. Two lines on one chart: your real result, and your result without rule-breaking trades (revenge, widened stops, too much risk).
+2. Leak detector in plain words: "Your win rate drops 40% within 15 minutes of a loss." (Partly)
+3. Tilt score: fast re-entries and size jumps after a loss, as a daily and weekly discipline score. (Partly: Jaguar Score)
+4. Study how you adjust trades (moving stops, closing early): is it fear of missing out or impatience? Feedback in Mirror and on the Dashboard.
+5. Homepage section beside Hunt: "Hunt watches the market. Mirror watches you."
+
+### 11f. Backtesting and proof that a strategy works
+1. Study FX Replay for features: manual replay, custom indicators, prop-firm simulator, journal, AI coaching, economic calendar, keyboard shortcuts. https://fxreplay.com
+2. Count how often each setup won and lost as you test. (Partly: tags and scorecard)
+3. Expectancy: what you can expect to make per trade, win or lose. (Have in the Journal and Reports; show it clearly in backtests)
+4. **Rule of 100:** test a strategy over 100 trades, then judge win rate, expectancy and drawdown.
+5. Proof for confidence: a clear page showing that your strategy has worked over time.
+
+### 11g. Plan, notes, journal and reports
+1. **Plan with charts at each step:** a picture and note for each level, such as internal high and range, break of structure, then confirmation of the market shift. Example: price breaks the previous higher low, then makes a lower high, so the turn to bearish is confirmed. (Partly: example pictures for the whole plan)
+2. **Trade table like Notion.**
+3. **Notes:** hide and show the list on the left. (Have: check it's easy to find)
+4. **Notes:** more templates (partly: 5 exist), and flyers or posters people can add.
+5. **Review rhythm:** record daily, review weekly, reflect monthly, refine your edge quarterly, review goals yearly, with a template for each. (Partly: weekly and monthly)
+6. **Written reports by AI:** weekly, monthly and yearly. A paid feature at EdgeFlo, free here for now. (Each one costs money in AI use: see 11h)
+
+### 11h. AI
+1. **A strategy spotter:** the founder describes a strategy and gives pictures of its patterns; the AI watches and alerts when it appears. To discuss before building.
+2. Nothing in Jaguar calls an AI model today, so this needs a provider, a key kept on the server, and a spending limit.
+3. Trades it suggests always need the trader's approval.
+
+### 11i. Community
+1. Share a trade so others can use the setup, only if you choose to.
+2. Live chat during a live session, for quick feedback. Needs moderation, reporting and rate limits.
+
+### 11j. Security and data
+1. **OWASP Top 10:** check the app against all ten and fix what's missing. No content security policy was found in the code.
+2. **Vela and prompt injection audit (no code changes until the founder approves):**
+   - *Present first:* how data flows today, the weak points, the proposed changes, and a test plan.
+   - *Check:* the skill's full instructions, the Snyk W011 warning, how Binance, Coinbase and Hyperliquid data is fetched, how `listSymbols()`, candles and exchange metadata would flow into Jaguar, and whether outside data reaches an AI, a tool or code that runs.
+   - *Protect:* treat exchange data as untrusted; validate each provider's replies and symbols; handle odd Unicode, control characters, long or broken values; show names as plain text; keep data apart from AI instructions; keep keys away from AI actions; check permissions on the server; allow AI only named actions; need approval for trades.
+   - *Test:* malicious symbol names, injected instructions in metadata, Unicode and control characters, broken data, AI calls that aren't allowed, attempts to read secrets, and real HIP-3 symbols, which must still work.
+   - *Limits:* don't block all HIP-3 symbols, don't break the charts, don't replace the market-data design.
+   - *First look (11 Dec 2026, not the audit):* the installed skill is one page of instructions with no scripts. Jaguar doesn't include Vela, Coinbase or Hyperliquid, has a fixed list of markets, and calls no AI model, so this path doesn't exist in Jaguar today. The risk starts if we add Vela's providers or an AI feature.
+3. **A Jaguar market-data service** that manages providers, history, live prices and consistency. (Partly: shared live store, fallbacks and our own forex routes, but crypto goes straight from the browser to Binance and there's no central service)
+4. **Explain to the founder** how chart data is fetched, processed and shown.
+
+### 11k. Study Vela
+- What it does well, what Jaguar can learn, and the problem we solve that it doesn't: making you a better trader, not only giving you a chart.
+- **Pine Script panel:** what it does and whether we can have one. Pine Script is TradingView's language for writing your own indicators and strategies. Check the licence of any engine we'd use first.
+
+### 11l. Content, homepage and launch
+1. **Docs site** for newcomers, like Vercel's and Supabase's.
+2. **FundedNext** as the next challenge firm: research its official rules, and use its colours like the other firms.
+3. **News page:** add Anthropic and more companies. Anthropic needs checking first: show a live price only if its shares trade publicly, otherwise headlines only.
+4. Check the dates and wording on the homepage.
+5. Own domain (check that the name is free to use) and a "Built by" line.
+6. Trade on Jaguar every day and write down every annoyance, extra click and confusing number.
+7. Watch 5 to 10 beginners use Jaguar with no instructions.
+8. The bar: good enough that professionals come here to do their analysis.
