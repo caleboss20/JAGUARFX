@@ -35,7 +35,7 @@ type IconType =
   LucideIcon | ((p: { className?: string; strokeWidth?: number }) => React.ReactElement);
 
 /** Cursor styles from the cursor menu (like TradingView's Cross / Dot / Arrow). */
-export type CursorStyle = "cross" | "dot" | "arrow";
+export type CursorStyle = "cross" | "dot" | "arrow" | "demo";
 
 /**
  * `section`: heading this tool sits under in the panel (like TradingView's
@@ -82,6 +82,14 @@ const OWN_GROUPS: Group[] = [
         label: "Arrow",
         hint: "A normal pointer, no crosshair lines",
         icon: ArrowIcon,
+      },
+      {
+        section: "Cursors",
+        tool: "cursor",
+        cursorStyle: "demo",
+        label: "Demonstration",
+        hint: "For teaching: a ring around the pointer, and every click shows on screen",
+        icon: DemoIcon,
       },
       {
         section: "Eraser",
@@ -1545,6 +1553,15 @@ function PremiumDiscountIcon({ className, strokeWidth }: IconProps) {
       <rect x="4" y="4" width="16" height="16" rx="1" />
       <path d="M4 12h16" strokeDasharray="2 2" />
       <path d="M7 8h4M7 16h4" />
+    </svg>
+  );
+}
+
+function DemoIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden fill="none" stroke="currentColor">
+      <circle cx="12" cy="12" r="8" strokeWidth="1.4" />
+      <path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none" />
     </svg>
   );
 }

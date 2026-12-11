@@ -33,6 +33,8 @@ import { readPalette, TP_BLUE, withAlpha } from "@/features/charting/chart-palet
 import {
   BackToPlace,
   CrosshairPlus,
+  DemoClicks,
+  LongPressValues,
   HistoryStart,
   readWatermark,
   useWatermark,
@@ -1432,6 +1434,8 @@ function Chart({
           {status === "ready" && !compact && (
             <>
               <HistoryStart {...extras} />
+              {cursorStyle === "demo" && <DemoClicks box={containerRef} />}
+              {!replay && <LongPressValues apis={extras} box={containerRef} format={formatQuote} />}
               {!backtestMode && <BackToPlace {...extras} />}
               {!replay && (
                 <CrosshairPlus
@@ -1940,6 +1944,10 @@ const CURSOR_CSS: Record<string, string> = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="3" fill="#131722" stroke="#fff" stroke-width="1"/></svg>',
   )}") 6 6, auto`,
   arrow: "default",
+  // Demonstration: a soft amber ring around the pointer, easy to follow on a shared screen.
+  demo: `url("data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><circle cx="14" cy="14" r="11" fill="rgba(255,163,26,0.18)" stroke="#ffa31a" stroke-width="2"/><circle cx="14" cy="14" r="2" fill="#131722"/></svg>',
+  )}") 14 14, auto`,
 };
 
 type Replay = {

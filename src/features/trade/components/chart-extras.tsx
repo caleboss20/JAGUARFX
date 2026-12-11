@@ -513,3 +513,148 @@ export function CrosshairPlus({
     </>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Demonstration cursor: every click shows as a ring, for teaching
+// ---------------------------------------------------------------------------
+
+/** How long a click ring takes to fade (matches the `click-ring` keyframes in globals.css). */
+const RING_MS = 650;
+
+/** Rings where you click, while the Demonstration cursor is on. */
+export function DemoClicks({ box }: { box: React.RefObject<HTMLDivElement | null> }) {
+  const [rings, setRings] = useState<{ id: number; x: number; y: number }[]>([]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let next = 0;
+    const down = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const ring = { id: next++, x: e.clientX - r.left, y: e.clientY - r.top };
+      setRings((all) => [...all, ring]);
+      window.setTimeout(() => setRings((all) => all.filter((x) => x.id !== ring.id)), RING_MS);
+    };
+    // Capture: the chart and the drawing layer handle the click as usual.
+    el.addEventListener("pointerdown", down, { capture: true });
+    return () => el.removeEventListener("pointerdown", down, { capture: true });
+  }, [box]);
+  return (
+    <>
+      {rings.map((r) => (
+        <span
+          key={r.id}
+          aria-hidden
+          className="border-brand pointer-events-none absolute z-[9] size-10 rounded-full border-2"
+          style={{
+            left: r.x - 20,
+            top: r.y - 20,
+            animation: `click-ring ${RING_MS}ms ease-out forwards`,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Values on long press: hold still on a candle to read its numbers
+// ---------------------------------------------------------------------------
+
+/** Hold this long without moving for the values to show. */
+const LONG_PRESS_MS = 450;
+/** Moving more than this (px) means you're dragging the chart, not holding. */
+const LONG_PRESS_SLOP = 5;
+
+export function LongPressValues({
+  apis,
+  box,
+  format,
+}: {
+  apis: Apis;
+  box: React.RefObject<HTMLDivElement | null>;
+  format: (price: number) => string;
+}) {
+  const [shown, setShown] = useState<{
+    x: number;
+    y: number;
+    candle: { time: number; open: number; high: number; low: number; close: number };
+  } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let timer = 0;
+    let start: { x: number; y: number } | null = null;
+    const cancel = () => {
+      window.clearTimeout(timer);
+      start = null;
+      setShown(null);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      start = { x, y };
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const { chart, candles } = apis.get();
+        const logical = chart?.timeScale().coordinateToLogical(x);
+        const data = candles?.data() ?? [];
+        if (logical === null || logical === undefined || !data.length) return;
+        const candle = data[Math.max(0, Math.min(data.length - 1, Math.round(logical)))];
+        setShown({ x, y, candle });
+      }, LONG_PRESS_MS);
+    };
+    const move = (e: PointerEvent) => {
+      if (!start) return;
+      const r = el.getBoundingClientRect();
+      const moved = Math.hypot(e.clientX - r.left - start.x, e.clientY - r.top - start.y);
+      if (moved > LONG_PRESS_SLOP) cancel();
+    };
+    el.addEventListener("pointerdown", down, { capture: true });
+    el.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", cancel);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.clearTimeout(timer);
+      el.removeEventListener("pointerdown", down, { capture: true });
+      el.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", cancel);
+      window.removeEventListener("pointercancel", cancel);
+    };
+  }, [box, apis, apis.gen]);
+
+  if (!shown) return null;
+  const { candle: c } = shown;
+  const change = c.close - c.open;
+  const row = (label: string, value: string, tone?: string) => (
+    <div className="flex justify-between gap-4">
+      <span className="text-muted">{label}</span>
+      <span className={cn("tabular font-medium", tone)}>{value}</span>
+    </div>
+  );
+  return (
+    <div
+      role="status"
+      className="border-border bg-surface pointer-events-none absolute z-[9] w-44 rounded-lg border p-2.5 text-[11.5px] shadow-lg"
+      style={{ left: shown.x + 14, top: Math.max(8, shown.y - 70) }}
+    >
+      <p className="mb-1.5 font-semibold">
+        {new Date(c.time * 1000).toLocaleString(undefined, {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}
+      </p>
+      {row("Open", format(c.open))}
+      {row("High", format(c.high))}
+      {row("Low", format(c.low))}
+      {row("Close", format(c.close))}
+      {row(
+        "Change",
+        `${change >= 0 ? "+" : "−"}${format(Math.abs(change))} (${((change / c.open) * 100).toFixed(2)}%)`,
+      )}
+    </div>
+  );
+}
