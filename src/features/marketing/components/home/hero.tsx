@@ -1,16 +1,15 @@
 /**
- * Homepage hero: one big centered headline over a slowly turning golden diamond
- * (<HeroGem />, drawn live on a canvas), the pitch, two buttons, then a REAL
- * screenshot of the Trade screen and a strip of plain facts.
+ * Homepage hero: one big centered headline on a plain background, the pitch,
+ * two buttons, then a REAL screenshot of the Trade screen and a strip of plain
+ * facts.
  *
- * Server Component; the diamond, the scroll tilt of the screenshot and the
- * counting numbers are the only parts that ship JavaScript.
+ * Server Component; the scroll tilt of the screenshot and the counting numbers
+ * are the only parts that ship JavaScript.
  */
 import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
 import { CountUp } from "./count-up";
-import { HeroGem } from "./hero-gem";
 import { HeroTitle } from "./hero-title";
 import { Screenshot } from "./parts";
 import { ScrollTilt } from "./scroll-tilt";
@@ -27,14 +26,6 @@ const FACTS = [
 export function Hero() {
   return (
     <section className="relative isolate overflow-hidden pt-28 md:pt-36">
-      {/* The diamond sits behind the headline, fading out at its edges */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 flex h-[760px] justify-center [mask-image:radial-gradient(ellipse_60%_60%_at_50%_45%,black_40%,transparent_100%)] md:h-[900px]"
-      >
-        <HeroGem className="h-full w-full max-w-[1100px]" />
-      </div>
-
       <Container className="text-center">
         <HeroTitle />
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
