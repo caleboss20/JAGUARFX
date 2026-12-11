@@ -548,7 +548,18 @@ Sources: x.com/Bradgohtrades (his own posts), theubj.com profile, Stanford GSB, 
 Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Statuses come from a quick look through the code, not from testing each feature.
 **New** = not in Jaguar. **Partly** = some of it exists. **Have** = already there, check it's good enough. **Bug** = broken today.
 
-**Suggested order:** the replay, notes and cloud-save bugs in 11a; then the move to Vela (11k), with its security audit (11j); then chart bugs and chart features (11a to 11c) on the new engine; then 11d discipline, 11e Hunt and Mirror, 11f backtesting, then the rest. The OWASP check (11j) comes before anything with AI, chat or sharing.
+**Order, by inversion (the founder, 11 Dec 2026):** ask what would guarantee Jaguar fails, and fix those first (see "Inversion" in CLAUDE.md).
+
+1. **Trust (people losing work, or numbers they can't believe):** the reload bug that resets replays and notes (11a), backtesting (11a), partial profits explained in trade details and the journal (11a), our own email sender for sign-up, and login across devices (11j).
+2. **Safety:** the OWASP Top 10 check with a content security policy (11j). Before anything with AI, chat or sharing.
+3. **Real users:** use Jaguar every day and note every annoyance; watch 5 to 10 beginners use it with no help (11l). Their problems decide what comes next.
+4. **What makes Jaguar different, discipline:** map your structure before trading, the check after a loss, review yesterday first, goals, no-trade times (11d); Mirror's disciplined-versus-actual curve (11e).
+5. **Chart and backtesting depth:** 11b, 11c, 11f, on Vela.
+6. **Later:** AI (11h), community and live chat (11i). Each costs money or needs moderation.
+
+**Not building (the founder, 11 Dec 2026):** automatic Hunt trades (11e-7), the suggested trade for new visitors (11b-1) and the deep yellow sidebar (11b-11). Kept below, marked, so the decision is on record.
+
+**Built on 11 Dec 2026 (after this list was written):** Vela is the only chart (11k); Vela kept in our own copy with a contract test, damaged saved data can't break pages, `npm run smoke` (11j); analysis mode with a Trade / Analysis switch and a first-visit choice (11b); a Zones button (supply, demand, premium and discount, fair value gap, order block, liquidity) and text straight on top of zones (11c); Hunt's eye in the chart's top bar and Add to my strategy in the right-click menu (11e); setups to avoid, with a scoreboard: where price went last time, losses dodged, losses taken anyway, how often the warning is right (11e); strategy pictures without a fixed limit, plus a bad-setups section (11g); Vela's menus in our style (11c); the morning hype on a streak (11d-11).
 
 ### 11a. Fix first
 | What | Status | Notes |
@@ -566,17 +577,17 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 ### 11b. Chart: room, feel and quick wins
 - **Wide, open Trade page (11 Dec 2026, BUILT):** edge-to-edge chart, icon-only sidebar, shorter bars, space after the last candle, smaller text in the order panel.
 
-1. **Suggested trade for new visitors (with stop and target):** people don't like it. Take it off, or ask first in a popup and show it only if they agree.
+1. **Not building (the founder, 11 Dec 2026).** **Suggested trade for new visitors (with stop and target):** people don't like it. Take it off, or ask first in a popup and show it only if they agree.
 2. **More room:** smaller price font and a narrower price scale on the right.
 3. **A jaguar at the start of the chart:** where the data begins, a jaguar icon sits at the bottom just above the time axis, like TradingView's dinosaur.
 4. **Back to where I was:** left and right arrows that return you to your last place on the chart when you're lost.
 5. **Name on the chart background:** type any text (a pair, a coin), set its size, blur it, fade it or make it bold.
 6. **Plus button beside the price on the crosshair:** add an alert or a horizontal line there.
 7. **Manage layouts and drawings for each chart.** (Partly: saved layouts and the object tree)
-8. **Symbol search on the chart.** (Partly: there's a market picker)
+8. **Symbol search on the chart.** (Partly: there's a market picker; in analysis mode it sits in the chart's top bar)
 9. **Customise the chart:** background colour and more. (Partly: candle colours)
 10. **Trade panel with tabs:** watchlist with live prices, trading plan, alerts. (Partly: plan panel and alerts; no watchlist)
-11. **Deep yellow left sidebar** for contrast. Try it and judge it on screen: amber is otherwise used sparingly.
+11. **Not building (the founder, 11 Dec 2026).** **Deep yellow left sidebar** for contrast. Try it and judge it on screen: amber is otherwise used sparingly.
 12. **Session alerts:** a reminder just before New York, London or Asia opens.
 
 ### 11c. Drawing tools and TradingView parity
@@ -585,7 +596,7 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 **New or partly there**
 - **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move.
 - **Distance to take profit:** drag a box to see pips, price distance and the rest. (Partly: quick measure, price range)
-- **Supply and demand zones:** adjustable length and height. (Check what's blocked today)
+- **Supply and demand zones:** adjustable length and height. (11 Dec 2026: own Zones button; text and other tools now go straight on top of a zone. Length and height: check)
 - **Text:** size, colour and style.
 - **Teaching pen:** draw for a live session and wipe it all in one click. (Partly: brush, eraser, remove drawings)
 - Split charts: sync crosshair, symbol and drawings. (Partly: up to 5 charts, no crosshair sync found)
@@ -615,7 +626,7 @@ All optional, as always.
 8. **Comparison is the thief of joy:** teach it, and compare you only with your past self.
 9. **Daily plan outside trading:** prayer, study, exercise. Jaguar reminds you, and if you choose, locks the session until you're back.
 10. **Real trading time:** the day you started and the days you truly traded ("78 days this year") on the Dashboard, so experience is proven, not claimed. (Partly: streak)
-11. **Welcome line:** "The charts have missed you, Caleb."
+11. **Welcome line:** "The charts have missed you, Caleb." **BUILT 11 Dec 2026** as the morning hype: on a streak, the first visit of the day opens with a playful push ("Your greatest investment is the person you become, Caleb. Don't quit."). Can be turned off.
 12. **Blown Cub accounts go on the record too.** (Partly: Wild and Apex do)
 13. **From the prop-firm research:**
     - your own safety stop before the firm's limit (for example 4% of a 5% limit), lock or warn
@@ -631,7 +642,7 @@ All optional, as always.
 4. Tag setups by session (London, New York, Asia) and volatility, so alerts stay quiet in dead hours.
 5. Archive or expire old setups that haven't triggered or performed.
 6. Work from other people's strategies too, not only your own.
-7. **Automatic trades (still being thought through):** when Hunt sees something like 1:4, place it with a stop and target. Open question: where the stop goes, and whether results are accurate enough. Backtest it first, paper accounts only.
+7. **Not building (the founder, 11 Dec 2026): Hunt stays an alert.** **Automatic trades:** when Hunt sees something like 1:4, place it with a stop and target. Open question: where the stop goes, and whether results are accurate enough. Backtest it first, paper accounts only.
 
 **Mirror**
 1. Two lines on one chart: your real result, and your result without rule-breaking trades (revenge, widened stops, too much risk).

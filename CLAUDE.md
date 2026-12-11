@@ -81,15 +81,16 @@ The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succe
 
 `IDEAS.md` holds every product idea. **Section 11 is the current build list**, with each item's status and the suggested order; read it before starting a feature. Add new ideas there and update the status when something ships.
 
-In short, section 11 covers:
+Build in this order, decided by inversion (what would guarantee failure, fixed first):
 
-1. **Bugs first:** replay jumps back to now, notes return to the start page while typing, backtest dates, drawings messy across timeframes, partial profits unclear in trade details and the journal.
-2. **Chart:** TradingView-level tools, less space for prices, watchlist, customisation, split-chart sync, more indicators.
-3. **Discipline:** plan before trading, no-trade times, revenge-trade check, next-day review, goals, daily plan.
-4. **Hunt and Mirror:** background alerts, match confidence, disciplined-versus-actual curve, behaviour patterns.
-5. **Backtesting, notes, reports:** FX Replay-level features, strategy proof over 100 trades, templates, trade table.
-6. **AI and community:** strategy-spotting assistant, weekly reports, shared setups, live sessions with chat.
-7. **Platform:** security (OWASP Top 10), market-data service, docs site, FundedNext, beta testers, domain.
+1. **Trust:** the reload bug that resets replays and notes, backtesting, partial profits explained in the journal, our own sign-up email sender, login across devices.
+2. **Safety:** the OWASP Top 10 check and a content security policy, before anything with AI, chat or sharing.
+3. **Real users:** daily use by the founder, and 5 to 10 beginners watched using Jaguar with no help.
+4. **Discipline, what makes Jaguar different:** map your structure before trading, the check after a loss, review yesterday first, goals, no-trade times, Mirror's disciplined-versus-actual curve.
+5. **Chart and backtesting depth:** TradingView-level tools, FX Replay-level backtesting, the rule of 100.
+6. **Later:** AI reports and the strategy spotter, shared setups, live sessions with chat.
+
+**Not building** (the founder, 11 Dec 2026): automatic trades from Hunt (it stays an alert), a suggested trade for new visitors, a deep yellow sidebar.
 
 ### Vela is the only chart
 
