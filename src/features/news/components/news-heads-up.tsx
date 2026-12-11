@@ -27,7 +27,7 @@ export function NewsHeadsUp({ symbol }: { symbol: string }) {
   const locking = lockMode === "lock" ? newsLockEvent(data, now, symbol, lockMin) : undefined;
   if (locking)
     return (
-      <div className="border-border bg-foreground/[0.04] rounded-lg border p-3 text-[12px] leading-relaxed">
+      <div className="border-border bg-foreground/[0.04] rounded-lg border p-3 text-[11px] leading-relaxed">
         <p className="flex items-center gap-1.5 font-semibold">
           <Lock className="size-4 shrink-0" /> New orders locked for the news
         </p>
@@ -40,7 +40,7 @@ export function NewsHeadsUp({ symbol }: { symbol: string }) {
   const e = soon[0];
   const out = e.at <= now;
   return (
-    <div className="border-brand/35 bg-brand/[0.08] rounded-lg border p-3 text-[12px] leading-relaxed">
+    <div className="border-brand/35 bg-brand/[0.08] rounded-lg border p-3 text-[11px] leading-relaxed">
       <p className="flex items-center gap-1.5 font-semibold">
         <Megaphone className="text-brand-ink size-4 shrink-0" />
         Big news {out ? "just came out" : countdown(e.at, now)}

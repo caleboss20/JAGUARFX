@@ -109,19 +109,24 @@ export function MarketPicker({
         className={cn(
           header
             ? "bg-foreground/[0.05] hover:bg-foreground/[0.08] -ml-1 flex min-w-[190px] items-center gap-2.5 rounded-full py-1.5 pr-3 pl-3.5 text-left transition-colors"
-            : "border-border bg-surface hover:border-foreground/25 flex w-full items-center gap-3 rounded-xl border p-2.5 pr-3 text-left transition-colors",
+            : "border-border bg-surface hover:border-foreground/25 flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
           open && (header ? "bg-foreground/[0.08]" : "border-foreground/40"),
         )}
       >
         {header && <Search className="text-muted size-3.5 shrink-0" aria-hidden />}
-        <CoinBadge symbol={symbol} className={header ? "size-5 text-[8px]" : "size-6 text-[9px]"} />
+        <CoinBadge symbol={symbol} className={"size-5 text-[8px]"} />
         <span className="min-w-0 flex-1">
-          <span className={cn("block font-semibold", header && "text-[12px] leading-tight")}>
+          <span
+            className={cn(
+              "block font-semibold",
+              header ? "text-[12px] leading-tight" : "text-[11px] leading-tight",
+            )}
+          >
             {market.displayName}
           </span>
-          {!header && <span className="text-muted block text-[10.5px]">{market.name}</span>}
+          {!header && <span className="text-muted block text-[10px]">{market.name}</span>}
         </span>
-        {!header && <LivePrice symbol={symbol} align="right" />}
+        {!header && <LivePrice symbol={symbol} align="right" small />}
         <ChevronDown
           className={cn("text-muted size-4 shrink-0 transition-transform", open && "rotate-180")}
         />

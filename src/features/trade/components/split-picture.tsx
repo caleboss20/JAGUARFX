@@ -123,7 +123,7 @@ export function SplitPicture({
             onClick={() => setEnding(k)}
             aria-pressed={ending === k}
             className={cn(
-              "rounded px-1 py-0.5 text-[10.5px] font-medium",
+              "rounded px-1 py-0.5 text-[10px] font-medium",
               ending === k ? "bg-surface text-foreground" : "text-muted",
             )}
           >

@@ -1006,6 +1006,8 @@ export function NumberRule(props: {
   note?: string;
   /** A gentle note when the value is very aggressive (never blocks). */
   caution?: string;
+  /** Smaller, for the narrow order panel. */
+  compact?: boolean;
   onChange: (v: number) => void;
 }) {
   const clamp = (v: number) => Math.min(props.max, Math.max(props.min, Math.round(v * 100) / 100));
@@ -1017,7 +1019,13 @@ export function NumberRule(props: {
         {optional && (
           <Switch on={on} onChange={(next) => props.onChange(next ? props.whenOn! : 0)} />
         )}
-        <span className={cn("flex min-w-0 flex-1 items-center text-[12.5px]", !on && "text-muted")}>
+        <span
+          className={cn(
+            "flex min-w-0 flex-1 items-center whitespace-nowrap",
+            props.compact ? "text-[11px]" : "text-[12.5px]",
+            !on && "text-muted",
+          )}
+        >
           {props.label}
           {props.tip && (
             <InfoTip title={props.label} className="ml-1">
@@ -1028,12 +1036,20 @@ export function NumberRule(props: {
         {on ? (
           <>
             {props.note && <span className="text-muted text-[11px]">{props.note}</span>}
-            <div className="border-border flex h-8 items-center rounded-md border">
+            <div
+              className={cn(
+                "border-border flex items-center rounded-md border",
+                props.compact ? "h-7 text-[11px]" : "h-8",
+              )}
+            >
               <button
                 type="button"
                 aria-label={`Less ${props.label}`}
                 onClick={() => props.onChange(clamp(props.value - props.step))}
-                className="text-muted hover:text-foreground h-full w-6"
+                className={cn(
+                  "text-muted hover:text-foreground h-full",
+                  props.compact ? "w-5" : "w-6",
+                )}
               >
                 −
               </button>
@@ -1050,14 +1066,20 @@ export function NumberRule(props: {
                   const v = Number(e.target.value);
                   if (e.target.value !== "" && Number.isFinite(v)) props.onChange(clamp(v));
                 }}
-                className="tabular w-11 [appearance:textfield] bg-transparent text-center text-[12.5px] font-semibold outline-none [&::-webkit-inner-spin-button]:appearance-none"
+                className={cn(
+                  "tabular [appearance:textfield] bg-transparent text-center font-semibold outline-none [&::-webkit-inner-spin-button]:appearance-none",
+                  props.compact ? "w-8 text-[11px]" : "w-11 text-[12.5px]",
+                )}
               />
               {props.suffix && <span className="text-muted text-[11px]">{props.suffix}</span>}
               <button
                 type="button"
                 aria-label={`More ${props.label}`}
                 onClick={() => props.onChange(clamp(props.value + props.step))}
-                className="text-muted hover:text-foreground h-full w-6"
+                className={cn(
+                  "text-muted hover:text-foreground h-full",
+                  props.compact ? "w-5" : "w-6",
+                )}
               >
                 +
               </button>

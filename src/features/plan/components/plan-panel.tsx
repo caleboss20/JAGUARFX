@@ -52,7 +52,7 @@ export function PlanPanel({
     return (
       <Link
         href="/plan"
-        className="border-border hover:border-brand/50 flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11.5px]"
+        className="border-border hover:border-brand/50 flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px]"
       >
         <Target className="text-brand size-4 shrink-0" />
         <span>
@@ -84,7 +84,7 @@ export function PlanPanel({
     <section className="border-border rounded-lg border">
       <div className="flex items-center gap-2 px-3 pt-2.5">
         <Target className="text-muted size-3.5" />
-        <Link href="/plan" className="truncate text-[12px] font-semibold hover:underline">
+        <Link href="/plan" className="truncate text-[11px] font-semibold hover:underline">
           {plan.name || "Your plan"}
         </Link>
         {total > 0 && <Ring done={done} total={total} />}
@@ -93,7 +93,7 @@ export function PlanPanel({
       {/* Check it: tick before you enter */}
       {total > 0 ? (
         <div className="px-3 pt-2 pb-1">
-          <p className="text-muted flex items-center gap-1 text-[10.5px] font-medium">
+          <p className="text-muted flex items-center gap-1 text-[10px] font-medium">
             <ListChecks className="size-3.5" /> Enter only if all are true
           </p>
           <ul className="mt-1">
@@ -101,7 +101,7 @@ export function PlanPanel({
               const on = ticked.includes(i);
               return (
                 <li key={i}>
-                  <label className="hover:bg-foreground/[0.03] -mx-1 flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-[11.5px]">
+                  <label className="hover:bg-foreground/[0.03] -mx-1 flex cursor-pointer items-start gap-2 rounded px-1 py-1 text-[11px]">
                     <input
                       type="checkbox"
                       checked={on}
@@ -117,7 +117,7 @@ export function PlanPanel({
         </div>
       ) : (
         // Empty checklist: say what it is and how to add one, in plain words.
-        <div className="text-muted px-3 pt-1 pb-2.5 text-[11px] leading-snug">
+        <div className="text-muted px-3 pt-1 pb-2.5 text-[10.5px] leading-snug">
           <p>
             No checklist yet. A checklist is a few things you check before every trade, like
             &quot;Is the price moving up?&quot;. You tick them here, so you only enter good trades.
@@ -138,7 +138,7 @@ export function PlanPanel({
           {warnings.map((w) => (
             <li
               key={w.id}
-              className="bg-brand/10 text-brand-ink flex gap-1.5 rounded-md px-2 py-1.5 text-[10.5px] leading-snug"
+              className="bg-brand/10 text-brand-ink flex gap-1.5 rounded-md px-2 py-1.5 text-[10px] leading-snug"
             >
               <TriangleAlert className="mt-px size-3.5 shrink-0" />
               {w.text}
@@ -151,7 +151,7 @@ export function PlanPanel({
       {plan.risk.custom.filter(Boolean).length > 0 && (
         <ul className="space-y-0.5 px-3 pb-2">
           {plan.risk.custom.filter(Boolean).map((g, i) => (
-            <li key={i} className="text-muted flex gap-1.5 text-[10.5px] leading-snug">
+            <li key={i} className="text-muted flex gap-1.5 text-[10px] leading-snug">
               <ShieldCheck className="text-brand mt-px size-3.5 shrink-0" />
               {g}
             </li>
@@ -167,7 +167,7 @@ export function PlanPanel({
               type="button"
               aria-expanded={open === f.field}
               onClick={() => setOpen(open === f.field ? null : f.field)}
-              className="text-muted hover:text-foreground flex w-full items-center px-3 py-1.5 text-[11px] font-medium"
+              className="text-muted hover:text-foreground flex w-full items-center px-3 py-1.5 text-[10.5px] font-medium"
             >
               {f.title}
               <ChevronDown
@@ -178,7 +178,7 @@ export function PlanPanel({
               />
             </button>
             {open === f.field && (
-              <ol className="list-decimal space-y-0.5 pr-3 pb-2 pl-7 text-[11px] leading-snug">
+              <ol className="list-decimal space-y-0.5 pr-3 pb-2 pl-7 text-[10.5px] leading-snug">
                 {plan[f.field].map((x, i) => (
                   <li key={i}>{x}</li>
                 ))}
@@ -199,7 +199,7 @@ function Ring({ done, total }: { done: number; total: number }) {
   return (
     <span
       className={cn(
-        "ml-auto flex items-center gap-1 text-[10.5px] font-semibold",
+        "ml-auto flex items-center gap-1 text-[10px] font-semibold",
         all ? "text-profit" : "text-muted",
       )}
       title={`${done} of ${total} boxes ticked`}
@@ -239,7 +239,7 @@ export function PlanPlaceHint() {
   const done = plan.criteria.filter((_, i) => (ticks[plan.id] ?? []).includes(i)).length;
   if (done === plan.criteria.length) return null;
   return (
-    <p className="text-brand-ink mb-2 text-center text-[10.5px]">
+    <p className="text-brand-ink mb-2 text-center text-[10px]">
       {done} of {plan.criteria.length} checklist boxes ticked. Sure this is a plan trade?
     </p>
   );

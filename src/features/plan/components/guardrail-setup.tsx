@@ -53,10 +53,10 @@ export function GuardrailSetup({ balance }: { balance: number }) {
 
   return (
     <section className="border-brand/25 bg-brand/[0.03] rounded-lg border p-3">
-      <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
+      <h3 className="flex items-center gap-1.5 text-[11.5px] font-semibold">
         <ShieldCheck className="text-brand size-4" /> First, set your risk management
       </h3>
-      <p className="text-muted mt-1 text-[11px] leading-snug">
+      <p className="text-muted mt-1 text-[10.5px] leading-snug">
         Decide how much you can lose <b className="text-foreground">before</b> you trade. These are
         your guardrails: pick a starting point, then make any number your own.
       </p>
@@ -76,7 +76,7 @@ export function GuardrailSetup({ balance }: { balance: number }) {
                 : "border-border hover:border-brand/50",
             )}
           >
-            <span className="block text-[11.5px] font-semibold">{s.name}</span>
+            <span className="block text-[11px] font-semibold">{s.name}</span>
             <span className="text-muted block text-[9.5px] leading-tight">{s.hint}</span>
           </button>
         ))}
@@ -84,6 +84,7 @@ export function GuardrailSetup({ balance }: { balance: number }) {
 
       <div className="mt-3 space-y-2">
         <NumberRule
+          compact
           label="Risk per trade"
           tip="The most you can lose on one trade if your stop loss is hit, as a share of your account."
           value={risk.riskPerTradePct}
@@ -95,6 +96,7 @@ export function GuardrailSetup({ balance }: { balance: number }) {
           onChange={(v) => set({ riskPerTradePct: v })}
         />
         <NumberRule
+          compact
           label="Trades a day"
           tip="Stop after this many trades in a day. Fewer, better trades usually win. Switch off for no limit."
           value={risk.maxTradesPerDay}
@@ -105,6 +107,7 @@ export function GuardrailSetup({ balance }: { balance: number }) {
           onChange={(v) => set({ maxTradesPerDay: v })}
         />
         <NumberRule
+          compact
           label="Daily loss"
           tip="If your losses today reach this, stop for the day. One bad day can't blow your account. Switch off for no limit."
           value={risk.dailyLossPct}
@@ -121,11 +124,11 @@ export function GuardrailSetup({ balance }: { balance: number }) {
       <button
         type="button"
         onClick={() => chooseGuardrails(risk)}
-        className="bg-brand text-brand-foreground mt-3 h-9 w-full rounded-md text-[12px] font-semibold hover:opacity-90"
+        className="bg-brand text-brand-foreground mt-3 h-8 w-full rounded-md text-[11px] font-semibold hover:opacity-90"
       >
         Save my guardrails
       </button>
-      <p className="text-muted mt-1.5 text-center text-[10.5px]">
+      <p className="text-muted mt-1.5 text-center text-[10px]">
         Change them any time, with more options, in{" "}
         <Link href="/plan" className="text-foreground underline underline-offset-2">
           {PLAN_SECTION}
