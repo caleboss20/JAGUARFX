@@ -31,7 +31,11 @@ export const premiumDiscount: DrawingDefinition = {
     const opacity = cover > 0.5 ? 0.03 : 0.12;
     // Labels stay on screen even when the box's corner isn't.
     const labelX = Math.min(Math.max(x1, 0), c.width) + 6;
-    const line = (y: number) => ({ kind: "line" as const, from: [x1, y] as const, to: [x2, y] as const });
+    const line = (y: number) => ({
+      kind: "line" as const,
+      from: [x1, y] as const,
+      to: [x2, y] as const,
+    });
     const label = (text: string, y: number, color: string) => ({
       kind: "text" as const,
       at: [labelX, y] as const,

@@ -25,6 +25,7 @@ const DEVICE_KEYS = new Set([
   "jaguar-sidebar",
   "jaguar-sidebar-before-hide",
   "jaguar-candle-cache",
+  "jaguar-chart-engine",
   "jaguar-fx-rates",
   "jaguar-login-fails",
   OWNER_KEY,

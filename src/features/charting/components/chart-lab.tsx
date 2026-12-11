@@ -2,7 +2,8 @@
 /**
  * The hidden Vela test page (/chart-lab, linked from nowhere). It proves the
  * new chart on Jaguar's own live prices before the Trade page changes.
- * Nothing here touches your trades, drawings or settings.
+ * The charts here never touch your trades, drawings or settings. The checkbox
+ * switches the Trade page to the new chart, on this device only.
  */
 import type { Vela } from "@luxalgo/vela";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,6 +11,7 @@ import { setTheme, useIsDark } from "@/components/theme/theme-toggle";
 import { getLiveTick } from "@/features/market/live-store";
 import { MARKETS, TRADE_INTERVALS } from "@/features/market/symbols";
 import { cn } from "@/lib/utils";
+import { useChartEnginePref } from "../engine-pref";
 import { liveFeedCount } from "../live-candles";
 import { PREMIUM_DISCOUNT } from "../premium-discount";
 import { VelaChart } from "./vela-chart";
@@ -27,6 +29,8 @@ type Memory = { usedJSHeapSize: number };
 
 export function ChartLab() {
   const dark = useIsDark();
+  const [engine, setEngine] = useChartEnginePref();
+  const onTrade = engine === "vela";
   const [symbol, setSymbol] = useState("BTCUSDT");
   const [interval, setIntervalValue] = useState("1h");
   const [count, setCount] = useState(1);
@@ -125,6 +129,14 @@ export function ChartLab() {
         <button className={button()} onClick={() => setTheme(!dark)}>
           {dark ? "Light" : "Dark"}
         </button>
+        <label className="flex h-8 items-center gap-2 px-1 text-[13px]">
+          <input
+            type="checkbox"
+            checked={onTrade}
+            onChange={(e) => setEngine(e.target.checked ? "vela" : "classic")}
+          />
+          Use this chart on the Trade page (this device only)
+        </label>
         <span className="text-muted tabular ml-auto text-[12px]">{stats}</span>
       </div>
       <div

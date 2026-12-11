@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { intervalSpec } from "@/features/market/symbols";
 import { applyPrice, mergeBars, periodStart, toBar, toBars, type VelaBar } from "./bars";
+import { inkOn, spreadTags } from "./overlay";
+import { alignPoints } from "./studies";
 import { createJaguarProvider } from "./jaguar-provider";
 import { MAX_DELAY, Playback } from "./playback";
 
@@ -85,7 +87,11 @@ describe("building bigger candles", () => {
 describe("live prices", () => {
   const b = bar(Date.UTC(2026, 11, 11, 10), 10);
   it("moves the candle, then opens the next one", () => {
-    expect(applyPrice(b, 20, b.time + 1000, MIN)).toMatchObject({ time: b.time, high: 20, close: 20 });
+    expect(applyPrice(b, 20, b.time + 1000, MIN)).toMatchObject({
+      time: b.time,
+      high: 20,
+      close: 20,
+    });
     expect(applyPrice(b, 20, b.time + MIN, MIN)).toEqual({
       time: b.time + MIN,
       open: 20,
@@ -120,7 +126,11 @@ describe("the Jaguar provider", () => {
       const q = new URL(url, "http://x").searchParams;
       const end = Math.min(last, Number(q.get("endTime") ?? last));
       const out: unknown[] = [];
-      for (let t = Math.floor(end / MIN) * MIN; t >= first && out.length < Number(q.get("limit")); t -= MIN)
+      for (
+        let t = Math.floor(end / MIN) * MIN;
+        t >= first && out.length < Number(q.get("limit"));
+        t -= MIN
+      )
         out.unshift(row(t));
       return out;
     });
@@ -138,11 +148,17 @@ describe("the Jaguar provider", () => {
   });
 
   it("builds custom timeframes from whole periods only", async () => {
-    const p = createJaguarProvider(server(last - 10_000 * MIN, last) as never);
-    const bars = await p.getBars("BTCUSDT", "7m", { limit: 50 });
-    expect(bars).toHaveLength(50);
-    expect(bars.slice(1, -1).every((b) => b.volume! % 5 === 0 && b.volume! > 0)).toBe(true);
-    expect(bars[0].volume).toBe(35); // 7 whole minutes
+    // A fixed time of day: these candles restart at midnight UTC.
+    const load = (end: number) =>
+      createJaguarProvider(server(end - 10_000 * MIN, end) as never).getBars("BTCUSDT", "7m", {
+        limit: 50,
+      });
+    const noon = await load(Date.UTC(2026, 11, 10, 12, 3));
+    expect(noon).toHaveLength(50);
+    expect(noon.slice(0, -1).every((b) => b.volume === 35)).toBe(true); // 7 whole minutes
+    // 1,440 minutes don't divide by 7: the day's last candle is 5 minutes long.
+    const night = await load(Date.UTC(2026, 11, 10, 1, 0));
+    expect(night.find((b) => b.time === Date.UTC(2026, 11, 9, 23, 55))?.volume).toBe(25);
   });
 
   it("ends the history at the first candle there is", async () => {
@@ -178,5 +194,38 @@ describe("the Jaguar provider", () => {
 
   it("knows every timeframe the menu offers", () => {
     for (const v of ["5s", "1m", "7m", "4h", "1d", "3M"]) expect(intervalSpec(v)).not.toBeNull();
+  });
+});
+
+describe("indicator lines", () => {
+  const bars = [{ time: 1000 }, { time: 2000 }, { time: 3000 }];
+  it("puts each value on its candle and leaves gaps where there is none", () => {
+    const data = [
+      { time: 0, value: 9 }, // older than the chart
+      { time: 2, value: 5, color: "red" },
+      { time: 3 },
+    ];
+    expect(alignPoints(bars, data)).toEqual([
+      { time: 1000, value: null },
+      { time: 2000, value: 5, color: "red" },
+      { time: 3000, value: null },
+    ]);
+  });
+});
+
+describe("price tags", () => {
+  it("leaves tags alone when they have room", () => {
+    expect(spreadTags([100, 200, 300], 150)).toEqual([100, 200, 300]);
+  });
+  it("moves tags away from the live price and from each other", () => {
+    expect(spreadTags([148, 152, 155], 150)).toEqual([132, 168, 186]);
+  });
+  it("works before there is a live price", () => {
+    expect(spreadTags([10, 12], NaN)).toEqual([10, 28]);
+  });
+  it("writes white on amber, dark on light colours", () => {
+    const c = { surface: "", foreground: "", brand: "#ffa31a", font: "" };
+    expect(inkOn("#FFA31A", c)).toBe("#ffffff");
+    expect(inkOn("#eeeeee", c)).toBe("#131722");
   });
 });

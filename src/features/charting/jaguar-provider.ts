@@ -9,6 +9,7 @@
  */
 import type { DataProvider } from "@luxalgo/vela";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
+import { priceDecimals } from "@/lib/format";
 import { intervalSpec, isForex, marketInfo, MARKETS } from "@/features/market/symbols";
 import { mergeBars, toBars, type VelaBar } from "./bars";
 import { seedLive, subscribeLive } from "./live-candles";
@@ -23,6 +24,17 @@ const MOST_PAGES = 20;
 type Load = typeof fetchKlines;
 
 export function createJaguarProvider(load: Load = fetchKlines): DataProvider {
+  /** The smallest price step, from the latest price: the axis shows the same decimals as Jaguar. */
+  async function tick(symbol: string): Promise<{ mintick?: number }> {
+    try {
+      const rows = await load<unknown>(klinesUrl(symbol, "1h", { limit: 1 }));
+      const last = toBars(rows).bars.at(-1);
+      return last ? { mintick: 10 ** -priceDecimals(last.close) } : {};
+    } catch {
+      return {}; // the chart then picks the decimals itself
+    }
+  }
+
   /** `need` small candles ending at `to`, a page at a time, going back. */
   async function history(symbol: string, api: string, need: number, to?: number, from?: number) {
     let bars: VelaBar[] = [];
@@ -59,7 +71,8 @@ export function createJaguarProvider(load: Load = fetchKlines): DataProvider {
         description: m.displayName,
         timezone: "Etc/UTC",
         volume: !isForex(ticker),
-        ...(m.pip ? { pipsize: m.pip, mintick: m.pip / 10 } : {}),
+        ...(m.pip ? { pipsize: m.pip } : {}),
+        ...(await tick(ticker)),
       };
     },
 

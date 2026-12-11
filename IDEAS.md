@@ -674,7 +674,7 @@ All optional, as always.
 3. **A Jaguar market-data service** that manages providers, history, live prices and consistency. (Partly: shared live store, fallbacks and our own forex routes, but crypto goes straight from the browser to Binance and there's no central service)
 4. **Explain to the founder** how chart data is fetched, processed and shown.
 
-### 11k. Move the charts to Vela (decided by the founder, 11 Dec 2026; phases 1 and 2 done, phase 3 waits for approval)
+### 11k. Move the charts to Vela (decided by the founder, 11 Dec 2026; phases 1 and 2 done, phase 3 built behind a switch that is off)
 - **Vela replaces TradingView Lightweight Charts** as the engine that draws our charts. Full brief: `docs/charting/VELA_MIGRATION_BRIEF.md`. Assessment and security audit: `docs/charting/VELA_ASSESSMENT.md`. Test page results: `docs/charting/VELA_PHASE2_RESULTS.md`.
 - Jaguar keeps its own look, layout and market data. Vela draws the chart; it doesn't take over the app.
 - **Phases:** 1. assessment and security audit, 2. a separate test page, 3. the main chart, 4. indicators, drawings and trade lines, 5. several charts, 6. remove the old one, only once the new one is proven.

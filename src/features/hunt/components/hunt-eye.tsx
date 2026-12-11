@@ -26,6 +26,7 @@ export function HuntEye({
   interval,
   getBars,
   onAddToStrategy,
+  aside = false,
 }: {
   symbol: string;
   interval: string;
@@ -33,6 +34,8 @@ export function HuntEye({
   getBars: () => Bar[];
   /** One tap: save a picture of this chart to your strategy. */
   onAddToStrategy?: () => void;
+  /** Leave room for the chart's own logo in the corner (the new chart). */
+  aside?: boolean;
 }) {
   const { setups, matches, on } = useHunt();
   const here = setups.filter((s) => s.symbol === symbol && s.interval === interval);
@@ -74,7 +77,12 @@ export function HuntEye({
     "flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors";
   // Next to a spotted or forming setup: save it to your strategy in one tap.
   const wrap = (chip: ReactNode, offerAdd: boolean) => (
-    <div className="absolute bottom-9 left-2 z-[6] flex items-center gap-1.5">
+    <div
+      className={cn(
+        "absolute bottom-9 z-[6] flex items-center gap-1.5",
+        aside ? "left-11" : "left-2",
+      )}
+    >
       {chip}
       {offerAdd && onAddToStrategy && (
         <button

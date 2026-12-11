@@ -14,13 +14,9 @@ import { isForex } from "@/features/market/symbols";
 import { formatQuote } from "@/lib/format";
 import { FRAME_ATTR, FRAME_LAYER, onChartFrame, type ChartFrame } from "../frame-layer";
 import { createJaguarProvider } from "../jaguar-provider";
+import { HISTORY, loadOlderOnScroll } from "../older-history";
 import { premiumDiscount } from "../premium-discount";
 import { jaguarTheme } from "../vela-theme";
-
-const HISTORY = 500;
-/** Scrolling back loads this many more at a time, up to MOST_HISTORY. */
-const MORE = 1000;
-const MOST_HISTORY = 10_000;
 
 export type StopLine = { price: number; onMove: (price: number) => void };
 
@@ -118,39 +114,7 @@ export function VelaChart({
     void chart.setMarket({ symbol, timeframe: interval, bars: HISTORY });
   }, [chart, symbol, interval]);
 
-  // Scrolling back to the first candle loads older ones (Vela doesn't by itself).
-  useEffect(() => {
-    if (!chart) return;
-    let oldest: number | null = null;
-    let atStart = false; // nothing older exists
-    let busy = false; // one load at a time, until it has really finished
-    const check = () => {
-      const view = chart.getVisibleRange();
-      const bars = chart.market.bars ?? HISTORY;
-      if (!view || busy || atStart || oldest === null || bars >= MOST_HISTORY) return;
-      // Half a screen early, so you rarely see the end.
-      if (view.from > oldest + (view.to - view.from) / 2) return;
-      busy = true;
-      void chart.setMarket({ bars: Math.min(bars + MORE, MOST_HISTORY) });
-    };
-    const offs = [
-      chart.on("load:start", () => {
-        oldest = null;
-        atStart = false;
-        busy = false;
-      }),
-      chart.on("history:complete", ({ reason, oldestTime }) => {
-        busy = false;
-        // The same first candle after asking for more: that was all of it.
-        // (A failed load may be tried again on the next scroll.)
-        if (reason !== "aborted")
-          atStart = reason === "genesis" || (oldest !== null && oldestTime === oldest);
-        oldest = oldestTime;
-      }),
-      chart.on("viewport:changed", check),
-    ];
-    return () => offs.forEach((off) => off());
-  }, [chart]);
+  useEffect(() => (chart ? loadOlderOnScroll(chart) : undefined), [chart]);
 
   // Forex has no real volume, so the strip is for crypto only.
   const hasVolume = !isForex(symbol);

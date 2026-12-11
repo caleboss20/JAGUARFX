@@ -9,12 +9,7 @@
  *           candle stream, so the candle is built from those prices
  */
 import { getLiveTick, onLiveTicks } from "@/features/market/live-store";
-import {
-  BINANCE_WS_URL,
-  forexOpen,
-  isForex,
-  type IntervalSpec,
-} from "@/features/market/symbols";
+import { BINANCE_WS_URL, forexOpen, isForex, type IntervalSpec } from "@/features/market/symbols";
 import { applyPrice, mergeBars, toBar, type VelaBar } from "./bars";
 import { Playback } from "./playback";
 

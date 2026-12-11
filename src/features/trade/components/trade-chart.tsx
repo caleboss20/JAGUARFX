@@ -13,6 +13,10 @@
  * Theme: the canvas can't read CSS variables, so we read our tokens with
  * getComputedStyle and re-apply them whenever <html class> changes (dark/light).
  *
+ * Two engines: the new Vela chart can stand in for Lightweight Charts here
+ * (engine-pref.ts, off by default). It answers the same calls (vela-engine.ts),
+ * so only creating the chart, loading candles and bar replay differ below.
+ *
  * Licence / attribution (required by the library):
  *   TradingView Lightweight Charts™, Copyright 2023 TradingView, Inc.
  *   Licensed under the Apache License, Version 2.0 (https://www.tradingview.com/).
@@ -21,6 +25,8 @@
  * so the chart stays clean and the on-chart logo is off (`attributionLogo: false`).
  * Keep that footer link.
  */
+import type { VelaEngine } from "@/features/charting/vela-engine";
+import { useChartEngine } from "@/features/charting/engine-pref";
 import { HoursShade, type HourBands } from "./hours-shade";
 import {
   CandlestickSeries,
@@ -246,30 +252,7 @@ export function readPalette(el: HTMLElement) {
   };
 }
 
-export function TradeChart({
-  symbol,
-  displayName,
-  interval,
-  onIntervalChange,
-  lines,
-  placeMode = null,
-  onPlaceModeChange,
-  onPlace,
-  markers,
-  focusRange,
-  onUseLevels,
-  riskAmount,
-  quote,
-  onQuickTrade,
-  compact = false,
-  showLegend = true,
-  toolbarExtra,
-  toolbarHidden = false,
-  onToolbarHiddenChange,
-  toolsSlot,
-  backtest,
-  hours,
-}: {
+type ChartProps = {
   /** Your best and worst hours (Mirror), shaded behind the candles. */
   hours?: HourBands | null;
   /**
@@ -317,13 +300,48 @@ export function TradeChart({
   onToolbarHiddenChange?: (hidden: boolean) => void;
   /** Multi-chart: render the drawing tools column here (full height, left of all charts). */
   toolsSlot?: HTMLElement | null;
-}) {
+};
+
+/** The chart, on the engine chosen on this device. Backtests stay on the old one for now. */
+export function TradeChart(props: ChartProps) {
+  const engine = useChartEngine();
+  const vela = engine === "vela" && !props.backtest;
+  return <ChartView key={vela ? "vela" : "classic"} {...props} vela={vela} />;
+}
+
+function ChartView({
+  vela,
+  symbol,
+  displayName,
+  interval,
+  onIntervalChange,
+  lines,
+  placeMode = null,
+  onPlaceModeChange,
+  onPlace,
+  markers,
+  focusRange,
+  onUseLevels,
+  riskAmount,
+  quote,
+  onQuickTrade,
+  compact = false,
+  showLegend = true,
+  toolbarExtra,
+  toolbarHidden = false,
+  onToolbarHiddenChange,
+  toolsSlot,
+  backtest,
+  hours,
+}: ChartProps & { vela: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const hoursShadeRef = useRef<HoursShade | null>(null);
   const volumeRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  /** The new engine, while it is the one in use. */
+  const velaRef = useRef<VelaEngine | null>(null);
   const [liveStatus, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const backtestMode = backtest !== undefined;
   const status = backtestMode ? (backtest.bars.length ? "ready" : "loading") : liveStatus;
@@ -475,10 +493,52 @@ export function TradeChart({
   }
   const tick = useLiveTick(symbol);
 
+  // ---- The new engine: the same parts, made by Vela (it keeps its own theme) ----
+  const firstMarket = useRef({ symbol, interval });
+  useEffect(() => {
+    firstMarket.current = { symbol, interval };
+  }, [symbol, interval]);
+  const velaLoads = vela ? reloadKey : 0; // "Try again" builds it afresh
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!vela || !el) return;
+    let gone = false;
+    let made: VelaEngine | null = null;
+    import("@/features/charting/vela-engine")
+      .then(({ createVelaEngine }) => (gone ? null : createVelaEngine(el, firstMarket.current)))
+      .then((engine) => {
+        if (!engine) return;
+        if (gone) return engine.destroy();
+        made = engine;
+        velaRef.current = engine;
+        const shade = new HoursShade();
+        engine.candles.attachPrimitive(shade);
+        hoursShadeRef.current = shade;
+        markersRef.current = engine.markers;
+        chartRef.current = engine.chart;
+        candlesRef.current = engine.candles;
+        volumeRef.current = engine.volume;
+        engine.volume.applyOptions({ visible: showVolumeRef.current });
+        setChartGen((g) => g + 1);
+      })
+      .catch((error: unknown) => {
+        console.error("[chart] the new chart didn't start:", error);
+        if (!gone) setStatus("error");
+      });
+    return () => {
+      gone = true;
+      velaRef.current = null;
+      chartRef.current = candlesRef.current = volumeRef.current = null;
+      markersRef.current = null;
+      hoursShadeRef.current = null;
+      made?.destroy();
+    };
+  }, [vela, velaLoads]);
+
   // ---- Create the chart once; keep its colours in sync with the theme ----
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || vela) return;
 
     const chart = createChart(el, {
       autoSize: true, // follows the container's size (ResizeObserver)
@@ -535,7 +595,7 @@ export function TradeChart({
       requestAnimationFrame(() => chart.remove());
       chartRef.current = candlesRef.current = volumeRef.current = null;
     };
-  }, []);
+  }, [vela]);
 
   // ---- Candle colours: recolour candles and volume when the style changes ----
   useEffect(() => {
@@ -543,6 +603,11 @@ export function TradeChart({
     const el = containerRef.current;
     if (!el || !candlesRef.current) return;
     const p = readPalette(el);
+    if (velaRef.current)
+      return velaRef.current.setVolumeColors(
+        withAlpha(volumeBase(candleStyle, p, true), 0.35),
+        withAlpha(volumeBase(candleStyle, p, false), 0.35),
+      );
     const candles = candlesRef.current.data() as { time: Time; open?: number; close?: number }[];
     const volume = volumeRef.current;
     if (volume) {
@@ -556,7 +621,7 @@ export function TradeChart({
         })),
       );
     }
-  }, [candleStyle]);
+  }, [candleStyle, chartGen]);
 
   // Chart type + indicators (they also set the candles' own colours).
   useChartStudies({
@@ -573,14 +638,14 @@ export function TradeChart({
   useEffect(() => {
     showVolumeRef.current = showVolume;
     volumeRef.current?.applyOptions({ visible: showVolume });
-  }, [showVolume]);
+  }, [showVolume, chartGen]);
 
   // ---- Cursor style: Cross shows crosshair lines; Dot and Arrow hide them ----
   useEffect(() => {
     chartRef.current?.applyOptions({
       crosshair: { mode: cursorStyle === "cross" ? CrosshairMode.Normal : CrosshairMode.Hidden },
     });
-  }, [cursorStyle]);
+  }, [cursorStyle, chartGen]);
 
   // ---- Backtesting: the page's past candles, revealed one at a time ----
   const btDrawnRef = useRef<{ bars: BacktestBar[] | null; shown: number }>({
@@ -643,7 +708,7 @@ export function TradeChart({
     const chart = chartRef.current;
     const candles = candlesRef.current;
     const volume = volumeRef.current;
-    if (!chart || !candles || !volume || backtestMode) return;
+    if (!chart || !candles || !volume || backtestMode || velaRef.current) return;
 
     let cancelled = false;
     let lastTime = 0; // newest candle on the chart (ms); older WS messages are ignored
@@ -912,6 +977,34 @@ export function TradeChart({
     };
   }, [symbol, interval, reloadKey, chartGen, backtestMode]);
 
+  // ---- The new engine loads candles itself: ask for the market, then set the view ----
+  useEffect(() => {
+    const engine = velaRef.current;
+    if (!engine) return;
+    let cancelled = false;
+    setProblem(null);
+    setStatus("loading");
+    const range = rangeRef.current;
+    rangeRef.current = null;
+    const timeout = window.setTimeout(() => {
+      if (!cancelled) setStatus("error");
+    }, 15_000);
+    void engine.load(symbol, interval).then((ok) => {
+      if (cancelled) return;
+      window.clearTimeout(timeout);
+      if (!ok) return setStatus("error");
+      const count = engine.candles.data().length;
+      if (range) showRange(engine.chart, range);
+      else
+        engine.chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE, to: count + 4 });
+      setStatus("ready");
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [symbol, interval, chartGen]);
+
   // ---- Your best and worst hours, shaded behind the candles ----
   const hoursKey = hours ? `${hours.best.join()}|${hours.worst.join()}` : "";
   useEffect(() => {
@@ -941,6 +1034,26 @@ export function TradeChart({
       return;
     }
     const { candles: all, volume: vol } = replay.data;
+    const engine = velaRef.current;
+    if (engine) {
+      // The new engine has its own replay: move its cursor instead of the candles.
+      const n = replay.shown;
+      if (replay.phase === "select") {
+        if (shownRef.current) engine.replayStop();
+        shownRef.current = 0;
+        return;
+      }
+      if (shownRef.current && n === shownRef.current + 1) engine.replayStep();
+      else if (n !== shownRef.current)
+        void engine.replayTo((all[n - 1].time as number) * 1000).then(() => {
+          if (velaRef.current === engine)
+            chart
+              .timeScale()
+              .setVisibleLogicalRange({ from: n - VISIBLE * 0.75, to: n + VISIBLE * 0.25 });
+        });
+      shownRef.current = n;
+      return;
+    }
     if (replay.phase === "select") {
       // Picking a (new) start: show every candle again so any one can be picked.
       if (shownRef.current) {
@@ -1002,6 +1115,7 @@ export function TradeChart({
   function exitReplay() {
     setReplay(null);
     setCutHover(null);
+    if (velaRef.current) return velaRef.current.replayStop();
     setReloadKey((k) => k + 1); // back to the live chart, with any candles missed meanwhile
   }
   function setPlaceModeOff() {
@@ -1096,7 +1210,7 @@ export function TradeChart({
       drawn.forEach(({ line }) => candles.removePriceLine(line));
       drawn.clear();
     };
-  }, [linesKey]);
+  }, [linesKey, chartGen]);
 
   // ---- Drag a line (SL / TP / entry) to move it ----
   useEffect(() => {
@@ -1184,7 +1298,7 @@ export function TradeChart({
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
     };
-  }, []);
+  }, [chartGen]);
 
   // ---- Remove buttons on lines that can be removed (price alerts) ----
   // Lines move with every scroll / zoom, so their spots are re-read each frame
@@ -1215,7 +1329,7 @@ export function TradeChart({
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [removableKey]);
+  }, [removableKey, chartGen]);
 
   /** The chart's candles as plain bars, oldest first (for Hunt). */
   const getChartBars = useCallback((): Bar[] => {
@@ -1262,7 +1376,7 @@ export function TradeChart({
       case "tree":
         return setTreeOpen(true);
       case "picture":
-        return screenshot();
+        return void screenshot();
       case "fullscreen":
         return toggleFullscreen();
       case "remove-alerts":
@@ -1310,7 +1424,7 @@ export function TradeChart({
         return;
       }
       case "to-strategy":
-        return addToStrategy();
+        return void addToStrategy();
       case "remove-drawings":
         if (menu.drawings === 1) return saveDrawings(symbol, []);
         setSelectedDrawing(null);
@@ -1341,8 +1455,10 @@ export function TradeChart({
     if (ts && count) ts.setVisibleLogicalRange({ from: count - VISIBLE, to: count + 4 });
     chartRef.current?.priceScale("right").applyOptions({ autoScale: true });
   }
-  function screenshot() {
-    const canvas = chartRef.current?.takeScreenshot();
+  const takePicture = async () =>
+    velaRef.current ? velaRef.current.picture() : chartRef.current?.takeScreenshot();
+  async function screenshot() {
+    const canvas = await takePicture();
     if (!canvas) return;
     const link = document.createElement("a");
     link.href = canvas.toDataURL("image/png");
@@ -1350,8 +1466,8 @@ export function TradeChart({
     link.click();
   }
   /** One tap: a picture of this chart goes into your strategy's example pictures. */
-  function addToStrategy() {
-    const shot = chartRef.current?.takeScreenshot();
+  async function addToStrategy() {
+    const shot = await takePicture();
     if (!shot) return;
     const scale = Math.min(1, 1600 / shot.width);
     const small = document.createElement("canvas");
@@ -1617,6 +1733,7 @@ export function TradeChart({
             <HuntEye
               symbol={symbol}
               interval={interval}
+              aside={vela}
               getBars={getChartBars}
               onAddToStrategy={addToStrategy}
             />
