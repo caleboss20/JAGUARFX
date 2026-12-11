@@ -107,7 +107,12 @@ export function CandleStyleMenu({
   onShowHoursChange,
   background,
   onBackgroundChange,
+  showSessions,
+  onShowSessionsChange,
 }: {
+  /** Asia, London and New York as thin lines along the chart's bottom. */
+  showSessions?: boolean;
+  onShowSessionsChange?: (v: boolean) => void;
   /** A CHART_BACKGROUNDS id. */
   background?: string;
   onBackgroundChange?: (id: string) => void;
@@ -188,6 +193,22 @@ export function CandleStyleMenu({
                 Shade my best and worst hours
                 <span className="text-muted block text-[11px]">
                   Green: hours your trades made money. Red: lost. 1h charts and below.
+                </span>
+              </span>
+            </label>
+          )}
+          {onShowSessionsChange && (
+            <label className="flex cursor-pointer items-start gap-2 px-2 pt-1 pb-1 text-[12px]">
+              <input
+                type="checkbox"
+                checked={!!showSessions}
+                onChange={(e) => onShowSessionsChange(e.target.checked)}
+                className="accent-brand mt-0.5 size-3.5"
+              />
+              <span>
+                Show trading sessions
+                <span className="text-muted block text-[11px]">
+                  Asia, London and New York as thin lines along the bottom. 1h charts and below.
                 </span>
               </span>
             </label>

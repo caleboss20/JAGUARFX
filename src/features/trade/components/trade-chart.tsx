@@ -45,6 +45,7 @@ import {
 } from "./chart-extras";
 import { nextBars, type Revealed } from "@/features/charting/given-bars";
 import { HoursShade, type HourBands } from "./hours-shade";
+import { SessionBands } from "./session-bands";
 import {
   Camera,
   ChevronDown,
@@ -271,6 +272,7 @@ function Chart({
   const chartRef = useRef<ChartApi | null>(null);
   const candlesRef = useRef<CandleSeries | null>(null);
   const hoursShadeRef = useRef<HoursShade | null>(null);
+  const sessionBandsRef = useRef<SessionBands | null>(null);
   const volumeRef = useRef<VolumeSeries | null>(null);
   const velaRef = useRef<VelaEngine | null>(null);
   const [chartStatus, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -332,6 +334,7 @@ function Chart({
   // Volume bars at the bottom: off by default so the chart stays clean.
   const [showVolume, setShowVolume] = useLocalPref<boolean>("jaguar-show-volume", false);
   const [showHours, setShowHours] = useLocalPref<boolean>("jaguar-show-hours", true);
+  const [showSessions, setShowSessions] = useLocalPref<boolean>("jaguar-show-sessions", true);
   const showVolumeRef = useRef(showVolume);
   const [cursorStyle, setCursorStyle] = useLocalPref<string>("jaguar-cursor-style", "cross");
   // Favourite tools (starred in the panels) and where their floating bar sits.
@@ -514,6 +517,7 @@ function Chart({
         velaShown.current = "";
         btDrawnRef.current = null;
         hoursShadeRef.current = new HoursShade(engine.chart, engine.candles);
+        sessionBandsRef.current = new SessionBands(engine.chart, engine.candles);
         chartRef.current = engine.chart;
         candlesRef.current = engine.candles;
         volumeRef.current = engine.volume;
@@ -529,6 +533,7 @@ function Chart({
       velaRef.current = null;
       chartRef.current = candlesRef.current = volumeRef.current = null;
       hoursShadeRef.current = null;
+      sessionBandsRef.current = null;
       made?.destroy();
     };
   }, [backtestMode, reloadKey, light]);
@@ -696,6 +701,20 @@ function Chart({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hoursKey stands for hours
   }, [hoursKey, showHours, interval, chartGen, backtest]);
+
+  // ---- Asia, London and New York sessions: thin lines along the bottom ----
+  useEffect(() => {
+    const el = containerRef.current;
+    const bands = sessionBandsRef.current;
+    if (!el || !bands) return;
+    const p = readPalette(el);
+    bands.set(showSessions && !compact, intervalSpec(interval)?.ms ?? 0, {
+      Asia: withAlpha(p.muted, 0.55),
+      London: withAlpha(p.brand, 0.7),
+      "New York": withAlpha(TP_BLUE, 0.6),
+      text: withAlpha(p.muted, 0.9),
+    });
+  }, [showSessions, compact, interval, chartGen]);
 
   // ---- Bar replay: show the candles up to the cut, step forward on a timer ----
   const shownRef = useRef(0);
@@ -1412,6 +1431,8 @@ function Chart({
               onShowVolumeChange={setShowVolume}
               showHours={hours ? showHours : undefined}
               onShowHoursChange={setShowHours}
+              showSessions={showSessions}
+              onShowSessionsChange={setShowSessions}
               background={chartBackground}
               onBackgroundChange={setChartBackground}
             />
