@@ -263,13 +263,6 @@ const OWN_GROUPS: Group[] = [
         hint: "Click the swing start, then the swing end: arcs around the end show support and resistance",
         icon: FibArcIcon,
       },
-      {
-        section: "Zones",
-        tool: "pd",
-        label: "Premium & discount",
-        hint: "Drag across a swing: splits it in half (premium above 50%, discount below)",
-        icon: PremiumDiscountIcon,
-      },
     ],
   },
   {
@@ -381,19 +374,32 @@ const OWN_GROUPS: Group[] = [
         hint: "Click the start and end, then a third point to bend it",
         icon: CurveIcon,
       },
+    ],
+  },
+  {
+    id: "zones",
+    title: "Zones",
+    tools: [
       {
-        section: "Shapes",
+        section: "Supply and demand",
+        tool: "zone",
+        label: "Demand zone",
+        hint: "Drag over the zone: ash box that extends to the right (colour can be changed)",
+        icon: ZoneIcon,
+      },
+      {
+        section: "Supply and demand",
         tool: "supply",
         label: "Supply zone",
         hint: "Drag over the zone: faint red box that extends to the right (colour can be changed)",
         icon: SupplyZoneIcon,
       },
       {
-        section: "Shapes",
-        tool: "zone",
-        label: "Demand zone",
-        hint: "Drag over the zone: ash box that extends to the right (colour can be changed)",
-        icon: ZoneIcon,
+        section: "Premium and discount",
+        tool: "pd",
+        label: "Premium & discount",
+        hint: "Drag across a swing: splits it in half (premium above 50%, discount below)",
+        icon: PremiumDiscountIcon,
       },
     ],
   },
@@ -675,7 +681,7 @@ const VELA_EXTRAS: Record<string, (Omit<ToolDef, "tool"> & { tool: VelaOnlyTool 
       icon: FibCircleIcon,
     },
   ],
-  shapes: [
+  zones: [
     {
       section: "Price action",
       tool: "vela:fairvaluegap",
