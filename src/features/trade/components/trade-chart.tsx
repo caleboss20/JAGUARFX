@@ -201,6 +201,13 @@ type ChartProps = {
   /** Shown first in the top bar (Analysis mode: the market box, since the page bar is gone). */
   toolbarStart?: React.ReactNode;
   /**
+   * Draw with the plain canvas instead of WebGL: big layouts (up to 16 charts)
+   * would pass the browser's limit of fast canvases per page.
+   */
+  light?: boolean;
+  /** Many charts on screen (more than 4): the date-range row under the chart is left out. */
+  dense?: boolean;
+  /**
    * A price alert at this price (the + beside the price). Separate from
    * `onPlace` so alerts still work in Analysis mode, where the order tools are hidden.
    */
@@ -238,6 +245,8 @@ function Chart({
   onToolbarHiddenChange,
   toolsSlot,
   toolbarStart,
+  light = false,
+  dense = false,
   onAddAlert,
   backtest,
   hours,
@@ -475,7 +484,9 @@ function Chart({
     let made: VelaEngine | null = null;
     import("@/features/charting/vela-engine")
       .then(({ createVelaEngine }) =>
-        gone ? null : createVelaEngine(el, firstMarket.current, { given: backtestMode }),
+        gone
+          ? null
+          : createVelaEngine(el, firstMarket.current, { given: backtestMode, small: light }),
       )
       .then((engine) => {
         if (!engine) return;
@@ -502,7 +513,7 @@ function Chart({
       hoursShadeRef.current = null;
       made?.destroy();
     };
-  }, [backtestMode, reloadKey]);
+  }, [backtestMode, reloadKey, light]);
 
   // ---- Volume colours follow the candle style ----
   useEffect(() => {
@@ -1789,7 +1800,7 @@ function Chart({
         </div>
       )}
       {/* ---- Footer: candle countdown + live UTC clock (like TradingView) ---- */}
-      {!backtestMode && (
+      {!backtestMode && !dense && (
         <ChartClock
           interval={interval}
           ranges={

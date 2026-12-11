@@ -60,7 +60,7 @@ import {
 import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
 import { MarketPicker } from "./market-picker";
-import { useWorkMode, WorkModeSwitch } from "./work-mode";
+import { ModeNotice, useWorkMode, WorkModeSwitch } from "./work-mode";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
 import { FeelingCheck } from "@/features/journal/components/feeling-check";
@@ -81,7 +81,15 @@ import { useActiveChallenge } from "@/features/challenge/use-challenge";
 import type { BoxLevels } from "./drawing-layer";
 import { getDrawings, saveDrawings } from "../drawings-store";
 import { addPriceAlert, movePriceAlert, removePriceAlert, usePriceAlerts } from "../price-alerts";
-import { LayoutMenu, layoutGrid, paneSpan, type ChartCount } from "./chart-layout";
+import {
+  LayoutMenu,
+  layoutGrid,
+  LIGHT_FROM,
+  MAX_CHARTS,
+  paneSpan,
+  toChartCount,
+  type ChartCount,
+} from "./chart-layout";
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import { huntLevels } from "@/features/hunt/hunt";
 import { checkLostSetup } from "@/features/hunt/lost-setups";
@@ -99,7 +107,7 @@ import {
 
 type Pane = { symbol: string; interval: TradeInterval };
 /** Default markets for extra panes: the next coins in the list, 1h. */
-const DEFAULT_PANES: Pane[] = Array.from({ length: 5 }, (_, i) => ({
+const DEFAULT_PANES: Pane[] = Array.from({ length: MAX_CHARTS }, (_, i) => ({
   symbol: TICKER_SYMBOLS[i % TICKER_SYMBOLS.length].symbol,
   interval: "1h",
 }));
@@ -107,8 +115,9 @@ function readPanes(raw: string): Pane[] {
   try {
     const p = JSON.parse(raw) as Pane[];
     // A market Jaguar no longer offers (e.g. NZD/USD) falls back to that pane's default.
-    if (Array.isArray(p) && p.length === 5)
-      return p.map((pane, i) => (marketInfo(pane.symbol) ? pane : DEFAULT_PANES[i]));
+    // Older saves held 5 panes: the rest get their defaults.
+    if (Array.isArray(p))
+      return DEFAULT_PANES.map((d, i) => (p[i] && marketInfo(p[i].symbol) ? p[i] : d));
   } catch {}
   return DEFAULT_PANES;
 }
@@ -161,7 +170,7 @@ export function TradeWorkspace({
     "jaguar-chart-bar-hidden",
     false,
   );
-  const count = Math.min(5, Math.max(1, Math.round(chartCount))) as ChartCount;
+  const count = toChartCount(chartCount);
   const [panesRaw, setPanesRaw] = useLocalPref<string>("jaguar-chart-panes", "");
   const panes = readPanes(panesRaw);
   const [activePaneRaw, setActivePane] = useState(0);
@@ -202,7 +211,7 @@ export function TradeWorkspace({
     };
   }
   function applyLayout(l: SavedLayout) {
-    const n = Math.min(5, Math.max(1, l.count)) as ChartCount;
+    const n = toChartCount(l.count);
     const all = readPanes(JSON.stringify(l.panes));
     const j = l.active < n ? l.active : 0;
     setPanesRaw(JSON.stringify(all));
@@ -857,6 +866,8 @@ export function TradeWorkspace({
 
   return (
     <div className="bg-background flex h-dvh flex-col">
+      {/* Says which mode you just switched to (work-mode.tsx). */}
+      <ModeNotice />
       {!analysis && (
         <AccountBar
           showRoutine={!challenge}
@@ -1026,6 +1037,7 @@ export function TradeWorkspace({
                           onPlace={analysis ? undefined : placeOnChart}
                           toolbarExtra={layoutButton}
                           onAddAlert={(price) => placeOnChart("alert", price)}
+                          dense={count > LIGHT_FROM}
                           toolbarStart={
                             analysis && (
                               <>
@@ -1046,6 +1058,8 @@ export function TradeWorkspace({
                       ) : (
                         <TradeChart
                           compact
+                          light={count > LIGHT_FROM}
+                          dense={count > LIGHT_FROM}
                           symbol={pane.symbol}
                           displayName={marketInfo(pane.symbol)?.displayName ?? pane.symbol}
                           interval={pane.interval}
