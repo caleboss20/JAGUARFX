@@ -17,6 +17,7 @@
  * An account is needed: <AccountGate> sends anyone else to sign up, and brings
  * them back to the page they wanted.
  */
+import { TimeTracker } from "@/features/dashboard/components/time-tracker";
 import { SessionReminderWatcher } from "@/features/trade/components/session-reminder-watcher";
 import { Suspense } from "react";
 import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
@@ -52,6 +53,10 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           <PriceAlertWatcher />
           {/* "London opens in 10 minutes" (bell menu settings) */}
           <SessionReminderWatcher />
+          {/* Counts your time in the app and on the charts (Dashboard: Your time in Jaguar) */}
+          <Suspense fallback={null}>
+            <TimeTracker />
+          </Suspense>
           <TargetNearWatcher />
           {/* Tells you when the chart plays out one of your remembered setups. */}
           <HuntWatcher />

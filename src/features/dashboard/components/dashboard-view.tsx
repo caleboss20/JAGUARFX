@@ -13,6 +13,7 @@
  * Everything is read from the same stores the Trade screen, Strategy and
  * Journal write to, so it updates as you trade.
  */
+import { TimeSpentCard } from "./time-spent-card";
 import { SideCard } from "./side-card";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { LevelBanner } from "./level-banner";
@@ -252,6 +253,8 @@ export function DashboardView() {
         <StreakCard account={account} discipline={discipline} />
         <HuntCard />
       </div>
+
+      <TimeSpentCard />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
         <ScoreCard data={score} trend={trend} />
