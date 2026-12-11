@@ -31,6 +31,7 @@ import { ConnectionPause } from "@/features/trade/components/connection-pause";
 import { WinCard } from "@/features/trade/components/win-card";
 import { WidenStopConfirm } from "@/features/trade/components/widen-stop-confirm";
 import { FocusChoice } from "@/features/challenge/components/focus-choice";
+import { MorningHype } from "@/features/dashboard/components/morning-hype";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -64,6 +65,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           <WinCard />
           {/* First visit: challenges only, or everything */}
           <FocusChoice />
+          {/* On a streak: the first visit of the day opens with a push to keep going */}
+          <MorningHype />
           {/* Apex: a wider stop shows its extra risk first */}
           <WidenStopConfirm />
           <Suspense fallback={null}>

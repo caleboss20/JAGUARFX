@@ -25,6 +25,7 @@ import { PLAN_SECTION } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/features/plan/components/plan-page";
 import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-account";
+import { HYPE_PREF } from "@/features/dashboard/hype";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { WIN_CARD_PREF } from "@/features/trade/components/win-card";
@@ -199,6 +200,7 @@ export function SettingsPage() {
           <Switch on={winCard} onChange={setWinCard} />
         </Row>
         {winCard && <GreetingRow />}
+        <HypeRow />
         <TargetNearRow />
         <Row
           label="Warn me about setups I lost on"
@@ -366,6 +368,19 @@ function TargetNearRow() {
         )}
         <Switch on={on} onChange={setOn} />
       </div>
+    </Row>
+  );
+}
+
+/** The morning hype on a streak (dashboard/hype.ts). */
+function HypeRow() {
+  const [pref, setPref] = useLocalPref<string>(HYPE_PREF, "on");
+  return (
+    <Row
+      label="Morning hype"
+      hint="When you've shown up 2 days or more in a row, the first visit of the day opens with a short push to keep going."
+    >
+      <Switch on={pref !== "off"} onChange={(on) => setPref(on ? "on" : "off")} />
     </Row>
   );
 }
