@@ -386,7 +386,7 @@ const FAQ = [
   },
   {
     q: "Do I need to create an account?",
-    a: "Not to start. Open the Trade screen and trade: everything is saved in your browser. Sign in when you want your accounts, journal and plans saved to the cloud and on any device.",
+    a: "Yes, and it's free: a name, an email and a password, no card. Your accounts, journal and plans are saved to it, so they're there on any device you log in on.",
   },
 ] as const;
 

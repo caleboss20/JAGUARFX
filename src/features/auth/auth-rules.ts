@@ -95,3 +95,11 @@ export function friendlyError(message: string | undefined): string {
     return "Couldn't reach Jaguar's servers. Check your internet and try again.";
   return "Something went wrong. Please try again.";
 }
+
+/**
+ * Where to go after logging in (?next=/journal), else the Dashboard. Only pages
+ * on this site: browsers read "//x.com" and "/\\x.com" as another website.
+ */
+export function safeNext(next: string | null): string {
+  return next && /^\/(?![/\\])/.test(next) && !/[\u0000-\u001f]/.test(next) ? next : "/dashboard";
+}

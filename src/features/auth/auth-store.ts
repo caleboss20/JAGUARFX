@@ -3,13 +3,13 @@
  * Who is signed in, for any component: `useAccount()`.
  *
  *   undefined  still checking (first moment after the page loads)
- *   null       nobody: guest mode, everything stays in this browser
+ *   null       nobody (the platform sends them to sign up: account-gate.tsx)
  *   Account    signed in
  *
  * Also tells when you arrive from a "reset your password" email link.
  */
 import { useSyncExternalStore } from "react";
-import type { User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { GUEST, switchDataOwner } from "./data-owner";
 
@@ -70,8 +70,15 @@ function start() {
     set(null);
     return;
   }
-  void sb.auth.getSession().then(({ data }) => set(toAccount(data.session?.user)));
+  const check = async () => {
+    const { data, error } = await sb.auth.getSession();
+    // Offline with an old session isn't "logged out": keep checking.
+    if (error && isAuthRetryableFetchError(error)) window.setTimeout(check, 5000);
+    else set(toAccount(data.session?.user));
+  };
+  void check();
   sb.auth.onAuthStateChange((event, session) => {
+    if (event === "INITIAL_SESSION") return; // check() has it, with the reason when there's none
     if (event === "PASSWORD_RECOVERY") recovering = true;
     set(toAccount(session?.user));
   });

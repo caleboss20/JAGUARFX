@@ -9,8 +9,8 @@
  * a one-minute pause after 5 wrong passwords, and errors in plain words.
  *
  * Sign up sends a confirmation link when Supabase asks for one ("Confirm
- * email" on), otherwise you're straight in. Guest mode stays: you never need
- * an account to practise. Continue with Google shows once a Google client ID
+ * email" on), otherwise you're straight in. The platform needs an account
+ * (account-gate.tsx sends people here with ?next=). Continue with Google shows once a Google client ID
  * is set (NEXT_PUBLIC_GOOGLE_CLIENT_ID).
  *
  * Beginner-first: few fields (no phone number), labels above every box,
@@ -28,7 +28,14 @@ import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { accountsOn, supabase } from "@/lib/supabase";
 import { signOut, useAccount } from "../auth-store";
-import { EMAIL, friendlyError, lockLeft, passwordProblem, passwordStrength } from "../auth-rules";
+import {
+  EMAIL,
+  friendlyError,
+  lockLeft,
+  passwordProblem,
+  passwordStrength,
+  safeNext,
+} from "../auth-rules";
 
 type Mode = "signup" | "login";
 type Errors = Partial<Record<"name" | "email" | "password", string>>;
@@ -79,11 +86,7 @@ function Showcase() {
 const GOOGLE_ON = accountsOn && !!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 const FAILS_KEY = "jaguar-login-fails";
 
-/** Where to go after logging in: ?next=/journal, else the Dashboard (only paths on this site). */
-function useNext() {
-  const next = useSearchParams().get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-}
+const useNext = () => safeNext(useSearchParams().get("next"));
 
 function readFails(): { n: number; at: number } {
   try {
@@ -96,6 +99,7 @@ function readFails(): { n: number; at: number } {
 function Form({ mode }: { mode: Mode }) {
   const signup = mode === "signup";
   const next = useNext();
+  const keep = next === "/dashboard" ? "" : `?next=${encodeURIComponent(next)}`;
   const account = useAccount();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -222,8 +226,8 @@ function Form({ mode }: { mode: Mode }) {
       <div className="border-foreground/[0.06] bg-foreground/[0.04] mt-8 grid grid-cols-2 gap-1 rounded-2xl border p-1.5">
         {(
           [
-            ["login", "Log in", "/login"],
-            ["signup", "Sign up", "/signup"],
+            ["login", "Log in", `/login${keep}`],
+            ["signup", "Sign up", `/signup${keep}`],
           ] as const
         ).map(([m, label, href]) => (
           <Link
@@ -320,7 +324,7 @@ function Form({ mode }: { mode: Mode }) {
             <p className="text-loss font-medium">{formError}</p>
             {unconfirmed && <ResendLink email={email.trim().toLowerCase()} />}
             {formError.startsWith("There's already an account") && (
-              <Link href="/login" className="mt-1 inline-block font-semibold underline">
+              <Link href={`/login${keep}`} className="mt-1 inline-block font-semibold underline">
                 Log in
               </Link>
             )}
@@ -370,19 +374,17 @@ function Form({ mode }: { mode: Mode }) {
       <p className="text-muted mt-8 text-center text-[15px]">
         {signup ? "Already have an account? " : "New to Jaguar? "}
         <Link
-          href={signup ? "/login" : "/signup"}
+          href={`${signup ? "/login" : "/signup"}${keep}`}
           className="text-foreground font-semibold hover:underline"
         >
           {signup ? "Log in" : "Create a free account"}
         </Link>
       </p>
-      <p className="text-muted mt-3 text-center text-[14px]">
-        No account needed to practise:{" "}
-        <Link href="/trade" className="text-foreground font-semibold hover:underline">
-          trade as a guest
-        </Link>
-        .
-      </p>
+      {signup && (
+        <p className="text-muted mt-3 text-center text-[14px]">
+          Practised on this device before? Your trades and notes move into your account.
+        </p>
+      )}
       {signup && (
         <p className="text-muted mt-6 text-center text-xs leading-relaxed">
           Jaguar is practice trading with virtual money. It is not a broker and nothing here is
@@ -461,13 +463,6 @@ function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
       <button type="button" onClick={onBack} className="text-muted mt-6 text-sm hover:underline">
         Wrong email? Go back
       </button>
-      <ButtonLink
-        href="/trade"
-        variant="secondary"
-        className="mt-8 h-14 w-full rounded-xl text-base font-semibold"
-      >
-        Practise while you wait
-      </ButtonLink>
     </div>
   );
 }

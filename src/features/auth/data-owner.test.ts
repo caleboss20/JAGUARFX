@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUEST, OWNER_KEY, switchDataOwner } from "./data-owner";
+import { GUEST, hadAccount, OWNER_KEY, switchDataOwner } from "./data-owner";
 
 /** A tiny in-memory localStorage. */
 function store(init: Record<string, string> = {}): Storage {
@@ -50,5 +50,14 @@ describe("each account has its own data on this browser", () => {
   it("does nothing when the owner is already right", () => {
     const s = store({ "jaguar-paper-v1": "x", [OWNER_KEY]: "kofi" });
     expect(switchDataOwner(s, "kofi")).toBe("same");
+  });
+
+  it("knows when someone has logged in here before", () => {
+    const s = store({ "jaguar-paper-v1": "guest trades" });
+    expect(hadAccount(s)).toBe(false);
+    switchDataOwner(s, "kofi");
+    expect(hadAccount(s)).toBe(true);
+    switchDataOwner(s, GUEST);
+    expect(hadAccount(s)).toBe(true);
   });
 });

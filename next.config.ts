@@ -4,6 +4,12 @@ const nextConfig: NextConfig = {
   // Next.js 16 rendering model: 'use cache' + <Suspense> + Partial Prerendering.
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Platform pages wait for the account check in the browser (account-gate.tsx),
+    // so Next can't check them for instant navigation and warned on every one.
+    // Pages that export `instant` are still checked, and so is every build.
+    instantInsights: { validationLevel: "manual-warning" },
+  },
 
   // Hide the floating "N" route indicator in development (it never shows in production).
   // Compile and runtime errors still appear in the dev overlay.

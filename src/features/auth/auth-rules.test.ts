@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, lockLeft, passwordProblem, passwordStrength } from "./auth-rules";
+import { friendlyError, lockLeft, passwordProblem, passwordStrength, safeNext } from "./auth-rules";
 
 describe("password rules", () => {
   it("asks for 8 characters with a letter and a number", () => {
@@ -38,5 +38,16 @@ describe("errors in plain words", () => {
     ).toMatch(/Wait 42 seconds/);
     expect(friendlyError("email rate limit exceeded")).toMatch(/this hour/);
     expect(friendlyError("weird")).toMatch(/Something went wrong/);
+  });
+});
+
+describe("safeNext", () => {
+  it("keeps pages on this site", () => {
+    expect(safeNext("/trade")).toBe("/trade");
+    expect(safeNext("/real/journal?tab=2#x")).toBe("/real/journal?tab=2#x");
+  });
+  it("refuses anything that leaves it", () => {
+    for (const n of [null, "", "//x.com", "/\\x.com", "https://x.com", "javascript:1", "/\t/x.com"])
+      expect(safeNext(n)).toBe("/dashboard");
   });
 });

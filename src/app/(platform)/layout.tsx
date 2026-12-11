@@ -14,11 +14,13 @@
  * <main> has no padding: each page sets its own, because the Trade page is
  * a full-bleed workspace while the others are regular padded pages.
  *
- * TODO (auth milestone): redirect visitors who aren't signed in.
+ * An account is needed: <AccountGate> sends anyone else to sign up, and brings
+ * them back to the page they wanted.
  */
 import { Suspense } from "react";
 import { DesktopOnlyNotice } from "@/components/layout/desktop-only-notice";
 import { PlatformSidebar } from "@/components/layout/platform-sidebar";
+import { AccountGate } from "@/features/auth/components/account-gate";
 import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
 import { TargetNearWatcher } from "@/features/trade/components/target-near-watcher";
 import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
@@ -40,32 +42,34 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
 
       {/* Tablet / laptop / desktop */}
       <div className="hide-scrollbars hidden min-h-dvh md:flex">
-        <PlatformSidebar />
-        {/* min-w-0 stops wide content (tables, charts) from stretching the page sideways. */}
-        <main className="min-w-0 flex-1">{children}</main>
-        {/* Rings your price alerts on whichever page you're on. */}
-        <PriceAlertWatcher />
-        <TargetNearWatcher />
-        {/* Tells you when the chart plays out one of your remembered setups. */}
-        <HuntWatcher />
-        {/* Wild mode: opened from the account menus. */}
-        <WildModeDialog />
-        {/* Apex: opened from Settings > Your level and the menus. */}
-        <ApexDialog />
-        {/* Stops, targets and pending orders keep working while Jaguar isn't watching */}
-        <MissedPrices />
-        <Suspense fallback={null}>
-          <ConnectionPause />
-        </Suspense>
-        {/* A trade closed in profit: what you made, in your currency, and why it worked */}
-        <WinCard />
-        {/* First visit: challenges only, or everything */}
-        <FocusChoice />
-        {/* Apex: a wider stop shows its extra risk first */}
-        <WidenStopConfirm />
-        <Suspense fallback={null}>
-          <ToastsOffTrade />
-        </Suspense>
+        <AccountGate>
+          <PlatformSidebar />
+          {/* min-w-0 stops wide content (tables, charts) from stretching the page sideways. */}
+          <main className="min-w-0 flex-1">{children}</main>
+          {/* Rings your price alerts on whichever page you're on. */}
+          <PriceAlertWatcher />
+          <TargetNearWatcher />
+          {/* Tells you when the chart plays out one of your remembered setups. */}
+          <HuntWatcher />
+          {/* Wild mode: opened from the account menus. */}
+          <WildModeDialog />
+          {/* Apex: opened from Settings > Your level and the menus. */}
+          <ApexDialog />
+          {/* Stops, targets and pending orders keep working while Jaguar isn't watching */}
+          <MissedPrices />
+          <Suspense fallback={null}>
+            <ConnectionPause />
+          </Suspense>
+          {/* A trade closed in profit: what you made, in your currency, and why it worked */}
+          <WinCard />
+          {/* First visit: challenges only, or everything */}
+          <FocusChoice />
+          {/* Apex: a wider stop shows its extra risk first */}
+          <WidenStopConfirm />
+          <Suspense fallback={null}>
+            <ToastsOffTrade />
+          </Suspense>
+        </AccountGate>
       </div>
     </>
   );

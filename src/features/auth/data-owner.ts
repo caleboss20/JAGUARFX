@@ -35,6 +35,16 @@ export function isDataKey(key: string): boolean {
   return key.startsWith("jaguar") && !key.startsWith(VAULT_PREFIX) && !DEVICE_KEYS.has(key);
 }
 
+/** Has someone logged in on this browser before? (Their data is put away, or still here.) */
+export function hadAccount(storage: Storage): boolean {
+  if ((storage.getItem(OWNER_KEY) ?? GUEST) !== GUEST) return true;
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k?.startsWith(VAULT_PREFIX) && k !== VAULT_PREFIX + GUEST) return true;
+  }
+  return false;
+}
+
 export type SwitchResult = "same" | "adopted" | "switched";
 
 /** Make `to` (an account id, or GUEST) the owner of the data in `storage`. */
