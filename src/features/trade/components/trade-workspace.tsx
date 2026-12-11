@@ -16,6 +16,7 @@
  *
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
+import { TabTitle } from "./tab-title";
 import { REVENGE_ANSWERED_PREF } from "./account-bar";
 import { revengeCheckDue } from "@/features/plan/plan-rules";
 import { useActivePlan } from "@/features/plan/plan-store";
@@ -899,6 +900,8 @@ export function TradeWorkspace({
     <div className="bg-background flex h-dvh flex-col">
       {/* Says which mode you just switched to (work-mode.tsx). */}
       <ModeNotice />
+      {/* The browser tab: market, live price, day change. */}
+      <TabTitle symbol={symbol} />
       {!analysis && (
         <AccountBar
           showRoutine={!challenge}

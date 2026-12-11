@@ -253,6 +253,11 @@ export type WatermarkLook = {
   bold: boolean;
 };
 export const WATERMARK_PREF = "jaguar-chart-watermark";
+/**
+ * Each market has its own background text: set "BTC/USD" on Bitcoin and it
+ * stays on Bitcoin. (Before 12 Dec 2026 one text showed on every market.)
+ */
+export const watermarkKey = (symbol: string) => `${WATERMARK_PREF}:${symbol}`;
 const NO_WATERMARK: WatermarkLook = { text: "", size: 72, opacity: 12, blur: 0, bold: true };
 
 export function readWatermark(raw: string): WatermarkLook {
@@ -307,8 +312,8 @@ export function useWatermark(apis: Apis, look: WatermarkLook, color: string) {
 }
 
 /** The toolbar button and its settings. */
-export function WatermarkMenu({ market }: { market: string }) {
-  const [raw, setRaw] = useLocalPref<string>(WATERMARK_PREF, "");
+export function WatermarkMenu({ symbol, market }: { symbol: string; market: string }) {
+  const [raw, setRaw] = useLocalPref<string>(watermarkKey(symbol), "");
   const look = readWatermark(raw);
   const set = (patch: Partial<WatermarkLook>) => setRaw(JSON.stringify({ ...look, ...patch }));
   const [open, setOpen] = useState(false);
@@ -339,7 +344,7 @@ export function WatermarkMenu({ market }: { market: string }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label="Text on the chart background"
-        title="Text on the chart background: a market name or anything, faded behind the candles"
+        title="Text on the chart background for this market: its name or anything, faded behind the candles"
         className={cn(
           "grid size-7 place-items-center rounded-md transition-colors",
           open || look.text
@@ -352,6 +357,7 @@ export function WatermarkMenu({ market }: { market: string }) {
       {open && (
         <div className="border-border bg-surface absolute top-full right-0 z-50 mt-1.5 w-64 max-w-[100cqw] space-y-2 rounded-lg border p-2.5 shadow-lg">
           <p className="text-[12.5px] font-semibold">Text on the chart background</p>
+          <p className="text-muted -mt-1.5 text-[11px]">For {market} only.</p>
           <div className="flex gap-1.5">
             <input
               value={look.text}

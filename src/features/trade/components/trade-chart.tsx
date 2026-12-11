@@ -38,7 +38,7 @@ import {
   HistoryStart,
   readWatermark,
   useWatermark,
-  WATERMARK_PREF,
+  watermarkKey,
   WatermarkMenu,
 } from "./chart-extras";
 import { nextBars, type Revealed } from "@/features/charting/given-bars";
@@ -1119,7 +1119,7 @@ function Chart({
     }),
     [chartGen],
   );
-  const [watermarkRaw] = useLocalPref<string>(WATERMARK_PREF, "");
+  const [watermarkRaw] = useLocalPref<string>(watermarkKey(symbol), "");
   const watermark = useMemo(() => readWatermark(watermarkRaw), [watermarkRaw]);
   const [inkColor, setInkColor] = useState("#888888");
   useEffect(() => {
@@ -1376,7 +1376,7 @@ function Chart({
               }}
             />
             <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
-            {!compact && <WatermarkMenu market={displayName} />}
+            {!compact && <WatermarkMenu symbol={symbol} market={displayName} />}
             <CandleStyleMenu
               style={candleStyle}
               onChange={setCandleStyle}
