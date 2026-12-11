@@ -16,6 +16,7 @@ npm run typecheck    # next typegen, then tsc
 npm test             # all Vitest tests, once
 npx vitest run src/features/trade/split-engine.test.ts   # one file
 npx vitest run -t "part of a test name"                  # one test
+npm run smoke        # failure test in a hidden browser; needs the app running (BASE=...)
 ```
 
 Tests sit beside the code as `*.test.ts` and run in plain Node (no DOM), so put logic worth testing in pure modules, not components. Vercel deploys `main`.
@@ -53,6 +54,19 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 **Prop-firm rules** are data in `features/challenge/rules.ts`. Add a firm there, using only the firm's official pages, and add its rule tests.
 
 **Next.js:** `cacheComponents` is on, so uncached async work outside `<Suspense>` fails the build. Modules that call outside APIs on the server start with `import "server-only"`. Constants exported from a `"use client"` file can't be used as values in a server component.
+
+## Inversion: what would guarantee failure?
+
+The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succeed. Ask what would make it fail for sure, then make each of those impossible. Before shipping a feature, list its ways to fail and check them. Known ways to fail, and what guards each:
+
+- **A trader loses data** (trades, journal, notes, drawings). Saved data is read through `src/lib/stored.ts`, so a damaged or odd value becomes empty, never a crash. Drawings or indicators the chart can't read are kept, never dropped (`mergeDocs`, `setIndicators`). Never delete user data to "fix" a bug.
+- **A page goes blank.** `app/(platform)/error.tsx` catches a broken page; `ChartGuard` keeps a broken chart from taking the order panel and trades with it.
+- **A supplier disappears or ships a breaking version.** Vela is installed from our own copy in `vendor/vela`; `vela-contract.test.ts` lists everything Jaguar needs from it. Upgrade only as `vendor/vela/README.md` says. Prices come through our own adapters, so a provider can be swapped.
+- **No connection.** The chart shows saved candles with a note; stops and targets still fire from the engine without the chart.
+- **Trust is lost:** wrong maths, fills or rules. The three copies of the trade rules change together and have tests.
+- **Beginners are confused or crowded out:** plain words, one clear action, advise and never force.
+
+`npm run smoke` (with the app running) tries these for real in a hidden browser: damaged saved data on every page, no chart, unknown drawings and indicators, no connection, dragging a stop. Add a check there for each new way to fail you find.
 
 ## Design and product rules
 
