@@ -1,4 +1,4 @@
--- Security hardening (docs/SECURITY.md S6 and S7). NOT applied until the founder approves.
+-- Security hardening (docs/SECURITY.md S6 and S7). Approved by the founder, 12 Dec 2026.
 --
 -- 1. Profile pictures: anyone could LIST the bucket, which shows every
 --    account's ID. A public bucket serves each picture by its address without
