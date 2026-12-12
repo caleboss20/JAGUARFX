@@ -345,10 +345,15 @@ export function useChartStudies({
                   : { style: "candles" },
       );
 
+      // On the whiteboard the price is hidden, so its label and its indicators are too
+      // (they're kept, and come back when you switch to candles again).
+      const board = chartType === "whiteboard";
+      chart.showLastPrice(!board);
+
       // ---- Indicators: on the price, or each in its own pane underneath ----
       let pane = 1;
       for (const ind of list) {
-        if (ind.hidden) continue;
+        if (ind.hidden || board) continue;
         const own = INDICATORS[ind.type].pane === "own";
         drawIndicator(ind, own ? pane++ : 0);
       }

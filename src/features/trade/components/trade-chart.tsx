@@ -19,6 +19,8 @@ import { freshPrey, lastTimeLabel } from "@/features/hunt/hunt";
 import { useHunt } from "@/features/hunt/hunt-store";
 import type { VelaEngine } from "@/features/charting/vela-engine";
 import {
+  hiddenStudies,
+  keepSavedVisibility,
   readVelaStudies,
   VELA_INDICATORS_KEY,
   type VelaStudy,
@@ -48,6 +50,7 @@ import { HoursShade, type HourBands } from "./hours-shade";
 import { SessionBands } from "./session-bands";
 import {
   Camera,
+  Presentation,
   ChevronDown,
   ChevronUp,
   Expand,
@@ -95,7 +98,7 @@ import {
   type ChartTool,
 } from "@/features/charting/vela-drawings";
 import { ObjectTree } from "./object-tree";
-import { type ChartType } from "../chart-studies";
+import { BOARD_RETURN_PREF, toggleBoard, type ChartType } from "../chart-studies";
 import { readIndicators } from "../indicators";
 import {
   getDrawings,
@@ -117,7 +120,9 @@ import {
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
-import { toolForKey } from "../chart-shortcuts";
+import { BOARD_SHORTCUT, isBoardKey, toolForKey } from "../chart-shortcuts";
+import { BoardToPlanMenu } from "./board-to-plan";
+import { withDrawings } from "./chart-picture";
 import { DrawingToolbar, toolOfDrawing, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -437,6 +442,31 @@ function Chart({
     return () => window.removeEventListener("keydown", onKey);
   }, [compact]);
 
+  // Alt+B: the whiteboard on or off, back to the chart type you had (toggleBoard).
+  const [beforeBoard, setBeforeBoard] = useLocalPref<string>(BOARD_RETURN_PREF, "candles");
+  const toggleBoardMode = () => {
+    const next = toggleBoard(chartType, beforeBoard);
+    setBeforeBoard(next.before);
+    setChartType(next.type);
+  };
+  const toggleBoardRef = useRef(toggleBoardMode);
+  useEffect(() => {
+    toggleBoardRef.current = toggleBoardMode;
+  });
+  useEffect(() => {
+    if (compact) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target;
+      if (el instanceof Element && el.closest("input, textarea, select, [contenteditable='true']"))
+        return;
+      if (!isBoardKey(e)) return;
+      e.preventDefault();
+      toggleBoardRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [compact]);
+
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
   useEffect(() => {
@@ -636,12 +666,16 @@ function Chart({
     indicators,
   });
 
+  // The whiteboard hides Vela's indicators on the chart; the saved list is untouched.
+  const board = chartType === "whiteboard";
   useEffect(() => {
-    velaRef.current?.setIndicators(velaStudies);
-  }, [velaStudies, chartGen]);
+    velaRef.current?.setIndicators(board ? hiddenStudies(velaStudies) : velaStudies);
+  }, [velaStudies, chartGen, board]);
   useEffect(() => {
-    velaRef.current?.onIndicators(setVelaStudies);
-  }, [setVelaStudies, chartGen]);
+    velaRef.current?.onIndicators(
+      board ? (list) => setVelaStudies(keepSavedVisibility(list, velaStudies)) : setVelaStudies,
+    );
+  }, [setVelaStudies, chartGen, board, velaStudies]);
 
   useEffect(() => {
     showVolumeRef.current = showVolume;
@@ -1270,7 +1304,11 @@ function Chart({
     if (ts && count) ts.setVisibleLogicalRange({ from: count - VISIBLE, to: count + RIGHT_SPACE });
     chartRef.current?.autoScale();
   }
-  const takePicture = async () => velaRef.current?.picture();
+  /** The chart with your own drawings on it (chart-picture.ts). */
+  const takePicture = async () => {
+    const shot = await velaRef.current?.picture();
+    return shot ? withDrawings(shot, rootRef.current) : shot;
+  };
   async function screenshot() {
     const canvas = await takePicture();
     if (!canvas) return;
@@ -1511,6 +1549,20 @@ function Chart({
               }}
             />
             <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
+            {!compact && (
+              <ToolButton
+                label={
+                  board
+                    ? `Back to the candles (${BOARD_SHORTCUT})`
+                    : `Board: hide the candles to draw your model (${BOARD_SHORTCUT})`
+                }
+                onClick={toggleBoardMode}
+                active={board}
+              >
+                <Presentation className="size-4" />
+              </ToolButton>
+            )}
+            {!compact && board && <BoardToPlanMenu takePicture={takePicture} />}
             {!compact && <WatermarkMenu symbol={symbol} market={displayName} />}
             <CandleStyleMenu
               style={candleStyle}

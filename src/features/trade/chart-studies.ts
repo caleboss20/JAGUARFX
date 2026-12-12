@@ -477,6 +477,21 @@ export function pivots(bars: TimedBar[], period: "day" | "week" | "month") {
 
 export type ChartType = "candles" | "hollow" | "heikin" | "bars" | "line" | "area" | "whiteboard";
 
+/** The chart type to go back to when you leave the whiteboard (Alt+B or its button). */
+export const BOARD_RETURN_PREF = "jaguar-chart-type-before-board";
+
+/**
+ * Alt+B and the board button: onto the whiteboard (remembering where you came
+ * from), or back to that type. An unknown saved type goes back to candles.
+ */
+export function toggleBoard(current: string, before: string): { type: ChartType; before: string } {
+  if (current !== "whiteboard") return { type: "whiteboard", before: current };
+  const back = CHART_TYPES.some((t) => t.id === before && t.id !== "whiteboard")
+    ? (before as ChartType)
+    : "candles";
+  return { type: back, before };
+}
+
 export const CHART_TYPES: { id: ChartType; label: string; hint: string }[] = [
   { id: "candles", label: "Candles", hint: "Open, high, low and close for each period." },
   {

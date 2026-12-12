@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortcutLabel, toolForKey } from "./chart-shortcuts";
+import { isBoardKey, shortcutLabel, toolForKey } from "./chart-shortcuts";
 
 const key = (
   code: string,
@@ -28,5 +28,14 @@ describe("chart shortcuts", () => {
   it("labels tools for tooltips", () => {
     expect(shortcutLabel("hline")).toBe("Alt+H");
     expect(shortcutLabel("gannfan")).toBe("");
+  });
+});
+
+describe("board shortcut", () => {
+  it("is Alt+B only", () => {
+    expect(isBoardKey(key("KeyB"))).toBe(true);
+    expect(isBoardKey(key("KeyB", { shiftKey: true }))).toBe(false);
+    expect(isBoardKey(key("KeyB", { altKey: false }))).toBe(false);
+    expect(toolForKey(key("KeyB"))).toBeUndefined(); // no drawing tool takes it
   });
 });

@@ -1442,7 +1442,10 @@ export function DrawingLayer({
       onWheel={forwardWheel}
       onDoubleClick={() => CLICK_PATHS.has(tool) && finishPath()}
     >
-      <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
+      <svg
+        data-drawing-layer
+        className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden"
+      >
         <defs>
           <clipPath id="pane">
             <rect x="0" y="0" width={width} height="100%" />

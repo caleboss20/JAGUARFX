@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { bollinger, ema, heikinAshi, macd, rsi, sma, atr, stochastic } from "./chart-studies";
+import {
+  atr,
+  bollinger,
+  ema,
+  heikinAshi,
+  macd,
+  rsi,
+  sma,
+  stochastic,
+  toggleBoard,
+} from "./chart-studies";
 
 describe("moving averages", () => {
   it("SMA averages the last n closes", () => {
@@ -97,5 +107,16 @@ describe("ATR and Stochastic", () => {
     const s = stochastic(bars, 3, 1, 2);
     const i = bars.length - 1;
     expect(s.d[i]).toBeCloseTo(((s.k[i] ?? 0) + (s.k[i - 1] ?? 0)) / 2);
+  });
+});
+
+describe("toggleBoard", () => {
+  it("goes onto the board and back to the type you had", () => {
+    expect(toggleBoard("heikin", "candles")).toEqual({ type: "whiteboard", before: "heikin" });
+    expect(toggleBoard("whiteboard", "heikin")).toEqual({ type: "heikin", before: "heikin" });
+  });
+  it("goes back to candles if the saved type is unknown", () => {
+    expect(toggleBoard("whiteboard", "junk").type).toBe("candles");
+    expect(toggleBoard("whiteboard", "whiteboard").type).toBe("candles");
   });
 });

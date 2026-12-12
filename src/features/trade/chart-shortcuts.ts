@@ -32,6 +32,18 @@ export function toolForKey(e: {
   return TOOL_SHORTCUTS.find((s) => s.key === letter)?.tool;
 }
 
+/** Alt+B: the whiteboard on or off (hide the candles to draw your model). */
+export const BOARD_SHORTCUT = "Alt+B";
+export function isBoardKey(e: {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  code: string;
+}): boolean {
+  return e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyB";
+}
+
 /** "Alt+H" for the tool's tooltip, or "" when it has no shortcut. */
 export function shortcutLabel(tool: string): string {
   const s = TOOL_SHORTCUTS.find((x) => x.tool === tool);

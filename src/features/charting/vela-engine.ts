@@ -560,6 +560,14 @@ export async function createVelaEngine(
     c.renderer.set("priceStyle", look.style);
   };
 
+  // The current price's label and line: whatever Vela starts with is what "on" means.
+  const lastPriceDefaults = {
+    priceLabel: c.renderer.get("priceLabel"),
+    currentPriceLine: c.renderer.get("currentPriceLine"),
+  };
+  const showLastPrice = (on: boolean) =>
+    c.renderer.set(on ? lastPriceDefaults : { priceLabel: false, currentPriceLine: false });
+
   const main: CandleSeries = {
     data,
     setColors,
@@ -650,6 +658,7 @@ export async function createVelaEngine(
     showCrosshair: (on) =>
       void c.renderer.set("crosshairOverride", on ? null : { vertical: false, horizontal: false }),
     setPriceLook,
+    showLastPrice,
     addStudy,
     subscribeCrosshairMove: (f) =>
       crosshair.set(

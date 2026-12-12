@@ -145,6 +145,33 @@ drawn as an invisible line (`use-chart-studies.ts`), so only your drawings
 show. Drawings stay saved as time and price, so switching back to candles
 shows them in the same places.
 
+On the board the current price's label and line on the price scale are
+switched off (`showLastPrice` in `vela-engine.ts`, Vela's `priceLabel` and
+`currentPriceLine`), and every indicator is hidden: ours are skipped, and
+Vela's are shown hidden on the chart only (`hiddenStudies` in
+`vela-indicators.ts`). The saved indicator list is never changed, so they all
+come back when you leave the board; a change you make to one while on the
+board is saved with its own visibility (`keepSavedVisibility`).
+
+**Alt+B** (`isBoardKey` in `chart-shortcuts.ts`) and the board button in the
+chart's top bar go onto the board and back to the chart type you had before
+(`toggleBoard` in `chart-studies.ts`, remembered under
+`jaguar-chart-type-before-board`; an unknown saved type goes back to candles).
+
+**Save to plan** (`components/board-to-plan.tsx`, shown only on the board)
+lists your active strategy's steps; pick one and a picture of the board
+becomes that step's picture (`setStepPicture`, then `setPlanSteps`). The
+picture is made small (`shrinkCanvas` in `plan/components/shrink-image.ts`,
+about 100 KB) and checked like every plan picture (`isSafePicture`: only a
+JPEG, PNG or WebP data URL). If the browser has no room left, nothing changes
+and it says so. With no strategy or no steps it says how to make them.
+
+Pictures of the chart now include Jaguar's own drawings
+(`components/chart-picture.ts`): Vela's screenshot has the candles and Vela's
+drawings, and our drawing layer (an SVG marked `data-drawing-layer`) is
+painted on top. The SVG is our own page's; if the browser refuses it, the
+picture is saved without it rather than failing.
+
 The **watchlist** (`components/watchlist.tsx`, logic in `trade/watchlist.ts`)
 reads each market from the shared live price store (`useLiveTick`), the same
 feed as the chart, so its prices change on every tick. It is laid out like a

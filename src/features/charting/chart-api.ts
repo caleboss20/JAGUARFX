@@ -120,6 +120,8 @@ export type ChartApi = {
   /** The lines that follow the mouse. */
   showCrosshair: (on: boolean) => void;
   setPriceLook: (look: PriceLook) => void;
+  /** The current price's label and line on the price scale (off on the whiteboard). */
+  showLastPrice: (on: boolean) => void;
   /** `pane` 0 is the price; 1, 2... are underneath. */
   addStudy: (look: StudyLook, pane: number) => StudySeries;
   subscribeCrosshairMove: (f: () => void) => void;

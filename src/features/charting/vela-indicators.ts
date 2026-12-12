@@ -225,3 +225,23 @@ export function velaStudyLabel(s: VelaStudy): string {
   const length = Object.entries(s.inputs).find(([k, v]) => /length/i.test(k) && v !== undefined);
   return length ? `${name} ${length[1]}` : name;
 }
+
+/**
+ * The whiteboard hides the price, so it hides Vela's indicators too, on the
+ * chart only: the saved list keeps each one's own visibility.
+ */
+export function hiddenStudies(list: VelaStudy[]): VelaStudy[] {
+  return list.map((s) => ({ ...s, hidden: true }));
+}
+
+/**
+ * A change made on the chart while the whiteboard hides everything (an input
+ * edited, an indicator removed): save it, but with each indicator's visibility
+ * as it was saved, never the whiteboard's "hidden".
+ */
+export function keepSavedVisibility(fromChart: VelaStudy[], saved: VelaStudy[]): VelaStudy[] {
+  return fromChart.map((s) => {
+    const rest: VelaStudy = { id: s.id, type: s.type, inputs: s.inputs };
+    return saved.find((x) => x.id === s.id)?.hidden ? { ...rest, hidden: true } : rest;
+  });
+}

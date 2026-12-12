@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   changedInputs,
+  hiddenStudies,
+  keepSavedVisibility,
   MAX_VELA_INDICATORS,
   newVelaStudy,
   readVelaStudies,
   VELA_INDICATORS,
   velaStudyLabel,
+  type VelaStudy,
 } from "./vela-indicators";
 
 describe("Vela's indicators", () => {
@@ -55,5 +58,26 @@ describe("Vela's indicators", () => {
     expect(velaStudyLabel(newVelaStudy("ema", { length: 50 }))).toBe(
       "Exponential Moving Average 50",
     );
+  });
+});
+
+describe("indicators on the whiteboard", () => {
+  const saved: VelaStudy[] = [
+    { id: "a", type: "rsi", inputs: { length: 14 } },
+    { id: "b", type: "ema", inputs: {}, hidden: true },
+  ];
+  it("hides every indicator on the chart only", () => {
+    expect(hiddenStudies(saved).every((s) => s.hidden)).toBe(true);
+    expect(saved[0]).not.toHaveProperty("hidden"); // the saved list isn't changed
+  });
+  it("saves a change made on the board with each indicator's own visibility", () => {
+    const fromChart: VelaStudy[] = [
+      { id: "a", type: "rsi", inputs: { length: 21 }, hidden: true },
+      { id: "b", type: "ema", inputs: {}, hidden: true },
+    ];
+    expect(keepSavedVisibility(fromChart, saved)).toEqual([
+      { id: "a", type: "rsi", inputs: { length: 21 } },
+      { id: "b", type: "ema", inputs: {}, hidden: true },
+    ]);
   });
 });

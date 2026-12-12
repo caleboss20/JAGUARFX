@@ -604,6 +604,63 @@ await check("Alt+H picks the horizontal line tool, like TradingView", async () =
     : `no horizontal line was drawn (${list.map((d) => d.doc?.type ?? d.type).join() || "nothing"})`;
 });
 
+await check("board mode: Alt+B, then save the drawing as a plan step picture", async () => {
+  const t = Date.now() / 1000;
+  await fresh({
+    "jaguar-chart-type": "heikin",
+    "jaguar-plans-v1": {
+      plans: [{ id: "p1", name: "My model", steps: ["Mark the structure", "Wait for the break"] }],
+      activeId: "p1",
+    },
+    // One of our own drawings (the SVG layer), so the picture must include it.
+    "jaguar-drawings-BTCUSDT": [
+      {
+        id: "z",
+        type: "zone",
+        a: { time: t - 30000, price: 46900 },
+        b: { time: t - 9000, price: 46700 },
+      },
+    ],
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await click(700, 300);
+  const altB = async () => {
+    for (const type of ["keyDown", "keyUp"])
+      await send("Input.dispatchKeyEvent", {
+        type,
+        modifiers: 1,
+        key: "b",
+        code: "KeyB",
+        windowsVirtualKeyCode: 66,
+      });
+    await sleep(400);
+  };
+  await altB();
+  if ((await js(`return localStorage["jaguar-chart-type"]`)) !== "whiteboard")
+    return "Alt+B didn't switch to the board";
+  const opened =
+    await js(`const b=[...document.querySelectorAll("button")].find(x=>x.textContent.trim()==="Save to plan");
+    if (!b) return "no Save to plan button on the board"; b.click(); return "";`);
+  if (opened) return opened;
+  await sleep(300);
+  const picked =
+    await js(`const m=[...document.querySelectorAll('[role=menuitem]')].find(x=>x.textContent.includes("Wait for the break"));
+    if (!m) return "the plan's steps aren't listed"; m.click(); return "";`);
+  if (picked) return picked;
+  if (
+    !(await until(
+      `(JSON.parse(localStorage["jaguar-plans-v1"]).plans[0].stepPictures?.[1] ?? "").startsWith("data:image/jpeg;base64,")`,
+      8000,
+    ))
+  )
+    return "no picture was saved to step 2";
+  await altB();
+  return (await js(`return localStorage["jaguar-chart-type"]`)) === "heikin"
+    ? ""
+    : "Alt+B didn't go back to the chart type you had";
+});
+
 await check("an old or partial saved plan doesn't break the Trade page", async () => {
   await fresh({
     "jaguar-plans-v1": {
