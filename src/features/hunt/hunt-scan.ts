@@ -38,6 +38,10 @@ export const KEEP_MATCHES = 60;
 /** Longest setup name put in an alert (it's your own text, kept short on a lock screen). */
 const NAME_IN_ALERT = 60;
 
+/** Setups Hunt watches: not archived, on a timeframe it can watch. */
+export const isWatched = (s: Pick<HuntSetup, "interval" | "archivedAt">) =>
+  !s.archivedAt && watchable(s.interval);
+
 /** Timeframes Hunt can watch: Binance's own candles, 1 minute or longer. */
 export function watchable(interval: string): boolean {
   const spec = intervalSpec(interval);
@@ -110,7 +114,7 @@ export async function scanChart(
   const found: HuntMatch[] = [];
   const last = bars[bars.length - 1];
   for (const s of setups) {
-    if (s.symbol !== symbol || s.interval !== interval) continue;
+    if (s.symbol !== symbol || s.interval !== interval || s.archivedAt) continue;
     const m = matchSetup(s, bars, learnedMin(s, matches));
     if (!m) continue;
     const lv = huntLevels(s, bars, last.c, prefs.stop);
@@ -122,6 +126,7 @@ export async function scanChart(
     const higher = await input.higherTrend();
     const quietWhy = whyQuiet({
       setup: s,
+      at: last.t,
       pastR,
       minRR: prefs.minRR,
       higherTrend: higher?.trend,
@@ -221,7 +226,8 @@ export function isSavedSetup(x: unknown): boolean {
     typeof s.interval === "string" &&
     typeof s.name === "string" &&
     (s.direction === "long" || s.direction === "short") &&
-    Array.isArray(s.bars)
+    Array.isArray(s.bars) &&
+    (s.sessions === undefined || Array.isArray(s.sessions))
   );
 }
 

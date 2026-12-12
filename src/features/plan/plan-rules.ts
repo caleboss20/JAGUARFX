@@ -83,9 +83,11 @@ export const DEFAULT_RISK: RiskControls = {
 
 /** Is this moment inside one of the chosen sessions? */
 export function inSessions(ms: number, sessions: SessionName[]): boolean {
-  if (sessions.length === 0) return true;
+  // Saved data can hold anything: names we don't know are ignored, never a crash.
+  const known = sessions.filter((s) => Object.hasOwn(SESSION_HOURS, s));
+  if (known.length === 0) return true;
   const h = new Date(ms).getUTCHours();
-  return sessions.some((s) => h >= SESSION_HOURS[s][0] && h < SESSION_HOURS[s][1]);
+  return known.some((s) => h >= SESSION_HOURS[s][0] && h < SESSION_HOURS[s][1]);
 }
 
 /** Losses in a row, counting back from the most recent closed trade. */

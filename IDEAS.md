@@ -699,11 +699,11 @@ All optional, as always.
 
 **Hunt**
 
-1. Separate switches: popup on or off, and watching on or off. (Partly: one switch today)
+1. Separate switches: popup on or off, and watching on or off. **BUILT 12 Dec 2026** (watching at the top of Hunt; "Pop-ups and sound" in its settings: off still records every match)
 2. Watch in the background on the server, with push notifications and sound. (Built 12 Dec 2026: the minute watcher runs the same scan as the tab and sends a push alert to your phone or computer with no tab open; the phone only receives alerts, you trade on the laptop. Needs the founder to apply the migration `20261212120000_hunt_push.sql` and add the VAPID keys in Vercel.)
 3. Show match confidence and your record: "82% match, won 3 of last 4". (Partly)
-4. Tag setups by session (London, New York, Asia) and volatility, so alerts stay quiet in dead hours.
-5. Archive or expire old setups that haven't triggered or performed.
+4. Tag setups by session (London, New York, Asia) and volatility, so alerts stay quiet in dead hours. **Sessions BUILT 12 Dec 2026** (per setup, "When it works"; outside them the match is kept quietly, in the tab and on the server). Volatility not yet.
+5. Archive or expire old setups that haven't triggered or performed. **BUILT 12 Dec 2026** (Archive keeps the record and stops watching; Hunt suggests it when a setup has lost more than it won over 5+ results, or brought no alert in 30 days; never automatic)
 6. Work from other people's strategies too, not only your own.
 7. **Not building (the founder, 11 Dec 2026): Hunt stays an alert.** **Automatic trades:** when Hunt sees something like 1:4, place it with a stop and target. Open question: where the stop goes, and whether results are accurate enough. Backtest it first, paper accounts only.
 

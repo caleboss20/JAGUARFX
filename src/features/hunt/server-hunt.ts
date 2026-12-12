@@ -141,8 +141,8 @@ export async function huntOnServer(
     const v = (k: string) => p.rows.get(k)?.value;
     if (v(ON_KEY) === "false") return [];
     const devices = parseDevices(v(PUSH_DEVICES_KEY));
-    const setups = parseSavedList<HuntSetup>(v(SETUPS_KEY), isSavedSetup, MAX_SETUPS).filter((s) =>
-      chartAllowed(s.symbol, s.interval),
+    const setups = parseSavedList<HuntSetup>(v(SETUPS_KEY), isSavedSetup, MAX_SETUPS).filter(
+      (s) => !s.archivedAt && chartAllowed(s.symbol, s.interval),
     );
     if (!devices.length || !setups.length) return [];
     const charts = [

@@ -17,6 +17,7 @@ import { intervalSpec, marketInfo } from "@/features/market/symbols";
 import { normalSpread } from "@/features/trade/paper-account";
 import { againstTrend, MEASURE_MOST, measureCandles, type Trend } from "./timeframes";
 import { formatMoney } from "@/lib/format";
+import { inSessions, type SessionName } from "@/features/plan/plan-rules";
 
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 
@@ -62,6 +63,13 @@ export type HuntSetup = {
   createdAt: number;
   /** Your drawings on that market when you remembered it (shown on Hunt's chart). */
   drawings?: Drawing[];
+  /**
+   * Only alert in these sessions (London, New York, Asia); none = any time.
+   * A match outside them is kept quietly (whyQuiet "session").
+   */
+  sessions?: SessionName[];
+  /** Put away: no longer watched, its history kept. When (ms). */
+  archivedAt?: number;
 };
 
 /** "taken": you pressed Hunt it. "same" / "not": your feedback. "let-go": Not now. */
@@ -105,7 +113,7 @@ export type HuntMatch = {
 };
 
 /** Why Hunt held a match back: last time's reward, the bigger trend, or not enough proof yet. */
-export type QuietReason = "reward" | "trend" | "proof";
+export type QuietReason = "reward" | "trend" | "proof" | "session";
 
 /** Candles compared (ending at the setup's candle). */
 export const WINDOW = 30;
@@ -854,12 +862,14 @@ export function sideWords(direction: Direction): string {
 
 /**
  * Should this match be held back, and why? A setup you avoid always warns
- * you. Otherwise, in this order: against the bigger trend (when you check
+ * you. Otherwise, in this order: outside the sessions you chose, against the bigger trend (when you check
  * it), last time below your minimum reward-to-risk, then not proved enough
  * (when you ask for proof). Undefined: worth an alert.
  */
 export function whyQuiet(input: {
-  setup: Pick<HuntSetup, "avoid" | "direction">;
+  setup: Pick<HuntSetup, "avoid" | "direction" | "sessions">;
+  /** When the match happened (ms): checked against the setup's sessions. */
+  at?: number;
   pastR: number | undefined;
   minRR: number;
   higherTrend?: Trend;
@@ -868,6 +878,8 @@ export function whyQuiet(input: {
 }): QuietReason | undefined {
   const { setup, pastR, minRR, proof } = input;
   if (setup.avoid) return undefined;
+  if (setup.sessions?.length && input.at !== undefined && !inSessions(input.at, setup.sessions))
+    return "session";
   if (input.checkTrend && againstTrend(setup.direction, input.higherTrend)) return "trend";
   if (!worthAlert(setup, pastR, minRR)) return "reward";
   if (!worthAlert(setup, pastR, 0, proof)) return "proof";
@@ -877,8 +889,10 @@ export function whyQuiet(input: {
 /** A held-back match in plain words, for the Hunt page. */
 export function quietLine(
   why: QuietReason | undefined,
-  info: { minRR: number; higherLabel?: string },
+  info: { minRR: number; higherLabel?: string; sessions?: SessionName[] },
 ): string | undefined {
+  if (why === "session")
+    return `Held back: outside the sessions you chose for this setup${info.sessions?.length ? ` (${info.sessions.join(", ")})` : ""}. No alert was shown.`;
   if (why === "trend")
     return `Held back: it went against the ${info.higherLabel ?? "bigger"} trend. No alert was shown.`;
   if (why === "reward")
@@ -892,4 +906,36 @@ export function quietLine(
 export function worthLine(pastR: number | undefined, riskUsd: number): string | undefined {
   if (pastR === undefined || !(pastR > 0) || !(riskUsd > 0)) return undefined;
   return `Last time this went ${rrLabel(pastR)}. Risking your usual ${formatMoney(riskUsd)}, that was about +${formatMoney(riskUsd * pastR)}.`;
+}
+
+// ---------------------------------------------------------------------------
+// Archiving: setups that aren't working or aren't firing
+// ---------------------------------------------------------------------------
+
+/** Decided shadow trades before Hunt judges a setup's record. */
+export const STALE_MIN_DECIDED = 5;
+/** A setup with no alert for this long is worth a look. */
+export const STALE_QUIET_DAYS = 30;
+
+/**
+ * Why this setup may be worth archiving, in plain words, or undefined. Only a
+ * suggestion: you decide (advise, never force).
+ *   - it has lost more than it won, over at least STALE_MIN_DECIDED results
+ *   - it hasn't brought an alert in STALE_QUIET_DAYS (and is at least that old)
+ */
+export function staleReason(
+  setup: Pick<HuntSetup, "createdAt" | "archivedAt" | "avoid">,
+  matches: HuntMatch[],
+  now: number,
+): string | undefined {
+  if (setup.archivedAt || setup.avoid) return undefined;
+  const rec = setupRecord(matches);
+  const decided = rec.wins + rec.losses;
+  if (decided >= STALE_MIN_DECIDED && rec.losses > rec.wins)
+    return `It has lost ${rec.losses} of its ${decided} results so far.`;
+  const quietMs = STALE_QUIET_DAYS * 86_400_000;
+  const lastAlert = Math.max(0, ...matches.filter((m) => !m.quiet).map((m) => m.firedAt));
+  if (now - setup.createdAt >= quietMs && now - lastAlert >= quietMs)
+    return `It hasn't brought an alert in ${STALE_QUIET_DAYS} days.`;
+  return undefined;
 }

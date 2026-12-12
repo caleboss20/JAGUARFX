@@ -25,6 +25,9 @@ import {
   likelyWinRate,
   trustLine,
   whyQuiet,
+  staleReason,
+  STALE_MIN_DECIDED,
+  STALE_QUIET_DAYS,
   quietLine,
   worthLine,
   stopFor,
@@ -398,6 +401,21 @@ describe("why a match is held back", () => {
     ).toBeUndefined();
   });
 
+  it("outside the setup's sessions it's held back, inside it alerts", () => {
+    const london = { direction: "long" as const, sessions: ["London" as const] };
+    const tenUtc = Date.UTC(2026, 11, 9, 10);
+    const twoUtc = Date.UTC(2026, 11, 9, 2);
+    expect(whyQuiet({ ...base, setup: london, at: tenUtc, pastR: 3 })).toBeUndefined();
+    expect(whyQuiet({ ...base, setup: london, at: twoUtc, pastR: 3 })).toBe("session");
+    // No sessions picked, or names we don't know (damaged data): any time.
+    expect(
+      whyQuiet({ ...base, setup: { direction: "long", sessions: [] }, at: twoUtc, pastR: 3 }),
+    ).toBeUndefined();
+    const odd = { direction: "long" as const, sessions: ["Mars"] as unknown as ["London"] };
+    expect(whyQuiet({ ...base, setup: odd, at: twoUtc, pastR: 3 })).toBeUndefined();
+    expect(quietLine("session", { minRR: 2, sessions: ["London"] })).toContain("(London)");
+  });
+
   it("says why in plain words", () => {
     expect(quietLine("reward", { minRR: 2 })).toBe(
       "Held back: last time went less than your 1:2. No alert was shown.",
@@ -497,5 +515,27 @@ describe("the spread counts against you", () => {
       symbol: "EUR_USD",
     })!;
     expect(eur).toBeLessThan(plain);
+  });
+});
+
+describe("suggesting a setup to archive", () => {
+  const DAY = 86_400_000;
+  const now = Date.UTC(2026, 11, 12);
+  const setup = { createdAt: now - 60 * DAY };
+  const m = (outcome: "win" | "loss", firedAt = now - DAY) =>
+    ({ outcome, firedAt }) as unknown as HuntMatch;
+  it("when it loses more than it wins, once there are enough results", () => {
+    const losing = [m("loss"), m("loss"), m("loss"), m("win"), m("win")];
+    expect(losing.length).toBe(STALE_MIN_DECIDED);
+    expect(staleReason(setup, losing, now)).toBe("It has lost 3 of its 5 results so far.");
+    expect(staleReason(setup, losing.slice(0, 4), now)).toBeUndefined();
+  });
+  it("when it hasn't brought an alert in a month", () => {
+    expect(staleReason(setup, [], now)).toContain(`${STALE_QUIET_DAYS} days`);
+    expect(staleReason({ createdAt: now - DAY }, [], now)).toBeUndefined();
+  });
+  it("never for archived setups or setups you avoid", () => {
+    expect(staleReason({ ...setup, archivedAt: now }, [], now)).toBeUndefined();
+    expect(staleReason({ ...setup, avoid: true }, [], now)).toBeUndefined();
   });
 });

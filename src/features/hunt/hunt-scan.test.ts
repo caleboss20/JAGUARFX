@@ -84,6 +84,10 @@ describe("scanChart (the same look in the tab and on the server)", () => {
     expect(higherTrend).not.toHaveBeenCalled();
   });
 
+  it("doesn't watch archived setups", async () => {
+    expect((await scanChart(input({ setups: [{ ...setup, archivedAt: 5 }] }))).found).toEqual([]);
+  });
+
   it("ignores setups on another market or timeframe, and empty candles", async () => {
     expect((await scanChart(input({ symbol: "ETHUSDT" }))).found).toEqual([]);
     expect((await scanChart(input({ interval: "5m" }))).found).toEqual([]);

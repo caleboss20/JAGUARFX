@@ -30,6 +30,7 @@ import {
   getHunt,
   HUNT_MIN_LIKELY_PREF,
   HUNT_MIN_RR_PREF,
+  HUNT_POPUPS_PREF,
   HUNT_TREND_PREF,
   setMatchOutcome,
   setMatchStatus,
@@ -39,10 +40,10 @@ import {
   alertWords,
   closedBarsFrom,
   HUNT_BARS,
+  isWatched,
   matchHref,
   preyTitle,
   scanChart,
-  watchable,
   type HigherTrend,
 } from "../hunt-scan";
 import { useLocalPref } from "@/features/trade/use-local-pref";
@@ -77,22 +78,24 @@ async function closedBars(symbol: string, interval: string, ms: number): Promise
 export function HuntWatcher() {
   const { setups, matches, on } = useHunt();
   const account = usePaperAccount();
-  const keys = [
-    ...new Set(setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`)),
-  ].join(",");
+  const keys = [...new Set(setups.filter(isWatched).map((s) => `${s.symbol}|${s.interval}`))].join(
+    ",",
+  );
   const [cards, setCards] = useState<{ match: HuntMatch; setup: HuntSetup }[]>([]);
   const [minRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
   const [minLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
   const [checkTrend] = useLocalPref<boolean>(HUNT_TREND_PREF, true);
+  // Off: Hunt still watches and records every match, without pop-ups or sound.
+  const [popups] = useLocalPref<boolean>(HUNT_POPUPS_PREF, true);
   const { settings: stop } = useHuntStop();
   // Read inside the watching loop without restarting it.
-  const prefs = useRef({ minRR, minLikely, checkTrend, stop, riskUsd: 0 });
+  const prefs = useRef({ minRR, minLikely, checkTrend, stop, riskUsd: 0, popups: true });
   const riskUsd = usualRiskUsd(account.balance, account.startingBalance);
   useEffect(() => {
-    prefs.current = { minRR, minLikely, checkTrend, stop, riskUsd };
+    prefs.current = { minRR, minLikely, checkTrend, stop, riskUsd, popups };
     // The three stop values, not the object (a new object each render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minRR, minLikely, checkTrend, stop.rule, stop.pips, stop.pct, riskUsd]);
+  }, [minRR, minLikely, checkTrend, stop.rule, stop.pips, stop.pct, riskUsd, popups]);
   useEffect(() => unlockSoundOnFirstTouch(), []);
 
   useEffect(() => {
@@ -146,8 +149,9 @@ export function HuntWatcher() {
           for (const o of outcomes) setMatchOutcome(o.id, o.outcome, o.r);
           const fresh = addMatches(found);
           for (const match of fresh) {
-            // Recorded for the setup's history, but not worth interrupting you for.
-            if (match.quiet) continue;
+            // Recorded for the setup's history, but not worth interrupting you for
+            // (or you turned pop-ups off: it's on the Hunt page and the chart's eye).
+            if (match.quiet || !prefs.current.popups) continue;
             const setup = getHunt().setups.find((s) => s.id === match.setupId)!;
             const words = alertWords(setup, worthLine(match.pastR, prefs.current.riskUsd));
             alertForPrice(words.title, words.body, match.id, matchHref(match));

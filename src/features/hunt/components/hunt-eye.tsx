@@ -32,7 +32,9 @@ export function HuntEye({
   getBars: () => Bar[];
 }) {
   const { setups, matches, on } = useHunt();
-  const here = setups.filter((s) => s.symbol === symbol && s.interval === interval);
+  const here = setups.filter(
+    (s) => s.symbol === symbol && s.interval === interval && !s.archivedAt,
+  );
   const [best, setBest] = useState<{ score: number; name: string } | null>(null);
   const [clock, setClock] = useState(0);
 

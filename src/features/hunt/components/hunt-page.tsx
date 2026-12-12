@@ -29,6 +29,7 @@ import {
   MIN_SCORE_SWEEP,
   recordLine,
   setupRecord,
+  staleReason,
   triggerText,
   type HuntMatch,
   type HuntSetup,
@@ -36,11 +37,14 @@ import {
 import {
   HUNT_MIN_LIKELY_PREF,
   HUNT_MIN_RR_PREF,
+  HUNT_POPUPS_PREF,
   HUNT_TREND_PREF,
+  archiveSetup,
   removeSetup,
   renameSetup,
   setHuntOn,
   setMatchStatus,
+  setSetupSessions,
   useHunt,
 } from "../hunt-store";
 import {
@@ -56,7 +60,8 @@ import { huntStory, type StoryCheck } from "../hunt-story";
 import { usualRiskUsd } from "./hunt-watcher";
 import { useHuntStop } from "../use-hunt-stop";
 import { usePaperAccount } from "@/features/trade/paper-engine";
-import { preyTitle, watchable } from "../hunt-scan";
+import { isWatched, preyTitle, watchable } from "../hunt-scan";
+import { SESSION_HOURS, SESSIONS, type SessionName } from "@/features/plan/plan-rules";
 import { PushAlerts } from "@/features/push/components/push-alerts";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
@@ -97,7 +102,9 @@ export function HuntPage() {
   const now = useNow();
   const weekMatches = matches.filter((m) => now - m.firedAt < WEEK);
   const setupOf = (m: HuntMatch) => setups.find((s) => s.id === m.setupId);
-  const watched = setups.filter((s) => watchable(s.interval));
+  const watched = setups.filter(isWatched);
+  // Archived setups go to the bottom of the list, dimmed: kept, not watched.
+  const setupList = [...setups.filter((s) => !s.archivedAt), ...setups.filter((s) => s.archivedAt)];
 
   // Missed prey: shadow trades that finished, on matches you didn't hunt.
   const missed = matches.filter(
@@ -288,13 +295,14 @@ export function HuntPage() {
         )
       ) : (
         <Split
-          list={setups.map((s) => (
+          list={setupList.map((s) => (
             <Row
               key={s.id}
               active={s.id === selectedSetup?.id}
               onClick={() => setPick(s.id)}
               title={s.name}
-              sub={`${preyTitle(s)} · ${sourceLabel(s)}`}
+              sub={`${preyTitle(s)} · ${s.archivedAt ? "Archived" : sourceLabel(s)}${s.sessions?.length ? ` · ${s.sessions.join(", ")}` : ""}`}
+              dim={!!s.archivedAt}
               right={
                 <span className="text-muted text-[10.5px]">
                   {new Date(s.time).toLocaleDateString(undefined, {
@@ -507,8 +515,11 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
       <StoryPanel match={match} setup={setup} minRR={minRR} />
       {match.quiet && (
         <p className="text-muted mt-2 text-[12.5px]">
-          {quietLine(match.quietWhy, { minRR, higherLabel: match.higher?.label }) ??
-            "Held back: no alert was shown."}
+          {quietLine(match.quietWhy, {
+            minRR,
+            higherLabel: match.higher?.label,
+            sessions: setup.sessions,
+          }) ?? "Held back: no alert was shown."}
         </p>
       )}
       {(match.outcome === "win" || match.outcome === "loss") && (
@@ -617,8 +628,35 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
   const picture = isPicture(setup);
   const avoided = useAvoidRecord(setup, matches);
   const moved = setup.avoid ? lastTimeMove(setup) : null;
+  const now = useNow();
+  const stale = staleReason(setup, matches, now);
   return (
     <div>
+      {setup.archivedAt && (
+        <p className="border-border text-muted mb-3 rounded-lg border px-3 py-2 text-[12.5px]">
+          Archived: Hunt doesn&apos;t watch for it. Its record is kept.{" "}
+          <button
+            type="button"
+            onClick={() => archiveSetup(setup.id, false)}
+            className="text-foreground font-medium underline underline-offset-2"
+          >
+            Watch it again
+          </button>
+        </p>
+      )}
+      {stale && (
+        <p className="border-border mb-3 rounded-lg border px-3 py-2 text-[12.5px]">
+          <b>Worth archiving?</b> {stale} Archiving stops the alerts and keeps its record; you can
+          bring it back any time.{" "}
+          <button
+            type="button"
+            onClick={() => archiveSetup(setup.id, true)}
+            className="font-medium underline underline-offset-2"
+          >
+            Archive it
+          </button>
+        </p>
+      )}
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -737,6 +775,7 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
                 : `Hunt needs ${base}% alike. After ${LEARN_AFTER} results or answers to "Is it the same setup?", it tunes this to what works for this setup.`}
         </p>
       </div>
+      {!setup.avoid && <SessionPicker setup={setup} />}
       {!watchable(setup.interval) && (
         <p className="text-muted mt-3 text-[12px]">
           Hunt can&apos;t watch this timeframe yet: it watches 1 minute and up, on the standard
@@ -750,12 +789,26 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
         >
           Open the chart
         </Link>
+        {!setup.archivedAt && (
+          <button
+            type="button"
+            onClick={() => archiveSetup(setup.id, true)}
+            className="border-border hover:bg-foreground/5 inline-flex h-9 items-center gap-1.5 rounded-md border px-3.5 text-[13px] font-medium"
+          >
+            Archive
+          </button>
+        )}
         <button
           type="button"
           onClick={async () => {
             const ok = await confirmAction({
               title: `Delete "${setup.name}"?`,
-              body: <>Hunt stops watching for it, and what it spotted for this setup goes too.</>,
+              body: (
+                <>
+                  Hunt stops watching for it, and what it spotted for this setup goes too. To keep
+                  its record, archive it instead.
+                </>
+              ),
               confirmLabel: "Delete",
               tone: "loss",
             });
@@ -765,6 +818,59 @@ function SetupDetail({ setup, matches }: { setup: HuntSetup; matches: HuntMatch[
         >
           <Trash2 className="size-4" /> Delete
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** UTC hours shown in your own time, e.g. "08:00-17:00". */
+function localHours([from, to]: [number, number]) {
+  const at = (h: number) =>
+    new Date(Date.UTC(2026, 0, 5, h)).toLocaleTimeString(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  return `${at(from)}-${at(to)}`;
+}
+
+/**
+ * Which sessions this setup alerts in. Many setups only work in one session
+ * (a London open sweep); outside them a match is kept quietly, never lost.
+ */
+function SessionPicker({ setup }: { setup: HuntSetup }) {
+  const chosen = setup.sessions ?? [];
+  const toggle = (s: SessionName) =>
+    setSetupSessions(
+      setup.id,
+      chosen.includes(s)
+        ? chosen.filter((x) => x !== s)
+        : SESSIONS.filter((x) => x === s || chosen.includes(x)),
+    );
+  return (
+    <div className="mt-4 text-[12.5px]">
+      <p className="font-semibold">When it works</p>
+      <p className="text-muted mt-0.5">
+        Pick the sessions this setup works in. Outside them, Hunt keeps the match quietly, with no
+        alert. None picked: any time.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Sessions">
+        {SESSIONS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={chosen.includes(s)}
+            onClick={() => toggle(s)}
+            className={cn(
+              "h-8 rounded-md border px-2.5 text-[12px] font-medium transition-colors",
+              chosen.includes(s)
+                ? "border-brand bg-brand text-white"
+                : "border-border hover:bg-foreground/5",
+            )}
+          >
+            {s}{" "}
+            <span className="tabular font-normal opacity-80">{localHours(SESSION_HOURS[s])}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -943,9 +1049,25 @@ function AlertSettings() {
   const [minRR, setMinRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
   const [minLikely, setMinLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
   const [checkTrend, setCheckTrend] = useLocalPref<boolean>(HUNT_TREND_PREF, true);
+  const [popups, setPopups] = useLocalPref<boolean>(HUNT_POPUPS_PREF, true);
   const select = "border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]";
   return (
     <div className="border-border bg-surface space-y-2.5 rounded-xl border p-4 text-[13px]">
+      <label className="border-border flex cursor-pointer items-start gap-2 border-b pb-2.5">
+        <input
+          type="checkbox"
+          checked={popups}
+          onChange={(e) => setPopups(e.target.checked)}
+          className="accent-brand mt-0.5 size-4"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="font-medium">Pop-ups and sound when Hunt spots a setup</span>
+          <span className="text-muted block text-[12px]">
+            Off: Hunt still watches and keeps every match here and on the chart&apos;s eye, without
+            interrupting you. To stop watching altogether, use the switch at the top.
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="hunt-min-rr" className="min-w-0 flex-1">
           <span className="font-medium">Alert me when last time went at least</span>

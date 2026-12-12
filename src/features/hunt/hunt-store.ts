@@ -20,6 +20,7 @@ import {
   type Outcome,
 } from "./hunt";
 import { MEASURE_MOST } from "./timeframes";
+import type { SessionName } from "@/features/plan/plan-rules";
 import { mergeMatches } from "./hunt-scan";
 
 const SETUPS_KEY = "jaguar-hunt-setups";
@@ -138,6 +139,28 @@ export function renameSetup(id: string, name: string) {
   save({ ...h, setups: h.setups.map((s) => (s.id === id ? { ...s, name: clean } : s)) });
 }
 
+/** Only alert in these sessions (none = any time). */
+export function setSetupSessions(id: string, sessions: SessionName[]) {
+  const h = getHunt();
+  save({
+    ...h,
+    setups: h.setups.map((s) =>
+      s.id === id ? { ...s, sessions: sessions.length ? sessions : undefined } : s,
+    ),
+  });
+}
+
+/** Put a setup away (no longer watched, its history kept), or bring it back. */
+export function archiveSetup(id: string, archived: boolean) {
+  const h = getHunt();
+  save({
+    ...h,
+    setups: h.setups.map((s) =>
+      s.id === id ? { ...s, archivedAt: archived ? Date.now() : undefined } : s,
+    ),
+  });
+}
+
 export function removeSetup(id: string) {
   const h = getHunt();
   save({
@@ -211,6 +234,7 @@ export function setHuntOn(on: boolean) {
 export {
   HUNT_MIN_LIKELY_PREF,
   HUNT_MIN_RR_PREF,
+  HUNT_POPUPS_PREF,
   HUNT_STOP_PCT_PREF,
   HUNT_STOP_PIPS_PREF,
   HUNT_STOP_RULE_PREF,
