@@ -6,6 +6,9 @@ import {
   inSessions,
   lossStreak,
   revengeWindowMs,
+  inHours,
+  mapReason,
+  noTradeReason,
   revengeCheckDue,
   type OrderContext,
 } from "./plan-rules";
@@ -120,4 +123,39 @@ it("the after-a-loss window is yours to choose, 1 to 15 minutes", () => {
   const loss = { pnl: -5, closedAt: 60_000 };
   expect(revengeCheckDue({ revengeMinutes: 5 }, [loss], 7 * 60_000, 0)).toBeUndefined();
   expect(revengeCheckDue({ revengeMinutes: 5 }, [loss], 5 * 60_000, 0)).toBe(60_000);
+});
+
+describe("no-trade times", () => {
+  // Thursday 10 Dec 2026, local time.
+  const at = (h: number, day = 10) => new Date(2026, 11, day, h, 30).getTime();
+  it("hours, wrapping past midnight", () => {
+    expect(inHours(23, { from: 22, to: 7 })).toBe(true);
+    expect(inHours(3, { from: 22, to: 7 })).toBe(true);
+    expect(inHours(12, { from: 22, to: 7 })).toBe(false);
+    expect(inHours(9, { from: 9, to: 17 })).toBe(true);
+    expect(inHours(17, { from: 9, to: 17 })).toBe(false);
+  });
+  it("days off, locked hours and time off until a date", () => {
+    expect(noTradeReason({ daysOff: [4] }, at(12))).toMatch(/Thursday/);
+    expect(noTradeReason({ daysOff: [0, 6] }, at(12))).toBeUndefined();
+    expect(noTradeReason({ lockedHours: { from: 22, to: 7 } }, at(23))).toMatch(/22:00 and 07:00/);
+    expect(noTradeReason({ offUntil: "2026-12-12" }, at(12))).toMatch(/time off/);
+    expect(noTradeReason({ offUntil: "2026-12-09" }, at(12))).toBeUndefined();
+    expect(noTradeReason({}, at(12))).toBeUndefined();
+  });
+  it("map before you trade, only when asked for", () => {
+    expect(mapReason({ mapBeforeTrade: true }, false)).toMatch(/Map your structure/);
+    expect(mapReason({ mapBeforeTrade: true }, true)).toBeUndefined();
+    expect(mapReason({}, false)).toBeUndefined();
+  });
+});
+
+it("an old or damaged saved plan reads back complete", async () => {
+  const { completePlan } = await import("./plan-store");
+  const p = completePlan({ id: "p", name: "Old", risk: { riskPerTradePct: 2 } } as never);
+  expect(p.criteria).toEqual([]);
+  expect(p.steps).toEqual([]);
+  expect(p.risk.riskPerTradePct).toBe(2);
+  expect(p.risk.custom).toEqual([]);
+  expect(completePlan({ id: "q", criteria: ["a", 5, null] } as never).criteria).toEqual(["a"]);
 });

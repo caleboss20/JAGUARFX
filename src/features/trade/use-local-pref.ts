@@ -21,6 +21,11 @@ function read(key: string): string | null {
   }
 }
 
+/** A pref was written outside a hook (from a store module): every hook reading it updates. */
+export function prefChanged(key: string) {
+  listeners.get(key)?.forEach((l) => l());
+}
+
 export function useLocalPref<T extends string | number | boolean>(
   key: string,
   fallback: T,

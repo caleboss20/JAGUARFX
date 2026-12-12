@@ -55,6 +55,16 @@ export type RiskControls = {
   revengeCheck?: boolean;
   /** For how many minutes after a loss it asks, 1 to 15 (missing = REVENGE_MINUTES_DEFAULT). */
   revengeMinutes?: number;
+  /** Orders on a market stay locked until you've drawn on its chart today (your structure). */
+  mapBeforeTrade?: boolean;
+  /** Days you don't trade, 0 = Sunday ... 6 = Saturday (your local time). */
+  daysOff?: number[];
+  /** Hours you don't trade, from-to in your local time (22-7 wraps past midnight). */
+  lockedHours?: { from: number; to: number } | null;
+  /** Time off: no trading until the end of this day ("2026-12-24"). */
+  offUntil?: string;
+  /** The first visit of a day offers to review yesterday's trades first (missing = on). */
+  reviewYesterday?: boolean;
 };
 
 export const DEFAULT_RISK: RiskControls = {
@@ -121,6 +131,44 @@ export function revengeCheckDue(
   if (now - last.closedAt > revengeWindowMs(risk)) return undefined;
   if (answeredLossAt >= last.closedAt) return undefined;
   return last.closedAt;
+}
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
+
+/** Is this hour inside a from-to window (22-7 wraps past midnight)? */
+export function inHours(hour: number, w: { from: number; to: number }): boolean {
+  if (w.from === w.to) return false;
+  return w.from < w.to ? hour >= w.from && hour < w.to : hour >= w.from || hour < w.to;
+}
+
+/**
+ * Why trading is locked right now by your own no-trade times, or undefined.
+ * You chose these in Strategy, so they lock (and can be changed there any time).
+ */
+export function noTradeReason(
+  risk: Pick<RiskControls, "daysOff" | "lockedHours" | "offUntil">,
+  now: number,
+): string | undefined {
+  const d = new Date(now);
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  if (risk.offUntil && /^\d{4}-\d{2}-\d{2}$/.test(risk.offUntil) && today <= risk.offUntil)
+    return `You're taking time off until ${new Date(`${risk.offUntil}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. Enjoy it: the charts will be here.`;
+  if (risk.daysOff?.includes(d.getDay()))
+    return `${DAY_NAMES[d.getDay()]} is one of your days off. Rest is part of trading.`;
+  const w = risk.lockedHours;
+  if (w && inHours(d.getHours(), w))
+    return `You don't trade between ${hourLabel(w.from)} and ${hourLabel(w.to)}. Your plan, your rule.`;
+  return undefined;
+}
+
+/** Locked until you've mapped this market today (when you asked for it), or undefined. */
+export function mapReason(
+  risk: Pick<RiskControls, "mapBeforeTrade">,
+  mappedToday: boolean,
+): string | undefined {
+  if (!risk.mapBeforeTrade || mappedToday) return undefined;
+  return "Map your structure first: draw your key levels on this chart (highs, lows, zones or a trend line), then trading unlocks.";
 }
 
 /** When the losing-streak break ends (ms), or undefined if there's no break now. */

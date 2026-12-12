@@ -10,6 +10,9 @@
  * Read with useDrawings(symbol) (useSyncExternalStore: server render and
  * hydration see an empty list, the saved list applies right after).
  */
+import { prefChanged } from "./use-local-pref";
+import { drewSomething, MAPPED_KEY, mappedToday, markMapped, readMapped } from "./structure-map";
+import { parseStored } from "@/lib/stored";
 import { useCallback, useSyncExternalStore } from "react";
 import type { VelaDoc } from "@/features/charting/vela-drawings";
 
@@ -267,6 +270,26 @@ export function saveDrawings(symbol: string, list: Drawing[]) {
   lastPush.set(symbol, now);
   redoStacks.set(symbol, []);
   writeRaw(symbol, raw);
+  noteMapped(symbol, before, list, now);
+}
+
+/**
+ * "Map before you trade" (structure-map.ts): a new drawing on a market means
+ * you've mapped it today. Undo and redo don't count, only something you drew.
+ */
+function noteMapped(symbol: string, beforeRaw: string, list: Drawing[], now: number) {
+  try {
+    const before = new Set(
+      parseStored<{ id?: unknown }[]>(beforeRaw, []).map((d) => String(d?.id ?? "")),
+    );
+    if (!drewSomething(before, list)) return;
+    const mapped = readMapped(localStorage.getItem(MAPPED_KEY));
+    if (mappedToday(mapped, symbol, now)) return;
+    localStorage.setItem(MAPPED_KEY, JSON.stringify(markMapped(mapped, symbol, now)));
+    prefChanged(MAPPED_KEY);
+  } catch {
+    // Storage blocked: the lock simply stays until you can draw again.
+  }
 }
 
 /** Step back one change. Returns false when there's nothing to undo. */

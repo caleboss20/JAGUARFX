@@ -1032,6 +1032,112 @@ function RulesCard({
         )}
       </label>
 
+      <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-[12.5px]">
+        <Switch on={!!risk.mapBeforeTrade} onChange={(on) => onChange({ mapBeforeTrade: on })} />
+        Map my structure before I trade
+        <InfoTip title="Map before you trade">
+          Orders on a market stay locked until you&apos;ve drawn on its chart that day: your key
+          highs and lows, a zone or a trend line. So you never trade just because price moved.
+        </InfoTip>
+      </label>
+      <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-[12.5px]">
+        <Switch
+          on={risk.reviewYesterday !== false}
+          onChange={(on) => onChange({ reviewYesterday: on })}
+        />
+        Review yesterday&apos;s trades first
+        <InfoTip title="Review yesterday first">
+          Your first visit to the Trade page each day offers to go through yesterday&apos;s trades
+          you haven&apos;t reviewed. &ldquo;Later&rdquo; skips it for the day.
+        </InfoTip>
+      </label>
+
+      {/* When I don't trade: days off, locked hours, time off */}
+      <div className="border-border mt-4 border-t pt-3">
+        <p className="flex items-center text-[12px] font-medium">
+          When I don&apos;t trade
+          <InfoTip title="No-trade times" className="ml-1">
+            Days off, hours when the charts are for watching only, or time off until a date. Trading
+            locks then; change it here any time.
+          </InfoTip>
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Days off">
+          {DAY_SHORT.map((label, day) => {
+            const off = (risk.daysOff ?? []).includes(day);
+            return (
+              <button
+                key={day}
+                type="button"
+                aria-pressed={off}
+                title={off ? "A day off: click to trade this day" : "Click to make this a day off"}
+                onClick={() =>
+                  onChange({
+                    daysOff: off
+                      ? (risk.daysOff ?? []).filter((d) => d !== day)
+                      : [...(risk.daysOff ?? []), day].sort(),
+                  })
+                }
+                className={cn(
+                  "h-7 min-w-10 rounded-md border px-2 text-[11.5px] font-medium",
+                  off
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border text-muted hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-muted mt-1 text-[11px]">Dark days are days off.</p>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px]">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!risk.lockedHours}
+              onChange={(e) =>
+                onChange({ lockedHours: e.target.checked ? { from: 22, to: 7 } : null })
+              }
+              className="accent-brand size-3.5"
+            />
+            No trading from
+          </label>
+          {risk.lockedHours && (
+            <>
+              <HourSelect
+                value={risk.lockedHours.from}
+                onChange={(from) => onChange({ lockedHours: { ...risk.lockedHours!, from } })}
+                label="From"
+              />
+              <span className="text-muted">to</span>
+              <HourSelect
+                value={risk.lockedHours.to}
+                onChange={(to) => onChange({ lockedHours: { ...risk.lockedHours!, to } })}
+                label="To"
+              />
+            </>
+          )}
+        </div>
+        <label className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px]">
+          Time off until
+          <input
+            type="date"
+            value={risk.offUntil ?? ""}
+            onChange={(e) => onChange({ offUntil: e.target.value || undefined })}
+            className="border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]"
+          />
+          {risk.offUntil && (
+            <button
+              type="button"
+              onClick={() => onChange({ offUntil: undefined })}
+              className="text-muted hover:text-foreground text-[11.5px] underline-offset-2 hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </label>
+      </div>
+
       {/* The trader's own guardrails, in their words */}
       <div className="border-border mt-4 border-t pt-3">
         <p className="flex items-center text-[12px] font-medium">
@@ -1368,5 +1474,33 @@ function TextAction(props: {
     >
       {props.children}
     </button>
+  );
+}
+
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** An hour of the day, 00:00 to 23:00, your local time. */
+function HourSelect({
+  value,
+  onChange,
+  label,
+}: {
+  value: number;
+  onChange: (hour: number) => void;
+  label: string;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      aria-label={label}
+      className="border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]"
+    >
+      {Array.from({ length: 24 }, (_, h) => (
+        <option key={h} value={h}>
+          {String(h).padStart(2, "0")}:00
+        </option>
+      ))}
+    </select>
   );
 }
