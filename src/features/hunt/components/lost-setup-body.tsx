@@ -12,6 +12,8 @@ export function LostSetupBody({
   trade,
   mistakes,
   feeling,
+  wins,
+  losses,
 }: {
   now: Bar[];
   before: Bar[];
@@ -19,6 +21,9 @@ export function LostSetupBody({
   trade: { symbol: string; side: "buy" | "sell"; pnl: number; openedAt: number };
   mistakes: string[];
   feeling?: string;
+  /** Your trades from charts this alike, in this direction on this market. */
+  wins: number;
+  losses: number;
 }) {
   const name = marketInfo(trade.symbol)?.displayName ?? trade.symbol;
   const when = new Date(trade.openedAt).toLocaleDateString(undefined, {
@@ -41,8 +46,13 @@ export function LostSetupBody({
       The chart looks {score}% like it did before your {trade.side === "buy" ? "buy" : "sell"} on{" "}
       {name} on {when}, which lost <b className="text-loss">{formatMoney(Math.abs(trade.pnl))}</b>.
       {mistakes.length > 0 && <> You noted: {mistakes.join(", ").toLowerCase()}.</>}
-      {feeling && <> You felt {feeling.toLowerCase()} going in.</>} Is this your plan, or the wish
-      to win it back? If it&apos;s the same trade for the same reason, expect the same result.
+      {feeling && <> You felt {feeling.toLowerCase()} going in.</>}{" "}
+      <b>
+        From charts like this, your {trade.side === "buy" ? "buys" : "sells"} on {name}: {losses}{" "}
+        lost, {wins} won.
+      </b>{" "}
+      Is this your plan, or the wish to win it back? If it&apos;s the same trade for the same
+      reason, expect the same result.
     </>
   );
 }

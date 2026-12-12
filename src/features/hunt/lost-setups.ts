@@ -1,23 +1,37 @@
 /**
  * "You lost on this setup before." Before an order, Jaguar compares the
- * chart right now with the chart right before each of your recent losing
- * trades (same direction). When one looks very alike, you see both side by
- * side and decide: maybe it's your plan, maybe it's the feeling of wanting
- * the money back.
+ * chart right now with the chart right before each of your recent trades on
+ * this market in the same direction, winners and losers. You see both
+ * charts side by side and decide: maybe it's your plan, maybe it's the
+ * feeling of wanting the money back.
  *
- *   lostLookalike()   pure: the most alike losing trade, if alike enough
+ * It only speaks when the evidence says so (the founder, 12 Dec 2026: the
+ * old check warned on one lookalike loss and contradicted Hunt, which was
+ * right):
+ *   - one lookalike loss is chance, not a pattern: it needs MIN_LOSSES_TO_WARN
+ *   - lookalike wins count too: it warns only when the losses outnumber them
+ *   - an order Hunt suggested is judged by Hunt's own record of that setup
+ *     (orderCheck), so the two never disagree on the same trade
+ *
+ *   alikeRecord()     pure: lookalike wins, losses, and the closest loss
+ *   orderCheck()      pure: which evidence judges this order, and its verdict
  *   checkLostSetup()  fetches the candles (cached) and runs it
  */
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { intervalSpec } from "@/features/market/symbols";
-import { shapeScore, WINDOW, type Bar } from "./hunt";
+import { setupRecord, shapeScore, WINDOW, type Bar, type HuntMatch, type HuntSetup } from "./hunt";
 
 /** Settings switch: check orders against your losing setups (on by default). */
 export const LOST_SETUP_PREF = "jaguar-lost-setup-check";
 /** How alike (0-100) the shapes must be to warn you. */
 export const LOST_ALIKE = 80;
-/** Losing trades looked at (newest first). */
-const LOOK_BACK = 20;
+/** Your trades looked at (newest first). */
+const LOOK_BACK = 30;
+/**
+ * Losses on lookalike charts needed before warning. One is chance: even a
+ * good setup loses sometimes (the same honesty as the rule of 100).
+ */
+export const MIN_LOSSES_TO_WARN = 2;
 
 export type LostTrade = {
   id: string;
@@ -35,19 +49,71 @@ export type LostMatch<T extends LostTrade = LostTrade> = {
   score: number;
 };
 
-/** The most alike losing trade in the same direction, if at least LOST_ALIKE. */
-export function lostLookalike<T extends LostTrade>(
+/** Lookalike trades: how they ended, and the closest loss (shown side by side). */
+export type AlikeRecord<T extends LostTrade = LostTrade> = {
+  wins: number;
+  losses: number;
+  closestLoss: LostMatch<T> | null;
+};
+
+/** Every past trade in the same direction whose chart looked at least LOST_ALIKE like now. */
+export function alikeRecord<T extends LostTrade>(
   now: Bar[],
   side: "buy" | "sell",
   past: { trade: T; bars: Bar[] }[],
-): LostMatch<T> | null {
-  let best: LostMatch<T> | null = null;
+): AlikeRecord<T> {
+  const rec: AlikeRecord<T> = { wins: 0, losses: 0, closestLoss: null };
   for (const p of past) {
-    if (p.trade.side !== side || p.trade.pnl >= 0) continue;
+    if (p.trade.side !== side || p.trade.pnl === 0 || p.bars.length < 10) continue;
     const score = shapeScore(now, p.bars);
-    if (score >= LOST_ALIKE && (!best || score > best.score)) best = { ...p, score };
+    if (score < LOST_ALIKE) continue;
+    if (p.trade.pnl > 0) rec.wins++;
+    else {
+      rec.losses++;
+      if (!rec.closestLoss || score > rec.closestLoss.score) rec.closestLoss = { ...p, score };
+    }
   }
-  return best;
+  return rec;
+}
+
+/** Enough losses, and more than wins: the record really says "careful". */
+export function losingRecord(rec: { wins: number; losses: number }): boolean {
+  return rec.losses >= MIN_LOSSES_TO_WARN && rec.losses > rec.wins;
+}
+
+/**
+ * Which evidence judges this order. The trade Hunt suggested (same market,
+ * same direction, a setup you didn't mark to avoid) is judged by that
+ * setup's own record of shadow trades, the same numbers Hunt's alert showed;
+ * anything else by your lookalike trades.
+ */
+export function orderCheck(o: {
+  symbol: string;
+  side: "buy" | "sell";
+  huntMatch?: HuntMatch;
+  huntSetup?: HuntSetup;
+  /** All of Hunt's matches (for the setup's record). */
+  matches: HuntMatch[];
+}):
+  | { by: "hunt"; warn: boolean; wins: number; losses: number; setupName: string }
+  | { by: "lookalike" } {
+  const { huntMatch: m, huntSetup: s } = o;
+  const fromHunt =
+    !!m &&
+    !!s &&
+    !s.avoid &&
+    m.setupId === s.id &&
+    m.symbol === o.symbol &&
+    (s.direction === "long" ? "buy" : "sell") === o.side;
+  if (!fromHunt) return { by: "lookalike" };
+  const rec = setupRecord(o.matches.filter((x) => x.setupId === s.id && x.id !== m.id));
+  return {
+    by: "hunt",
+    warn: losingRecord(rec),
+    wins: rec.wins,
+    losses: rec.losses,
+    setupName: s.name,
+  };
 }
 
 type Row = [number, string, string, string, string, string];
@@ -81,31 +147,34 @@ async function barsBefore(symbol: string, interval: string, time?: number): Prom
 }
 
 /**
- * Looks for a losing trade whose chart looked like this one. Gives up quietly
- * (null) on any price error, so it never stops you trading.
+ * Did charts like this one, on this market, mostly lose for you? Returns the
+ * closest loss and the lookalike record only when they did (losingRecord).
+ * Gives up quietly (null) on any price error, so it never stops you trading.
  */
 export async function checkLostSetup<T extends LostTrade>(o: {
   symbol: string;
   interval: string;
   side: "buy" | "sell";
   closed: T[];
-}): Promise<(LostMatch<T> & { now: Bar[] }) | null> {
-  const losers = o.closed
-    .filter((t) => t.pnl < 0 && t.side === o.side)
+}): Promise<(LostMatch<T> & { now: Bar[]; wins: number; losses: number }) | null> {
+  // This market only: another market's chart isn't this setup.
+  const mine = o.closed
+    .filter((t) => t.symbol === o.symbol && t.side === o.side && t.pnl !== 0)
     .sort((a, b) => b.closedAt - a.closedAt)
     .slice(0, LOOK_BACK);
-  if (!losers.length) return null;
+  if (mine.filter((t) => t.pnl < 0).length < MIN_LOSSES_TO_WARN) return null;
   try {
     const now = await barsBefore(o.symbol, o.interval);
     if (now.length < 10) return null;
     const past = await Promise.all(
-      losers.map(async (trade) => ({
+      mine.map(async (trade) => ({
         trade,
         bars: await barsBefore(trade.symbol, o.interval, trade.openedAt).catch(() => []),
       })),
     );
-    const m = lostLookalike(now, o.side, past);
-    return m && { ...m, now };
+    const rec = alikeRecord(now, o.side, past);
+    if (!losingRecord(rec) || !rec.closestLoss) return null;
+    return { ...rec.closestLoss, now, wins: rec.wins, losses: rec.losses };
   } catch {
     return null;
   }

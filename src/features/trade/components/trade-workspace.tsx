@@ -103,7 +103,7 @@ import {
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import { huntLevels } from "@/features/hunt/hunt";
 import { useHuntStop } from "@/features/hunt/use-hunt-stop";
-import { checkLostSetup } from "@/features/hunt/lost-setups";
+import { checkLostSetup, orderCheck } from "@/features/hunt/lost-setups";
 import { LostSetupBody } from "@/features/hunt/components/lost-setup-body";
 import { useReviews } from "@/features/journal/journal-store";
 import { bestWorst, hourStats } from "@/features/mirror/hours";
@@ -802,8 +802,34 @@ export function TradeWorkspace({
   async function place() {
     if (!ticket.ok || entry === undefined) return;
     if (!(await passAfterLossCheck())) return;
-    // Hunt: did a losing trade of yours start from a chart like this one?
-    if (lostCheck) {
+    // Did this setup lose for you before? One voice: the trade Hunt suggested
+    // is judged by Hunt's own record of it, anything else by your lookalike
+    // trades (lost-setups.ts orderCheck).
+    const hunt = getHunt();
+    const huntMatch = huntMatchId ? hunt.matches.find((x) => x.id === huntMatchId) : undefined;
+    const check = orderCheck({
+      symbol,
+      side,
+      huntMatch,
+      huntSetup: huntMatch && hunt.setups.find((x) => x.id === huntMatch.setupId),
+      matches: hunt.matches,
+    });
+    if (check.by === "hunt" && check.warn) {
+      const go = await confirmAction({
+        title: "Hunt's record on this setup is losing",
+        body: (
+          <>
+            Hunt spotted &ldquo;{check.setupName}&rdquo; again. When it came before, it lost{" "}
+            <b>{check.losses}</b> time{check.losses === 1 ? "" : "s"} and won <b>{check.wins}</b>.
+            Take it only if it fits your plan today.
+          </>
+        ),
+        confirmLabel: "Take it anyway",
+        cancelLabel: "Don't take it",
+        tone: "loss",
+      });
+      if (!go) return;
+    } else if (check.by === "lookalike" && lostCheck) {
       const match = await Promise.race([
         checkLostSetup({ symbol, interval, side, closed: account.closed }),
         new Promise<null>((r) => window.setTimeout(() => r(null), 4000)),
@@ -820,6 +846,8 @@ export function TradeWorkspace({
               trade={match.trade}
               mistakes={(r?.mistakes ?? []).filter((m) => m !== "None")}
               feeling={r?.feelingIn}
+              wins={match.wins}
+              losses={match.losses}
             />
           ),
           confirmLabel: "Take it anyway",
