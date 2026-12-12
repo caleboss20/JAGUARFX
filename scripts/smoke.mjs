@@ -341,6 +341,9 @@ await check("stop loss can be dragged on the chart", async () => {
         stopLoss: live - 150,
         initialStopLoss: live - 150,
         takeProfit: live + 900,
+        // Opened just now: an hour-old trade is replayed over the last hour on load
+        // (catch-up), and the made-up price can swing past this stop in an hour.
+        openedAt: Date.now() - 5000,
       }),
     ]),
   });
@@ -357,7 +360,10 @@ await check("stop loss can be dragged on the chart", async () => {
     if (!over) continue;
     await drag(700, y, 700, y - 40);
     const now = (await get("jaguar-paper-v1")).positions[0]?.stopLoss;
-    if (now === undefined) return "the trade closed while moving its stop";
+    if (now === undefined) {
+      const t = (await get("jaguar-paper-v1")).closed?.[0];
+      return `the trade closed while moving its stop (${t?.reason}: stop ${before} to ${t?.stopLoss}, closed at ${t?.exit}, made-up price ${fakePrice(Date.now()).toFixed(2)})`;
+    }
     // Another line (the target, or the order ticket's draft stop): try the next one.
     if (now === before) {
       y += 12;
