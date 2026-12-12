@@ -677,15 +677,15 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 
 All optional, as always.
 
-1. **Treat it like your own money:** a message when someone starts paper trading. How you trade here is a reflection of you.
+1. **Treat it like your own money:** a message when someone starts paper trading. How you trade here is a reflection of you. **BUILT 12 Dec 2026** (in the risk setup before your first trade).
 2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.) **BUILT 12 Dec 2026** (Strategy setting).
 3. **No-trade times:** pick days or weeks off, and hours when the charts lock. **BUILT 12 Dec 2026** (days off, locked hours, time off until a date).
 4. **After a loss:** the Trade button turns lighter, and clicking it asks: revenge trading, or staying disciplined? **BUILT 11 Dec 2026** (Strategy setting, 1 to 15 minutes).
 5. **Review before the next day:** on your first visit after a trading day, go through those trades first. **BUILT 12 Dec 2026** (on by default).
 6. **Goals:** daily, weekly, monthly, yearly or any period ("$10,000 in 2027", "$2,500 in 3 months"), with a calm celebration at each milestone. **BUILT 12 Dec 2026** (Dashboard card, notes at each quarter).
 7. **The execution gap:** many traders know what to do but don't do it. Show the gap between plan and action. (Built 12 Dec 2026: Mirror's Plan against action, and a line on the Dashboard)
-8. **Comparison is the thief of joy:** teach it, and compare you only with your past self.
-9. **Daily plan outside trading:** prayer, study, exercise. Jaguar reminds you, and if you choose, locks the session until you're back.
+8. **Comparison is the thief of joy:** teach it, and compare you only with your past self. **BUILT 12 Dec 2026** (Mirror's You against your past self: last 30 days against the 30 before, rules first).
+9. **Daily plan outside trading:** prayer, study, exercise. Jaguar reminds you, and if you choose, locks the session until you're back. **BUILT 12 Dec 2026** (the routine offers Prayed, Studied today, Exercised and more in one click; lock orders until ticked).
 10. **Real trading time:** the day you started and the days you truly traded ("78 days this year") on the Dashboard, so experience is proven, not claimed. (Partly: streak) **BUILT 12 Dec 2026** as Your time in Jaguar (hours in the app and on charts, days used, since when).
 11. **Welcome line:** "The charts have missed you, Caleb." **BUILT 11 Dec 2026** as the morning hype: on a streak, the first visit of the day opens with a playful push ("Your greatest investment is the person you become, Caleb. Don't quit."). Can be turned off.
 12. **Blown Cub accounts go on the record too.** (Partly: Wild and Apex do)

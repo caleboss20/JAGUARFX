@@ -7,6 +7,10 @@
  *   off   a dot on the top bar's Checklist button, nothing over the chart
  *   warn  the checklist shows until it's ticked; you can still trade
  *   lock  orders wait until every item is ticked for today
+ *
+ * It's for your day, not only for trading: one click adds a step from your
+ * life outside the charts (prayer, study, exercise...), so the session waits
+ * for what matters more, if you choose the lock.
  */
 import { parseStored } from "@/lib/stored";
 import { Check, ListChecks, X } from "lucide-react";
@@ -23,6 +27,15 @@ const DEFAULT_ITEMS = [
   "Checked the news for today",
   "Read my trading plan",
   "I'm calm and not chasing a loss",
+];
+/** Steps from outside trading, offered with one click (any can be typed instead). */
+const LIFE_SUGGESTIONS = [
+  "Prayed",
+  "Studied today",
+  "Exercised",
+  "Ate a proper meal",
+  "Slept at least 7 hours",
+  "Time with family or friends",
 ];
 
 const listeners = new Set<() => void>();
@@ -145,6 +158,25 @@ export function RoutineBanner() {
             Done
           </button>
         </div>
+        <p className="text-muted mt-2">
+          Your life comes before the charts. Add steps from your day too: the routine reminds you,
+          and with the lock, trading waits until they&apos;re done.
+        </p>
+        {LIFE_SUGGESTIONS.some((x) => !routine.items.includes(x)) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-muted">Add:</span>
+            {LIFE_SUGGESTIONS.filter((x) => !routine.items.includes(x)).map((x) => (
+              <button
+                key={x}
+                type="button"
+                onClick={() => setRoutine({ ...routine, items: [...routine.items, x] })}
+                className="border-border hover:bg-foreground/5 h-7 rounded-md border border-dashed px-2"
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        )}
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {routine.items.map((i) => (
             <li

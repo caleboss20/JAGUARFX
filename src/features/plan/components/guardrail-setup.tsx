@@ -4,6 +4,7 @@
  * your first trade. Everyone chooses their own guardrails (compulsory), but
  * the values are yours: pick a starting point, change any number, switch a
  * daily limit off (0). Saved to your active plan; edit later in Strategy.
+ * It also says, once, to treat the practice money like your own.
  */
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -59,6 +60,13 @@ export function GuardrailSetup({ balance }: { balance: number }) {
       <p className="text-muted mt-1 text-[10.5px] leading-snug">
         Decide how much you can lose <b className="text-foreground">before</b> you trade. These are
         your guardrails: pick a starting point, then make any number your own.
+      </p>
+      <p className="mt-1.5 text-[10.5px] leading-snug">
+        <b>Treat this like your own money.</b>{" "}
+        <span className="text-muted">
+          The money here isn&apos;t real, but your habits are. How you trade here is how you&apos;ll
+          trade when it counts: a reflection of you.
+        </span>
       </p>
 
       <div className="mt-2.5 grid grid-cols-3 gap-1.5">
