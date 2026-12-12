@@ -80,6 +80,8 @@ The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succe
 
 Record every problem solved (cause, fix, guard) or left open in `docs/CHALLENGES_LOG.md`: the founder shows it to investors.
 
+**Document as you build** (the founder, 12 Dec 2026): `docs/how-jaguar-works/` explains the whole app in plain English, in four parts (the app, the engine, security, problems and fixes). Every change updates the part it touches in the same commit; security findings also go in `docs/SECURITY.md`.
+
 `npm run smoke` (with the app running) tries these for real in a hidden browser: damaged saved data on every page, no chart, unknown drawings and indicators, no connection, dragging a stop. Add a check there for each new way to fail you find.
 
 ## Design and product rules

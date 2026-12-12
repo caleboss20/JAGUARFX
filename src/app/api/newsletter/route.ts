@@ -9,7 +9,8 @@
  * Messages here are shown to visitors as they are: keep them plain and kind.
  */
 import { NextResponse } from "next/server";
-import { callerOf, createRateLimit, tooMany } from "@/lib/rate-limit";
+import { createRateLimit } from "@/lib/rate-limit";
+import { overLimit } from "@/features/security/security-events";
 
 /** A person signs up once; 5 tries an hour from one address is plenty. */
 const allow = createRateLimit(5, 3_600_000);
@@ -17,7 +18,8 @@ const allow = createRateLimit(5, 3_600_000);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export async function POST(req: Request) {
-  if (!allow(callerOf(req))) return tooMany(3600);
+  const limited = overLimit(req, allow, "newsletter", 3600);
+  if (limited) return limited;
   let email = "";
   try {
     const body = (await req.json()) as { email?: unknown };

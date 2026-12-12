@@ -1,0 +1,53 @@
+# Part 1. The app: what a trader sees
+
+Jaguar is where beginners practise trading with **virtual money on live
+prices**, and build the habits that make a trader: plan first, follow your
+rules, review every trade. It is software, not a broker: no real money goes in
+or out, nothing is funded, nothing is paid out.
+
+Every rule Jaguar offers is **optional and editable**. Jaguar advises; it
+never forces.
+
+## Getting in
+
+- **The marketing site** (`/`) explains Jaguar to visitors and works on phones.
+- **Sign up / log in.** Everyone makes an account before using the platform.
+  Your data is then copied to your account, so it follows you to any device.
+- **The trading workspace needs a screen 768 px or wider.** Phones see a note
+  (phones still get Hunt alerts).
+
+## The pages (left menu)
+
+| Page            | What it's for                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Dashboard**   | Today at a glance: your balance, today's result, your limits, what to do next                                                                                                                                            |
+| **Trade**       | The live chart and the order panel. Place market, limit and stop orders with a stop loss and take profit; split take-profits; close a quarter or half. The right panel holds the Watchlist, Alerts and your Trading Plan |
+| **Challenges**  | Practise a prop firm's challenge with that firm's real rules (profit target, daily loss, maximum loss, news windows). Practice is free here; any fee for a real challenge is paid to the firm, not to Jaguar             |
+| **Backtesting** | Replay past markets candle by candle and trade them, with real trading costs (spread, commission) and an optional prop-firm simulator. A second backtester runs your written rules over history automatically            |
+| **Hunt**        | Save a setup you trade. Hunt watches the markets and tells you when the chart looks like it again (on screen, by sound, or on your phone). It only alerts; it never trades for you                                       |
+| **Strategy**    | Your trading plan: steps, entry checklist, and guardrails (daily loss, trades per day, risk per trade) that warn or lock, as you choose                                                                                  |
+| **Journal**     | Every closed trade is saved automatically with its chart, your plan and your notes. Replay a trade, see your R, tag mistakes                                                                                             |
+| **Notes**       | Free notes, with pictures, exportable to PDF                                                                                                                                                                             |
+| **News**        | The economic calendar. Before big news Jaguar warns you, and the spread widens like at a real broker                                                                                                                     |
+| **Reports**     | Your results by market, session, day and setup                                                                                                                                                                           |
+| **Mirror**      | Your disciplined self versus your actual self: what following your own rules would have made                                                                                                                             |
+| **Guide**       | Beginner help                                                                                                                                                                                                            |
+| **Settings**    | Preferences, your level, your data, and **Check my record** (the server checks your trades against real prices)                                                                                                          |
+
+## Accounts and levels
+
+- **Main (Cub):** the free practice account. Reset any time.
+- **Wild:** locked from the first second like a real account, with monthly
+  top-ups, to practise living with your results.
+- **Apex:** a stricter account earned after Wild.
+- **Challenge accounts:** one per prop-firm challenge you start.
+- **Real (imported):** your real broker history, imported, so the journal,
+  reports and Mirror work on your real trading too (`/real`).
+
+The account you have selected decides what most pages show.
+
+## Habits Jaguar teaches
+
+Plan before you trade, a checklist before each entry, stops on every trade,
+a check after a loss, a review of yesterday, no-trade times around news, and
+an honest record. Celebrations stay calm and factual.

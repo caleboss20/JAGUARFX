@@ -21,6 +21,9 @@
  * security-headers.test.ts; a broken policy shows as errors in `npm run smoke`.
  */
 
+/** Where browsers send a report when the policy blocks something (app/api/security/csp-report). */
+export const CSP_REPORT_PATH = "/api/security/csp-report";
+
 /** Places in the browser that open live connections or fetch data. */
 const MARKET_DATA = [
   "https://data-api.binance.vision",
@@ -62,6 +65,8 @@ export function contentSecurityPolicy(opts: { supabaseUrl?: string; dev?: boolea
   ];
   const parts = directives.map(([name, values]) => `${name} ${values.join(" ")}`);
   if (!opts.dev) parts.push("upgrade-insecure-requests");
+  // Blocked code is reported to our own route, which logs it and can alert the founder.
+  parts.push(`report-uri ${CSP_REPORT_PATH}`);
   return parts.join("; ");
 }
 

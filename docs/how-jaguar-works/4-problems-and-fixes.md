@@ -1,0 +1,31 @@
+# Part 4. Problems and fixes
+
+Every real problem met while building Jaguar (what went wrong, why, the fix,
+and what stops it coming back) is recorded in **`docs/CHALLENGES_LOG.md`**.
+It is kept in one place on purpose, so nothing is written twice and goes out
+of date. Security findings have their own register, `docs/SECURITY.md`.
+
+## How we handle a problem
+
+1. **Ask what would guarantee failure** before shipping (inversion): a trader
+   losing data, a blank page, wrong maths, a supplier vanishing, no
+   connection, confused beginners. Then make each impossible.
+2. **Find the cause, not the symptom.** Reproduce, measure, then change code.
+   Some "bugs" turned out to be the network, not our code.
+3. **Fix it once, in the shared place,** so all three copies of the trade
+   rules stay the same.
+4. **Add a guard:** a test beside the code, or a smoke check in a real
+   browser, so the same problem can't come back unnoticed.
+5. **Write it down** in the log, the same day.
+
+## Recent examples (12 Dec 2026)
+
+| Problem                                                   | Fix                                                                                                                      | Guard                                                                    |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| No overall security review had been done                  | OWASP Top 10 check: page security rules, rate limits, a safer picture route, sandboxed note printing, test tool upgraded | Header and rate-limit tests; a blocked request checked in a real browser |
+| Anyone could list profile-picture folders; no storage cap | Database fix approved by the founder                                                                                     | Checked live: listing returns nothing, pictures still load               |
+| Nothing would warn the founder of an attack               | Security events in the logs, push alerts when they pile up                                                               | `security-alerts.test.ts`                                                |
+| A trader could edit their own paper numbers               | The referee checks trades against real prices on the server                                                              | `trade-referee.test.ts`                                                  |
+| Backtests were cheaper than real trading                  | Spread and commission in backtests                                                                                       | `backtest-costs.test.ts`                                                 |
+
+For the full list, open `docs/CHALLENGES_LOG.md`.

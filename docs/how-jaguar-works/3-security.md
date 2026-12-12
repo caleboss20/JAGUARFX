@@ -1,0 +1,98 @@
+# Part 3. Security: how Jaguar is protected
+
+The detailed register (every finding, severity and status) is
+`docs/SECURITY.md`. This part explains the protections in plain words.
+
+## Who can read what
+
+- **Your saved data:** the database checks, on every read and write, that the
+  row belongs to the signed-in person (row-level security). Someone not
+  signed in gets "permission denied". Tested live on 12 Dec 2026.
+- **The minute watcher** reads accounts only through two guarded database
+  functions that demand a 64-character secret, kept in a private part of the
+  database and in Vercel.
+- **Secrets never reach the browser.** The website contains only the public
+  Supabase address and key, which are public by design. The master key
+  (service role) is used nowhere in the app.
+- **Profile pictures:** each loads by its own address, but nobody can list
+  the folder (fixed 12 Dec 2026).
+- **Storage caps:** one account can save at most 500 items of 5 MB each, so
+  nobody can fill the database (12 Dec 2026).
+
+## Rules every page follows (security headers)
+
+Set in `src/config/security-headers.ts` and sent with every page:
+
+- **Content security policy:** a guest list. Scripts load only from Jaguar;
+  data goes only to Jaguar, Supabase, Binance and Kraken. An injected script
+  can't load code from elsewhere or send your data out.
+- **No framing:** another site can't show Jaguar inside itself to trick your
+  clicks.
+- **HTTPS only, no file-type guessing, and the camera, location and payment
+  features switched off.**
+
+## Rate limits
+
+Our public routes count requests per address and refuse floods with "too
+many requests" (`src/lib/rate-limit.ts`): newsletter 5 an hour, forex
+candles 120 a minute, news pictures 300 a minute, record checks 6 an hour,
+blocked-code reports 30 a minute.
+
+Each Vercel server counts on its own, so this is a first guard. **For a hard
+limit, the founder sets Vercel Firewall rules:**
+
+1. Vercel, the Jaguar project, **Firewall**, **Configure**, **New Rule**.
+2. Name it "API rate limit". If **Request Path** starts with `/api/`, but
+   NOT `/api/watch` (Supabase calls it every minute),
+3. then **Rate Limit**: fixed window, 60 seconds, 300 requests, keyed by
+   **IP address**, action **Too Many Requests (429)**.
+4. A second rule for sign-up and login pages: path starts with `/signup` or
+   `/login`, 20 requests a minute per IP.
+5. **Save**, then **Review changes** and **Publish**.
+
+(The free plan includes a limited number of rate-limit rules; check the
+Firewall page for your plan's limit.)
+
+## Alerts: being told about an attack (added 12 Dec 2026)
+
+`features/security/security-events.ts` writes every security event to
+Vercel's logs as a line starting `[security]` (Vercel, the project, **Logs**,
+search `[security]`). Addresses are shortened, and no tokens or user data are
+logged.
+
+When events pile up, the founder's devices get a push alert, at most once an
+hour per kind:
+
+| Event                                                                              | Alert when                                    |
+| ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| Someone floods a route (over a rate limit)                                         | 40 in 10 minutes                              |
+| Someone calls the minute watcher with a wrong secret                               | 3 in 10 minutes                               |
+| Pages block unexpected code (the browser reports it to `/api/security/csp-report`) | 10 in 10 minutes (browser extensions ignored) |
+| A record fails the referee                                                         | logged only                                   |
+
+**To switch alerts on:** open `/settings/owner-alerts` on your phone or
+laptop, press "Connect this device", copy the text, and add it in Vercel as
+the environment variable `SECURITY_ALERT_DEVICES` (Production), then
+redeploy. It needs the VAPID keys set in Vercel too.
+
+## The referee
+
+Explained in Part 2. In short: the server re-checks trades against real
+market prices, so a record edited by hand is caught before anything others
+trust relies on it.
+
+## Still open (as of 12 Dec 2026)
+
+- **Supabase dashboard:** password minimum 8 with letters and digits, and
+  "Confirm email" once Jaguar's own sign-up email sender works.
+- **The referee covers recent trades:** providers keep minute prices for a
+  limited time, so older trades show "not checked". Before leaderboards,
+  the server should check each trade as it closes and keep the verdict.
+- **Cross-user tests while signed in** (two test accounts, Supabase local).
+- **A licensed price feed** before payments.
+
+## Before any AI feature
+
+The key stays on the server, with a spending limit; outside text (news,
+exchange data, notes) is passed to the AI as data, never as instructions; and
+the AI gets no tool that can change a user's data without them.

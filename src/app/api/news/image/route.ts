@@ -4,7 +4,8 @@
  * pictures on other websites, so those showed as empty boxes. Only pictures
  * from the news sites we read are allowed, and browsers keep them for a day.
  */
-import { callerOf, createRateLimit, tooMany } from "@/lib/rate-limit";
+import { createRateLimit } from "@/lib/rate-limit";
+import { overLimit } from "@/features/security/security-events";
 const HOSTS = [
   "ctmedia.io",
   "cointelegraph.com",
@@ -24,7 +25,8 @@ const MAX_PICTURE_BYTES = 5_000_000;
 const allow = createRateLimit(300, 60_000);
 
 export async function GET(request: Request) {
-  if (!allow(callerOf(request))) return tooMany(60);
+  const limited = overLimit(request, allow, "news/image", 60);
+  if (limited) return limited;
   const raw = new URL(request.url).searchParams.get("u") ?? "";
   let url: URL;
   try {

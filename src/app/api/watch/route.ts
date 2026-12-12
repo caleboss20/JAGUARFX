@@ -24,6 +24,8 @@ import { withHelpers } from "@/features/trade/cross-rates";
 import { huntOnServer } from "@/features/hunt/server-hunt";
 import { getCalendar } from "@/features/news/news-sources";
 import { setSpreadNews } from "@/features/trade/news-spread";
+import { securityEvent } from "@/features/security/security-events";
+import { callerOf } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -81,11 +83,29 @@ export async function POST(request: Request) {
   const secret = request.headers.get("x-watch-secret");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!secret || !url || !key) return Response.json({ error: "Not allowed" }, { status: 401 });
+  if (!url || !key) return Response.json({ error: "Not allowed" }, { status: 401 });
+  if (!secret) {
+    await securityEvent("watch-secret", {
+      route: "watch",
+      address: callerOf(request),
+      note: "no secret",
+    });
+    return Response.json({ error: "Not allowed" }, { status: 401 });
+  }
   const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data, error } = await sb.rpc("watch_fetch", { secret });
-  if (error) return Response.json({ error: "Not allowed" }, { status: 403 });
+  if (error) {
+    // The database refused the secret (or was unreachable: the note says which).
+    const refused = /not allowed/i.test(error.message);
+    if (refused)
+      await securityEvent("watch-secret", {
+        route: "watch",
+        address: callerOf(request),
+        note: "wrong secret",
+      });
+    return Response.json({ error: "Not allowed" }, { status: 403 });
+  }
 
   const now = Date.now();
   // Wider spreads around big news, the same as in the app (news-spread.ts).

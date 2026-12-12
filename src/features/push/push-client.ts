@@ -150,3 +150,20 @@ export async function showSampleAlert(): Promise<void> {
     data: { url: "/hunt" },
   });
 }
+
+/**
+ * This device's push address, as a one-item list for SECURITY_ALERT_DEVICES
+ * (security alerts for Jaguar's owner, features/security/security-events.ts).
+ * Turns phone alerts on first if needed; null when this device can't get them.
+ */
+export async function ownerAlertDevice(): Promise<string | null> {
+  if ((await turnOnPush()) !== "on") return null;
+  const sub = await subscription();
+  if (!sub) return null;
+  const device = parseDevice({
+    ...sub.toJSON(),
+    added: Date.now(),
+    label: deviceLabel(navigator.userAgent),
+  });
+  return device ? JSON.stringify([device]) : null;
+}

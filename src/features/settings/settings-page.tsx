@@ -9,6 +9,7 @@
  *   Risk            a pointer to your guardrails in Strategy
  *   Help & tips     bring back the beginner explainers you closed
  *   Your data       where it lives
+ *   Check my record the server referee checks your trades (features/security)
  */
 import { NEWS_LOCK_CHOICES, NEWS_LOCK_MIN_PREF, NEWS_LOCK_PREF } from "@/features/news/news-lock";
 import { CURRENCIES } from "@/features/currency/currency";
@@ -50,6 +51,7 @@ import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
 import { LevelCard } from "./level-card";
 import { setFocus, useFocus } from "@/features/challenge/focus";
 import { ProfileCard } from "./profile-card";
+import { RecordCheck } from "@/features/security/components/record-check";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
 const TIP_KEYS = ["jaguar-journal-r-explained"];
@@ -302,10 +304,14 @@ export function SettingsPage() {
 
       <Card title="Your data">
         <p className="text-muted text-[12.5px] leading-relaxed">
-          Your paper accounts, trades, journal and plans are saved in{" "}
-          <b className="text-foreground">this browser</b> only. Another browser or device starts
-          fresh. Accounts with sync arrive with your profile.
+          Your paper accounts, trades, journal and plans are saved in this browser and copied to
+          your account, so they follow you to another device when you sign in. Only you can read
+          them.
         </p>
+      </Card>
+
+      <Card title="Check my record">
+        <RecordCheck />
       </Card>
     </div>
   );

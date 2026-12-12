@@ -1,0 +1,106 @@
+# Part 2. The engine: what happens underneath
+
+## The building blocks
+
+| Piece                      | What it is                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Next.js 16** (React 19)  | The website and its small server routes (`src/app`). Hosted on **Vercel**, which deploys every push to `main`                   |
+| **Supabase**               | Accounts (sign-in) and one database table, `user_data`, that holds each user's saved data. Also runs the minute timer (pg_cron) |
+| **Vela** (`@luxalgo/vela`) | The chart library. Kept in our own copy (`vendor/vela`) so an update can't break us                                             |
+| **Binance, Kraken, Yahoo** | Where prices come from (no accounts or keys needed)                                                                             |
+
+The code is organised by feature: `src/features/<feature>` holds the real
+code, `src/app` only holds thin page and route files.
+
+## Where your data lives
+
+1. **In your browser first.** Every feature saves to the browser
+   (localStorage, keys starting `jaguar-`). That's why Jaguar is fast and
+   still works on a bad connection.
+2. **Copied to your account.** When you're signed in, `cloud-sync.ts` copies
+   each of those keys to Supabase's `user_data` table, one row per key. On
+   another device it pulls them back. When a newer copy arrives, the page
+   reloads to show it.
+3. **Each account has its own copy** (`data-owner.ts`), so two people on one
+   computer don't see each other's trades.
+4. **Damaged data never crashes a page.** Everything saved is read through
+   `stored.ts`, which turns an odd value into "empty" instead of an error.
+   User data is never deleted to fix a bug.
+
+## How prices arrive
+
+- **Past candles (history):** crypto comes straight from Binance to your
+  browser. Forex goes through our own route `/api/forex/candles`: Kraken for
+  EUR, GBP, AUD and CAD pairs, Yahoo as a fallback, Binance's PAXG standing in
+  for gold.
+- **Live prices:** one shared connection per source (`live-store.ts`):
+  Binance WebSocket for crypto and gold, Kraken WebSocket for four forex
+  pairs, and polling `/api/forex/prices` for the rest.
+- **Every provider's answer is converted to our own types** at the edge, so a
+  provider can be replaced without touching the rest of the app.
+- **A missing price blocks an order; it is never guessed.**
+- **Known risk:** Yahoo's feed is unofficial. Fine for free practice; it must
+  be replaced by a licensed feed before Jaguar takes payments.
+
+## How a candle moves on the chart
+
+The chart (Vela) asks our adapter (`jaguar-provider.ts`) for candles. The
+adapter loads history, then feeds each live price into the current candle:
+the close moves, the high and low stretch, and when the minute ends a new
+candle starts. On a slow connection the last saved candles show at once
+(`saved-candles.ts`) with a note. Your drawings are saved per market as time
+and price, never as screen positions, so they stay put when you zoom.
+
+## The simulated broker (paper engine)
+
+`features/trade/paper-engine.ts` is the broker: balance, orders, fills, stops,
+targets, fees, swaps, margin, stop out and challenge rules. Pages never change
+an account directly; they call its actions.
+
+**The same trade rules run in three places, and change together:**
+
+1. **Live**, as each price arrives (`paper-engine.ts`).
+2. **Catch-up**, for prices missed while your tab was closed (`catch-up.ts`).
+3. **The server**, every minute while no tab is open (`server-watch.ts`
+   through `/api/watch`), so a stop still closes your trade while you sleep.
+
+Money maths lives in one shared place (`order-math.ts`, `paper-account.ts`).
+Prop-firm rules are data in `features/challenge/rules.ts`.
+
+## The minute watcher (the server)
+
+Every minute Supabase calls `/api/watch` with a 64-character secret. The
+route asks the database for accounts with open trades (through a guarded
+function that checks the secret), fetches the candles since they were last
+checked, replays them through the same rules, and saves the result. It also
+runs Hunt for users who aren't online and sends phone alerts.
+
+## Hunt and phone alerts
+
+Hunt compares the live chart with your saved setups. A match alerts you on
+screen, or on your phone through **Web Push**: the alert is encrypted for
+your phone and signed with Jaguar's private key (VAPID), which lives only on
+the server.
+
+## The referee (added 12 Dec 2026)
+
+Trades are worked out in your browser, so in principle a person could edit
+their own numbers. The referee (`features/security/trade-referee.ts`, route
+`/api/verify`) re-checks an account's cloud copy on the server:
+
+- each recent entry and exit really happened in that minute's real price range;
+- each result matches its entry, exit and size;
+- the balance equals the start plus every result.
+
+Anything it can't check (very old trades whose minute prices providers no
+longer keep, cross pairs, imported history) is marked "not checked", never
+guessed. Traders run it from **Settings > Check my record**. Anything others
+will trust later (leaderboards, certificates) must pass it first.
+
+## Tests and checks
+
+- **Vitest** tests sit beside the code (`*.test.ts`): 840+ of them.
+- **`npm run smoke`** opens the real app in a hidden browser and tries the
+  ways Jaguar could fail: damaged data on every page, no chart, unknown
+  drawings, no connection, dragging a stop.
+- **`npm run build`** also checks the caching rules.

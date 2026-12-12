@@ -226,7 +226,7 @@ export type EngineEvent = {
 const STORAGE_KEY = "jaguar-paper-v1";
 const ACCOUNTS_KEY = "jaguar-paper-accounts";
 /** Where an account's state lives ("main" keeps the original key). */
-const keyFor = (id: string) => (id === "main" ? STORAGE_KEY : `${STORAGE_KEY}:${id}`);
+export const keyFor = (id: string) => (id === "main" ? STORAGE_KEY : `${STORAGE_KEY}:${id}`);
 const INITIAL: PaperState = {
   startingBalance: PAPER_ACCOUNT.startingBalance,
   balance: PAPER_ACCOUNT.startingBalance,
