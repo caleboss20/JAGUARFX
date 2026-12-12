@@ -9,7 +9,6 @@ import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { bucketStart, intervalSpec } from "@/features/market/symbols";
 import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
 import {
-  AFTER,
   makePictureSetup,
   makeSetup,
   onePerMoment,
@@ -21,6 +20,7 @@ import {
   type MatchStatus,
   type Outcome,
 } from "./hunt";
+import { MEASURE_MOST } from "./timeframes";
 
 const SETUPS_KEY = "jaguar-hunt-setups";
 const MATCHES_KEY = "jaguar-hunt-matches";
@@ -186,8 +186,8 @@ export async function rememberTrade(trade: {
   type Row = [number, string, string, string, string, string];
   const rows = await fetchKlines<Row>(
     klinesUrl(trade.symbol, spec.api, {
-      limit: WINDOW + AFTER + 5,
-      endTime: Math.min(Date.now(), start + AFTER * spec.ms),
+      limit: WINDOW + MEASURE_MOST + 5,
+      endTime: Math.min(Date.now(), start + MEASURE_MOST * spec.ms),
     }),
   );
   const bars: Bar[] = rows.map(([t, o, h, l, c]) => ({ t, o: +o, h: +h, l: +l, c: +c }));
@@ -213,3 +213,5 @@ export function setHuntOn(on: boolean) {
 export const HUNT_MIN_RR_PREF = "jaguar-hunt-min-rr";
 /** "Only setups that have proved themselves": the likely win rate needed (0 = off). */
 export const HUNT_MIN_LIKELY_PREF = "jaguar-hunt-min-likely";
+/** Check each setup against its bigger timeframe's trend (timeframes.ts); on by default. */
+export const HUNT_TREND_PREF = "jaguar-hunt-trend";

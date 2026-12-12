@@ -9,7 +9,6 @@ import {
   ArrowRight,
   ChevronDown,
   Crosshair,
-  Eye,
   ImagePlus,
   MousePointerClick,
   Trash2,
@@ -37,6 +36,7 @@ import {
 import {
   HUNT_MIN_LIKELY_PREF,
   HUNT_MIN_RR_PREF,
+  HUNT_TREND_PREF,
   removeSetup,
   renameSetup,
   setHuntOn,
@@ -44,6 +44,7 @@ import {
   useHunt,
 } from "../hunt-store";
 import { DEFAULT_MIN_RR, MIN_LIKELY_CHOICES, MIN_RR_CHOICES, rrLabel } from "../hunt";
+import { higherTimeframe, STYLE_INFO, type TradeStyle } from "../timeframes";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
@@ -125,14 +126,14 @@ export function HuntPage() {
       <HuntGuide />
       {/* Watching */}
       <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
+        {/* A plain status dot: amber while watching, grey while resting. */}
         <span
+          aria-hidden
           className={cn(
-            "grid size-8 place-items-center rounded-full",
-            on && watched.length ? "bg-brand text-white" : "bg-foreground/[0.06] text-muted",
+            "size-2.5 shrink-0 rounded-full",
+            on && watched.length ? "bg-brand" : "bg-foreground/20",
           )}
-        >
-          <Eye className="size-4" />
-        </span>
+        />
         <p className="min-w-0 flex-1 text-[13px]">
           {!on ? (
             <>Hunt is resting. Turn it on to watch for your setups.</>
@@ -731,12 +732,7 @@ function EmptyHunt({ onPicture }: { onPicture: () => void }) {
   return (
     <div className="border-border bg-surface rounded-xl border p-8 md:p-10">
       <div className="mx-auto max-w-xl text-center">
-        <span className="bg-brand mx-auto grid size-12 place-items-center rounded-full text-white">
-          <Eye className="size-5" />
-        </span>
-        <h2 className="mt-4 text-[20px] font-semibold tracking-tight">
-          Show Jaguar your first setup
-        </h2>
+        <h2 className="text-[20px] font-semibold tracking-tight">Show Jaguar your first setup</h2>
         <p className="text-muted mt-2 text-[13.5px] leading-relaxed">
           Hunt learns from moments you show it, whatever your strategy: a liquidity sweep, a fair
           value gap, a big candle, a bounce from your zone.
@@ -904,6 +900,7 @@ function Picture({ src }: { src: string }) {
 function AlertSettings() {
   const [minRR, setMinRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
   const [minLikely, setMinLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
+  const [checkTrend, setCheckTrend] = useLocalPref<boolean>(HUNT_TREND_PREF, true);
   const select = "border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]";
   return (
     <div className="border-border bg-surface space-y-2.5 rounded-xl border p-4 text-[13px]">
@@ -950,6 +947,69 @@ function AlertSettings() {
           ))}
         </select>
       </div>
+      <div className="border-border space-y-2 border-t pt-2.5">
+        <label className="flex cursor-pointer items-start gap-2">
+          <input
+            type="checkbox"
+            checked={checkTrend}
+            onChange={(e) => setCheckTrend(e.target.checked)}
+            className="accent-brand mt-0.5 size-4"
+          />
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">Check the bigger timeframe first</span>
+            <span className="text-muted block text-[12px]">
+              A buy while the bigger trend falls, or a sell while it rises, is kept quietly. A
+              sideways trend never holds an alert back.
+            </span>
+          </span>
+        </label>
+        <TimeframeRules />
+      </div>
+    </div>
+  );
+}
+
+/** Example timeframe per style, to show what each is checked against. */
+const STYLE_EXAMPLE: Record<TradeStyle, string> = { scalp: "5m", day: "15m", swing: "4h" };
+
+/**
+ * Each setup gets the rules of its own timeframe, so scalps, day trades and
+ * swings work side by side with nothing to choose.
+ */
+function TimeframeRules() {
+  return (
+    <div className="text-[12px]">
+      <p className="text-muted">
+        Each setup follows the rules of its own timeframe, so scalps, day trades and swings work
+        side by side:
+      </p>
+      <table className="mt-1.5 w-full text-left">
+        <thead className="text-muted">
+          <tr>
+            <th className="py-1 pr-3 font-normal">Setup on</th>
+            <th className="py-1 pr-3 font-normal">Treated as</th>
+            <th className="py-1 pr-3 font-normal">Checked against</th>
+            <th className="py-1 font-normal">Last time measured over</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(Object.keys(STYLE_INFO) as TradeStyle[]).map((style) => {
+            const info = STYLE_INFO[style];
+            const example = STYLE_EXAMPLE[style];
+            const higher = intervalSpec(higherTimeframe(example) ?? "")?.label;
+            return (
+              <tr key={style} className="border-border border-t">
+                <td className="py-1 pr-3">{info.timeframes}</td>
+                <td className="py-1 pr-3 font-medium">{info.label}</td>
+                <td className="py-1 pr-3">
+                  {higher ? `e.g. ${example} against ${higher}` : "None"}
+                </td>
+                <td className="tabular py-1">{info.measure} candles</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

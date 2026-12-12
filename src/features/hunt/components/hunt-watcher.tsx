@@ -9,7 +9,7 @@
  * A website can't watch charts once it's closed, so Hunt watches while
  * Jaguar is open in a tab.
  */
-import { Eye, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
@@ -35,12 +35,14 @@ import {
   getHunt,
   HUNT_MIN_LIKELY_PREF,
   HUNT_MIN_RR_PREF,
+  HUNT_TREND_PREF,
   setMatchOutcome,
   setMatchStatus,
   useHunt,
 } from "../hunt-store";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney } from "@/lib/format";
+import { againstTrend, higherTimeframe, trendLine, trendOf, type Trend } from "../timeframes";
 import { MiniCandles } from "./mini-candles";
 import { avoidLine, avoidRecord, badSide, lastTimeMove } from "../avoid";
 import { avoidRecordFor } from "../use-avoid-record";
@@ -97,18 +99,43 @@ export function HuntWatcher() {
   const [cards, setCards] = useState<{ match: HuntMatch; setup: HuntSetup }[]>([]);
   const [minRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
   const [minLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
+  const [checkTrend] = useLocalPref<boolean>(HUNT_TREND_PREF, true);
   // Read inside the watching loop without restarting it.
-  const prefs = useRef({ minRR, minLikely, riskUsd: 0 });
+  const prefs = useRef({ minRR, minLikely, checkTrend, riskUsd: 0 });
   const riskUsd = usualRiskUsd(account.balance, account.startingBalance);
   useEffect(() => {
-    prefs.current = { minRR, minLikely, riskUsd };
-  }, [minRR, minLikely, riskUsd]);
+    prefs.current = { minRR, minLikely, checkTrend, riskUsd };
+  }, [minRR, minLikely, checkTrend, riskUsd]);
   useEffect(() => unlockSoundOnFirstTouch(), []);
 
   useEffect(() => {
     if (!on || !keys) return;
     const checked = new Map<string, number>(); // key -> candle checked
+    // The bigger timeframe's trend, read once per bigger candle.
+    const trends = new Map<string, { candle: number; trend?: Trend }>();
     let stopped = false;
+
+    /** The trend of the timeframe this one is checked against, or undefined if unreadable. */
+    const higherTrend = async (
+      symbol: string,
+      interval: string,
+    ): Promise<{ label: string; trend: Trend } | undefined> => {
+      const higher = higherTimeframe(interval);
+      const spec = higher ? intervalSpec(higher) : null;
+      if (!higher || !spec?.ms) return undefined;
+      const key = `${symbol}|${higher}`;
+      const candle = bucketStart(Date.now(), spec.ms);
+      let known = trends.get(key);
+      if (known?.candle !== candle) {
+        // A failed read stays unknown: an unknown trend never blocks an alert.
+        const trend = await closedBars(symbol, higher, spec.ms)
+          .then(trendOf)
+          .catch(() => undefined);
+        known = { candle, trend };
+        trends.set(key, known);
+      }
+      return known.trend ? { label: spec.label, trend: known.trend } : undefined;
+    };
 
     const check = async () => {
       for (const key of keys.split(",")) {
@@ -143,14 +170,20 @@ export function HuntWatcher() {
             // reward-to-risk (and, if you asked, the setup must have proved itself).
             const pastR = pastReward(s);
             const rec = setupRecord(getHunt().matches.filter((x) => x.setupId === s.id));
-            const { minRR: rr, minLikely: likely } = prefs.current;
-            const quiet = !worthAlert(s, pastR, rr, {
-              minLikely: likely,
-              wins: rec.wins,
-              decided: rec.wins + rec.losses,
-            });
+            const { minRR: rr, minLikely: likely, checkTrend: useTrend } = prefs.current;
+            // Top-down: a match against the bigger trend is kept quietly.
+            const higher = await higherTrend(symbol, interval);
+            const against = useTrend && !s.avoid && againstTrend(s.direction, higher?.trend);
+            const quiet =
+              against ||
+              !worthAlert(s, pastR, rr, {
+                minLikely: likely,
+                wins: rec.wins,
+                decided: rec.wins + rec.losses,
+              });
             found.push({
               pastR,
+              ...(higher ? { higher } : {}),
               ...(quiet ? { quiet } : {}),
               entry,
               stop: lv.stop,
@@ -215,6 +248,7 @@ export function HuntWatcher() {
           setupRecord(matches.filter((m) => m.setupId === setup.id && m.id !== match.id)),
         );
         const worth = worthLine(match.pastR, riskUsd);
+        const trend = trendLine(setup.direction, match.higher);
         const avoided = avoidLine(
           avoidRecordFor(
             setup,
@@ -230,9 +264,6 @@ export function HuntWatcher() {
             className="border-border bg-surface animate-fade-up pointer-events-auto rounded-xl border p-3.5 shadow-lg"
           >
             <div className="flex items-start gap-2.5">
-              <span className="bg-brand grid size-8 shrink-0 place-items-center rounded-full">
-                <Eye className="size-4 text-white" />
-              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-semibold">
                   {setup.avoid ? "Careful: a setup you avoid." : "There\u2019s prey out there."}
@@ -293,6 +324,7 @@ export function HuntWatcher() {
                     ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
                 </p>
                 {worth && <p className="text-foreground tabular font-medium">{worth}</p>}
+                {trend && <p className="text-muted">{trend}</p>}
                 {record && <p className="text-muted">{record} Not a guarantee.</p>}
               </div>
             )}

@@ -14,6 +14,7 @@
 
 import type { Drawing } from "@/features/trade/drawings-store";
 import { intervalSpec } from "@/features/market/symbols";
+import { MEASURE_MOST, measureCandles, type Trend } from "./timeframes";
 
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 
@@ -89,6 +90,8 @@ export type HuntMatch = {
   r?: number;
   /** How far the setup went last time, in R (pastReward), when it fired. */
   pastR?: number;
+  /** The bigger timeframe's trend when it fired (timeframes.ts), if Hunt could read it. */
+  higher?: { label: string; trend: Trend };
   /**
    * Recorded without an alert: last time this setup went less than your
    * minimum reward-to-risk. Kept for the record; no sound, card or chart arrow.
@@ -274,7 +277,9 @@ export function makeSetup(input: {
   const { bars, index, symbol, interval, source, now } = input;
   if (index < 10 || index >= bars.length) return null;
   const from = Math.max(0, index - WINDOW + 1);
-  const window = bars.slice(from, index + 1 + AFTER);
+  // Keep enough candles after the moment for the slowest style to be measured
+  // (timeframes.ts): pastReward reads as many as the setup's timeframe needs.
+  const window = bars.slice(from, index + 1 + MEASURE_MOST);
   const at = index - from;
   const sweep = sweepAt(bars, index);
   const trigger: Trigger = sweep?.trigger ?? "shape";
@@ -404,17 +409,19 @@ export function stopBeyond(direction: Direction, recent: Bar[], price: number): 
 
 /**
  * How far your setup went last time, in R: from the close of your candle,
- * with Hunt's stop rule (stopBeyond), the best move your way in the AFTER
- * candles that followed, counted only until that stop would have been hit
+ * with Hunt's stop rule (stopBeyond), the best move your way in the candles
+ * that followed (as many as its timeframe's style measures: measureCandles;
+ * setups saved before 12 Dec 2026 kept only AFTER), counted only until that stop would have been hit
  * (a move that first stopped you out isn't a win). Undefined for a picture
  * (no candles) or when the candles after weren't saved.
  */
 export function pastReward(
-  setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source">,
+  setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source"> & { interval?: string },
 ): number | undefined {
   if (setup.source === "picture" || !setup.bars.length) return undefined;
   const { bars, at, direction } = setup;
-  const after = bars.slice(at + 1, at + 1 + AFTER);
+  const candles = setup.interval ? measureCandles(setup.interval) : AFTER;
+  const after = bars.slice(at + 1, at + 1 + candles);
   if (after.length < 3 || !bars[at]) return undefined;
   const entry = bars[at].c;
   const stop = stopBeyond(direction, bars.slice(Math.max(0, at - STOP_CANDLES + 1), at + 1), entry);

@@ -4,7 +4,7 @@
  * the wins you missed and the losses you skipped, and the setup you miss most.
  */
 import { useNow } from "@/features/plan/use-now";
-import { ArrowRight, Eye } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useHunt } from "../hunt-store";
@@ -30,9 +30,6 @@ export function HuntCard() {
   return (
     <section className="border-border bg-surface rounded-2xl border p-5">
       <div className="flex items-center gap-2">
-        <span className="bg-brand grid size-7 place-items-center rounded-full text-white">
-          <Eye className="size-3.5" />
-        </span>
         <h2 className="font-semibold">Your hunt this week</h2>
         <Link
           href="/hunt"

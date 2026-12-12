@@ -350,3 +350,21 @@ describe("how sure Hunt can be", () => {
     expect(worthAlert({ avoid: true }, 3, 2, proof(0, 0))).toBe(true); // a warning always shows
   });
 });
+
+describe("last time is measured over the setup's own style", () => {
+  const bar = (t: number, c: number) => ({ t, o: c, h: c + 0.2, l: c - 0.2, c });
+  // Three candles to set the stop, then a slow climb: +1 a candle for 40 candles.
+  const bars = [
+    bar(0, 100),
+    bar(1, 100),
+    bar(2, 100),
+    ...Array.from({ length: 40 }, (_, i) => bar(3 + i, 101 + i)),
+  ];
+  const base = { bars, at: 2, direction: "long" as const, source: "chart" as const };
+
+  it("a 15m day trade counts more candles than a 1m scalp", () => {
+    const scalp = pastReward({ ...base, interval: "1m" })!;
+    const day = pastReward({ ...base, interval: "15m" })!;
+    expect(day).toBeGreaterThan(scalp);
+  });
+});
