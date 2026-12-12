@@ -55,6 +55,7 @@ import { formatMoney, formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   closeTrade,
+  sessionStats,
   sizeFor,
   statsOf,
   stepBar,
@@ -67,6 +68,14 @@ import {
 } from "../backtest-engine";
 import { newId, saveSession, type Session } from "../backtest-store";
 import { pastEvents } from "../past-events";
+import {
+  challengeAfterBar,
+  challengeLocked,
+  challengeResultLine,
+  readChallenge,
+  type BtChallenge,
+} from "../backtest-challenge";
+import { money, presetById } from "@/features/challenge/rules";
 import { CompanionChart } from "./companion-chart";
 import { MonteCarloCard } from "./monte-carlo-card";
 import { TagChip, TagPicker } from "./trade-tags";
@@ -160,6 +169,7 @@ export function BacktestSession({
       initial.until ??
       (initial.cursor ? initial.cursor + tfSeconds(initial.interval) : initial.startAt / 1000),
     pending: initial.pending ?? [],
+    challenge: readChallenge(initial.challenge),
   }));
   const until = s.until!;
   const tf = tfSeconds(s.interval);
@@ -321,6 +331,7 @@ export function BacktestSession({
             pending: r.pending,
             trades: [...next.trades, ...r.closed],
           };
+          next = atTime(bar.time, () => checkFirmRules(next, bar));
         }
         return next;
       });
@@ -457,7 +468,9 @@ export function BacktestSession({
   const rateReady = !!last && helper.covers(last.time);
   const size =
     stopOk && last ? priceAt(last.time, () => sizeFor(s.symbol, riskUsd, entry!, stop!)) : 0;
+  const locked = challengeLocked(s.challenge);
   const canPlace =
+    !locked &&
     ready &&
     !!last &&
     rateReady &&
@@ -1395,11 +1408,13 @@ export function BacktestSession({
                 side === "buy" ? "bg-profit" : "bg-loss",
               )}
             >
-              {!stop
-                ? "Set a stop loss first"
-                : type === "market"
-                  ? `${side === "buy" ? "Buy" : "Sell"} now`
-                  : `Place ${side} ${type}`}
+              {locked
+                ? "The challenge is over"
+                : !stop
+                  ? "Set a stop loss first"
+                  : type === "market"
+                    ? `${side === "buy" ? "Buy" : "Sell"} now`
+                    : `Place ${side} ${type}`}
             </button>
             {helperOf(s.symbol) && last && !rateReady && (
               <p className="text-muted mt-2 text-xs" role="status">
@@ -1423,6 +1438,16 @@ export function BacktestSession({
         )}
       </div>
 
+      {s.challenge && (
+        <ChallengeCard
+          session={s}
+          bar={last}
+          priceAt={priceAt}
+          onFree={() =>
+            setS((p) => (p.challenge ? { ...p, challenge: { ...p.challenge, free: true } } : p))
+          }
+        />
+      )}
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <OpenTrades
           session={s}
@@ -1449,6 +1474,150 @@ export function BacktestSession({
       </div>
       <MonteCarloCard session={s} balance={stats.balance} />
     </div>
+  );
+}
+
+/**
+ * After a candle: check the firm's rules when this backtest practises a
+ * challenge. The moment it's decided the account locks like the firm's: a
+ * failed challenge closes what's open at the candle's close, and waiting
+ * orders are cancelled either way.
+ */
+function checkFirmRules(s: Session, bar: BacktestBar): Session {
+  const c = s.challenge;
+  if (!c || c.free || c.result) return s;
+  const preset = presetById(c.presetId);
+  if (!preset) return s;
+  const { challenge } = challengeAfterBar(c, preset, {
+    symbol: s.symbol,
+    startingBalance: s.balance,
+    bar,
+    open: s.open,
+    trades: s.trades,
+  });
+  if (!challenge.result) return { ...s, challenge };
+  const closedNow =
+    challenge.result.status === "failed"
+      ? s.open.map((t) => closeTrade(s.symbol, t, bar.close, bar.time, "manual"))
+      : [];
+  return {
+    ...s,
+    challenge,
+    open: challenge.result.status === "failed" ? [] : s.open,
+    pending: [],
+    trades: [...s.trades, ...closedNow],
+  };
+}
+
+/**
+ * The firm's objectives for this backtest, like its metrics page: profit
+ * target, trading days, daily and max loss, each with what's used and left.
+ */
+function ChallengeCard({
+  session: s,
+  bar,
+  priceAt,
+  onFree,
+}: {
+  session: Session;
+  bar?: BacktestBar;
+  priceAt: <T>(sec: number, work: () => T) => T;
+  onFree: () => void;
+}) {
+  const c = s.challenge as BtChallenge;
+  const preset = presetById(c.presetId);
+  if (!preset) return null;
+  const check = bar
+    ? priceAt(bar.time, () =>
+        challengeAfterBar(c.result ? { ...c, result: undefined } : c, preset, {
+          symbol: s.symbol,
+          startingBalance: s.balance,
+          bar,
+          open: s.open,
+          trades: s.trades,
+        }),
+      ).check
+    : undefined;
+  const status = (g: { status: string }) =>
+    g.status === "passed" ? "Passed" : g.status === "failed" ? "Failed" : "In progress";
+  return (
+    <section className="border-border bg-surface rounded-2xl border p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">
+          {preset.firmName} {preset.name}
+          {preset.steps === 2 ? ` · Phase ${c.phase}` : ""}
+        </h2>
+        <span className="text-muted text-xs">
+          The firm&apos;s own rules, checked on every candle. Practice is free here; a real
+          challenge&apos;s fee is paid to the firm, not to Jaguar.
+        </span>
+      </div>
+      {c.result && (
+        <div className="border-border mt-3 rounded-lg border px-3 py-2.5 text-sm">
+          <p
+            className={cn(
+              "font-semibold",
+              c.result.status === "passed" ? "text-profit" : "text-loss",
+            )}
+          >
+            {challengeResultLine(c.result, preset)}
+          </p>
+          <p className="text-muted mt-0.5 text-xs">
+            Decided on the candle of {fmtDate(c.result.at)}.{" "}
+            {c.free
+              ? "You're carrying on without the rules; the result stays on record."
+              : "The account is locked, as the firm would lock it. Start a new backtest for another try, or carry on practising without the rules."}
+          </p>
+          {!c.free && (
+            <button
+              type="button"
+              onClick={onFree}
+              className="border-border hover:bg-foreground/5 mt-2 h-8 rounded-md border px-3 text-xs font-medium"
+            >
+              Keep practising without the rules
+            </button>
+          )}
+        </div>
+      )}
+      {check ? (
+        <ul className="border-border bg-border mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border sm:grid-cols-4">
+          {check.goals.map((g) => (
+            <li key={g.id} className="bg-surface p-3">
+              <p className="text-muted text-xs">{g.label}</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums">
+                {g.id === "days"
+                  ? `${g.used} / ${g.limit} days`
+                  : g.id === "consistency"
+                    ? `${g.used}% / ${g.limit}%`
+                    : `${money(g.used)} / ${money(g.limit)}`}
+              </p>
+              <p
+                className={cn(
+                  "text-xs",
+                  g.status === "failed"
+                    ? "text-loss"
+                    : g.status === "passed"
+                      ? "text-profit"
+                      : "text-muted",
+                )}
+              >
+                {status(g)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted mt-3 text-sm">Start the replay to see the objectives.</p>
+      )}
+      {check && !c.result && (
+        <p className="text-muted mt-2 text-xs">
+          Equity counts open trades at each candle&apos;s worst price for them, because we
+          can&apos;t see inside a candle. Room left today:{" "}
+          <span className="tabular text-foreground">{money(check.dailyLeft)}</span>; in total:{" "}
+          <span className="tabular text-foreground">{money(check.maxLeft)}</span>.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -1597,6 +1766,7 @@ function Scorecard({
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const byTag = tagStats(s.trades);
+  const bySession = sessionStats(s.trades);
   const items: [string, string, string?, string?][] = [
     ["Balance", formatMoney(stats.balance)],
     ["Net result", signed(stats.netPnl), pnlClass(stats.netPnl)],
@@ -1677,6 +1847,35 @@ function Scorecard({
                 <TagChip tag={g.tag} />
                 <span className="text-muted text-xs tabular-nums">
                   {g.trades} trade{g.trades === 1 ? "" : "s"} · {Math.round(g.winRate)}% won ·{" "}
+                  <span className={pnlClass(g.totalR)}>
+                    {g.totalR >= 0 ? "+" : ""}
+                    {g.totalR.toFixed(1)}R
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {bySession.length > 0 && (
+        <div className="mt-4">
+          <p className="flex items-center gap-1 text-sm font-medium">
+            By session
+            <InfoTip title="Results by session">
+              Where each trade opened: Asia, London or New York. Many strategies only work in one
+              session. London and New York overlap from 12:00 to 16:00 UTC, so a trade then counts
+              in both.
+            </InfoTip>
+          </p>
+          <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-3">
+            {bySession.map((g) => (
+              <li
+                key={g.session}
+                className="border-border flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5"
+              >
+                <span className="font-medium">{g.session}</span>
+                <span className="text-muted text-xs tabular-nums">
+                  {g.trades} · {Math.round(g.winRate)}% won ·{" "}
                   <span className={pnlClass(g.totalR)}>
                     {g.totalR >= 0 ? "+" : ""}
                     {g.totalR.toFixed(1)}R

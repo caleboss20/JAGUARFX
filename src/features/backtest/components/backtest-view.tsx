@@ -16,6 +16,8 @@ import { MARKETS, marketInfo, TRADE_INTERVALS } from "@/features/market/symbols"
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { statsOf, tagStats } from "../backtest-engine";
+import { PRESETS, presetById, sizesFor } from "@/features/challenge/rules";
+import type { BtChallenge } from "../backtest-challenge";
 import { ProofCard } from "./proof-card";
 import { TagChip } from "./trade-tags";
 import { deleteSession, newId, saveSession, useSessions, type Session } from "../backtest-store";
@@ -291,6 +293,12 @@ function Explainer() {
   );
 }
 
+/**
+ * The time now, read only when Start is pressed. A named helper because the
+ * React Compiler's purity check can't tell this event handler from render code.
+ */
+const clockNow = () => Date.now();
+
 function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
   const [symbol, setSymbol] = useState("BTCUSDT");
   const [interval, setInterval] = useState("1h");
@@ -299,6 +307,10 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
   const [balanceText, setBalanceText] = useState("10000");
   const [riskMode, setRiskMode] = useState<"pct" | "usd">("pct");
   const [riskText, setRiskText] = useState("1");
+  // Optional: practise a firm's challenge ("presetId|phase"), with its rules checked each candle.
+  const [firmPick, setFirmPick] = useState("");
+  const [firmId, phaseText] = firmPick.split("|");
+  const firm = firmId ? presetById(firmId) : undefined;
   const paper = usePaperAccount();
   const balance = Number(balanceText) > 0 ? Number(balanceText) : 0;
   const riskNum = Number(riskText) > 0 ? Number(riskText) : 0;
@@ -308,6 +320,37 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
   const [name, setName] = useState("");
   const now = useNow();
 
+  /** Build the new backtest from the form (only when you press Start). */
+  function start() {
+    if (!riskOk) return;
+    const at = clockNow();
+    const startAt = date ? new Date(`${date}T00:00:00`).getTime() : at - 90 * DAY;
+    const m = marketInfo(symbol)?.displayName ?? symbol;
+    const tf = TRADE_INTERVALS.find((i) => i.value === interval)?.label ?? interval;
+    const challenge: BtChallenge | undefined = firm
+      ? { presetId: firm.id, phase: phaseText === "2" ? 2 : 1 }
+      : undefined;
+    onStart({
+      challenge,
+      id: newId(),
+      name:
+        name.trim() ||
+        `${firm ? `${firm.firmName} ${firm.name}: ` : ""}${m} ${tf} from ${new Date(startAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`,
+      symbol,
+      interval,
+      startAt,
+      cursor: 0,
+      balance,
+      riskPct: riskMode === "pct" ? riskNum : riskShare,
+      riskUsd: riskMode === "usd" ? riskNum : undefined,
+      rr: 2,
+      createdAt: at,
+      updatedAt: at,
+      open: [],
+      trades: [],
+    });
+  }
+
   const field =
     "border-border bg-surface focus:border-brand h-9 w-full rounded-lg border px-2.5 outline-none";
   return (
@@ -315,28 +358,7 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
       className="border-border bg-surface rounded-2xl border p-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!riskOk) return;
-        const startAt = date ? new Date(`${date}T00:00:00`).getTime() : Date.now() - 90 * DAY;
-        const m = marketInfo(symbol)?.displayName ?? symbol;
-        const tf = TRADE_INTERVALS.find((i) => i.value === interval)?.label ?? interval;
-        onStart({
-          id: newId(),
-          name:
-            name.trim() ||
-            `${m} ${tf} from ${new Date(startAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`,
-          symbol,
-          interval,
-          startAt,
-          cursor: 0,
-          balance,
-          riskPct: riskMode === "pct" ? riskNum : riskShare,
-          riskUsd: riskMode === "usd" ? riskNum : undefined,
-          rr: 2,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          open: [],
-          trades: [],
-        });
+        start();
       }}
     >
       <h2 className="font-semibold">New backtest</h2>
@@ -405,6 +427,38 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
             </button>
           </span>
         </label>
+        <label className="block">
+          <span className="text-muted">Practise a prop-firm challenge (optional)</span>
+          <select
+            value={firmPick}
+            onChange={(e) => {
+              setFirmPick(e.target.value);
+              const p = presetById(e.target.value.split("|")[0]);
+              // A firm's account sizes: start on 10,000 when it has one, else its smallest.
+              if (p) {
+                const sizes = sizesFor(p);
+                setBalanceText(String(sizes.includes(10_000) ? 10_000 : sizes[0]));
+              }
+            }}
+            className={cn(field, "mt-1")}
+          >
+            <option value="">No, just my strategy</option>
+            {PRESETS.filter((p) => p.steps > 0).flatMap((p) =>
+              p.targets.map((t, i) => (
+                <option key={`${p.id}|${i + 1}`} value={`${p.id}|${i + 1}`}>
+                  {p.firmName} {p.name}
+                  {p.steps === 2 ? ` · Phase ${i + 1}` : ""} · target {t}%, daily {p.dailyLossPct}%,
+                  max {p.maxLossPct}%
+                </option>
+              )),
+            )}
+          </select>
+          <span className="text-muted mt-1 block text-xs">
+            {firm
+              ? `${firm.firmName}'s own rules, checked on every candle: it fails the moment a loss limit is reached and passes at the target with at least ${firm.minDays} trading day${firm.minDays === 1 ? "" : "s"}. Practice is free here; a real challenge's fee is paid to the firm, not to Jaguar.`
+              : "Pass a firm's evaluation on past candles before you pay for a real one."}
+          </span>
+        </label>
         <div>
           <span className="text-muted">Starting balance ($)</span>
           <input
@@ -418,12 +472,15 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
             aria-label="Starting balance"
           />
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {[
-              ["$1,000", 1000],
-              ["$10,000", 10_000],
-              ["$100,000", 100_000],
-              ["Same as my paper account", Math.round(paper.balance * 100) / 100],
-            ].map(([label, v]) => (
+            {(firm
+              ? sizesFor(firm).map((v) => ["$" + v.toLocaleString("en-US"), v] as const)
+              : ([
+                  ["$1,000", 1000],
+                  ["$10,000", 10_000],
+                  ["$100,000", 100_000],
+                  ["Same as my paper account", Math.round(paper.balance * 100) / 100],
+                ] as const)
+            ).map(([label, v]) => (
               <button
                 key={label}
                 type="button"

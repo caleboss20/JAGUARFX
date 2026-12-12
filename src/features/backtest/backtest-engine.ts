@@ -14,6 +14,7 @@
  * spread, so results are the strategy's own.
  */
 import { quoteToUsd } from "@/features/market/symbols";
+import { inSessions, SESSIONS, type SessionName } from "@/features/plan/plan-rules";
 
 export type Bar = { time: number; open: number; high: number; low: number; close: number };
 export type Side = "buy" | "sell";
@@ -347,4 +348,32 @@ export function tagStats(trades: Pick<BtTrade, "r" | "pnl" | "tags">[]): TagStat
       mistake: isMistake(tag),
     }))
     .sort((a, b) => b.trades - a.trades || a.tag.localeCompare(b.tag));
+}
+
+// ---------------------------------------------------------------------------
+// Sessions: does the strategy work better in London, New York or Asia?
+// ---------------------------------------------------------------------------
+
+export type SessionStat = {
+  session: SessionName;
+  trades: number;
+  winRate: number;
+  totalR: number;
+};
+
+/**
+ * Results by the session each trade opened in (hours from the plan's
+ * SESSION_HOURS, UTC). London and New York overlap from 12:00 to 16:00 UTC,
+ * so a trade opened then counts in both. Sessions with no trades are left out.
+ */
+export function sessionStats(trades: Pick<BtTrade, "openedAt" | "pnl" | "r">[]): SessionStat[] {
+  return SESSIONS.map((session) => {
+    const mine = trades.filter((t) => inSessions(t.openedAt * 1000, [session]));
+    return {
+      session,
+      trades: mine.length,
+      winRate: mine.length ? (mine.filter((t) => t.pnl > 0).length / mine.length) * 100 : 0,
+      totalR: mine.reduce((s, t) => s + t.r, 0),
+    };
+  }).filter((g) => g.trades > 0);
 }

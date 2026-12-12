@@ -9,6 +9,7 @@ import { asList } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 import { markPracticeDay } from "@/features/dashboard/streak";
 import type { BtOpen, BtPending, BtTrade } from "./backtest-engine";
+import type { BtChallenge } from "./backtest-challenge";
 
 export type Session = {
   id: string;
@@ -38,6 +39,8 @@ export type Session = {
   /** Limit / stop orders waiting for price. */
   pending?: BtPending[];
   trades: BtTrade[];
+  /** Practising a prop-firm challenge on these candles (backtest-challenge.ts). */
+  challenge?: BtChallenge;
 };
 
 const KEY = "jaguar-backtests-v1";

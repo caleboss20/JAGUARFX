@@ -478,6 +478,43 @@ await check("an old or partial saved plan doesn't break the Trade page", async (
   return errors.length ? errors[0] : "";
 });
 
+await check("a backtest with a damaged prop-firm challenge still opens", async () => {
+  const session = (id, challenge) => ({
+    id,
+    name: `Challenge ${id}`,
+    symbol: "BTCUSDT",
+    interval: "1h",
+    startAt: Date.now() - 30 * 864e5,
+    cursor: 0,
+    balance: 10000,
+    riskPct: 1,
+    rr: 2,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    open: [],
+    trades: [],
+    challenge,
+  });
+  const bad = [];
+  for (const challenge of [
+    "junk",
+    { presetId: "no-such-firm", phase: 1 },
+    { presetId: "ftmo-2", phase: 7 },
+    { presetId: "ee-1-legacy", phase: 1, day: "odd", result: { status: "failed", at: "x" } },
+  ]) {
+    await fresh({ "jaguar-backtests-v1": [session("s1", challenge)] });
+    await go("/backtest");
+    const opened = await js(
+      `const b=[...document.querySelectorAll("button")].find(x=>x.textContent.includes("Continue")); b?.click(); return !!b`,
+    );
+    await sleep(1500);
+    if (!opened) bad.push(`${JSON.stringify(challenge)}: no Continue button`);
+    else if (errors.length) bad.push(`${JSON.stringify(challenge)}: ${errors[0]}`);
+    else if (await js(`return ${BROKEN}`)) bad.push(`${JSON.stringify(challenge)}: page broke`);
+  }
+  return bad.join("\n      ");
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs
