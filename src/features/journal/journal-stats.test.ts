@@ -6,6 +6,7 @@ import {
   heatLevel,
   inMonth,
   monthGrid,
+  newestFirst,
   rDistribution,
   summarize,
   valueIn,
@@ -131,5 +132,14 @@ describe("weeksOf", () => {
     const weeks = weeksOf(grid, byDay(trades, "$", 10_000), 11);
     expect(weeks[0]).toMatchObject({ index: 1, days: 2, trades: 3, total: 0, from: 1, to: 6 }); // Nov 30 is excluded
     expect(weeks[1].trades).toBe(0);
+  });
+});
+
+describe("newestFirst (last in, first out)", () => {
+  it("puts the trade closed most recently on top, whatever order they were saved in", () => {
+    const t = (id: string, openedAt: number, closedAt: number) => ({ id, openedAt, closedAt });
+    const saved = [t("a", 1, 10), t("c", 5, 30), t("b", 2, 20), t("d", 6, 30)];
+    expect(newestFirst(saved).map((x) => x.id)).toEqual(["d", "c", "b", "a"]);
+    expect(saved[0].id).toBe("a"); // the saved list itself is untouched
   });
 });

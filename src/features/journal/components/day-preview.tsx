@@ -27,7 +27,7 @@ import {
   useReviews,
   type Review,
 } from "../journal-store";
-import { formatIn, valueIn, type Unit } from "../journal-stats";
+import { formatIn, newestFirst, valueIn, type Unit } from "../journal-stats";
 import { formatDuration, resultR, sessionAt } from "../trade-story";
 import { TradeReplayChart } from "./trade-replay-chart";
 import type { Note } from "@/features/notes/notes-store";
@@ -118,11 +118,12 @@ export function DayPreview({
           ) : (
             <p className="text-muted mt-4 text-[12.5px]">No trades closed this day.</p>
           )}
+          {/* Newest on top (last in, first out); each keeps its number in the day. */}
           <ol className="mt-5 space-y-4">
-            {ordered.map((t, i) => (
+            {newestFirst(ordered).map((t) => (
               <TradeCard
                 key={t.id}
-                index={i + 1}
+                index={ordered.indexOf(t) + 1}
                 trade={t}
                 review={reviews[t.id] ?? EMPTY_REVIEW}
                 value={valueIn(t, unit, startingBalance)}

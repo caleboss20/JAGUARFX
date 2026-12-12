@@ -19,6 +19,16 @@ export function dayKey(ms: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * Last in, first out (the founder, 12 Dec 2026): the trade you closed most
+ * recently on top, like a stack. By close time, never by the order trades
+ * were saved in (the server watcher and catch-up can save them later); a tie
+ * puts the one opened later first.
+ */
+export function newestFirst<T extends { closedAt: number; openedAt: number }>(trades: T[]): T[] {
+  return [...trades].sort((a, b) => b.closedAt - a.closedAt || b.openedAt - a.openedAt);
+}
+
 /** A trade's result in the chosen unit. */
 export function valueIn(t: StatTrade, unit: Unit, startingBalance: number): number {
   if (unit === "R") return resultR(t);

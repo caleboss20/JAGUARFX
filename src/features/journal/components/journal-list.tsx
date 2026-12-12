@@ -1,7 +1,7 @@
 "use client";
 /**
  * The journal list (/journal): every closed trade in the current paper
- * account, newest first. Each one is journaled automatically when it closes;
+ * account, newest first (last in, first out: newestFirst). Each one is journaled automatically when it closes;
  * the "Review" column shows which ones still need your answers.
  */
 import { useScope } from "@/features/real/scope";
@@ -14,13 +14,13 @@ import { CoinBadge } from "@/features/market/components/coin-badge";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "../journal-store";
 import { formatDuration, resultR } from "../trade-story";
-import { dayKey } from "../journal-stats";
+import { dayKey, newestFirst } from "../journal-stats";
 
 /** `day` ("2026-12-01") shows only the trades that closed that day. */
 export function JournalList({ day = null }: { day?: string | null }) {
   const journalBase = useScope().journal;
   const { closed: all } = usePaperAccount();
-  const closed = day ? all.filter((t) => dayKey(t.closedAt) === day) : all;
+  const closed = newestFirst(day ? all.filter((t) => dayKey(t.closedAt) === day) : all);
   const reviews = useReviews();
   const toReview = closed.filter((t) => {
     const { done, total } = reviewProgress(reviews[t.id] ?? EMPTY_REVIEW);
