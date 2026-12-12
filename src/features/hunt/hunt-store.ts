@@ -11,7 +11,6 @@ import { getDrawings, type Drawing } from "@/features/trade/drawings-store";
 import {
   makePictureSetup,
   makeSetup,
-  onePerMoment,
   WINDOW,
   type Bar,
   type Direction,
@@ -21,12 +20,11 @@ import {
   type Outcome,
 } from "./hunt";
 import { MEASURE_MOST } from "./timeframes";
+import { mergeMatches } from "./hunt-scan";
 
 const SETUPS_KEY = "jaguar-hunt-setups";
 const MATCHES_KEY = "jaguar-hunt-matches";
 const ON_KEY = "jaguar-hunt-on";
-/** Matches kept (newest first). */
-const KEEP_MATCHES = 60;
 
 type State = { setups: HuntSetup[]; matches: HuntMatch[]; on: boolean };
 const EMPTY: State = { setups: [], matches: [], on: true };
@@ -153,8 +151,8 @@ export function removeSetup(id: string) {
 export function addMatches(found: HuntMatch[]): HuntMatch[] {
   const h = getHunt();
   // One per moment: the closest of your setups, never the same candle twice.
-  const fresh = onePerMoment(found, h.matches, h.setups);
-  if (fresh.length) save({ ...h, matches: [...fresh, ...h.matches].slice(0, KEEP_MATCHES) });
+  const { fresh, matches } = mergeMatches(found, h.matches, h.setups);
+  if (fresh.length) save({ ...h, matches });
   return fresh;
 }
 
@@ -209,13 +207,12 @@ export function setHuntOn(on: boolean) {
   save({ ...getHunt(), on });
 }
 
-/** Hunt alerts only when last time went at least this reward-to-risk (hunt.ts worthAlert). */
-export const HUNT_MIN_RR_PREF = "jaguar-hunt-min-rr";
-/** "Only setups that have proved themselves": the likely win rate needed (0 = off). */
-export const HUNT_MIN_LIKELY_PREF = "jaguar-hunt-min-likely";
-/** Check each setup against its bigger timeframe's trend (timeframes.ts); on by default. */
-export const HUNT_TREND_PREF = "jaguar-hunt-trend";
-/** Where Hunt's stop goes (hunt.ts StopSettings): the rule, and the fixed distance. */
-export const HUNT_STOP_RULE_PREF = "jaguar-hunt-stop-rule";
-export const HUNT_STOP_PIPS_PREF = "jaguar-hunt-stop-pips";
-export const HUNT_STOP_PCT_PREF = "jaguar-hunt-stop-pct";
+// Hunt's settings live in a pure module so the server reads them the same way.
+export {
+  HUNT_MIN_LIKELY_PREF,
+  HUNT_MIN_RR_PREF,
+  HUNT_STOP_PCT_PREF,
+  HUNT_STOP_PIPS_PREF,
+  HUNT_STOP_RULE_PREF,
+  HUNT_TREND_PREF,
+} from "./hunt-prefs";

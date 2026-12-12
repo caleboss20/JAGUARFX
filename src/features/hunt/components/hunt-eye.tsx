@@ -16,7 +16,7 @@ import { intervalSpec } from "@/features/market/symbols";
 import { cn } from "@/lib/utils";
 import { freshPrey, shapeScore, type Bar } from "../hunt";
 import { useHunt } from "../hunt-store";
-import { watchable } from "./hunt-watcher";
+import { watchable } from "../hunt-scan";
 
 /** Shape score shown as "forming" (below a full match, above noise). */
 const FORMING = 55;

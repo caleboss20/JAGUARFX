@@ -56,7 +56,8 @@ import { huntStory, type StoryCheck } from "../hunt-story";
 import { usualRiskUsd } from "./hunt-watcher";
 import { useHuntStop } from "../use-hunt-stop";
 import { usePaperAccount } from "@/features/trade/paper-engine";
-import { preyTitle, watchable } from "./hunt-watcher";
+import { preyTitle, watchable } from "../hunt-scan";
+import { PushAlerts } from "@/features/push/components/push-alerts";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
 import { badSide, lastTimeMove } from "../avoid";
@@ -178,6 +179,8 @@ export function HuntPage() {
           />
         </button>
       </div>
+      {/* Alerts by push: this computer or your phone, with Jaguar closed. */}
+      <PushAlerts where="laptop" className="border-border bg-surface rounded-xl border px-4 py-3" />
 
       <AlertSettings />
 

@@ -12,6 +12,7 @@ import { useSyncExternalStore } from "react";
 import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { GUEST, switchDataOwner } from "./data-owner";
+import { forgetThisDevice } from "@/features/push/push-client";
 
 export type Account = { id: string; email: string; name: string; avatar: string | null };
 
@@ -107,6 +108,8 @@ export function doneResetting() {
 }
 
 export async function signOut() {
+  // This browser stops getting your Hunt alerts first (it needs you signed in).
+  await forgetThisDevice();
   await supabase()?.auth.signOut();
   set(null);
 }

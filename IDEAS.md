@@ -700,7 +700,7 @@ All optional, as always.
 **Hunt**
 
 1. Separate switches: popup on or off, and watching on or off. (Partly: one switch today)
-2. Watch in the background on the server, with push notifications and sound. (Today it needs an open tab)
+2. Watch in the background on the server, with push notifications and sound. (Built 12 Dec 2026: the minute watcher runs the same scan as the tab and sends a push alert to your phone or computer with no tab open; the phone only receives alerts, you trade on the laptop. Needs the founder to apply the migration `20261212120000_hunt_push.sql` and add the VAPID keys in Vercel.)
 3. Show match confidence and your record: "82% match, won 3 of last 4". (Partly)
 4. Tag setups by session (London, New York, Asia) and volatility, so alerts stay quiet in dead hours.
 5. Archive or expire old setups that haven't triggered or performed.

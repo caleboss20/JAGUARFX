@@ -11,6 +11,21 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
 
+  // The service worker (public/sw.js, Hunt alerts by push): always the newest
+  // copy, and it may only load code from this site.
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ];
+  },
+
   // Hide the floating "N" route indicator in development (it never shows in production).
   // Compile and runtime errors still appear in the dev overlay.
   devIndicators: false,

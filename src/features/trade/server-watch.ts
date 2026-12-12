@@ -28,6 +28,16 @@ import { commissionPerSide, presetById } from "@/features/challenge/rules";
 import { findBreach, type ReplayTrade } from "@/features/challenge/replay";
 import type { ClosedTrade, PaperState, Position } from "./paper-engine";
 
+/** An open Jaguar tab says it's watching at least this often (cloud-sync.ts heartbeat). */
+export const TAB_WATCHING_MS = 2 * 60_000;
+
+/** Is an open tab watching this account right now? Then the server leaves it to the tab. */
+export function tabIsWatching(heartbeat: string | null | undefined, now: number): boolean {
+  if (!heartbeat) return false;
+  const at = Date.parse(heartbeat);
+  return Number.isFinite(at) && now - at <= TAB_WATCHING_MS;
+}
+
 /**
  * Commission for one side of a trade: none in Jaguar's own accounts; a
  * challenge pays the firm's per-lot commission (the same as the app's sideFee).

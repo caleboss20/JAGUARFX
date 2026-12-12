@@ -13,19 +13,13 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { bucketStart, intervalSpec, marketInfo } from "@/features/market/symbols";
+import { bucketStart, intervalSpec } from "@/features/market/symbols";
 import { alertForPrice, stopAlarm, unlockSoundOnFirstTouch } from "@/features/trade/alerts";
 import {
   DEFAULT_MIN_RR,
-  huntLevels,
-  learnedMin,
-  matchSetup,
-  pastReward,
-  resolveShadow,
   setupRecord,
   trustLine,
   sideWords,
-  whyQuiet,
   worthLine,
   type Bar,
   type HuntMatch,
@@ -41,6 +35,16 @@ import {
   setMatchStatus,
   useHunt,
 } from "../hunt-store";
+import {
+  alertWords,
+  closedBarsFrom,
+  HUNT_BARS,
+  matchHref,
+  preyTitle,
+  scanChart,
+  watchable,
+  type HigherTrend,
+} from "../hunt-scan";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { higherTimeframe, trendLine, trendOf, type Trend } from "../timeframes";
 import { huntStory } from "../hunt-story";
@@ -62,28 +66,12 @@ export function usualRiskUsd(balance: number, startingBalance: number): number {
 const TICK_MS = 15_000;
 const SHOW_MS = 120_000;
 
-/** Timeframes Hunt can watch: Binance's own candles, 1 minute or longer. */
-export const watchable = (interval: string) => {
-  const spec = intervalSpec(interval);
-  return !!spec && spec.factor === 1 && !spec.months && spec.ms >= 60_000;
-};
-
-export const matchHref = (m: HuntMatch) => `/hunt?match=${encodeURIComponent(m.id)}`;
-
-export function preyTitle(s: HuntSetup) {
-  const name = marketInfo(s.symbol)?.displayName ?? s.symbol;
-  return `${name} ${intervalSpec(s.interval)?.label ?? s.interval}`;
-}
-
-type Row = [number, string, string, string, string, string];
-
 async function closedBars(symbol: string, interval: string, ms: number): Promise<Bar[]> {
   const spec = intervalSpec(interval)!;
-  const rows = await fetchKlines<Row>(klinesUrl(symbol, spec.api, { limit: 80 }));
-  const now = Date.now();
-  return rows
-    .filter((r) => r[0] + ms <= now) // only closed candles
-    .map(([t, o, h, l, c]) => ({ t, o: +o, h: +h, l: +l, c: +c }));
+  const rows = await fetchKlines<(string | number)[]>(
+    klinesUrl(symbol, spec.api, { limit: HUNT_BARS }),
+  );
+  return closedBarsFrom(rows, ms, Date.now());
 }
 
 export function HuntWatcher() {
@@ -115,10 +103,7 @@ export function HuntWatcher() {
     let stopped = false;
 
     /** The trend of the timeframe this one is checked against, or undefined if unreadable. */
-    const higherTrend = async (
-      symbol: string,
-      interval: string,
-    ): Promise<{ label: string; trend: Trend } | undefined> => {
+    const higherTrend = async (symbol: string, interval: string): Promise<HigherTrend> => {
       const higher = higherTimeframe(interval);
       const spec = higher ? intervalSpec(higher) : null;
       if (!higher || !spec?.ms) return undefined;
@@ -146,73 +131,26 @@ export function HuntWatcher() {
           const bars = await closedBars(symbol, interval, ms);
           if (stopped || !bars.length) continue;
           checked.set(key, bars.at(-1)!.t);
-          // Shadow trades still running on this chart: did they reach target or stop?
-          for (const m of getHunt().matches) {
-            if (m.symbol !== symbol || m.interval !== interval || m.outcome) continue;
-            const setup = getHunt().setups.find((s) => s.id === m.setupId);
-            if (!setup) continue;
-            const after = bars.filter((b) => b.t > m.time);
-            const res =
-              m.time < bars[0].t
-                ? { outcome: "none" as const, r: 0 }
-                : resolveShadow(m, setup.direction, after);
-            if (res) setMatchOutcome(m.id, res.outcome, res.r);
-          }
-          const found: HuntMatch[] = [];
-          for (const s of getHunt().setups) {
-            if (s.symbol !== symbol || s.interval !== interval) continue;
-            const m = matchSetup(s, bars, learnedMin(s, getHunt().matches));
-            if (!m) continue;
-            const entry = bars.at(-1)!.c;
-            const lv = huntLevels(s, bars, entry, prefs.current.stop);
-            // Worth a sound and a card? Last time must have gone your minimum
-            // reward-to-risk (and, if you asked, the setup must have proved itself).
-            const pastR = pastReward(s, prefs.current.stop);
-            const rec = setupRecord(getHunt().matches.filter((x) => x.setupId === s.id));
-            const { minRR: rr, minLikely: likely, checkTrend: useTrend } = prefs.current;
-            // Top-down: a match against the bigger trend is kept quietly.
-            const higher = await higherTrend(symbol, interval);
-            const quietWhy = whyQuiet({
-              setup: s,
-              pastR,
-              minRR: rr,
-              higherTrend: higher?.trend,
-              checkTrend: useTrend,
-              proof: { minLikely: likely, wins: rec.wins, decided: rec.wins + rec.losses },
-            });
-            found.push({
-              pastR,
-              ...(higher ? { higher } : {}),
-              ...(quietWhy ? { quiet: true, quietWhy } : {}),
-              entry,
-              stop: lv.stop,
-              target: lv.target,
-              id: `hm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-              setupId: s.id,
-              symbol,
-              interval,
-              time: bars.at(-1)!.t,
-              score: m.score,
-              level: m.level,
-              bars: bars.slice(-30),
-              firedAt: Date.now(),
-              status: "new",
-            });
-          }
+          const { setups, matches } = getHunt();
+          const { outcomes, found } = await scanChart({
+            setups,
+            matches,
+            symbol,
+            interval,
+            bars,
+            prefs: prefs.current,
+            higherTrend: () => higherTrend(symbol, interval),
+            now: Date.now(),
+            newId: () => `hm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          });
+          for (const o of outcomes) setMatchOutcome(o.id, o.outcome, o.r);
           const fresh = addMatches(found);
           for (const match of fresh) {
             // Recorded for the setup's history, but not worth interrupting you for.
             if (match.quiet) continue;
             const setup = getHunt().setups.find((s) => s.id === match.setupId)!;
-            const worth = worthLine(match.pastR, prefs.current.riskUsd);
-            alertForPrice(
-              setup.avoid ? "Careful: a setup you avoid" : "There's prey out there",
-              setup.avoid
-                ? `${preyTitle(setup)} looks like "${setup.name}", a setup you marked as bad. Think twice before trading it.`
-                : `${preyTitle(setup)} just played out your setup "${setup.name}": ${sideWords(setup.direction)}.${worth ? ` ${worth}` : ""}`,
-              match.id,
-              matchHref(match),
-            );
+            const words = alertWords(setup, worthLine(match.pastR, prefs.current.riskUsd));
+            alertForPrice(words.title, words.body, match.id, matchHref(match));
             window.setTimeout(
               () => setCards((c) => c.filter((x) => x.match.id !== match.id)),
               SHOW_MS,

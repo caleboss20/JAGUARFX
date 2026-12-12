@@ -18,7 +18,7 @@ import {
   type PictureTrigger,
 } from "../hunt";
 import { addPictureSetup } from "../hunt-store";
-import { watchable } from "./hunt-watcher";
+import { watchable } from "../hunt-scan";
 
 const TRIGGER_LABEL: Record<PictureTrigger, string> = {
   "sweep-high": "Sweep of a high",
