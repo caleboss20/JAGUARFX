@@ -7,8 +7,10 @@
  *   Alerts      your price alerts, each with a remove button
  *   Plan        your active plan, readable while you trade (plan-side-panel.tsx)
  *
- * Opened by "My plan" in the top bar (Trade mode) or the list icon in the
- * chart's bar (Analysis mode). The tab you used last is remembered.
+ * Opened from the slim strip of icons at the right edge of the Trade page
+ * (SideRail, below), always visible like TradingView's and EdgeFlo's: click
+ * an icon to open that tab, click it again to close. The tab you used last
+ * is remembered.
  */
 import { Bell, ListChecks, Search, Star, Target, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -24,6 +26,8 @@ import { LivePrice } from "./market-picker";
 
 export type SideTab = "watchlist" | "alerts" | "plan";
 export const SIDE_TAB_PREF = "jaguar-side-tab";
+/** A first visit opens the Watchlist: the tab people look for first. */
+const DEFAULT_SIDE_TAB: SideTab = "watchlist";
 /** The markets you starred, in the order you starred them. */
 const WATCHLIST_PREF = "jaguar-watchlist";
 
@@ -32,6 +36,59 @@ const TABS: { id: SideTab; label: string; Icon: typeof Bell }[] = [
   { id: "alerts", label: "Alerts", Icon: Bell },
   { id: "plan", label: "Plan", Icon: Target },
 ];
+
+/** The remembered tab; anything unknown in storage falls back to the Watchlist. */
+function useSideTab(): [SideTab, (tab: SideTab) => void] {
+  const [raw, setRaw] = useLocalPref<string>(SIDE_TAB_PREF, DEFAULT_SIDE_TAB);
+  const tab = TABS.some((t) => t.id === raw) ? (raw as SideTab) : DEFAULT_SIDE_TAB;
+  return [tab, setRaw];
+}
+
+/**
+ * The always-visible strip at the right edge: one icon (with its name) per
+ * tab. Outside the chart, so the chart stays clean.
+ */
+export function SideRail({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [tab, setTab] = useSideTab();
+  return (
+    <nav
+      aria-label="Watchlist, alerts and plan"
+      className="border-border bg-surface flex w-[52px] shrink-0 flex-col items-center gap-1 border-l py-2"
+    >
+      {TABS.map(({ id, label, Icon }) => {
+        const active = open && tab === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            title={active ? `Close ${label.toLowerCase()}` : `Open ${label.toLowerCase()}`}
+            onClick={() => {
+              if (active) return onOpenChange(false);
+              setTab(id);
+              onOpenChange(true);
+            }}
+            className={cn(
+              "flex w-11 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium transition-colors",
+              active
+                ? "bg-foreground/[0.07] text-foreground"
+                : "text-muted hover:text-foreground hover:bg-foreground/5",
+            )}
+          >
+            <Icon className="size-[18px]" strokeWidth={1.6} aria-hidden />
+            {label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function TradeSidePanel({
   symbol,
@@ -42,8 +99,7 @@ export function TradeSidePanel({
   onSymbolChange: (symbol: string) => void;
   onClose: () => void;
 }) {
-  const [tabRaw, setTab] = useLocalPref<string>(SIDE_TAB_PREF, "plan");
-  const tab: SideTab = TABS.some((t) => t.id === tabRaw) ? (tabRaw as SideTab) : "plan";
+  const [tab, setTab] = useSideTab();
   return (
     <div className="flex h-full flex-col">
       <div className="border-border flex h-11 shrink-0 items-center gap-0.5 border-b px-2">

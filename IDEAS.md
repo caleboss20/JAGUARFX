@@ -714,6 +714,7 @@ All optional, as always.
 3. Tilt score: fast re-entries and size jumps after a loss, as a daily and weekly discipline score. (Built 12 Dec 2026: Mirror's Tilt, last 7 days)
 4. Study how you adjust trades (moving stops, closing early): is it fear of missing out or impatience? Feedback in Mirror and on the Dashboard. (Built 12 Dec 2026: each change named with its usual feeling)
 5. Homepage section beside Hunt: "Hunt watches the market. Mirror watches you."
+6. **Parts or the full target?** For trades closed in parts, what holding everything to the first target (with the first stop) would have made, added up, with a verdict after 10 decided trades. From the founder's doubt: "I make money from a partial and lose the real TP hit." **BUILT 12 Dec 2026** (Mirror card).
 
 ### 11f. Backtesting and proof that a strategy works
 

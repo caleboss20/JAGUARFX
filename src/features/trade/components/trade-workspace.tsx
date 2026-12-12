@@ -25,9 +25,9 @@ import { useActivePlan } from "@/features/plan/plan-store";
 import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
 import { exitMarks } from "../trade-parts";
 import { useNow } from "@/features/plan/use-now";
-import { TradeSidePanel } from "./trade-side-panel";
+import { SideRail, TradeSidePanel } from "./trade-side-panel";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ListChecks, ListOrdered } from "lucide-react";
+import { ListOrdered } from "lucide-react";
 import { priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
@@ -980,8 +980,6 @@ export function TradeWorkspace({
             setOrderPanelOpen(open);
           }}
           afterLoss={lossToAskAbout !== undefined}
-          planOpen={planOpen}
-          onPlanChange={setPlanOpen}
           symbol={symbol}
           onSymbolChange={setSymbol}
           priceAlerts={{ symbol, price: mid, onPickOnChart: () => setPlaceMode("alert") }}
@@ -1069,23 +1067,6 @@ export function TradeWorkspace({
                   const pane = panes[i];
                   const layoutButton = (
                     <>
-                      {analysis && (
-                        <button
-                          type="button"
-                          onClick={() => setPlanOpen(!planOpen)}
-                          aria-pressed={planOpen}
-                          aria-label="Watchlist, alerts and plan"
-                          title="Watchlist, alerts and your plan, in a panel on the right"
-                          className={cn(
-                            "grid size-7 place-items-center rounded-md transition-colors",
-                            planOpen
-                              ? "bg-foreground text-background"
-                              : "text-muted hover:text-foreground hover:bg-foreground/5",
-                          )}
-                        >
-                          <ListChecks className="size-4" />
-                        </button>
-                      )}
                       {analysis && <WorkModeSwitch />}
                       {positionsHidden && !analysis && (
                         <button
@@ -1243,7 +1224,7 @@ export function TradeWorkspace({
         {planOpen && (
           <aside
             aria-label="Side panel"
-            className="bg-surface w-[284px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:shadow-2xl"
+            className="bg-surface w-[284px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:right-[52px] max-xl:z-40 max-xl:shadow-2xl"
           >
             <TradeSidePanel
               symbol={symbol}
@@ -1259,7 +1240,7 @@ export function TradeWorkspace({
         {orderPanelOpen && !analysis && (
           <aside
             aria-label="Order panel"
-            className="bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:shadow-2xl"
+            className="bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-0 max-lg:right-[52px] max-lg:z-40 max-lg:shadow-2xl"
           >
             <OrderPanel
               symbol={symbol}
@@ -1297,6 +1278,9 @@ export function TradeWorkspace({
             />
           </aside>
         )}
+
+        {/* Always visible at the right edge: opens the Watchlist, Alerts or Plan tab. */}
+        <SideRail open={planOpen} onOpenChange={setPlanOpen} />
       </div>
 
       <EngineToasts orderPanelOpen={orderPanelOpen} />

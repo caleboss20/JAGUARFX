@@ -23,6 +23,7 @@ import { useScope } from "@/features/real/scope";
 import { AdjustmentsCard } from "./components/adjustments-card";
 import { DisciplineChart } from "./components/discipline-chart";
 import { TiltCard } from "./components/tilt-card";
+import { PartsVsFullCard } from "./components/parts-vs-full-card";
 import { PastSelfCard } from "./components/past-self-card";
 import { HabitCosts } from "./components/habit-costs";
 import { MirrorExtras } from "./components/mirror-extras";
@@ -155,6 +156,7 @@ export function MirrorPage() {
           <AdjustmentsCard trades={trades} />
           <TiltCard trades={trades} now={now} />
           <PastSelfCard trades={trades} reviews={reviews} now={now} />
+          <PartsVsFullCard trades={trades} now={now} />
 
           {/* ---- Who you are becoming ---- */}
           {data.now && (

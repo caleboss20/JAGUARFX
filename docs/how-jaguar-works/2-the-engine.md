@@ -109,6 +109,21 @@ preference (`jaguar-journal-columns`). Edits in the table go through the same
 Saved reviews are cleaned when read (`cleanReview` in `journal-store.ts`): a
 damaged answer becomes empty instead of crashing the journal.
 
+## Parts or the full target? (added 12 Dec 2026)
+
+`mirror/parts-vs-full.ts` takes each trade closed in parts (at least one part
+`done`) and replays the price from entry, with the first stop
+(`initialStopLoss`) and the first target (`initialTakeProfit`, else
+`takeProfit`): whichever is reached first decides what holding everything
+would have made (+planned R, or -1R; neither yet = left out). If one candle
+touched both, the stop is assumed (the cautious answer), and the candle the
+trade opened in is skipped because part of it came before the entry. The
+trade's own fees are taken off both sides, so only the exits are compared.
+A verdict (parts, holding, or about the same when the gap is within 5% of the
+risk taken) appears after 10 decided trades. `parts-vs-full-client.ts` loads
+the candles from entry to 3 days after the close (the finest size that fits
+one request, through `toBar`) and caches settled results.
+
 ## The price guard (added 12 Dec 2026)
 
 Before any live price reaches the engine (where stops, targets and limits

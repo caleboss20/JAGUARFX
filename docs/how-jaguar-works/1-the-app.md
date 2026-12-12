@@ -21,7 +21,7 @@ never forces.
 | Page            | What it's for                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Dashboard**   | Today at a glance: your balance, today's result, your limits, your goals, and your **review rhythm** (daily record, weekly review, monthly reflection, refine your edge every three months, yearly review: each shows done, due now or later, and Start opens a note filled in with that period's numbers)                                                                                                                            |
-| **Trade**       | The live chart and the order panel. Place market, limit and stop orders with a stop loss and take profit; split take-profits; close a quarter or half. The right panel holds the Watchlist, Alerts and your Trading Plan                                                                                                                                                                                                              |
+| **Trade**       | The live chart and the order panel. Place market, limit and stop orders with a stop loss and take profit; split take-profits; close a quarter or half. A slim strip of icons at the right edge (always visible) opens the Watchlist, Alerts or your Trading Plan; click the icon again to close it                                                                                                                                    |
 | **Challenges**  | Practise a prop firm's challenge with that firm's real rules (profit target, daily loss, maximum loss, news windows). Practice is free here; any fee for a real challenge is paid to the firm, not to Jaguar                                                                                                                                                                                                                          |
 | **Backtesting** | Replay past markets candle by candle and trade them, with real trading costs (spread, commission) and an optional prop-firm simulator. A second backtester runs your written rules over history automatically                                                                                                                                                                                                                         |
 | **Hunt**        | Save a setup you trade. Hunt watches the markets and tells you when the chart looks like it again (on screen, by sound, or on your phone). It only alerts; it never trades for you                                                                                                                                                                                                                                                    |
@@ -45,6 +45,14 @@ never forces.
   reports and Mirror work on your real trading too (`/real`).
 
 The account you have selected decides what most pages show.
+
+**Parts or the full target?** (Mirror): if you take profit in parts, Mirror
+checks each of those trades against the other choice: holding all of it to
+the target you first set, with your first stop. It shows what parts made you,
+what holding would have made, and how often price went on to your target or
+back to your stop after a part closed. After 10 decided trades it says which
+has paid better for you, or that it's about the same. Advice from your own
+record, never a rule.
 
 ## Habits Jaguar teaches
 

@@ -1,7 +1,7 @@
 "use client";
 /**
  * Your whole plan beside the chart on the Trade screen (opened with the
- * "My plan" button in the top bar), so you can read it while you look for a
+ * Plan icon in the strip at the right edge), so you can read it while you look for a
  * trade, without leaving the chart:
  *
  *   name · Active                                   [Edit]

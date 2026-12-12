@@ -583,6 +583,64 @@ await check("a backtest with a damaged prop-firm challenge still opens", async (
   return bad.join("\n      ");
 });
 
+await check("Mirror compares trades closed in parts with holding to the full target", async () => {
+  // Opened 3 hours ago at the made-up price then, target just above: the made-up
+  // candles after entry reach it, so "holding everything" is decided.
+  const trade = (id, hoursAgo, more = {}) => {
+    const openedAt = Date.now() - hoursAgo * 36e5;
+    const entry = fakePrice(openedAt);
+    return {
+      id,
+      symbol: "BTCUSDT",
+      side: "buy",
+      size: 0.01,
+      entry,
+      exit: entry + 2,
+      stopLoss: entry - 5000,
+      initialStopLoss: entry - 5000,
+      takeProfit: entry + 5,
+      openedAt,
+      closedAt: openedAt + 6e5,
+      reason: "manual",
+      fees: 0,
+      pnl: 1,
+      ...more,
+    };
+  };
+  const inParts = trade("p1", 3, {
+    reason: "stop-loss",
+    startSize: 0.01,
+    parts: [
+      {
+        price: 0,
+        share: 0.5,
+        done: { at: Date.now() - 3 * 36e5 + 3e5, price: 0, size: 0.005, pnl: 1, fee: 0 },
+      },
+    ],
+  });
+  await fresh({
+    "jaguar-paper-v1": {
+      startingBalance: 10000,
+      balance: 10005,
+      positions: [],
+      pending: [],
+      closed: [inParts, trade("t2", 4), trade("t3", 5), trade("t4", 6), trade("t5", 7)],
+    },
+  });
+  await go("/mirror");
+  if (!(await until(`document.body.innerText.includes("Parts or the full target?")`, 10000)))
+    return "no parts card: " + (await js(`return document.body.innerText.slice(0, 200)`));
+  return (await until(
+    `document.body.innerText.includes("Holding everything to the target")`,
+    15000,
+  ))
+    ? ""
+    : "the comparison never showed: " +
+        (await js(
+          `return document.getElementById("parts-vs-full")?.closest("section")?.innerText.slice(0, 300)`,
+        ));
+});
+
 await check("the journal table sorts, filters, adds columns and saves a setup grade", async () => {
   const trade = (id, symbol, pnl, hoursAgo) => ({
     id,
