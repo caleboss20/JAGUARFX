@@ -566,9 +566,9 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 |---|---|---|
 | Replay on the chart jumps back to the present after about 30 seconds | Fixed 11 Dec 2026, confirm on the live site | Cause: cloud save's push and pull ran at the same time; the pull took this browser's own copy from seconds before for a change from elsewhere, wrote it back and reloaded the page. They now take turns, your newer work wins over the cloud (except trading accounts), and a reload waits until you leave a text box. Test: `cloud-race.test.ts` |
 | Notes go back to the start page while you're typing in a sheet | Fixed 11 Dec 2026, confirm on the live site | Same cause and fix as the replay bug above: the old copy overwrote what you were typing, then the page reloaded |
-| Backtest: once you leave the first screen you can't see or change the time; you should reach any date, and see the charts from before your date up to today | Bug | The start screen has a date and a random date; the session needs them too |
+| Backtest: once you leave the first screen you can't see or change the time; you should reach any date, and see the charts from before your date up to today | Done 12 Dec 2026 (Go to date, Up to today, 1,000 candles before the start) | The start screen has a date and a random date; the session needs them too |
 | Backtesting in general has big problems: test everything and make it work well | Checked 12 Dec 2026 | Every offered market on 5m and 1h, real prices, a start 20 days back: all 17 load, start on the right date and step. Found and fixed: forex backtests on short timeframes jumped to the newest days (the forex route returned the last candles instead of the first from your start, and Kraken's short history didn't hand over to Yahoo) |
-| Drawings made on a high timeframe (trend lines, premium and discount) become huge or messy on a low one, so you zoom in and out all the time | Bug | They should look fitted to the timeframe, with the chart still easy to scroll. Drawings can already be limited to chosen timeframes. 11 Dec 2026: fixed points between two candles jumping to the left edge on a higher timeframe; the size on low timeframes is still open |
+| Drawings made on a high timeframe (trend lines, premium and discount) become huge or messy on a low one, so you zoom in and out all the time | Partly (12 Dec 2026: a timeframe change keeps the same time on screen; Vela's minimum candle spacing limits it) | They should look fitted to the timeframe, with the chart still easy to scroll. Drawings can already be limited to chosen timeframes. 11 Dec 2026: fixed points between two candles jumping to the left edge on a higher timeframe; the size on low timeframes is still open |
 | A premium and discount box lying over a trend line blocks you from selecting, changing or deleting the line | Done 11 Dec 2026 | While the pointer is over a chart drawing, zone and premium/discount fills let the click through (`velaAt` in drawing-layer.tsx) |
 | Partial profits: the trade details must show each part, the amount, and what the rest won or lost at the stop. The journal must tell the whole story | Done 11 Dec 2026 | A "Closed in parts" table in the trade details and the journal: each part, the rest and how it ended, adding up to the result (`trade-parts.ts`) |
 | Double-check fills, spreads widening at big news, stop and target triggers, and partial-profit maths (breakeven moves at 1R and 2R) | Partly | 11 Dec 2026: reviewed. Fixed a real bug: take profit in parts only worked with the tab open; catch-up and the server watcher now bank parts and move the stop to breakeven too, with one shared function (`take-part.ts`) and tests that the app and the server end the same. **Parked for later (the founder, 11 Dec 2026):** spreads widening around high-impact news (the spread is fixed today; it needs the news calendar in all three places) |
@@ -584,11 +584,11 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 5. **BUILT 11 Dec 2026** (the T button in the chart's top bar). **Name on the chart background:** type any text (a pair, a coin), set its size, blur it, fade it or make it bold.
 6. **BUILT 11 Dec 2026.** **Plus button beside the price on the crosshair:** add an alert or a horizontal line there.
 7. **Manage layouts and drawings for each chart.** (Partly: saved layouts and the object tree)
-8. **Symbol search on the chart.** (Partly: there's a market picker; in analysis mode it sits in the chart's top bar)
-9. **Customise the chart:** background colour and more. (Partly: candle colours)
-10. **Trade panel with tabs:** watchlist with live prices, trading plan, alerts. (Partly: plan panel and alerts; no watchlist)
+8. **Symbol search on the chart.** (Partly: there's a market picker; in analysis mode it sits in the chart's top bar) **BUILT 11 Dec 2026** (type anywhere on the Trade page).
+9. **Customise the chart:** background colour and more. (Partly: candle colours) **BUILT 11 Dec 2026** (six backgrounds; text on the chart; sessions).
+10. **Trade panel with tabs:** watchlist with live prices, trading plan, alerts. (Partly: plan panel and alerts; no watchlist) **BUILT 11 Dec 2026** (Watchlist, Alerts, Plan).
 11. **Not building (the founder, 11 Dec 2026).** **Deep yellow left sidebar** for contrast. Try it and judge it on screen: amber is otherwise used sparingly.
-12. **Session alerts:** a reminder just before New York, London or Asia opens.
+12. **Session alerts:** a reminder just before New York, London or Asia opens. **BUILT 11 Dec 2026** (bell menu; sessions also shown along the chart's bottom).
 
 ### 11c. Drawing tools and TradingView parity
 Do a deep study of TradingView's drawing tools first: https://www.tradingview.com/support/solutions/43000703396-drawing-tools-available-on-tradingview/
@@ -596,7 +596,7 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 **New or partly there**
 - **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move.
 - **Distance to take profit:** drag a box to see pips, price distance and the rest. (Partly: quick measure, price range)
-- **Supply and demand zones:** adjustable length and height. (11 Dec 2026: own Zones button; text and other tools now go straight on top of a zone. Length and height: check)
+- **Supply and demand zones:** adjustable length and height. (11 Dec 2026: own Zones button; text and other tools now go straight on top of a zone. Length and height: check) **BUILT 11 Dec 2026:** zones are as wide as you draw them, or stretch to the right.
 - **Text:** size, colour and style.
 - **Teaching pen:** draw for a live session and wipe it all in one click. (Partly: brush, eraser, remove drawings)
 - Split charts: sync crosshair, symbol and drawings. (Partly: up to 5 charts, no crosshair sync found)
@@ -617,15 +617,15 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 ### 11d. Discipline and habits
 All optional, as always.
 1. **Treat it like your own money:** a message when someone starts paper trading. How you trade here is a reflection of you.
-2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.)
-3. **No-trade times:** pick days or weeks off, and hours when the charts lock.
-4. **After a loss:** the Trade button turns lighter, and clicking it asks: revenge trading, or staying disciplined?
-5. **Review before the next day:** on your first visit after a trading day, go through those trades first.
-6. **Goals:** daily, weekly, monthly, yearly or any period ("$10,000 in 2027", "$2,500 in 3 months"), with a calm celebration at each milestone.
+2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.) **BUILT 12 Dec 2026** (Strategy setting).
+3. **No-trade times:** pick days or weeks off, and hours when the charts lock. **BUILT 12 Dec 2026** (days off, locked hours, time off until a date).
+4. **After a loss:** the Trade button turns lighter, and clicking it asks: revenge trading, or staying disciplined? **BUILT 11 Dec 2026** (Strategy setting, 1 to 15 minutes).
+5. **Review before the next day:** on your first visit after a trading day, go through those trades first. **BUILT 12 Dec 2026** (on by default).
+6. **Goals:** daily, weekly, monthly, yearly or any period ("$10,000 in 2027", "$2,500 in 3 months"), with a calm celebration at each milestone. **BUILT 12 Dec 2026** (Dashboard card, notes at each quarter).
 7. **The execution gap:** many traders know what to do but don't do it. Show the gap between plan and action.
 8. **Comparison is the thief of joy:** teach it, and compare you only with your past self.
 9. **Daily plan outside trading:** prayer, study, exercise. Jaguar reminds you, and if you choose, locks the session until you're back.
-10. **Real trading time:** the day you started and the days you truly traded ("78 days this year") on the Dashboard, so experience is proven, not claimed. (Partly: streak)
+10. **Real trading time:** the day you started and the days you truly traded ("78 days this year") on the Dashboard, so experience is proven, not claimed. (Partly: streak) **BUILT 12 Dec 2026** as Your time in Jaguar (hours in the app and on charts, days used, since when).
 11. **Welcome line:** "The charts have missed you, Caleb." **BUILT 11 Dec 2026** as the morning hype: on a streak, the first visit of the day opens with a playful push ("Your greatest investment is the person you become, Caleb. Don't quit."). Can be turned off.
 12. **Blown Cub accounts go on the record too.** (Partly: Wild and Apex do)
 13. **From the prop-firm research:**
