@@ -40,6 +40,8 @@ import {
   type TradeInterval,
 } from "@/features/market/symbols";
 import { useBookTicker } from "@/features/market/use-book-ticker";
+import { latestBook } from "@/features/market/book-store";
+import { marketFill } from "../fresh-quote";
 import { computeTicket, defaultLevels, type OrderType, type Side } from "../order-math";
 import {
   useDailyLimits,
@@ -872,12 +874,29 @@ export function TradeWorkspace({
       });
       if (!ok) return;
     }
+    // A market order fills at the newest price now, not the one from before the
+    // confirm dialog: like a real broker, the price when the order arrives (fresh-quote.ts).
+    let fillAt = entry;
+    if (orderType === "market") {
+      const fill = marketFill(
+        side,
+        symbol,
+        parse(fields.stopLoss),
+        isForex(symbol) ? undefined : latestBook(symbol),
+        getLiveTick(symbol)?.price,
+      );
+      if ("error" in fill) {
+        window.alert(fill.error);
+        return;
+      }
+      fillAt = fill.price;
+    }
     const error = placeOrder({
       symbol,
       displayName: market.displayName,
       side,
       type: orderType,
-      price: entry,
+      price: fillAt,
       size: ticket.size,
       stopLoss: parse(fields.stopLoss)!,
       takeProfit: parse(fields.takeProfit),

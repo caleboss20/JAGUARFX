@@ -1,34 +1,30 @@
 "use client";
 /**
- * Live best bid / best ask for one symbol, from Binance's `bookTicker` stream
- * (pushed every time either side changes). Returns `undefined` until the first
- * message arrives. Browser-only: use it from Client Components.
+ * Live best bid / best ask for one symbol. Crypto comes from the shared,
+ * throttled Binance feed (book-store.ts: every message kept, the screen
+ * redrawn about ten times a second); forex from our server's prices route
+ * (live-store.ts). Returns `undefined` until the first price arrives.
  *
  * bid = the price you SELL at, ask = the price you BUY at.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
+import { shownBook, subscribeBook } from "./book-store";
 import { useForexBook } from "./live-store";
-import { BINANCE_WS_SINGLE_URL, isForex } from "./symbols";
+import { isForex } from "./symbols";
 
 export type BookTicker = { bid: number; ask: number };
 
 export function useBookTicker(symbol: string): BookTicker | undefined {
-  // Keyed by symbol so a symbol switch never shows the previous market's prices.
-  const [state, setState] = useState<{ symbol: string; quote: BookTicker } | undefined>();
-  // Forex: bid / ask from our server's prices route (see live-store.ts).
   const forex = isForex(symbol);
   const forexBook = useForexBook(symbol);
-
-  useEffect(() => {
-    if (forex) return;
-    const socket = new WebSocket(`${BINANCE_WS_SINGLE_URL}/${symbol.toLowerCase()}@bookTicker`);
-    socket.onmessage = (event) => {
-      const { b, a } = JSON.parse(event.data) as { b: string; a: string };
-      setState({ symbol, quote: { bid: Number(b), ask: Number(a) } });
-    };
-    return () => socket.close();
-  }, [symbol, forex]);
-
-  if (forex) return forexBook;
-  return state?.symbol === symbol ? state.quote : undefined;
+  const subscribe = useCallback(
+    (onChange: () => void) => (forex ? () => {} : subscribeBook(symbol, onChange)),
+    [symbol, forex],
+  );
+  const crypto = useSyncExternalStore(
+    subscribe,
+    () => (forex ? undefined : shownBook(symbol)),
+    () => undefined,
+  );
+  return forex ? forexBook : crypto;
 }
