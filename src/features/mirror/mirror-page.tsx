@@ -20,6 +20,9 @@ import { useNow } from "@/features/plan/use-now";
 import { useReviews } from "@/features/journal/journal-store";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { useScope } from "@/features/real/scope";
+import { AdjustmentsCard } from "./components/adjustments-card";
+import { DisciplineChart } from "./components/discipline-chart";
+import { TiltCard } from "./components/tilt-card";
 import { HabitCosts } from "./components/habit-costs";
 import { MirrorExtras } from "./components/mirror-extras";
 import { habits, strengths, traitReasons, traits, type MirrorTrade, type Traits } from "./mirror";
@@ -146,6 +149,10 @@ export function MirrorPage() {
               )}
             </div>
           </section>
+
+          <DisciplineChart trades={trades} reviews={reviews} />
+          <AdjustmentsCard trades={trades} />
+          <TiltCard trades={trades} now={now} />
 
           {/* ---- Who you are becoming ---- */}
           {data.now && (

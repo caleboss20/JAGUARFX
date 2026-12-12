@@ -32,7 +32,7 @@ const AUTO_STOP = "Moved my stop further";
 const AUTO_REVENGE = "Revenge trade";
 
 /** The stop ended further away than where it started. */
-function widened(t: MirrorTrade): boolean {
+export function widened(t: MirrorTrade): boolean {
   const start = t.initialStopLoss;
   if (start === undefined) return false;
   return t.side === "buy" ? t.stopLoss < start - 1e-12 : t.stopLoss > start + 1e-12;

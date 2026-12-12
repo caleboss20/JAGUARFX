@@ -14,6 +14,8 @@
  * Journal write to, so it updates as you trade.
  */
 import { GoalsCard } from "@/features/goals/goals-card";
+import { executionGap, type ExecutionGap } from "@/features/mirror/adjustments";
+import type { MirrorTrade } from "@/features/mirror/mirror";
 import { TimeSpentCard } from "./time-spent-card";
 import { SideCard } from "./side-card";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
@@ -337,7 +339,12 @@ export function DashboardView() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <TodayPanel account={account} plan={activePlan} ticked={ticked} limits={limits} now={now} />
-        <RuleBreaks data={periodBreaks} trades={inPeriod.length} streak={streak} />
+        <RuleBreaks
+          data={periodBreaks}
+          trades={inPeriod.length}
+          streak={streak}
+          gap={executionGap(inPeriod as MirrorTrade[])}
+        />
         <RecentTrades trades={inPeriod} />
       </div>
 
@@ -542,10 +549,13 @@ function RuleBreaks({
   data,
   trades,
   streak,
+  gap,
 }: {
   data: { id: string; label: string; count: number }[];
   trades: number;
   streak: { current: number; best: number };
+  /** Planned reward against what you kept on winners (Mirror's "Plan against action"). */
+  gap: ExecutionGap | null;
 }) {
   const top = data[0]?.count ?? 1;
   return (
@@ -587,6 +597,21 @@ function RuleBreaks({
             </li>
           ))}
         </ul>
+      )}
+      {gap && (
+        <p className="mt-4 text-[13px] leading-snug">
+          <span className="font-medium">Plan against action: </span>
+          <span className="text-muted">
+            on winners you kept{" "}
+            <span className="text-foreground tabular font-semibold">
+              {Math.round(gap.share * 100)}%
+            </span>{" "}
+            of the reward you planned ({gap.keptR.toFixed(1)}R of {gap.plannedR.toFixed(1)}R).{" "}
+          </span>
+          <Link href="/mirror" className="text-brand-ink font-medium hover:underline">
+            See it in Mirror
+          </Link>
+        </p>
       )}
       <div className="mt-auto pt-4">
         <div className="border-border flex items-center gap-2.5 border-t pt-4 text-sm">
