@@ -19,6 +19,7 @@ import {
 import { useAccount } from "@/features/auth/auth-store";
 import { pullNow, runCloudSync } from "@/features/cloud/cloud-sync";
 import type { MidCandle } from "../catch-up";
+import { toBar } from "@/features/charting/bars";
 
 type Row = [number, string, string, string, string, string];
 const MIN = 60_000;
@@ -45,8 +46,19 @@ async function missedCandles(symbol: string, from: number, to: number, fine?: bo
     );
     const fresh = rows.filter((r) => r[0] >= start);
     if (!fresh.length) break;
-    for (const r of fresh)
-      candles.push({ time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4] });
+    // Outside data: a candle with a missing, zero or impossible price is left out
+    // (toBar, the chart's own check), so it can never close a trade.
+    for (const r of fresh) {
+      const bar = toBar(r);
+      if (bar)
+        candles.push({
+          time: bar.time,
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+        });
+    }
     start = fresh[fresh.length - 1][0] + barMs;
     if (fresh.length < 1000) break;
   }

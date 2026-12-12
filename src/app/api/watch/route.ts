@@ -26,6 +26,7 @@ import { getCalendar } from "@/features/news/news-sources";
 import { setSpreadNews } from "@/features/trade/news-spread";
 import { securityEvent } from "@/features/security/security-events";
 import { callerOf } from "@/lib/rate-limit";
+import { toBar } from "@/features/charting/bars";
 
 export const maxDuration = 60;
 
@@ -71,8 +72,19 @@ async function candles(symbol: string, from: number, to: number) {
         });
     const fresh = rows.filter((r) => Number(r[0]) >= start);
     if (!fresh.length) break;
-    for (const r of fresh)
-      out.push({ time: Number(r[0]), open: +r[1], high: +r[2], low: +r[3], close: +r[4] });
+    // Outside data: a candle with a missing, zero or impossible price is left out
+    // (toBar, the chart's own check), so it can never close a trade.
+    for (const r of fresh) {
+      const bar = toBar(r);
+      if (bar)
+        out.push({
+          time: bar.time,
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+        });
+    }
     start = Number(fresh[fresh.length - 1][0]) + barMs;
     if (fresh.length < 1000) break;
   }

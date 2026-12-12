@@ -64,10 +64,12 @@ Status: Fixed, Needs the founder, Open, or Accepted.
 - **Market symbols** are a fixed list (`symbols.ts`); Jaguar uses no Coinbase
   or Hyperliquid data.
 
-Planned, waiting for approval: live prices from Binance and Kraken reach the
-paper engine without a check that they are positive and sensible, so a broken
-message could fill stops at a wrong price. The fix and its tests are in
-`docs/VELA_AND_INJECTION_AUDIT.md`, with the Vela scan results.
+**Fixed 12 Dec 2026:** live prices from Binance and Kraken (and catch-up and
+server-watcher candles) reached the paper engine without a check that they are
+positive and sensible, so a broken message could fill stops at a wrong price.
+A price guard now sits in front of every copy of the trade rules, and a test
+fails if a Vela upgrade adds a network call or a way to run text as code.
+Details: `docs/VELA_AND_INJECTION_AUDIT.md`.
 
 ## Not yet verified
 

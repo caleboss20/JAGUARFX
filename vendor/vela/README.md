@@ -7,7 +7,7 @@ To upgrade, never in a hurry:
 1. Read Vela's changelog.
 2. On a branch, run `npm pack @luxalgo/vela@<version> @luxalgo/vela-ui@<version>` in this folder.
 3. Change both paths in `package.json` (`dependencies` and `overrides`), then run `npm install`.
-4. Run `npm test` (`vela-contract.test.ts` lists what Jaguar needs), `npm run build` and `npm run smoke`.
+4. Run `npm test` (`vela-contract.test.ts` lists what Jaguar needs; `vela-surface.test.ts` fails if the new version adds a network call, `eval` or a new web address: read why before allowing it), `npm run build` and `npm run smoke`.
 5. Look at the chart, drawings and indicators yourself. Only then merge, and delete the old files.
 
 To go back, undo the commit.

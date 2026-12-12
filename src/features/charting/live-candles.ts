@@ -12,6 +12,7 @@ import { getLiveTick, onLiveTicks } from "@/features/market/live-store";
 import { BINANCE_WS_URL, forexOpen, isForex, type IntervalSpec } from "@/features/market/symbols";
 import { applyPrice, mergeBars, toBar, type VelaBar } from "./bars";
 import { Playback } from "./playback";
+import { createPriceGuard } from "@/features/market/price-guard";
 
 type Listener = (bar: VelaBar) => void;
 type Feed = { listeners: Set<Listener>; last: VelaBar | null; stop: () => void };
@@ -62,8 +63,12 @@ function start(symbol: string, spec: IntervalSpec, key: string, feed: Feed): () 
     feed.last = next;
     for (const l of feed.listeners) l(next);
   };
+  // The chart's own stream is outside data too: the same guard as the engine's
+  // prices, starting from the last candle loaded, so a broken price can't draw a spike.
+  const guard = createPriceGuard(isForex(symbol) ? "forex" : "crypto");
+  guard.anchor(bar?.close);
   const onPrice = (price: number, at: number) => {
-    if (!bar) return;
+    if (!bar || !guard.accept(price)) return;
     tradeAt = Math.max(tradeAt, at);
     const next = applyPrice(bar, price, at, spec.ms);
     if (next !== bar) emit(next);
@@ -87,6 +92,7 @@ function start(symbol: string, spec: IntervalSpec, key: string, feed: Feed): () 
     let moved = bar;
     for (const t of playback.due()) {
       if (!moved) break;
+      if (!guard.accept(t.price)) continue;
       tradeAt = Math.max(tradeAt, t.at);
       moved = applyPrice(moved, t.price, t.at, spec.ms);
     }

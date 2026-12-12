@@ -109,6 +109,19 @@ preference (`jaguar-journal-columns`). Edits in the table go through the same
 Saved reviews are cleaned when read (`cleanReview` in `journal-store.ts`): a
 damaged answer becomes empty instead of crashing the journal.
 
+## The price guard (added 12 Dec 2026)
+
+Before any live price reaches the engine (where stops, targets and limits
+fill), it passes `market/price-guard.ts`. It must be a number above zero and
+not jump more than 20% (crypto) or 5% (forex, gold) from the last good price.
+A bad one is skipped and the next good one carries on. The first price of a
+market waits for a second one that agrees, unless our server's quote or the
+chart's last candle gives a starting point. If a market really gaps, 3
+agreeing prices in a row move the guard to the new level. Candles used to
+replay missed time (in the browser and on the server) go through `toBar`, the
+chart's candle check, so the three copies of the trade rules see the same
+clean prices.
+
 ## Chart keyboard shortcuts (added 12 Dec 2026)
 
 The same keys as TradingView (`trade/chart-shortcuts.ts`): Alt+H horizontal

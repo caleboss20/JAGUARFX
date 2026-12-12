@@ -105,13 +105,17 @@ The key stays on the server, with a spending limit; outside text (news,
 exchange data, notes) is passed to the AI as data, never as instructions; and
 the AI gets no tool that can change a user's data without them.
 
-## The Vela and outside-data audit (plan, 12 Dec 2026)
+## The Vela and outside-data audit (built, 12 Dec 2026)
 
 Everything that comes from outside (prices, news titles, imported files, the
 chart library itself) was traced to where it enters. Symbol names never come
 from an exchange, news is shown as plain text, and Vela has no `eval` and
-makes no network calls in the parts we use. One real gap: live prices aren't
-checked to be positive and sensible before the engine fills stops and targets
-on them. The fix (a price guard in all three copies of the trade rules), its
-tests and a Vela upgrade check are in `docs/VELA_AND_INJECTION_AUDIT.md`,
-waiting for the founder's approval.
+makes no network calls in the parts we use; a test now checks that on every
+run, so an upgrade can't quietly change it.
+
+The one real gap, live prices not checked before stops and targets fill, is
+closed by the **price guard** (`market/price-guard.ts`): a price must be a
+positive number, not an impossible jump from the last good one (20% crypto,
+5% forex), and a market's first price needs a second one that agrees. A real
+gap is accepted once 3 prices agree. It guards the live feeds, the chart, the
+catch-up and the server watcher. Details: `docs/VELA_AND_INJECTION_AUDIT.md`.

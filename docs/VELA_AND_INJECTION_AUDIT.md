@@ -1,6 +1,6 @@
 # Vela and prompt-injection audit: the plan (12 Dec 2026)
 
-**Status: waiting for the founder's approval. No code has been changed.**
+**Status: approved by the founder and BUILT on 12 Dec 2026** (the plan below is kept as it was written; "What was built" at the end says what changed).
 IDEAS.md 11j item 2 asks for this plan before any change. This file covers
 how outside data reaches Jaguar today, what I found, the changes I propose
 and how each one would be tested.
@@ -120,3 +120,27 @@ security.
 
 Don't break the charts, don't replace the market-data design, and don't
 block real markets. The guard only drops prices that can't be true.
+
+## What was built (12 Dec 2026)
+
+- `market/price-guard.ts` (pure, tested): a price must be a finite number above
+  zero and within 20% (crypto) or 5% (forex and gold) of the last good price.
+  A dropped price is skipped. If 3 dropped prices in a row agree within 1%,
+  the market really moved and the new level is accepted.
+- **Found while testing:** the very first price had nothing to compare with,
+  so a lone wild first price (10x) was believed and closed a trade at its
+  take-profit in the smoke check. Now a first price needs a second price that
+  agrees with it, unless the guard has a trusted start: our server's quote, or
+  the last candle the chart loaded.
+- Used in `live-store.ts` (Binance, Kraken, gold, the forex polling, today's
+  opening prices) and the chart's own stream (`live-candles.ts`). Messages are
+  read with `readMessage` (broken or huge = skipped, never thrown) and Binance
+  messages for markets we didn't ask for are ignored.
+- Catch-up candles (browser, `missed-prices.tsx`) and the server watcher's
+  candles (`/api/watch`) now go through `toBar`, the chart's own candle check,
+  so all three copies of the trade rules see the same checked prices.
+- `charting/vela-surface.test.ts` fails if Vela's loaded code gains `eval`,
+  `new Function`, `postMessage`, a network call or a new web address. Checked:
+  it fails when a `fetch` is planted in Vela's files, and passes on today's.
+- The AI rules stay written in `docs/SECURITY.md` ("Before Jaguar takes
+  payments or adds AI").

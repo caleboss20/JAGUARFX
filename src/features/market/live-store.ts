@@ -22,7 +22,7 @@
  * Browser-only: only call these from Client Components.
  */
 import { useSyncExternalStore } from "react";
-import { BINANCE_WS_URL, FOREX_SYMBOLS, setLiveRates, TICKER_SYMBOLS } from "./symbols";
+import { BINANCE_WS_URL, FOREX_SYMBOLS, isForex, setLiveRates, TICKER_SYMBOLS } from "./symbols";
 import {
   feedConnected,
   feedMessage,
@@ -48,6 +48,7 @@ const GOLD_STREAM = "PAXGUSDT";
 const FOREX_PRICES_URL = "/api/forex/prices";
 const FOREX_POLL_MS = 3000;
 import type { Quote } from "./types";
+import { createPriceGuard, isPossiblePrice, readMessage, type PriceGuard } from "./price-guard";
 
 /** How many recent prices to keep per symbol (for sparklines). */
 const HISTORY_LENGTH = 60;
@@ -164,7 +165,41 @@ function scheduleNotify() {
   }, 50);
 }
 
+/**
+ * Every live price passes the price guard first (price-guard.ts): a broken
+ * message (0, negative, text, an impossible jump) is skipped, so it can never
+ * fill a stop or a target in the paper engine.
+ */
+const guards = new Map<string, PriceGuard>();
+/** When each market last warned about dropped prices (one warning a minute at most). */
+const lastGuardWarning = new Map<string, number>();
+const GUARD_WARNING_GAP_MS = 60_000;
+function guardFor(symbol: string): PriceGuard {
+  let guard = guards.get(symbol);
+  if (!guard) {
+    guard = createPriceGuard(isForex(symbol) ? "forex" : "crypto");
+    guards.set(symbol, guard);
+  }
+  return guard;
+}
+function priceOk(symbol: string, price: unknown): price is number {
+  const guard = guardFor(symbol);
+  if (guard.accept(price)) return true;
+  const now = Date.now();
+  if (now - (lastGuardWarning.get(symbol) ?? 0) >= GUARD_WARNING_GAP_MS) {
+    lastGuardWarning.set(symbol, now);
+    console.warn(
+      `[prices] ${symbol}: skipped a price that can't be right (${guard.dropped()} so far)`,
+    );
+  }
+  return false;
+}
+
+/** Binance symbols we asked for: anything else in a message is ignored. */
+const BINANCE_STREAMS = new Set<string>([...TICKER_SYMBOLS.map((m) => m.symbol), GOLD_STREAM]);
+
 function setTick(symbol: string, price: number, pushHistory: boolean) {
+  if (!priceOk(symbol, price)) return;
   if (HELPERS.has(symbol)) rememberRate(symbol, price);
   const previous = ticks.get(symbol);
   const open = opens.get(symbol);
@@ -188,7 +223,7 @@ function setTick(symbol: string, price: number, pushHistory: boolean) {
  */
 function setForexPrice(symbol: string, mid: number, at: number) {
   const info = FOREX_SYMBOLS.find((m) => m.symbol === symbol);
-  if (!info || !Number.isFinite(mid)) return;
+  if (!info || !priceOk(symbol, mid)) return;
   const digits = Math.round(-Math.log10(info.pip)) + 1;
   const half = (info.spreadPips * info.pip) / 2;
   const fix = (v: number) => Number(v.toFixed(digits));
@@ -217,13 +252,13 @@ function connectKraken() {
   ws.onmessage = (event) => {
     // Every message counts, Kraken's once-a-second heartbeat too: silence = hung.
     feedMessage("kraken", Date.now());
-    const m = JSON.parse(event.data) as {
+    const m = readMessage(event.data) as {
       channel?: string;
       data?: { symbol: string; bid: number; ask: number }[];
-    };
-    if (m.channel !== "ticker" || !m.data) return;
+    } | null;
+    if (!m || m.channel !== "ticker" || !Array.isArray(m.data)) return;
     for (const t of m.data) {
-      const symbol = KRAKEN_LIVE[t.symbol];
+      const symbol = Object.hasOwn(KRAKEN_LIVE, t?.symbol) ? KRAKEN_LIVE[t.symbol] : undefined;
       if (symbol) setForexPrice(symbol, (t.bid + t.ask) / 2, Date.now());
     }
   };
@@ -258,7 +293,8 @@ function connect() {
   };
 
   ws.onmessage = (event) => {
-    const { data } = JSON.parse(event.data) as StreamMessage;
+    const data = (readMessage(event.data) as StreamMessage | null)?.data;
+    if (!data || !BINANCE_STREAMS.has(data.s)) return; // broken, or a market we didn't ask for
     const now = Date.now();
     // How late is it? Trades carry their own time, the summary its event time.
     feedMessage("binance", now, data.e === "trade" ? data.T : data.E);
@@ -279,11 +315,13 @@ function connect() {
       tradeTimes.set(data.s, data.T);
       setTick(data.s, Number(data.p), false);
     } else {
-      opens.set(data.s, Number(data.o));
+      const open = Number(data.o);
+      if (isPossiblePrice(open)) opens.set(data.s, open);
       volumes.set(data.s, Number(data.q));
       // Keep the newer trade price if trades are ahead of this once-a-second summary.
-      const newer = (tradeTimes.get(data.s) ?? 0) > data.E;
-      setTick(data.s, newer ? ticks.get(data.s)!.price : Number(data.c), true);
+      const kept = ticks.get(data.s)?.price;
+      const newer = kept !== undefined && (tradeTimes.get(data.s) ?? 0) > data.E;
+      setTick(data.s, newer ? kept : Number(data.c), true);
     }
     scheduleNotify();
   };
@@ -313,10 +351,14 @@ async function pollForex(run: number) {
       forexFailures = 0;
       forexProblem = null;
       feedMessage("server", Date.now());
-      for (const [s, o] of Object.entries(data.opens ?? {})) opens.set(s, o);
+      for (const [s, o] of Object.entries(data.opens ?? {}))
+        if (isPossiblePrice(o)) opens.set(s, o);
       for (const { s, b, a, t } of data.prices) {
         // A live feed is already pricing this market: keep its fresher prices.
         if (Date.now() - (liveAt.get(s) ?? 0) < 15_000) continue;
+        // Bid and ask must both be prices, in the right order, and pass the guard.
+        if (!isPossiblePrice(b) || !isPossiblePrice(a) || a < b || !priceOk(s, (b + a) / 2))
+          continue;
         const before = books.get(s);
         if (before?.bid === b && before.ask === a) continue; // nothing new for this pair
         books.set(s, { bid: b, ask: a });
@@ -459,7 +501,8 @@ export function useForexProblem() {
 export function seedQuotes(quotes: Quote[]) {
   let changed = false;
   for (const q of quotes) {
-    if (!ticks.has(q.symbol)) {
+    if (!ticks.has(q.symbol) && isPossiblePrice(q.price)) {
+      guardFor(q.symbol).anchor(q.price); // our own server's quote: a trusted starting point
       ticks.set(q.symbol, {
         price: q.price,
         changePercent24h: q.changePercent24h,

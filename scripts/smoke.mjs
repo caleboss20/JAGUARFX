@@ -71,9 +71,21 @@ function fakePrices() {
       const trades = [...url.matchAll(/([a-z]+)@(?:trade|aggTrade)/g)].map((m) => m[1]);
       const tick = () => {
         if (window.name === "offline" || this.readyState !== 1) return;
+        // "badprice": broken prices only (0, negative, text, broken JSON, one wild jump),
+        // which the price guard must skip.
+        const bad = window.name === "badprice";
+        this.badCount = (this.badCount ?? 0) + 1;
+        if (bad && this.badCount % 5 === 0) {
+          const event = new MessageEvent("message", { data: '{"stream":"x","data":{brok' });
+          this.onmessage?.(event);
+          this.dispatchEvent(event);
+          return;
+        }
         for (const s of trades) {
           const t = Date.now();
-          const data = { e: "trade", E: t, T: t, s: s.toUpperCase(), p: `${price(t)}`, q: "1" };
+          const wrong = ["0", "-5", "abc", `${price(t) * (this.badCount === 3 ? 10 : 0)}`];
+          const p = bad ? wrong[this.badCount % wrong.length] : `${price(t)}`;
+          const data = { e: "trade", E: t, T: t, s: s.toUpperCase(), p, q: "1" };
           const event = new MessageEvent("message", {
             data: JSON.stringify({ stream: `${s}@trade`, data }),
           });
@@ -408,6 +420,32 @@ await check("no chart at all: trades carry on, and a stop still closes them", as
   const text = await js("return document.body.innerText");
   if (!text.includes("Open positions")) return "the page went down with the chart";
   return closed ? "" : "the stop didn't close the trade";
+});
+
+await check("a broken live price (0, negative, text) never closes a trade", async () => {
+  const live = fakePrice(Date.now());
+  await fresh({
+    "jaguar-paper-v1": account([
+      position({
+        entry: live,
+        stopLoss: live - 150,
+        initialStopLoss: live - 150,
+        takeProfit: live + 900,
+        openedAt: Date.now() - 5000,
+      }),
+    ]),
+  });
+  await js(`window.name="badprice"`);
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(6000);
+  const state = await get("jaguar-paper-v1");
+  await js(`window.name=""`);
+  if (!state.positions?.length) {
+    const t = state.closed?.[0];
+    return `the trade closed on a broken price (${t?.reason} at ${t?.exit})`;
+  }
+  return "";
 });
 
 await check("no connection: saved candles show, with a note", async () => {
