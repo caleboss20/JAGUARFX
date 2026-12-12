@@ -1335,7 +1335,7 @@ export function TradeWorkspace({
           </aside>
         )}
 
-        {/* Always visible at the right edge: opens the Watchlist, Alerts or Plan tab. */}
+        {/* The strip at the right edge (it can be tucked away): opens the Watchlist, Alerts or Plan tab. */}
         <SideRail open={planOpen} onOpenChange={setPlanOpen} />
       </div>
 

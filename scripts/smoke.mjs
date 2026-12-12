@@ -731,6 +731,22 @@ await check(
   },
 );
 
+await check("the right strip of icons tucks away to a handle and comes back", async () => {
+  await fresh({});
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  const rail = `document.querySelector('nav[aria-label="Watchlist, alerts and plan"]')`;
+  if (!(await until(`!!${rail}`, 5000))) return "no strip at the right edge";
+  await js(`document.querySelector('[aria-label="Hide these icons"]').click()`);
+  await sleep(300);
+  if (await js(`return !!${rail}`)) return "the strip didn't hide";
+  const handle = `document.querySelector('[aria-label="Show the watchlist, alerts and plan icons"]')`;
+  if (!(await js(`return !!${handle}`))) return "no handle to bring it back";
+  await js(`${handle}.click()`);
+  await sleep(300);
+  return (await js(`return !!${rail}`)) ? "" : "the handle didn't bring the strip back";
+});
+
 await check("an old or partial saved plan doesn't break the Trade page", async () => {
   await fresh({
     "jaguar-plans-v1": {

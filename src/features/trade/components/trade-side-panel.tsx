@@ -9,11 +9,12 @@
  *   Plan        your active plan, readable while you trade (plan-side-panel.tsx)
  *
  * Opened from the slim strip of icons at the right edge of the Trade page
- * (SideRail, below), always visible like TradingView's and EdgeFlo's: click
- * an icon to open that tab, click it again to close. The tab you used last
- * is remembered.
+ * (SideRail, below), like TradingView's and EdgeFlo's: click an icon to open
+ * that tab, click it again to close. The tab you used last is remembered.
+ * The strip itself can be tucked away to a thin handle at the edge (the arrow
+ * at its bottom) and pulled back, like the left sidebar; that's remembered too.
  */
-import { Bell, ListChecks, Target, Trash2, X } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, ListChecks, Target, Trash2, X } from "lucide-react";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { marketInfo } from "@/features/market/symbols";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
@@ -41,9 +42,13 @@ function useSideTab(): [SideTab, (tab: SideTab) => void] {
   return [tab, setRaw];
 }
 
+/** The strip at the right edge tucked away (true) or showing. */
+const RAIL_HIDDEN_PREF = "jaguar-side-rail-hidden";
+
 /**
- * The always-visible strip at the right edge: one icon (with its name) per
- * tab. Outside the chart, so the chart stays clean.
+ * The strip at the right edge: one small icon per tab (its name in the
+ * tooltip and for screen readers). Outside the chart, so the chart stays
+ * clean; the arrow at the bottom tucks it away to a thin handle.
  */
 export function SideRail({
   open,
@@ -53,10 +58,23 @@ export function SideRail({
   onOpenChange: (open: boolean) => void;
 }) {
   const [tab, setTab] = useSideTab();
+  const [hidden, setHidden] = useLocalPref<boolean>(RAIL_HIDDEN_PREF, false);
+  if (hidden)
+    return (
+      <button
+        type="button"
+        onClick={() => setHidden(false)}
+        aria-label="Show the watchlist, alerts and plan icons"
+        title="Show the watchlist, alerts and plan icons"
+        className="border-border bg-surface text-muted hover:text-foreground hover:bg-foreground/5 flex w-3.5 shrink-0 items-center justify-center border-l transition-colors"
+      >
+        <ChevronLeft className="size-3" aria-hidden />
+      </button>
+    );
   return (
     <nav
       aria-label="Watchlist, alerts and plan"
-      className="border-border bg-surface flex w-[52px] shrink-0 flex-col items-center gap-1 border-l py-2"
+      className="border-border bg-surface flex w-10 shrink-0 flex-col items-center gap-1 border-l py-2"
     >
       {TABS.map(({ id, label, Icon }) => {
         const active = open && tab === id;
@@ -72,17 +90,29 @@ export function SideRail({
               onOpenChange(true);
             }}
             className={cn(
-              "flex w-11 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium transition-colors",
+              "grid size-8 place-items-center rounded-md transition-colors",
               active
                 ? "bg-foreground/[0.07] text-foreground"
                 : "text-muted hover:text-foreground hover:bg-foreground/5",
             )}
           >
-            <Icon className="size-[18px]" strokeWidth={1.6} aria-hidden />
-            {label}
+            <Icon className="size-4" strokeWidth={1.6} aria-hidden />
+            <span className="sr-only">{label}</span>
           </button>
         );
       })}
+      <button
+        type="button"
+        onClick={() => {
+          onOpenChange(false);
+          setHidden(true);
+        }}
+        aria-label="Hide these icons"
+        title="Hide these icons (the arrow at the edge brings them back)"
+        className="text-muted hover:text-foreground hover:bg-foreground/5 mt-auto grid size-8 place-items-center rounded-md transition-colors"
+      >
+        <ChevronRight className="size-4" aria-hidden />
+      </button>
     </nav>
   );
 }
