@@ -218,6 +218,15 @@ show a key that doesn't work. A few extras are Jaguar's own and marked
   BUY and SELL buttons do: get a market order ready with a stop and target to
   drag. Shift+Alt+B / S get a limit order ready. You still place it, and
   every guardrail and check runs as usual.
+- **Learning the keys** (`trade/shortcut-tips.ts`): the Ctrl+/ list opens with
+  "New here? Start with these" (six keys), the keyboard button in the chart's
+  top bar opens it, and buttons with a key show it in their tooltip. When you
+  click the same button three times (Reset view, a drawing tool, a timeframe
+  chip, BUY or SELL...), a calm note says once "Faster next time: Alt+R". Each
+  tip shows only once; the switch at the bottom of the list turns them off.
+  Counts are saved under `jaguar-shortcut-tips`, read safely like all saved
+  data. The keys themselves never count, so you're only told about keys you
+  don't use yet.
 
 ## Plan step pictures (added 12 Dec 2026)
 

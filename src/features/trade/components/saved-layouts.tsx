@@ -15,6 +15,7 @@ import { readIndicators, indicatorLabel } from "../indicators";
 import { readVelaStudies, velaStudyLabel } from "@/features/charting/vela-indicators";
 import { useLocalPref } from "../use-local-pref";
 import { isTypingTarget, layoutCommandForKey } from "../chart-shortcuts";
+import { learnShortcut } from "../shortcut-tips-store";
 
 export type SavedLayout = {
   name: string;
@@ -140,12 +141,13 @@ export function SavedLayoutsMenu({
       <button
         type="button"
         onClick={() => {
+          if (!open) learnShortcut("layouts");
           setOpen((o) => !o);
           setFlash(null);
         }}
         aria-expanded={open}
         aria-label="Saved layouts"
-        title="Saved layouts: keep your chart setups (charts, timeframes, indicators) under a name"
+        title="Saved layouts: keep your chart setups (charts, timeframes, indicators) under a name. Press . to open, Ctrl+S to save"
         className={cn(
           "grid size-7 place-items-center rounded-md transition-colors",
           open

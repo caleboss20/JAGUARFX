@@ -12,7 +12,16 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { intervalProblem, SHORTCUT_GROUPS, typedInterval } from "../chart-shortcuts";
+import {
+  intervalProblem,
+  SHORTCUT_GROUPS,
+  STARTER_SHORTCUTS,
+  typedInterval,
+  type ShortcutRow,
+} from "../chart-shortcuts";
+import { readTips, SHORTCUT_TIPS_PREF } from "../shortcut-tips";
+import { setShortcutTipsOff } from "../shortcut-tips-store";
+import { useLocalPref } from "../use-local-pref";
 
 /** Shared look of the floating boxes over the chart. */
 const BOX =
@@ -171,6 +180,8 @@ export function GoToDate({
 
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [tipsRaw] = useLocalPref<string>(SHORTCUT_TIPS_PREF, "");
+  const tipsOff = readTips(tipsRaw).off;
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
@@ -205,31 +216,57 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           <X className="size-4" />
         </button>
       </div>
+      <section className="border-border border-b px-5 py-4">
+        <h3 className="text-[13px] font-semibold">New here? Start with these</h3>
+        <p className="text-muted mt-0.5 text-[11.5px]">
+          You don&apos;t need them all. Learn these six first; the rest are below when you want
+          them.
+        </p>
+        <ShortcutRows
+          rows={STARTER_SHORTCUTS}
+          className="mt-2.5 grid gap-x-8 gap-y-1 sm:grid-cols-2"
+        />
+      </section>
       <div className="grid gap-x-8 gap-y-5 px-5 py-4 sm:grid-cols-2">
         {SHORTCUT_GROUPS.map((g) => (
           <section key={g.title}>
             <h3 className="text-muted mb-1.5 text-[11px] font-semibold tracking-wide uppercase">
               {g.title}
             </h3>
-            <ul className="space-y-1">
-              {g.rows.map((r) => (
-                <li
-                  key={r.keys + r.action}
-                  className="flex items-baseline justify-between gap-3 text-[12.5px]"
-                >
-                  <span>
-                    {r.action}
-                    {r.jaguar && <span className="text-muted ml-1.5 text-[10.5px]">Jaguar</span>}
-                  </span>
-                  <kbd className="bg-foreground/[0.06] shrink-0 rounded px-1.5 py-0.5 font-sans text-[11px]">
-                    {r.keys}
-                  </kbd>
-                </li>
-              ))}
-            </ul>
+            <ShortcutRows rows={g.rows} className="space-y-1" />
           </section>
         ))}
       </div>
+      <label className="border-border text-muted flex items-center gap-2 border-t px-5 py-3 text-[12px]">
+        <input
+          type="checkbox"
+          checked={!tipsOff}
+          onChange={(e) => setShortcutTipsOff(!e.target.checked)}
+          className="accent-brand"
+        />
+        Tell me when a button I keep clicking has a faster key (once per button)
+      </label>
     </dialog>
+  );
+}
+
+function ShortcutRows({ rows, className }: { rows: ShortcutRow[]; className: string }) {
+  return (
+    <ul className={className}>
+      {rows.map((r) => (
+        <li
+          key={r.keys + r.action}
+          className="flex items-baseline justify-between gap-3 text-[12.5px]"
+        >
+          <span>
+            {r.action}
+            {r.jaguar && <span className="text-muted ml-1.5 text-[10.5px]">Jaguar</span>}
+          </span>
+          <kbd className="bg-foreground/[0.06] shrink-0 rounded px-1.5 py-0.5 font-sans text-[11px]">
+            {r.keys}
+          </kbd>
+        </li>
+      ))}
+    </ul>
   );
 }

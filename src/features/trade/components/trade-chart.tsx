@@ -52,6 +52,7 @@ import { SessionBands } from "./session-bands";
 import {
   Camera,
   Presentation,
+  Keyboard,
   ChevronDown,
   ChevronUp,
   Expand,
@@ -123,6 +124,7 @@ import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
 import { BOARD_SHORTCUT, type ChartCommand } from "../chart-shortcuts";
 import { notify } from "../paper-engine";
+import { learnShortcut } from "../shortcut-tips-store";
 import { panFarRange, panRange, rangeForDate, zoomRange } from "../chart-view";
 import { PRICE_SCALE_PREF, readPriceScale, toggleScale, type PriceScale } from "../price-scale";
 import { useChartKeys } from "./use-chart-keys";
@@ -1530,7 +1532,10 @@ function Chart({
           {toolbarStart}
           <TimeframePicker
             interval={interval}
-            onChange={onIntervalChange}
+            onChange={(v) => {
+              learnShortcut("interval");
+              onIntervalChange(v);
+            }}
             forex={isForex(symbol)}
             allowCustom={!backtestMode}
           />
@@ -1630,7 +1635,10 @@ function Chart({
                     ? `Back to the candles (${BOARD_SHORTCUT})`
                     : `Board: hide the candles to draw your model (${BOARD_SHORTCUT})`
                 }
-                onClick={toggleBoardMode}
+                onClick={() => {
+                  learnShortcut("board");
+                  toggleBoardMode();
+                }}
                 active={board}
               >
                 <Presentation className="size-4" />
@@ -1652,13 +1660,27 @@ function Chart({
             />
             <span className="contents @max-[68rem]:hidden">
               <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-              <ToolButton label="Save chart image" onClick={screenshot}>
+              <ToolButton
+                label="Save chart image (Alt+S copies it instead)"
+                onClick={() => {
+                  learnShortcut("picture");
+                  void screenshot();
+                }}
+              >
                 <Camera className="size-4" />
               </ToolButton>
             </span>
+            {!compact && (
+              <ToolButton label="Keyboard shortcuts (Ctrl+/)" onClick={() => setHelpOpen(true)}>
+                <Keyboard className="size-4" />
+              </ToolButton>
+            )}
             <ToolButton
-              label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-              onClick={toggleFullscreen}
+              label={`${fullscreen ? "Exit fullscreen" : "Fullscreen"} (Alt+Enter)`}
+              onClick={() => {
+                learnShortcut("fullscreen");
+                toggleFullscreen();
+              }}
             >
               {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
             </ToolButton>
@@ -1681,7 +1703,10 @@ function Chart({
             toolsSlot,
             <DrawingToolbar
               tool={drawTool}
-              onToolChange={setDrawTool}
+              onToolChange={(t) => {
+                learnShortcut(`tool:${t}`);
+                setDrawTool(t);
+              }}
               cursorStyle={cursorStyle as CursorStyle}
               onCursorStyleChange={setCursorStyle}
               magnet={magnet}
@@ -1691,7 +1716,10 @@ function Chart({
               locked={drawLocked}
               onLockedChange={setDrawLocked}
               hidden={drawHidden}
-              onHiddenChange={setDrawHidden}
+              onHiddenChange={(h) => {
+                learnShortcut("hideDrawings");
+                setDrawHidden(h);
+              }}
               hasSelection={selectedDrawing !== null}
               onDelete={deleteDrawings}
               onWipePen={wipePenStrokes}
@@ -1732,13 +1760,31 @@ function Chart({
               the bar above stays short. */}
           {status === "ready" && (
             <div className="border-border bg-surface absolute bottom-10 left-1/2 z-[6] flex -translate-x-1/2 items-center gap-0.5 rounded-md border p-0.5 opacity-0 transition-opacity duration-150 group-hover/chart:opacity-100 focus-within:opacity-100">
-              <ToolButton label="Zoom out" onClick={() => zoom(1.5)}>
+              <ToolButton
+                label="Zoom out (Ctrl+↓)"
+                onClick={() => {
+                  learnShortcut("zoom");
+                  zoom(1.5);
+                }}
+              >
                 <ZoomOut className="size-4" />
               </ToolButton>
-              <ToolButton label="Zoom in" onClick={() => zoom(1 / 1.5)}>
+              <ToolButton
+                label="Zoom in (Ctrl+↑)"
+                onClick={() => {
+                  learnShortcut("zoom");
+                  zoom(1 / 1.5);
+                }}
+              >
                 <ZoomIn className="size-4" />
               </ToolButton>
-              <ToolButton label="Reset view" onClick={resetView}>
+              <ToolButton
+                label="Reset view (Alt+R)"
+                onClick={() => {
+                  learnShortcut("reset");
+                  resetView();
+                }}
+              >
                 <Maximize2 className="size-3.5" />
               </ToolButton>
             </div>
@@ -1913,8 +1959,11 @@ function Chart({
             >
               <button
                 type="button"
-                onClick={() => onQuickTrade("sell")}
-                title="Sell at market (opens the order panel)"
+                onClick={() => {
+                  learnShortcut("sell");
+                  onQuickTrade("sell");
+                }}
+                title="Sell at market (opens the order panel). Shift+S"
                 className="bg-loss flex h-8 min-w-20 flex-col items-center justify-center rounded px-2 leading-tight text-white transition-opacity hover:opacity-90"
               >
                 <span className="tabular text-[11px] font-semibold">{formatQuote(quote.bid)}</span>
@@ -1925,8 +1974,11 @@ function Chart({
               </span>
               <button
                 type="button"
-                onClick={() => onQuickTrade("buy")}
-                title="Buy at market (opens the order panel)"
+                onClick={() => {
+                  learnShortcut("buy");
+                  onQuickTrade("buy");
+                }}
+                title="Buy at market (opens the order panel). Shift+B"
                 className="bg-profit flex h-8 min-w-20 flex-col items-center justify-center rounded px-2 leading-tight text-white transition-opacity hover:opacity-90"
               >
                 <span className="tabular text-[11px] font-semibold">{formatQuote(quote.ask)}</span>

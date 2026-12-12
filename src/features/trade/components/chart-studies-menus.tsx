@@ -51,6 +51,7 @@ import {
 } from "@/features/charting/vela-indicators";
 import { cn } from "@/lib/utils";
 import { useDropdown } from "@/components/ui/use-dropdown";
+import { learnShortcut } from "../shortcut-tips-store";
 
 function TypeIcon({ type, className }: { type: ChartType; className?: string }) {
   if (type === "line") return <ChartLine className={className} />;
@@ -245,9 +246,12 @@ export function IndicatorsMenu({
     <div ref={ref} className="relative @max-[40rem]:static">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) learnShortcut("indicators");
+          setOpen((o) => !o);
+        }}
         aria-expanded={open}
-        title="Indicators: add as many as you like, the same one several times, and save sets as templates"
+        title="Indicators (/): add as many as you like, the same one several times, and save sets as templates"
         className={cn(
           "flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium",
           count

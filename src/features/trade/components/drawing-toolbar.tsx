@@ -931,7 +931,7 @@ export function DrawingToolbar({
           )}
         </ToolButton>
         <ToolButton
-          label={hidden ? "Show drawings" : "Hide drawings"}
+          label={`${hidden ? "Show drawings" : "Hide drawings"} (Ctrl+Alt+H)`}
           active={hidden}
           onClick={() => onHiddenChange(!hidden)}
         >

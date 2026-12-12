@@ -240,6 +240,16 @@ export function intervalProblem(
 export type ShortcutRow = { keys: string; action: string; jaguar?: boolean };
 export type ShortcutGroup = { title: string; rows: ShortcutRow[] };
 
+/** New here? The few keys worth learning first, shown at the top of the Ctrl+/ list. */
+export const STARTER_SHORTCUTS: ShortcutRow[] = [
+  { keys: "Alt+H", action: "Horizontal line: mark support and resistance" },
+  { keys: "Alt+T", action: "Trend line" },
+  { keys: "Esc", action: "Put the tool down" },
+  { keys: "Delete", action: "Remove the selected drawing" },
+  { keys: "Ctrl+Z", action: "Undo" },
+  { keys: "15 then Enter", action: "15-minute chart (any number works)" },
+];
+
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "Chart",

@@ -237,7 +237,7 @@ const fresh = async (values = {}) => {
     for (const k in v) localStorage[k] = typeof v[k]==="string" ? v[k] : JSON.stringify(v[k]);`);
 };
 const BROKEN = `document.body.innerText.includes("stopped working")||document.body.innerText.includes("Application error")`;
-const CHART = `document.querySelector('[aria-label="Zoom in"]')`;
+const CHART = `document.querySelector('[aria-label^="Zoom in"]')`;
 
 await send("Page.enable");
 await send("Runtime.enable");
@@ -703,6 +703,31 @@ await check(
     return (await until(`document.body.innerText.includes("Buy ready")`, 3000))
       ? ""
       : "Shift+B didn't get a buy ready";
+  },
+);
+
+await check(
+  "beginners learn the keys: a tip after the third click, and starter keys in Ctrl+/",
+  async () => {
+    await fresh({});
+    await go("/trade");
+    if (!(await until(CHART))) return "the chart didn't load";
+    const reset = `document.querySelector('[aria-label="Reset view (Alt+R)"]')`;
+    if (!(await until(`!!${reset}`, 5000))) return "the Reset view button doesn't show its key";
+    for (let i = 0; i < 2; i++) await js(`${reset}.click()`);
+    await sleep(400);
+    if (await js(`return document.body.innerText.includes("Faster next time")`))
+      return "the tip showed before the third click";
+    await js(`${reset}.click()`);
+    if (!(await until(`document.body.innerText.includes("Faster next time: Alt+R")`, 3000)))
+      return "no tip after three clicks on Reset view";
+    await js(`document.querySelector('[aria-label="Keyboard shortcuts (Ctrl+/)"]').click()`);
+    await sleep(400);
+    return (await js(
+      `return !!document.querySelector("dialog[open]")?.textContent.includes("Start with these")`,
+    ))
+      ? ""
+      : "the keyboard button didn't open the list with the starter keys";
   },
 );
 
