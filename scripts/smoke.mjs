@@ -661,6 +661,51 @@ await check("board mode: Alt+B, then save the drawing as a plan step picture", a
     : "Alt+B didn't go back to the chart type you had";
 });
 
+await check(
+  "TradingView keyboard shortcuts: Ctrl+/, Alt+L, typing 15 for the timeframe, Shift+B",
+  async () => {
+    await fresh({ "jaguar-chart-interval": "5m" });
+    await go("/trade");
+    if (!(await until(CHART))) return "the chart didn't load";
+    await click(700, 300);
+    // Modifiers: Alt 1, Ctrl 2, Shift 8 (Chrome's numbers).
+    const press = async (key, code, vk, modifiers = 0) => {
+      for (const type of ["keyDown", "keyUp"])
+        await send("Input.dispatchKeyEvent", {
+          type,
+          modifiers,
+          key,
+          code,
+          windowsVirtualKeyCode: vk,
+        });
+      await sleep(350);
+    };
+    await press("/", "Slash", 191, 2);
+    if (
+      !(await js(
+        `return !!document.querySelector("dialog[open]")?.textContent.includes("Keyboard shortcuts")`,
+      ))
+    )
+      return "Ctrl+/ didn't open the shortcut list";
+    await press("Escape", "Escape", 27);
+    await press("l", "KeyL", 76, 1);
+    if (!(await js(`return JSON.parse(localStorage["jaguar-price-scale"] || "{}").log === true`)))
+      return "Alt+L didn't turn on the log scale";
+    await press("l", "KeyL", 76, 1);
+    await press("1", "Digit1", 49);
+    if (!(await until(`!!document.querySelector("#interval-typed")`, 3000)))
+      return "typing a number didn't open the timeframe box";
+    await send("Input.insertText", { text: "5" });
+    await press("Enter", "Enter", 13);
+    if (!(await until(`localStorage["jaguar-chart-interval"] === "15m"`, 3000)))
+      return `typing 15 didn't switch to 15 minutes (${await js(`return localStorage["jaguar-chart-interval"]`)})`;
+    await press("B", "KeyB", 66, 8);
+    return (await until(`document.body.innerText.includes("Buy ready")`, 3000))
+      ? ""
+      : "Shift+B didn't get a buy ready";
+  },
+);
+
 await check("an old or partial saved plan doesn't break the Trade page", async () => {
   await fresh({
     "jaguar-plans-v1": {

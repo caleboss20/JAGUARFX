@@ -16,6 +16,7 @@ import {
   Camera,
   Check,
   Copy,
+  Keyboard,
   Crosshair,
   ListTree,
   Maximize2,
@@ -51,7 +52,8 @@ export type ChartMenuAction =
   | "to-strategy"
   | "copy-drawing"
   | "draw-again"
-  | "paste-drawing";
+  | "paste-drawing"
+  | "shortcuts";
 
 export function ChartContextMenu({
   x,
@@ -241,7 +243,7 @@ export function ChartContextMenu({
           label={copied ? "Copied" : "Copy price"}
           onClick={run("copy")}
         />
-        <Item icon={<RotateCcw />} label="Reset chart view" onClick={run("reset")} />
+        <Item icon={<RotateCcw />} label="Reset chart view" keys="Alt+R" onClick={run("reset")} />
         <Item icon={<ListTree />} label="Everything on this chart" onClick={run("tree")} />
         <Item
           icon={huntOn ? <EyeOff /> : <Eye />}
@@ -260,7 +262,14 @@ export function ChartContextMenu({
         <Item
           icon={<Maximize2 />}
           label={fullscreen ? "Exit full screen" : "Full screen"}
+          keys="Alt+Enter"
           onClick={run("fullscreen")}
+        />
+        <Item
+          icon={<Keyboard />}
+          label="Keyboard shortcuts"
+          keys="Ctrl+/"
+          onClick={run("shortcuts")}
         />
       </Group>
       {(drawingName || canPaste) && (
@@ -322,11 +331,14 @@ function Item({
   icon,
   label,
   hint,
+  keys,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
   hint?: string;
+  /** Its keyboard shortcut, shown at the right like TradingView's menus. */
+  keys?: string;
   onClick: () => void;
 }) {
   return (
@@ -346,6 +358,7 @@ function Item({
         <span className="block truncate">{label}</span>
         {hint && <span className="text-muted block text-[10.5px]">{hint}</span>}
       </span>
+      {keys && <kbd className="text-muted shrink-0 font-sans text-[10.5px]">{keys}</kbd>}
     </button>
   );
 }

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MARKETS } from "@/features/market/symbols";
-import { arrangeWatchlist, compactName, splitQuote } from "./watchlist";
+import {
+  arrangeWatchlist,
+  compactName,
+  readPins,
+  splitQuote,
+  stepMarket,
+  togglePinned,
+} from "./watchlist";
 
 describe("arrangeWatchlist", () => {
   it("puts pinned markets first, in pin order, and groups the rest by kind", () => {
@@ -42,4 +49,21 @@ describe("splitQuote", () => {
 
 describe("compactName", () => {
   it("drops the slash", () => expect(compactName("EUR/USD")).toBe("EURUSD"));
+});
+
+describe("watchlist keys and pins", () => {
+  it("steps through the list and stops at the ends", () => {
+    const listed = ["A", "B", "C"];
+    expect(stepMarket(listed, "B", 1)).toBe("C");
+    expect(stepMarket(listed, "C", 1)).toBe("C");
+    expect(stepMarket(listed, "A", -1)).toBe("A");
+    expect(stepMarket(listed, "Z", 1)).toBe("A");
+    expect(stepMarket([], "A", 1)).toBeNull();
+  });
+  it("pins on and off, and drops unknown or damaged pins", () => {
+    expect(togglePinned(["BTCUSDT"], "ETHUSDT")).toEqual(["BTCUSDT", "ETHUSDT"]);
+    expect(togglePinned(["BTCUSDT"], "BTCUSDT")).toEqual([]);
+    expect(readPins('["BTCUSDT","NOPE",5]')).toEqual(["BTCUSDT"]);
+    expect(readPins("junk")).toEqual([]);
+  });
 });

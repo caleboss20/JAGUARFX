@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { useLiveTick } from "@/features/market/live-store";
 import { MARKETS, marketInfo } from "@/features/market/symbols";
+import { workspaceCommandForKey } from "../chart-shortcuts";
 
 export function MarketPicker({
   symbol,
@@ -77,11 +78,14 @@ export function MarketPicker({
   }
 
   // Symbol search, like TradingView: start typing a market's name anywhere on the
-  // page (not in a text box) and the list opens with what you typed.
+  // page (not in a text box) and the list opens with what you typed. A number
+  // changes the timeframe instead (chart-shortcuts.ts), and Shift+B / Shift+S
+  // get an order ready, as on TradingView.
   useEffect(() => {
     if (!header) return;
     const onKey = (e: KeyboardEvent) => {
-      if (open || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z0-9]$/i.test(e.key)) return;
+      if (open || e.ctrlKey || e.metaKey || e.altKey || !/^[a-z]$/i.test(e.key)) return;
+      if (workspaceCommandForKey(e) || document.querySelector("dialog[open]")) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, select, [contenteditable], [role=dialog], dialog")) return;
       e.preventDefault();

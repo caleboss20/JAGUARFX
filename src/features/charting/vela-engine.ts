@@ -568,6 +568,15 @@ export async function createVelaEngine(
   const showLastPrice = (on: boolean) =>
     c.renderer.set(on ? lastPriceDefaults : { priceLabel: false, currentPriceLine: false });
 
+  // Vela's own price-scale switches; our drawings and lines follow, since they
+  // turn prices into pixels through Vela's frame (frame-layer.ts).
+  const setPriceScale = (s: { log: boolean; percent: boolean; invert: boolean }) => {
+    c.renderer.applyConfig({
+      priceScale: { log: s.log, invert: s.invert, mode: s.percent ? "percent" : "price" },
+    } as never);
+    schedule();
+  };
+
   const main: CandleSeries = {
     data,
     setColors,
@@ -659,6 +668,7 @@ export async function createVelaEngine(
       void c.renderer.set("crosshairOverride", on ? null : { vertical: false, horizontal: false }),
     setPriceLook,
     showLastPrice,
+    setPriceScale,
     addStudy,
     subscribeCrosshairMove: (f) =>
       crosshair.set(

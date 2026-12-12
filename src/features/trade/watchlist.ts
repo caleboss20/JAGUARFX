@@ -9,7 +9,21 @@
  *                     1.0907⁵, the way trading platforms show forex prices
  *   compactName       "EUR/USD" -> "EURUSD", the platform style
  */
-import type { MarketInfo as Market } from "@/features/market/symbols";
+import { parseStored } from "@/lib/stored";
+import { marketInfo, type MarketInfo as Market } from "@/features/market/symbols";
+
+/** The markets you pinned, in the order you pinned them (a JSON list of symbols). */
+export const WATCHLIST_PREF = "jaguar-watchlist";
+
+/** The saved pins, with anything that isn't one of our markets dropped. */
+export function readPins(raw: string): string[] {
+  return parseStored<string[]>(raw, []).filter((s) => typeof s === "string" && !!marketInfo(s));
+}
+
+/** Pinned on or off. */
+export function togglePinned(pins: string[], symbol: string): string[] {
+  return pins.includes(symbol) ? pins.filter((x) => x !== symbol) : [...pins, symbol];
+}
 
 export type WatchFilter = "all" | "crypto" | "forex" | "pinned";
 
@@ -65,4 +79,16 @@ export function splitQuote(text: string, forex: boolean): { main: string; pipett
 /** "EUR/USD" -> "EURUSD". */
 export function compactName(displayName: string): string {
   return displayName.replace("/", "");
+}
+
+/**
+ * The market after (1) or before (-1) `current` in the list as shown, for
+ * the watchlist's arrow keys. Stops at the ends; with `current` not in the
+ * list, the first one.
+ */
+export function stepMarket(listed: string[], current: string, step: 1 | -1): string | null {
+  if (listed.length === 0) return null;
+  const i = listed.indexOf(current);
+  if (i < 0) return listed[0];
+  return listed[Math.min(listed.length - 1, Math.max(0, i + step))];
 }

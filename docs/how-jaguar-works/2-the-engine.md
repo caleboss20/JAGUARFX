@@ -183,12 +183,41 @@ smaller. Pins are saved under `jaguar-watchlist`.
 
 ## Chart keyboard shortcuts (added 12 Dec 2026)
 
-The same keys as TradingView (`trade/chart-shortcuts.ts`): Alt+H horizontal
-line, Alt+J horizontal ray, Alt+V vertical line, Alt+T trend line, Alt+F
-Fibonacci, Alt+R rectangle, Alt+Z demand zone, Alt+M move measurer, Alt+P
-price range. Esc puts a tool down; Ctrl+Z and Ctrl+Y undo and redo; Ctrl+C and
-Ctrl+V copy a drawing. They never fire while you're typing in a box, and the
-tools menu shows each tool's shortcut.
+The same keys as TradingView, from TradingView's official list
+(`trade/chart-shortcuts.ts`). That one file turns a key press into a named
+command (`chartCommandForKey`, `workspaceCommandForKey`,
+`layoutCommandForKey`, `watchlistStep`), and the same tables build the list
+behind **Ctrl+/** (`components/shortcut-windows.tsx`), so the list can never
+show a key that doesn't work. A few extras are Jaguar's own and marked
+"Jaguar" there (Alt+B board, Alt+J, Alt+Z, Alt+M, Alt+Shift+P).
+
+- **Who listens:** the active chart only (`components/use-chart-keys.ts`; the
+  small panes of a multi-chart layout don't), plus the Trade screen for the
+  order and watchlist keys, the saved-layouts menu for "." and Ctrl+S, and the
+  watchlist (when you click it) for ↓, ↑ and Space. Nothing fires while you
+  type in a box or while a dialog is open.
+- **Moving the chart:** ← → one candle, Ctrl+← → a quarter screen, Ctrl+↑ ↓
+  zoom keeping the newest candles in view (`trade/chart-view.ts`, with limits
+  so you can't zoom into nothing). With a drawing selected, the arrows move the
+  drawing instead (`movedDrawing` in `drawings-store.ts`), a candle sideways or
+  4 pixels up or down.
+- **Typing a timeframe:** a number opens a small box; "15" Enter is 15
+  minutes, "60" 1 hour, "4H", "1D", "1W", "3M" (`typedInterval`). It says why
+  if the timeframe can't be used (forex has no seconds, backtests use the
+  standard ones). Letters still open the market search.
+- **Price scale:** Alt+L log, Alt+P percent, Alt+I inverted, or "% log inv" at
+  the bottom right of the chart (`trade/price-scale.ts`, saved under
+  `jaguar-price-scale`; log and percent turn each other off). Vela draws it
+  (`setPriceScale`), and our drawings and order lines follow, because they turn
+  prices into pixels through Vela's own frame.
+- **Alt+G** puts a date's candle in the middle (`rangeForDate`); a date
+  before the loaded candles says how far back they go instead of guessing.
+  **Alt+S** copies a chart picture, with your drawings, to the clipboard (saved
+  as a file if the browser refuses).
+- **Trading keys never send an order.** Shift+B / Shift+S do what the chart's
+  BUY and SELL buttons do: get a market order ready with a stop and target to
+  drag. Shift+Alt+B / S get a limit order ready. You still place it, and
+  every guardrail and check runs as usual.
 
 ## Plan step pictures (added 12 Dec 2026)
 

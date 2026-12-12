@@ -200,16 +200,24 @@ function NumberField({
  *   Add indicator   the library, searchable, grouped; add the same one many times
  */
 export function IndicatorsMenu({
+  openSignal = 0,
   value,
   onChange,
   vela,
 }: {
+  /** Goes up by one each time "/" is pressed: the menu opens, like TradingView. */
+  openSignal?: number;
   value: Indicator[];
   onChange: (list: Indicator[]) => void;
   /** The library is Vela's own, with Vela's settings window. */
   vela: VelaMenu;
 }) {
   const { open, setOpen, ref } = useDropdown();
+  const [seenSignal, setSeenSignal] = useState(openSignal);
+  if (openSignal !== seenSignal) {
+    setSeenSignal(openSignal);
+    setOpen(true);
+  }
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [templatesRaw, setTemplatesRaw] = useLocalPref<string>("jaguar-indicator-templates", "");

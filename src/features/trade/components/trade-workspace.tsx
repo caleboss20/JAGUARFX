@@ -59,6 +59,8 @@ import {
   watchedSymbols,
 } from "../paper-engine";
 import { useLocalPref } from "../use-local-pref";
+import { isTypingTarget, workspaceCommandForKey, type WorkspaceCommand } from "../chart-shortcuts";
+import { readPins, togglePinned, WATCHLIST_PREF } from "../watchlist";
 import { LOST_SETUP_PREF } from "@/features/hunt/lost-setups";
 import {
   brokerQuote,
@@ -798,6 +800,60 @@ export function TradeWorkspace({
       detail: "Nothing is sent yet. Place it or cancel it from the bar on the chart.",
     });
   }
+
+  // ---- TradingView's trading keys (chart-shortcuts.ts): Shift+B / Shift+S get a
+  // market order ready, Shift+Alt+B / S a limit order; Alt+W pins this market.
+  // Like the chart's BUY and SELL buttons, nothing is sent until you place it.
+  const [pinsRaw, setPinsRaw] = useLocalPref<string>(WATCHLIST_PREF, "");
+  function runWorkspaceCommand(c: WorkspaceCommand) {
+    if (c.type === "watchlistAdd") {
+      const pins = readPins(pinsRaw);
+      if (pins.includes(symbol)) {
+        return notify({
+          tone: "neutral",
+          title: `${market.displayName} is already pinned`,
+          detail: "It's at the top of your watchlist.",
+        });
+      }
+      setPinsRaw(JSON.stringify(togglePinned(pins, symbol)));
+      return notify({
+        tone: "neutral",
+        title: `${market.displayName} pinned`,
+        detail: "It's at the top of your watchlist.",
+      });
+    }
+    if (analysis) {
+      return notify({
+        tone: "neutral",
+        title: "Analysis mode",
+        detail: "Switch to Trade mode to place orders.",
+      });
+    }
+    if (c.kind === "market") return quickTrade(c.side);
+    setSide(c.side);
+    setOrderType("limit");
+    setOrderPanelOpen(true);
+    notify({
+      tone: "neutral",
+      title: `Limit ${c.side} ready`,
+      detail: "Set the limit price in the order panel. Nothing is sent until you place it.",
+    });
+  }
+  const runWorkspaceRef = useRef(runWorkspaceCommand);
+  useEffect(() => {
+    runWorkspaceRef.current = runWorkspaceCommand;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || isTypingTarget(e.target) || document.querySelector("dialog[open]")) return;
+      const c = workspaceCommandForKey(e);
+      if (!c) return;
+      e.preventDefault();
+      runWorkspaceRef.current(c);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function place() {
     if (!ticket.ok || entry === undefined) return;

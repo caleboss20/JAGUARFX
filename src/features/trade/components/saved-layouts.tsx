@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { readIndicators, indicatorLabel } from "../indicators";
 import { readVelaStudies, velaStudyLabel } from "@/features/charting/vela-indicators";
 import { useLocalPref } from "../use-local-pref";
+import { isTypingTarget, layoutCommandForKey } from "../chart-shortcuts";
 
 export type SavedLayout = {
   name: string;
@@ -101,6 +102,27 @@ export function SavedLayoutsMenu({
     };
   }, [open]);
 
+  // TradingView's keys (chart-shortcuts.ts): "." opens this list, Ctrl+S opens it
+  // ready to save, with the layout you last saved or opened filled in (Enter updates it).
+  const [lastName, setLastName] = useState("");
+  const latest = useRef({ lastName });
+  useEffect(() => {
+    latest.current = { lastName };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || isTypingTarget(e.target) || document.querySelector("dialog[open]")) return;
+      const c = layoutCommandForKey(e);
+      if (!c) return;
+      e.preventDefault(); // Ctrl+S: not the browser's "save page"
+      setOpen(true);
+      setFlash(null);
+      if (c === "save") setName(latest.current.lastName);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const clean = name.trim().slice(0, 40);
   const replacing = layouts.some((l) => l.name === clean);
 
@@ -109,6 +131,7 @@ export function SavedLayoutsMenu({
     const next: SavedLayout = { ...snapshot(), name: clean, savedAt: Date.now() };
     setRaw(JSON.stringify([...layouts.filter((l) => l.name !== clean), next]));
     setFlash(replacing ? `Updated "${clean}"` : `Saved "${clean}"`);
+    setLastName(clean);
     setName("");
   }
 
@@ -153,6 +176,7 @@ export function SavedLayoutsMenu({
                 setFlash(null);
               }}
               placeholder="Name, e.g. Scalping BTC"
+              autoFocus
               aria-label="Layout name"
               className="border-border bg-surface focus:border-brand h-8 min-w-0 flex-1 rounded-md border px-2 text-[12px] outline-none"
             />
@@ -195,6 +219,7 @@ export function SavedLayoutsMenu({
                       type="button"
                       onClick={() => {
                         onApply(l);
+                        setLastName(l.name);
                         setOpen(false);
                       }}
                       className="min-w-0 flex-1 px-1.5 py-1 text-left"

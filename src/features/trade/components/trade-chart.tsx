@@ -29,6 +29,7 @@ import type {
   Candle,
   CandleSeries,
   ChartApi,
+  LogicalRange,
   Marker,
   PriceLine,
   VolumeSeries,
@@ -120,7 +121,12 @@ import {
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
-import { BOARD_SHORTCUT, isBoardKey, toolForKey } from "../chart-shortcuts";
+import { BOARD_SHORTCUT, type ChartCommand } from "../chart-shortcuts";
+import { notify } from "../paper-engine";
+import { panFarRange, panRange, rangeForDate, zoomRange } from "../chart-view";
+import { PRICE_SCALE_PREF, readPriceScale, toggleScale, type PriceScale } from "../price-scale";
+import { useChartKeys } from "./use-chart-keys";
+import { GoToDate, IntervalBox, ShortcutsHelp } from "./shortcut-windows";
 import { BoardToPlanMenu } from "./board-to-plan";
 import { withDrawings } from "./chart-picture";
 import { DrawingToolbar, toolOfDrawing, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
@@ -426,46 +432,22 @@ function Chart({
     null,
   );
 
-  // Alt + a letter picks a drawing tool, like TradingView (chart-shortcuts.ts).
-  useEffect(() => {
-    if (compact) return;
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target;
-      if (el instanceof Element && el.closest("input, textarea, select, [contenteditable='true']"))
-        return;
-      const tool = toolForKey(e);
-      if (!tool) return;
-      e.preventDefault();
-      setDrawTool(tool);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [compact]);
-
-  // Alt+B: the whiteboard on or off, back to the chart type you had (toggleBoard).
+  // Alt+B and the board button: the whiteboard on or off, back to the chart type you had.
   const [beforeBoard, setBeforeBoard] = useLocalPref<string>(BOARD_RETURN_PREF, "candles");
   const toggleBoardMode = () => {
     const next = toggleBoard(chartType, beforeBoard);
     setBeforeBoard(next.before);
     setChartType(next.type);
   };
-  const toggleBoardRef = useRef(toggleBoardMode);
+
+  // Log, percent and inverted price scale (Alt+L, Alt+P, Alt+I, and the buttons under the chart).
+  const [scaleRaw, setScaleRaw] = useLocalPref<string>(PRICE_SCALE_PREF, "");
+  const priceScale = readPriceScale(scaleRaw);
+  const flipScale = (which: keyof PriceScale) =>
+    setScaleRaw(JSON.stringify(toggleScale(priceScale, which)));
   useEffect(() => {
-    toggleBoardRef.current = toggleBoardMode;
-  });
-  useEffect(() => {
-    if (compact) return;
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target;
-      if (el instanceof Element && el.closest("input, textarea, select, [contenteditable='true']"))
-        return;
-      if (!isBoardKey(e)) return;
-      e.preventDefault();
-      toggleBoardRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [compact]);
+    chartRef.current?.setPriceScale(readPriceScale(scaleRaw));
+  }, [scaleRaw, chartGen]);
 
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
@@ -1154,6 +1136,8 @@ function Chart({
         return void addToStrategy(true);
       case "fullscreen":
         return toggleFullscreen();
+      case "shortcuts":
+        return setHelpOpen(true);
       case "remove-alerts":
         return removable.filter((l) => l.kind === "alert").forEach((l) => l.onRemove?.());
       case "remember":
@@ -1349,6 +1333,95 @@ function Chart({
     else void rootRef.current?.requestFullscreen();
   }
 
+  // ---- Keyboard shortcuts, the same as TradingView's (chart-shortcuts.ts) ----
+  const [typedInterval, setTypedInterval] = useState<string | null>(null);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [indicatorsSignal, setIndicatorsSignal] = useState(0);
+  /** Alt+S: a picture of the chart on the clipboard, ready to paste; saved as a file if the browser says no. */
+  async function copyPicture() {
+    const canvas = await takePicture();
+    if (!canvas) return;
+    try {
+      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+      if (!blob || !navigator.clipboard?.write) throw new Error("no clipboard");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      notify({
+        tone: "neutral",
+        title: "Chart picture copied",
+        detail: "Paste it anywhere (Ctrl+V).",
+      });
+    } catch {
+      void screenshot();
+    }
+  }
+  /** Alt+G: the candle at that time in the middle of the screen, or why it can't be shown. */
+  function goToDate(timeSec: number): string | null {
+    const times = (candlesRef.current?.data() ?? []).map((c) => c.time);
+    const jump = rangeForDate(times, timeSec);
+    if (jump.ok) {
+      chartRef.current?.timeScale().setVisibleLogicalRange(jump.range);
+      return null;
+    }
+    if (jump.reason === "before" && jump.firstTime)
+      return `This timeframe's candles start on ${new Date(jump.firstTime * 1000).toUTCString().slice(5, 16)}. Pick a later date, or a bigger timeframe to go further back.`;
+    if (jump.reason === "after") return "That's in the future: there are no candles there yet.";
+    return "The candles are still loading. Try again in a moment.";
+  }
+  const moveView = (next: (r: LogicalRange) => LogicalRange) => {
+    const ts = chartRef.current?.timeScale();
+    const r = ts?.getVisibleLogicalRange();
+    if (ts && r) ts.setVisibleLogicalRange(next(r));
+  };
+  const SCALE_NAMES = {
+    log: "Logarithmic scale",
+    percent: "Percent scale",
+    invert: "Inverted scale",
+  };
+  const SCALE_KEYS = { log: "Alt+L", percent: "Alt+P", invert: "Alt+I" };
+  function runChartCommand(c: ChartCommand) {
+    switch (c.type) {
+      case "tool":
+        return setDrawTool(c.tool);
+      case "board":
+        return toggleBoardMode();
+      case "reset":
+        return resetView();
+      case "log":
+      case "percent":
+      case "invert": {
+        const on = !priceScale[c.type];
+        flipScale(c.type);
+        return notify({
+          tone: "neutral",
+          title: `${SCALE_NAMES[c.type]} ${on ? "on" : "off"}`,
+          detail: `Press ${SCALE_KEYS[c.type]} again to switch it ${on ? "off" : "on"}.`,
+        });
+      }
+      case "snapshot":
+        return void copyPicture();
+      case "goToDate":
+        return setDateOpen(true);
+      case "hideDrawings":
+        return setDrawHidden(!drawHidden);
+      case "fullscreen":
+        return toggleFullscreen();
+      case "indicators":
+        return setIndicatorsSignal((n) => n + 1);
+      case "help":
+        return setHelpOpen(true);
+      case "pan":
+        return moveView((r) => panRange(r, c.bars));
+      case "panFar":
+        return moveView((r) => panFarRange(r, c.direction));
+      case "zoom":
+        return moveView((r) => zoomRange(r, c.direction));
+      case "interval":
+        return setTypedInterval(c.text);
+    }
+  }
+  useChartKeys(!compact, selectedDrawing !== null, runChartCommand);
+
   // ---- Hunt just spotted one of your setups here: an arrow the way price went last time ----
   const hunt = useHunt();
   const huntNow = useNow();
@@ -1540,6 +1613,7 @@ function Chart({
               <HuntEye symbol={symbol} interval={interval} getBars={getChartBars} />
             )}
             <IndicatorsMenu
+              openSignal={indicatorsSignal}
               value={indicators}
               onChange={setIndicators}
               vela={{
@@ -1747,6 +1821,17 @@ function Chart({
             onMove={(p) => setFavPosRaw(JSON.stringify(p))}
             onClose={() => setFavShown(false)}
           />
+          {typedInterval !== null && (
+            <IntervalBox
+              initial={typedInterval}
+              forex={isForex(symbol)}
+              allowCustom={!backtestMode}
+              onPick={onIntervalChange}
+              onClose={() => setTypedInterval(null)}
+            />
+          )}
+          {dateOpen && <GoToDate onGo={goToDate} onClose={() => setDateOpen(false)} />}
+          {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
           <DrawingLayer
             getApis={getApis}
             ready={status === "ready"}
@@ -2061,6 +2146,7 @@ function Chart({
       {!backtestMode && !dense && (
         <ChartClock
           interval={interval}
+          scale={<ScaleButtons scale={priceScale} onFlip={flipScale} />}
           ranges={
             <div
               role="group"
@@ -2581,7 +2667,61 @@ function showRange(chart: ChartApi, id: RangeId) {
   }
 }
 
-function ChartClock({ interval, ranges }: { interval: TradeInterval; ranges?: React.ReactNode }) {
+/** "%  log  inv" at the bottom right, like TradingView: the same switches as Alt+P, Alt+L, Alt+I. */
+const SCALE_BUTTONS: { which: keyof PriceScale; text: string; title: string }[] = [
+  {
+    which: "percent",
+    text: "%",
+    title: "Percent scale: moves as % from the first candle on screen (Alt+P)",
+  },
+  {
+    which: "log",
+    text: "log",
+    title: "Logarithmic scale: equal % moves look the same size (Alt+L)",
+  },
+  {
+    which: "invert",
+    text: "inv",
+    title: "Inverted scale: the chart upside down, to check your bias (Alt+I)",
+  },
+];
+function ScaleButtons({
+  scale,
+  onFlip,
+}: {
+  scale: PriceScale;
+  onFlip: (which: keyof PriceScale) => void;
+}) {
+  return (
+    <span role="group" aria-label="Price scale" className="flex items-center gap-0.5">
+      {SCALE_BUTTONS.map((b) => (
+        <button
+          key={b.which}
+          type="button"
+          title={b.title}
+          aria-pressed={scale[b.which]}
+          onClick={() => onFlip(b.which)}
+          className={cn(
+            "rounded px-1.5 py-0.5 font-medium transition-colors",
+            scale[b.which] ? "text-brand-ink bg-brand/10" : "hover:text-foreground",
+          )}
+        >
+          {b.text}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+function ChartClock({
+  interval,
+  ranges,
+  scale,
+}: {
+  interval: TradeInterval;
+  ranges?: React.ReactNode;
+  scale?: React.ReactNode;
+}) {
   const [now, setNow] = useState<number | null>(null); // null on the server: no clock mismatch
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -2621,6 +2761,7 @@ function ChartClock({ interval, ranges }: { interval: TradeInterval; ranges?: Re
         <span title="Chart times are in UTC" className="@max-[28rem]:hidden">
           {now !== null ? new Date(now).toISOString().slice(11, 19) : "--:--:--"} UTC
         </span>
+        {scale}
       </div>
     </div>
   );

@@ -13,22 +13,23 @@ import { Pin, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { CoinBadge } from "@/features/market/components/coin-badge";
 import { useLiveTick } from "@/features/market/live-store";
-import { MARKETS, isForex, marketInfo, type MarketInfo } from "@/features/market/symbols";
+import { MARKETS, isForex, type MarketInfo } from "@/features/market/symbols";
 import { formatPercent, formatQuote } from "@/lib/format";
-import { parseStored } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { useDropdown } from "@/components/ui/use-dropdown";
 import { useLocalPref } from "../use-local-pref";
+import { watchlistStep } from "../chart-shortcuts";
 import {
   arrangeWatchlist,
   compactName,
+  readPins,
   splitQuote,
+  stepMarket,
+  togglePinned,
   WATCH_FILTERS,
+  WATCHLIST_PREF,
   type WatchFilter,
 } from "../watchlist";
-
-/** The markets you pinned, in the order you pinned them. */
-const WATCHLIST_PREF = "jaguar-watchlist";
 
 /** Column widths, shared by the header and every row so they line up. */
 const LAST_COL = "w-[4.6rem]";
@@ -37,18 +38,15 @@ const PIN_COL = "w-6";
 
 export function Watchlist({ symbol, onPick }: { symbol: string; onPick: (s: string) => void }) {
   const [raw, setRaw] = useLocalPref<string>(WATCHLIST_PREF, "");
-  const pinnedSymbols = parseStored<string[]>(raw, []).filter((s) => marketInfo(s));
+  const pinnedSymbols = readPins(raw);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<WatchFilter>("all");
-  const togglePin = (s: string) =>
-    setRaw(
-      JSON.stringify(
-        pinnedSymbols.includes(s) ? pinnedSymbols.filter((x) => x !== s) : [...pinnedSymbols, s],
-      ),
-    );
+  const togglePin = (s: string) => setRaw(JSON.stringify(togglePinned(pinnedSymbols, s)));
 
   const { pinned, groups } = arrangeWatchlist([...MARKETS], query, filter, pinnedSymbols);
   const empty = pinned.length === 0 && groups.length === 0;
+  /** The markets in the order shown, for the arrow keys. */
+  const listed = [...pinned, ...groups.flatMap((g) => g.markets)].map((m) => m.symbol);
 
   const row = (m: MarketInfo) => (
     <WatchRow
@@ -87,13 +85,27 @@ export function Watchlist({ symbol, onPick }: { symbol: string; onPick: (s: stri
         <span className={PIN_COL} />
       </div>
 
-      <ul aria-label="Pinned markets">{pinned.map(row)}</ul>
-      {groups.map((g) => (
-        <section key={g.kind} aria-label={g.label}>
-          <p className="text-muted px-3 pt-2.5 pb-1 text-[10.5px] font-semibold">{g.label}</p>
-          <ul>{g.markets.map(row)}</ul>
-        </section>
-      ))}
+      {/* Click the list, then ↓ / Space and ↑ / Shift+Space step through it, like TradingView. */}
+      <div
+        tabIndex={0}
+        aria-label="Markets: arrow keys or Space to step through"
+        onKeyDown={(e) => {
+          const step = watchlistStep(e);
+          if (!step) return;
+          e.preventDefault();
+          const next = stepMarket(listed, symbol, step);
+          if (next) onPick(next);
+        }}
+        className="outline-none"
+      >
+        <ul aria-label="Pinned markets">{pinned.map(row)}</ul>
+        {groups.map((g) => (
+          <section key={g.kind} aria-label={g.label}>
+            <p className="text-muted px-3 pt-2.5 pb-1 text-[10.5px] font-semibold">{g.label}</p>
+            <ul>{g.markets.map(row)}</ul>
+          </section>
+        ))}
+      </div>
       {empty && (
         <p className="text-muted px-3 py-8 text-center text-[12px]">
           {filter === "pinned" && !query

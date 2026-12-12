@@ -122,6 +122,8 @@ export type ChartApi = {
   setPriceLook: (look: PriceLook) => void;
   /** The current price's label and line on the price scale (off on the whiteboard). */
   showLastPrice: (on: boolean) => void;
+  /** Logarithmic, percent or inverted price scale (Alt+L, Alt+P, Alt+I). */
+  setPriceScale: (scale: { log: boolean; percent: boolean; invert: boolean }) => void;
   /** `pane` 0 is the price; 1, 2... are underneath. */
   addStudy: (look: StudyLook, pane: number) => StudySeries;
   subscribeCrosshairMove: (f: () => void) => void;

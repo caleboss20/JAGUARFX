@@ -35,6 +35,7 @@ import {
   copiedDrawing,
   copyDrawing,
   getDrawings,
+  movedDrawing,
   placeCopy,
   isPattern,
   newDrawingId,
@@ -72,6 +73,10 @@ import {
 
 /** "measure" is the temporary ruler (not saved), the others are saved drawings. */
 export type DrawTool = "cursor" | "eraser" | "measure" | Exclude<DrawingType, "vela">;
+
+/** The arrow keys move the selected drawing (up and down by this many pixels). */
+const ARROW_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+const ARROW_PIXELS = 4;
 
 /** TradingView's default drawing blue: reads well on candles in light and dark. */
 const COLOR = "#2962ff";
@@ -523,6 +528,34 @@ export function DrawingLayer({
         const copy = placeCopy(clip.drawing, at);
         setDrawings([...getDrawings(symbol), copy]);
         onSelect(copy.id);
+      } else if (
+        ARROW_KEYS.has(e.key) &&
+        selectedId &&
+        !locked &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        // TradingView's arrows: move the selected drawing one candle, or a few pixels up or down.
+        const d = getDrawings(symbol).find((x) => x.id === selectedId);
+        const series = getApis()?.series;
+        const data = (series?.data() ?? []) as unknown as Bar[];
+        if (!d || d.locked || !series || data.length < 2) return;
+        e.preventDefault();
+        const gap = data[data.length - 1].time - data[data.length - 2].time;
+        const at = { ...d.a };
+        if (e.key === "ArrowLeft") at.time -= gap;
+        else if (e.key === "ArrowRight") at.time += gap;
+        else {
+          const y = series.priceToCoordinate(d.a.price);
+          const p =
+            y === null
+              ? null
+              : series.coordinateToPrice(y + (e.key === "ArrowUp" ? -ARROW_PIXELS : ARROW_PIXELS));
+          if (p === null || !(p > 0)) return;
+          at.price = p;
+        }
+        setDrawings(getDrawings(symbol).map((x) => (x.id === d.id ? movedDrawing(x, at) : x)));
       } else if (e.key === "Escape") {
         setDraft(null);
         setMeasure(null);

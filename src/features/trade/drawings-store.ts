@@ -431,6 +431,15 @@ export function copiedDrawing(): { from: string; drawing: Drawing } | null {
  * EUR/USD (a line 1% tall stays 1% tall).
  */
 export function placeCopy(d: Drawing, at: DrawingPoint): Drawing {
+  return { ...movedDrawing(d, at), id: newDrawingId(), locked: false, hidden: false } as Drawing;
+}
+
+/**
+ * `d` itself (same id) moved so its first point lands at `at`: the arrow
+ * keys use it to nudge the selected drawing (drawing-layer.tsx), and
+ * placeCopy to place a copy. Prices scale by the ratio, as in placeCopy.
+ */
+export function movedDrawing(d: Drawing, at: DrawingPoint): Drawing {
   const dt = at.time - d.a.time;
   const k = d.a.price > 0 && at.price > 0 ? at.price / d.a.price : 1;
   const move = (p: DrawingPoint): DrawingPoint => ({ time: p.time + dt, price: p.price * k });
@@ -441,13 +450,7 @@ export function placeCopy(d: Drawing, at: DrawingPoint): Drawing {
     sl?: number;
     tp?: number;
   };
-  const out: Record<string, unknown> = {
-    ...src,
-    id: newDrawingId(),
-    locked: false,
-    hidden: false,
-    a: move(src.a),
-  };
+  const out: Record<string, unknown> = { ...src, a: move(src.a) };
   if (src.b) out.b = move(src.b);
   if (src.c) out.c = move(src.c);
   if (src.points) out.points = src.points.map(move);
