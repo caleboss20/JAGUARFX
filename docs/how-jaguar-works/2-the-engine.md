@@ -228,6 +228,31 @@ show a key that doesn't work. A few extras are Jaguar's own and marked
   data. The keys themselves never count, so you're only told about keys you
   don't use yet.
 
+## The order book, or DOM (added 12 Dec 2026)
+
+For day traders: the **DOM** tab beside **Order** in the order panel, like
+TradingView's. It shows the best 20 prices each side from Binance's
+partial-depth stream (`<symbol>@depth20@100ms`), a whole snapshot every
+100 ms, so there are no updates to stitch together and get wrong.
+
+- `market/order-book.ts` (pure, tested) reads each message as untrusted:
+  every level must be a real positive number, bids falling, asks rising, and
+  the best bid below the best ask, or the whole message is skipped. It also
+  builds the ladder (bars against the biggest level, a level three times the
+  typical size marked as a big order) and decides the order for a clicked
+  level: buying below the price you can buy at is a limit, above it a stop;
+  selling is the mirror.
+- `market/depth-store.ts` opens one connection per market only while the
+  tab is on screen, redraws at most four times a second, reopens a dropped
+  connection, and forgets the book when the tab closes, so an old book never
+  shows as live.
+- `trade/components/order-book-panel.tsx` draws it. Clicking a level fills
+  the form (side, limit or stop, entry, a starting stop and target) and
+  switches back to the Order tab: nothing is sent until you place it.
+- Crypto only. Our free forex feeds have no order book, so a forex market
+  says so; Jaguar never invents one. In practice your own orders don't join
+  the real queue, and the tab says that too.
+
 ## Plan step pictures (added 12 Dec 2026)
 
 Each step of a plan can carry a chart picture (`Plan.stepPictures`, at the same

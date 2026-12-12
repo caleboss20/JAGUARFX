@@ -69,8 +69,26 @@ function fakePrices() {
       super();
       if (!/binance/.test(url)) return new RealSocket(url, p);
       const trades = [...url.matchAll(/([a-z]+)@(?:trade|aggTrade)/g)].map((m) => m[1]);
+      const depth = /@depth20/.test(url);
       const tick = () => {
         if (window.name === "offline" || this.readyState !== 1) return;
+        if (depth) {
+          // The order book: 20 levels each side around the made-up price, one big order.
+          const mid = price(Date.now());
+          const level = (i, side) => [
+            (mid + (side * (i + 1) * mid) / 10000).toFixed(2),
+            String(i === 4 ? 25 : 1 + (i % 3) * 0.5),
+          ];
+          const data = JSON.stringify({
+            lastUpdateId: 1,
+            bids: Array.from({ length: 20 }, (_, i) => level(i, -1)),
+            asks: Array.from({ length: 20 }, (_, i) => level(i, 1)),
+          });
+          const event = new MessageEvent("message", { data });
+          this.onmessage?.(event);
+          this.dispatchEvent(event);
+          return;
+        }
         // "badprice": broken prices only (0, negative, text, broken JSON, one wild jump),
         // which the price guard must skip.
         const bad = window.name === "badprice";
@@ -746,6 +764,34 @@ await check("the right strip of icons tucks away to a handle and comes back", as
   await sleep(300);
   return (await js(`return !!${rail}`)) ? "" : "the handle didn't bring the strip back";
 });
+
+await check(
+  "the order book (DOM tab) shows a live ladder and a click gets a limit order ready",
+  async () => {
+    await fresh({ "jaguar-trade-order-panel": "true", "jaguar-order-panel-tab": "dom" });
+    await go("/trade");
+    if (!(await until(CHART))) return "the chart didn't load";
+    if (!(await until(`!!document.querySelector('[role=grid][aria-label="Order book"]')`, 8000)))
+      return "the DOM tab shows no order book";
+    const rows = await js(
+      `return document.querySelectorAll('[role=grid][aria-label="Order book"] [role=row]').length`,
+    );
+    if (rows < 10) return `only ${rows} levels on the ladder`;
+    if (!(await js(`return document.body.innerText.includes("Spread")`))) return "no spread line";
+    // The lowest bid on screen: buying there is below the price, so a limit order.
+    const label =
+      await js(`const b=[...document.querySelectorAll('[aria-label^="Buy limit at"]')].at(-1);
+    if (!b || b.disabled) return ""; b.click(); return b.getAttribute("aria-label");`);
+    if (!label) return "no level to click (or no live price yet)";
+    if (!(await until(`document.body.innerText.includes("Limit buy ready")`, 3000)))
+      return "clicking a level didn't get a limit buy ready";
+    return (await js(
+      `return document.querySelector('[role=tab][aria-selected=true]')?.textContent.trim()`,
+    )) === "Order"
+      ? ""
+      : "the panel didn't go back to the Order tab to check and place it";
+  },
+);
 
 await check("an old or partial saved plan doesn't break the Trade page", async () => {
   await fresh({

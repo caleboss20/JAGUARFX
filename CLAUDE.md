@@ -44,7 +44,7 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 **Market data** (`features/market`)
 
 - History: `candles-client.ts`. Crypto goes from the browser straight to Binance REST; forex goes through `/api/forex/candles` (Kraken for four pairs, Yahoo as the fallback, Binance PAXG standing in for gold).
-- Live: `live-store.ts` shares one connection per source. Binance WebSocket for crypto and gold, Kraken WebSocket for four forex pairs, and `/api/forex/prices` polling as the fallback. The open chart also has its own stream.
+- Live: `live-store.ts` shares one connection per source. Binance WebSocket for crypto and gold, Kraken WebSocket for four forex pairs, and `/api/forex/prices` polling as the fallback. The open chart also has its own stream. The order book (DOM tab) is `depth-store.ts`: Binance `depth20`, crypto only, open only while the tab shows.
 - Providers' replies are converted to our own types. Tradable markets are a fixed list in `symbols.ts`, not read from an exchange.
 - **Known risk:** some forex prices come from Yahoo's unofficial feed (NZD/USD, USD/JPY, USD/CHF, and the weekly and monthly charts). Cross pairs (GBP/JPY, EUR/JPY, EUR/GBP) depend on two such prices for every dollar amount: the pair and its helper rate (`cross` in `symbols.ts`; USD/JPY or GBP/USD). Live code uses the live helper price; replays and backtests use the helper's price at that minute (`trade/cross-rates.ts`, `withRates`). Fine for free practice; move to a licensed feed before Jaguar takes payments (IDEAS.md 11j). A missing price or helper rate blocks the order; it is never guessed.
 

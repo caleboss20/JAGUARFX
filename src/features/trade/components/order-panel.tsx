@@ -51,6 +51,7 @@ import { isForex, marketInfo } from "@/features/market/symbols";
 import { InfoTip } from "@/components/ui/info-tip";
 import { MarketPicker } from "./market-picker";
 import { TradeExplainer } from "./trade-explainer";
+import { OrderBookPanel } from "./order-book-panel";
 
 const parseLevel = (s: string) => (s.trim() === "" || !(Number(s) > 0) ? undefined : Number(s));
 import type { BookTicker } from "@/features/market/use-book-ticker";
@@ -69,6 +70,17 @@ import {
 
 /** What the user typed. Strings, so half-typed numbers ("59,7") don't fight the input. */
 export type TicketFields = Record<TicketField, string>;
+
+/** Which tab the order panel shows: the order form, or the order book (DOM). Remembered. */
+const ORDER_PANEL_TAB_PREF = "jaguar-order-panel-tab";
+const PANEL_TABS: { id: "order" | "dom"; label: string; title: string }[] = [
+  { id: "order", label: "Order", title: "New order" },
+  {
+    id: "dom",
+    label: "DOM",
+    title: "Order book (depth of market): what's waiting to be bought and sold near the price",
+  },
+];
 
 const ORDER_TYPES: { value: OrderType; label: string }[] = [
   { value: "market", label: "Market" },
@@ -94,6 +106,7 @@ export function OrderPanel({
   dailyLossLimit,
   locked,
   onPlace,
+  onPickLevel,
   balance,
   leverage,
   onLeverageChange,
@@ -119,6 +132,8 @@ export function OrderPanel({
   /** Why trading is locked (daily loss / max trades), or null. */
   locked: string | null;
   onPlace: () => void;
+  /** A level clicked in the DOM tab: get that order ready (never sends it). */
+  onPickLevel: (side: Side, price: number) => void;
   balance: number;
   leverage: number;
   onLeverageChange: (leverage: number) => void;
@@ -135,6 +150,8 @@ export function OrderPanel({
     commission: string;
   };
 }) {
+  const [panelTabRaw, setPanelTab] = useLocalPref<string>(ORDER_PANEL_TAB_PREF, "order");
+  const panelTab = panelTabRaw === "dom" ? "dom" : "order";
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
   const storedRiskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
   const riskSet = challenge ? true : storedRiskSet;
@@ -162,8 +179,28 @@ export function OrderPanel({
   return (
     <div className="flex h-full flex-col text-[11px]">
       {/* ---- Header ---- */}
-      <div className="border-border flex h-10 shrink-0 items-center justify-between border-b pr-1.5 pl-3">
-        <h2 className="text-[11px] font-semibold">New order</h2>
+      <div className="border-border flex h-10 shrink-0 items-stretch justify-between border-b pr-1.5 pl-1">
+        {/* Order | DOM, like TradingView: the order book only shows when you pick it. */}
+        <div role="tablist" aria-label="Order panel" className="flex items-stretch">
+          {PANEL_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={panelTab === t.id}
+              title={t.title}
+              onClick={() => setPanelTab(t.id)}
+              className={cn(
+                "-mb-px border-b-2 px-2.5 text-[11px] font-semibold transition-colors",
+                panelTab === t.id
+                  ? "border-brand text-foreground"
+                  : "text-muted hover:text-foreground border-transparent",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={onCollapse}
@@ -175,444 +212,467 @@ export function OrderPanel({
         </button>
       </div>
 
-      <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto p-3">
-        {/* ---- First trade: choose your guardrails (once, required) ---- */}
-        {riskSet === false && <GuardrailSetup balance={balance} />}
+      {panelTab === "dom" ? (
+        <OrderBookPanel
+          symbol={symbol}
+          quote={quote}
+          onPick={(pickSide, price) => {
+            onPickLevel(pickSide, price);
+            setPanelTab("order"); // the form, ready to check and place
+          }}
+        />
+      ) : (
+        <>
+          <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto p-3">
+            {/* ---- First trade: choose your guardrails (once, required) ---- */}
+            {riskSet === false && <GuardrailSetup balance={balance} />}
 
-        {/* ---- Big news due for this market soon (advice, never a block) ---- */}
-        <NewsHeadsUp symbol={symbol} />
+            {/* ---- Big news due for this market soon (advice, never a block) ---- */}
+            <NewsHeadsUp symbol={symbol} />
 
-        {/* ---- Guardrail status (live) ---- */}
-        <div className="flex items-center justify-between gap-3 text-[10px]">
-          {locked ? (
-            <span className="bg-loss/15 text-loss rounded-full px-2 py-0.5 font-semibold whitespace-nowrap">
-              Trading locked
-            </span>
-          ) : (
-            <span className="flex items-center gap-2">
-              <span className="bg-profit/15 text-profit rounded-full px-2 py-0.5 font-semibold whitespace-nowrap">
-                Trading open
-              </span>
-              <span className="text-muted flex items-center gap-1">
-                <Check className="size-3.5" />{" "}
-                {challenge ? `${challenge.firm} rules apply` : "Within guardrails"}
-              </span>
-            </span>
-          )}
-          <span className="text-muted tabular whitespace-nowrap">
-            <span className="text-foreground font-semibold">{tradesToday}</span>
-            {Number.isFinite(limits.maxTrades) ? ` / ${limits.maxTrades} trades` : " trades today"}
-          </span>
-        </div>
-
-        {/* Challenge: the firm's max daily loss, open trades included */}
-        {challenge && (
-          <div className="-mt-2">
-            <div className="text-muted flex items-center justify-between text-[10px]">
-              <span className="flex items-center gap-1">
-                Max daily loss
-                <InfoTip title="Max daily loss">
-                  <p>
-                    The firm&apos;s rule: today&apos;s losses, <b>open trades included</b>, may not
-                    reach {formatMoney(challenge.dailyLimit)}. Touch it and the challenge fails.
-                  </p>
-                </InfoTip>
-              </span>
-              <span className="tabular">
-                <span
-                  className={cn(
-                    "font-semibold",
-                    challenge.dailyUsed > 0 ? "text-loss" : "text-foreground",
-                  )}
-                >
-                  {formatMoney(challenge.dailyUsed)}
-                </span>{" "}
-                / {formatMoney(challenge.dailyLimit)}
-              </span>
-            </div>
-            <div className="bg-surface-raised mt-1.5 h-1 overflow-hidden rounded-full">
-              <div
-                className="bg-loss h-full rounded-full transition-[width]"
-                style={{
-                  width: `${Math.min(100, (challenge.dailyUsed / challenge.dailyLimit) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Daily loss guardrail (hidden when you switched it off in your plan) */}
-        {!challenge && Number.isFinite(dailyLossLimit) && (
-          <div className="-mt-2">
-            <div className="text-muted flex items-center justify-between text-[10px]">
-              <span className="flex items-center gap-1">
-                Daily loss
-                <InfoTip title="Daily loss limit">
-                  <p>
-                    Losses from trades you <b>closed today</b>, against your daily limit of{" "}
-                    {formatMoney(dailyLossLimit)} ({limits.lossPercent}% of your starting balance).
-                  </p>
-                  <p>
-                    {limits.locks ? (
-                      <>
-                        When it&apos;s reached, trading <b>locks until tomorrow</b>.
-                      </>
-                    ) : (
-                      <>
-                        When it&apos;s reached, you get a <b>warning</b> (your guardrails say
-                        &quot;just warn me&quot;).
-                      </>
-                    )}{" "}
-                    This stops revenge trading: one bad day can&apos;t turn into a blown account.
-                  </p>
-                </InfoTip>
-              </span>
-              <span className="tabular">
-                <span
-                  className={cn(
-                    "font-semibold",
-                    dailyLossUsed > 0 ? "text-loss" : "text-foreground",
-                  )}
-                >
-                  {formatMoney(dailyLossUsed)}
-                </span>{" "}
-                / {formatMoney(dailyLossLimit)}
-              </span>
-            </div>
-            <div className="bg-surface-raised mt-1.5 h-1 overflow-hidden rounded-full">
-              <div
-                className="bg-loss h-full rounded-full transition-[width]"
-                style={{
-                  width: `${Math.min(100, (dailyLossUsed / dailyLossLimit) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* ---- Your active plan: checklist + rule warnings (not in a challenge) ---- */}
-        {!challenge && (
-          <PlanPanel
-            symbol={symbol}
-            riskPercent={parseLevel(fields.riskPercent) ?? 0}
-            rewardRisk={ticket.riskReward}
-            hasStop={Number(fields.stopLoss) > 0}
-          />
-        )}
-
-        {/* ---- Market ---- */}
-        <MarketPicker symbol={symbol} onChange={onSymbolChange} />
-
-        {/* ---- Order type + side ---- */}
-        <div className="space-y-2">
-          <div
-            role="tablist"
-            aria-label="Order type"
-            className="bg-surface-raised grid grid-cols-3 rounded-lg p-1"
-          >
-            {ORDER_TYPES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                role="tab"
-                aria-selected={t.value === orderType}
-                onClick={() => onOrderTypeChange(t.value)}
-                className={cn(
-                  "h-7 rounded-md text-[11px] font-medium transition-colors",
-                  t.value === orderType
-                    ? "bg-surface text-foreground shadow-sm"
-                    : "text-muted hover:text-foreground",
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {/* One split control, like EdgeFlo / TradingView: the chosen side is filled. */}
-          <div className="border-border relative grid grid-cols-2 overflow-hidden rounded-lg border">
-            <SideHalf
-              side="sell"
-              price={quote?.bid}
-              active={!isBuy}
-              onClick={() => onSideChange("sell")}
-            />
-            <SideHalf
-              side="buy"
-              price={quote?.ask}
-              active={isBuy}
-              onClick={() => onSideChange("buy")}
-            />
-            {quote && (
-              <span className="border-border bg-surface text-muted tabular absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded border px-1.5 text-[10px]">
-                {formatQuote(quote.ask - quote.bid)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {orderType !== "market" && (
-          <OrderTypeNote
-            side={side}
-            type={orderType}
-            price={Number(fields.entryPrice) || undefined}
-            market={quote ? (isBuy ? quote.ask : quote.bid) : undefined}
-            onSwitch={onOrderTypeChange}
-          />
-        )}
-
-        {/* ---- Levels ---- */}
-        <Section title="Levels">
-          {orderType !== "market" && (
-            <PriceField
-              label={orderType === "limit" ? "Limit price" : "Stop price"}
-              value={fields.entryPrice}
-              step={step}
-              issue={issueFor("entryPrice")}
-              onChange={(v) => onFieldsChange({ entryPrice: v })}
-            />
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <PriceField
-              label="Stop loss"
-              tone="loss"
-              value={fields.stopLoss}
-              step={step}
-              hint={distance(fields.stopLoss)}
-              issue={issueFor("stopLoss")}
-              onChange={(v) => onFieldsChange({ stopLoss: v })}
-            />
-            <PriceField
-              label="Take profit"
-              tone="profit"
-              value={fields.takeProfit}
-              step={step}
-              hint={distance(fields.takeProfit) ?? "Optional"}
-              issue={issueFor("takeProfit")}
-              onChange={(v) => onFieldsChange({ takeProfit: v })}
-            />
-          </div>
-          <SplitTargets
-            side={side}
-            entry={entry}
-            stop={parseLevel(fields.stopLoss)}
-            target={parseLevel(fields.takeProfit)}
-            loss={ticket.lossAtStop}
-            reward={ticket.rewardAtTarget}
-          />
-          <WrongIf />
-        </Section>
-
-        {/* ---- Size: risk in, size out ---- */}
-        <Section title="Size">
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              label="Risk per trade"
-              suffix="%"
-              value={fields.riskPercent}
-              hint={`${formatMoney(ticket.riskAmount)}${limits.maxRiskPercent < 100 ? ` · max ${limits.maxRiskPercent}%` : ""}`}
-              issue={issueFor("riskPercent")}
-              onChange={(v) => onFieldsChange({ riskPercent: v })}
-            />
-            <div>
-              <span className="text-muted flex items-center gap-1 text-[10px] font-medium">
-                Position size
-                <InfoTip title="Position size" align="right">
-                  <p>
-                    How much of the coin you buy or sell, worked out <b>for you</b>:{" "}
-                    <b>risk $ ÷ distance to your stop</b>.
-                  </p>
-                  <p>
-                    Example: risk $50, stop $500 away from entry = 0.1 BTC. A wider stop gives a
-                    smaller size, so the risk stays $50 either way.
-                  </p>
-                  <p>
-                    Forex calls this the lot size (1 lot = 100,000 units). Crypto counts it in
-                    coins.
-                  </p>
-                </InfoTip>
-              </span>
-              <div className="bg-surface-raised tabular mt-1 flex h-8 items-center justify-between rounded-lg px-3 text-[11px] font-semibold">
-                {ticket.size > 0 ? sizeText.split(" ")[0] : "—"}
-                <span className="text-muted text-[10px] font-normal">
-                  {fx ? "lots" : asset} · auto
+            {/* ---- Guardrail status (live) ---- */}
+            <div className="flex items-center justify-between gap-3 text-[10px]">
+              {locked ? (
+                <span className="bg-loss/15 text-loss rounded-full px-2 py-0.5 font-semibold whitespace-nowrap">
+                  Trading locked
                 </span>
-              </div>
-              <span className="text-muted tabular mt-1.5 block text-[10px]">
-                Value {formatMoney(ticket.notional)}
+              ) : (
+                <span className="flex items-center gap-2">
+                  <span className="bg-profit/15 text-profit rounded-full px-2 py-0.5 font-semibold whitespace-nowrap">
+                    Trading open
+                  </span>
+                  <span className="text-muted flex items-center gap-1">
+                    <Check className="size-3.5" />{" "}
+                    {challenge ? `${challenge.firm} rules apply` : "Within guardrails"}
+                  </span>
+                </span>
+              )}
+              <span className="text-muted tabular whitespace-nowrap">
+                <span className="text-foreground font-semibold">{tradesToday}</span>
+                {Number.isFinite(limits.maxTrades)
+                  ? ` / ${limits.maxTrades} trades`
+                  : " trades today"}
               </span>
             </div>
-          </div>
 
-          {/* Leverage: changes the margin set aside, never the risk */}
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted flex items-center gap-1 text-[10px] font-medium">
-                Leverage
-                <InfoTip title="Leverage">
-                  <p>
-                    Lets you hold a position <b>bigger than your cash</b>. At 10:1, $500 of margin
-                    holds a $5,000 position. Jaguar defaults crypto to 10:1, like TradingView&apos;s
-                    paper trading.
-                  </p>
-                  <p>
-                    In Jaguar it <b>doesn&apos;t change your risk</b>: the size comes from your
-                    stop, so you still lose only your chosen amount at the stop. It only changes how
-                    much margin is locked.
-                  </p>
-                  <p>
-                    Careful: with high leverage it&apos;s tempting to use very tight stops, which
-                    makes positions huge and the spread costs big.
-                  </p>
-                </InfoTip>
-              </span>
-              <span className="text-muted tabular text-[10px]">
-                Margin{" "}
-                <span className="text-foreground font-semibold">{formatMoney(ticket.margin)}</span>
-              </span>
-            </div>
-            {challenge ? (
-              <p className="bg-surface-raised text-muted mt-1.5 rounded-lg px-3 py-2 text-[10.5px]">
-                <span className="text-foreground tabular font-semibold">
-                  1:{challenge.leverage}
-                </span>{" "}
-                set by {challenge.firm} for this challenge.
-              </p>
-            ) : (
+            {/* Challenge: the firm's max daily loss, open trades included */}
+            {challenge && (
+              <div className="-mt-2">
+                <div className="text-muted flex items-center justify-between text-[10px]">
+                  <span className="flex items-center gap-1">
+                    Max daily loss
+                    <InfoTip title="Max daily loss">
+                      <p>
+                        The firm&apos;s rule: today&apos;s losses, <b>open trades included</b>, may
+                        not reach {formatMoney(challenge.dailyLimit)}. Touch it and the challenge
+                        fails.
+                      </p>
+                    </InfoTip>
+                  </span>
+                  <span className="tabular">
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        challenge.dailyUsed > 0 ? "text-loss" : "text-foreground",
+                      )}
+                    >
+                      {formatMoney(challenge.dailyUsed)}
+                    </span>{" "}
+                    / {formatMoney(challenge.dailyLimit)}
+                  </span>
+                </div>
+                <div className="bg-surface-raised mt-1.5 h-1 overflow-hidden rounded-full">
+                  <div
+                    className="bg-loss h-full rounded-full transition-[width]"
+                    style={{
+                      width: `${Math.min(100, (challenge.dailyUsed / challenge.dailyLimit) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Daily loss guardrail (hidden when you switched it off in your plan) */}
+            {!challenge && Number.isFinite(dailyLossLimit) && (
+              <div className="-mt-2">
+                <div className="text-muted flex items-center justify-between text-[10px]">
+                  <span className="flex items-center gap-1">
+                    Daily loss
+                    <InfoTip title="Daily loss limit">
+                      <p>
+                        Losses from trades you <b>closed today</b>, against your daily limit of{" "}
+                        {formatMoney(dailyLossLimit)} ({limits.lossPercent}% of your starting
+                        balance).
+                      </p>
+                      <p>
+                        {limits.locks ? (
+                          <>
+                            When it&apos;s reached, trading <b>locks until tomorrow</b>.
+                          </>
+                        ) : (
+                          <>
+                            When it&apos;s reached, you get a <b>warning</b> (your guardrails say
+                            &quot;just warn me&quot;).
+                          </>
+                        )}{" "}
+                        This stops revenge trading: one bad day can&apos;t turn into a blown
+                        account.
+                      </p>
+                    </InfoTip>
+                  </span>
+                  <span className="tabular">
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        dailyLossUsed > 0 ? "text-loss" : "text-foreground",
+                      )}
+                    >
+                      {formatMoney(dailyLossUsed)}
+                    </span>{" "}
+                    / {formatMoney(dailyLossLimit)}
+                  </span>
+                </div>
+                <div className="bg-surface-raised mt-1.5 h-1 overflow-hidden rounded-full">
+                  <div
+                    className="bg-loss h-full rounded-full transition-[width]"
+                    style={{
+                      width: `${Math.min(100, (dailyLossUsed / dailyLossLimit) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* ---- Your active plan: checklist + rule warnings (not in a challenge) ---- */}
+            {!challenge && (
+              <PlanPanel
+                symbol={symbol}
+                riskPercent={parseLevel(fields.riskPercent) ?? 0}
+                rewardRisk={ticket.riskReward}
+                hasStop={Number(fields.stopLoss) > 0}
+              />
+            )}
+
+            {/* ---- Market ---- */}
+            <MarketPicker symbol={symbol} onChange={onSymbolChange} />
+
+            {/* ---- Order type + side ---- */}
+            <div className="space-y-2">
               <div
-                role="radiogroup"
-                aria-label="Leverage"
-                className="bg-surface-raised mt-1.5 grid grid-cols-5 rounded-lg p-1"
+                role="tablist"
+                aria-label="Order type"
+                className="bg-surface-raised grid grid-cols-3 rounded-lg p-1"
               >
-                {leverageOptions(symbol).map((l) => (
+                {ORDER_TYPES.map((t) => (
                   <button
-                    key={l}
+                    key={t.value}
                     type="button"
-                    role="radio"
-                    aria-checked={l === leverage}
-                    onClick={() => onLeverageChange(l)}
+                    role="tab"
+                    aria-selected={t.value === orderType}
+                    onClick={() => onOrderTypeChange(t.value)}
                     className={cn(
-                      "tabular h-6 rounded-md text-[11px] font-medium transition-colors",
-                      l === leverage
+                      "h-7 rounded-md text-[11px] font-medium transition-colors",
+                      t.value === orderType
                         ? "bg-surface text-foreground shadow-sm"
                         : "text-muted hover:text-foreground",
                     )}
                   >
-                    {l}:1
+                    {t.label}
                   </button>
                 ))}
               </div>
+
+              {/* One split control, like EdgeFlo / TradingView: the chosen side is filled. */}
+              <div className="border-border relative grid grid-cols-2 overflow-hidden rounded-lg border">
+                <SideHalf
+                  side="sell"
+                  price={quote?.bid}
+                  active={!isBuy}
+                  onClick={() => onSideChange("sell")}
+                />
+                <SideHalf
+                  side="buy"
+                  price={quote?.ask}
+                  active={isBuy}
+                  onClick={() => onSideChange("buy")}
+                />
+                {quote && (
+                  <span className="border-border bg-surface text-muted tabular absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded border px-1.5 text-[10px]">
+                    {formatQuote(quote.ask - quote.bid)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {orderType !== "market" && (
+              <OrderTypeNote
+                side={side}
+                type={orderType}
+                price={Number(fields.entryPrice) || undefined}
+                market={quote ? (isBuy ? quote.ask : quote.bid) : undefined}
+                onSwitch={onOrderTypeChange}
+              />
+            )}
+
+            {/* ---- Levels ---- */}
+            <Section title="Levels">
+              {orderType !== "market" && (
+                <PriceField
+                  label={orderType === "limit" ? "Limit price" : "Stop price"}
+                  value={fields.entryPrice}
+                  step={step}
+                  issue={issueFor("entryPrice")}
+                  onChange={(v) => onFieldsChange({ entryPrice: v })}
+                />
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <PriceField
+                  label="Stop loss"
+                  tone="loss"
+                  value={fields.stopLoss}
+                  step={step}
+                  hint={distance(fields.stopLoss)}
+                  issue={issueFor("stopLoss")}
+                  onChange={(v) => onFieldsChange({ stopLoss: v })}
+                />
+                <PriceField
+                  label="Take profit"
+                  tone="profit"
+                  value={fields.takeProfit}
+                  step={step}
+                  hint={distance(fields.takeProfit) ?? "Optional"}
+                  issue={issueFor("takeProfit")}
+                  onChange={(v) => onFieldsChange({ takeProfit: v })}
+                />
+              </div>
+              <SplitTargets
+                side={side}
+                entry={entry}
+                stop={parseLevel(fields.stopLoss)}
+                target={parseLevel(fields.takeProfit)}
+                loss={ticket.lossAtStop}
+                reward={ticket.rewardAtTarget}
+              />
+              <WrongIf />
+            </Section>
+
+            {/* ---- Size: risk in, size out ---- */}
+            <Section title="Size">
+              <div className="grid grid-cols-2 gap-2">
+                <NumberField
+                  label="Risk per trade"
+                  suffix="%"
+                  value={fields.riskPercent}
+                  hint={`${formatMoney(ticket.riskAmount)}${limits.maxRiskPercent < 100 ? ` · max ${limits.maxRiskPercent}%` : ""}`}
+                  issue={issueFor("riskPercent")}
+                  onChange={(v) => onFieldsChange({ riskPercent: v })}
+                />
+                <div>
+                  <span className="text-muted flex items-center gap-1 text-[10px] font-medium">
+                    Position size
+                    <InfoTip title="Position size" align="right">
+                      <p>
+                        How much of the coin you buy or sell, worked out <b>for you</b>:{" "}
+                        <b>risk $ ÷ distance to your stop</b>.
+                      </p>
+                      <p>
+                        Example: risk $50, stop $500 away from entry = 0.1 BTC. A wider stop gives a
+                        smaller size, so the risk stays $50 either way.
+                      </p>
+                      <p>
+                        Forex calls this the lot size (1 lot = 100,000 units). Crypto counts it in
+                        coins.
+                      </p>
+                    </InfoTip>
+                  </span>
+                  <div className="bg-surface-raised tabular mt-1 flex h-8 items-center justify-between rounded-lg px-3 text-[11px] font-semibold">
+                    {ticket.size > 0 ? sizeText.split(" ")[0] : "—"}
+                    <span className="text-muted text-[10px] font-normal">
+                      {fx ? "lots" : asset} · auto
+                    </span>
+                  </div>
+                  <span className="text-muted tabular mt-1.5 block text-[10px]">
+                    Value {formatMoney(ticket.notional)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Leverage: changes the margin set aside, never the risk */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted flex items-center gap-1 text-[10px] font-medium">
+                    Leverage
+                    <InfoTip title="Leverage">
+                      <p>
+                        Lets you hold a position <b>bigger than your cash</b>. At 10:1, $500 of
+                        margin holds a $5,000 position. Jaguar defaults crypto to 10:1, like
+                        TradingView&apos;s paper trading.
+                      </p>
+                      <p>
+                        In Jaguar it <b>doesn&apos;t change your risk</b>: the size comes from your
+                        stop, so you still lose only your chosen amount at the stop. It only changes
+                        how much margin is locked.
+                      </p>
+                      <p>
+                        Careful: with high leverage it&apos;s tempting to use very tight stops,
+                        which makes positions huge and the spread costs big.
+                      </p>
+                    </InfoTip>
+                  </span>
+                  <span className="text-muted tabular text-[10px]">
+                    Margin{" "}
+                    <span className="text-foreground font-semibold">
+                      {formatMoney(ticket.margin)}
+                    </span>
+                  </span>
+                </div>
+                {challenge ? (
+                  <p className="bg-surface-raised text-muted mt-1.5 rounded-lg px-3 py-2 text-[10.5px]">
+                    <span className="text-foreground tabular font-semibold">
+                      1:{challenge.leverage}
+                    </span>{" "}
+                    set by {challenge.firm} for this challenge.
+                  </p>
+                ) : (
+                  <div
+                    role="radiogroup"
+                    aria-label="Leverage"
+                    className="bg-surface-raised mt-1.5 grid grid-cols-5 rounded-lg p-1"
+                  >
+                    {leverageOptions(symbol).map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        role="radio"
+                        aria-checked={l === leverage}
+                        onClick={() => onLeverageChange(l)}
+                        className={cn(
+                          "tabular h-6 rounded-md text-[11px] font-medium transition-colors",
+                          l === leverage
+                            ? "bg-surface text-foreground shadow-sm"
+                            : "text-muted hover:text-foreground",
+                        )}
+                      >
+                        {l}:1
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </Section>
+
+            {/* ---- Result ---- */}
+            <Section title="Risk : reward">
+              <RiskRewardBar ticket={ticket} />
+              <div className="text-muted flex justify-between text-[10px]">
+                <span className="flex items-center gap-1">
+                  {challenge
+                    ? `Spread + ${challenge.firm} commission`
+                    : "Spread cost (no commission)"}
+                  <InfoTip title="Trading costs" align="right">
+                    {challenge && (
+                      <p>
+                        <b>In this challenge:</b> {challenge.firm} charges commission of{" "}
+                        {challenge.commission}, for opening and closing together (half when you
+                        open, half when you close). Jaguar charges it the same way here, so your
+                        results match.
+                      </p>
+                    )}
+                    <p>
+                      Jaguar works like a broker <b>Standard account</b> (e.g. Exness Standard): no
+                      commission. Your cost is the <b>spread</b>, the gap between the buy (ask) and
+                      sell (bid) price, about 0.03% on crypto. You buy at the ask and close at the
+                      bid.
+                    </p>
+                    <p>
+                      <b>Swap (overnight fee):</b> like real brokers, Jaguar charges a small fee on
+                      every position still open at the daily rollover: <b>00:00 UTC</b> on crypto
+                      (0.04% of the position value per night) and <b>5pm New York time</b> on forex
+                      and gold (about 0.006%), where Wednesday&apos;s counts three times to cover
+                      the weekend. It builds up on the trade (shown in its P&amp;L and the Swap
+                      column) and is settled when you close. Close before the rollover to avoid it.
+                    </p>
+                  </InfoTip>
+                </span>
+                <span className="tabular">−{formatMoney(ticket.estimatedFees)}</span>
+              </div>
+              <div className="text-muted flex justify-between text-[10px]">
+                <span>Overnight swap (if held past {fx ? "5pm New York" : "00:00 UTC"})</span>
+                <span className="tabular">
+                  −{formatMoney(ticket.notional * swapRate(symbol))} / night
+                </span>
+              </div>
+            </Section>
+
+            <TradeExplainer
+              ticket={ticket}
+              entry={entry}
+              stopLoss={parseLevel(fields.stopLoss)}
+              takeProfit={parseLevel(fields.takeProfit)}
+              riskPercent={parseLevel(fields.riskPercent)}
+              balance={balance}
+              leverage={leverage}
+              side={side}
+              orderType={orderType}
+              asset={asset}
+            />
+
+            {generalIssues.length > 0 && (
+              <ul className="space-y-2">
+                {generalIssues.map((issue) => (
+                  <li key={issue.message}>
+                    <IssueNote
+                      issue={issue}
+                      onFix={({ leverage: lev, ...patch }) => {
+                        if (lev) onLeverageChange(Number(lev));
+                        onFieldsChange(patch);
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-        </Section>
 
-        {/* ---- Result ---- */}
-        <Section title="Risk : reward">
-          <RiskRewardBar ticket={ticket} />
-          <div className="text-muted flex justify-between text-[10px]">
-            <span className="flex items-center gap-1">
-              {challenge ? `Spread + ${challenge.firm} commission` : "Spread cost (no commission)"}
-              <InfoTip title="Trading costs" align="right">
-                {challenge && (
-                  <p>
-                    <b>In this challenge:</b> {challenge.firm} charges commission of{" "}
-                    {challenge.commission}, for opening and closing together (half when you open,
-                    half when you close). Jaguar charges it the same way here, so your results
-                    match.
-                  </p>
-                )}
-                <p>
-                  Jaguar works like a broker <b>Standard account</b> (e.g. Exness Standard): no
-                  commission. Your cost is the <b>spread</b>, the gap between the buy (ask) and sell
-                  (bid) price, about 0.03% on crypto. You buy at the ask and close at the bid.
-                </p>
-                <p>
-                  <b>Swap (overnight fee):</b> like real brokers, Jaguar charges a small fee on
-                  every position still open at the daily rollover: <b>00:00 UTC</b> on crypto (0.04%
-                  of the position value per night) and <b>5pm New York time</b> on forex and gold
-                  (about 0.006%), where Wednesday&apos;s counts three times to cover the weekend. It
-                  builds up on the trade (shown in its P&amp;L and the Swap column) and is settled
-                  when you close. Close before the rollover to avoid it.
-                </p>
-              </InfoTip>
-            </span>
-            <span className="tabular">−{formatMoney(ticket.estimatedFees)}</span>
+          {/* ---- Place (always visible at the bottom) ---- */}
+          <div className="border-border shrink-0 border-t p-3">
+            {locked && (
+              <p className="bg-loss/10 text-loss mb-3 flex gap-1.5 rounded-md px-2.5 py-2 text-[10px] leading-snug">
+                <OctagonX className="mt-px size-3.5 shrink-0" />
+                {locked}
+              </p>
+            )}
+            {!locked && riskSet === false && (
+              <p className="text-brand-ink mb-2 text-center text-[10px]">
+                Set your risk management above to start trading.
+              </p>
+            )}
+            {!locked && riskSet !== false && !challenge && <PlanPlaceHint />}
+            {!locked && riskSet !== false && !challenge && ticket.ok && (
+              <MirrorNote riskUsd={ticket.lossAtStop} />
+            )}
+            {!locked && !challenge && <SecondOpinion symbol={symbol} side={side} />}
+            <button
+              type="button"
+              disabled={!ticket.ok || Boolean(locked) || riskSet === false}
+              onClick={onPlace}
+              className={cn(
+                "flex min-h-10 w-full flex-col items-center justify-center rounded-lg px-3 py-1.5 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40",
+                isBuy ? "bg-profit" : "bg-loss",
+              )}
+            >
+              <span className="text-[11px] font-semibold">
+                {orderType === "market" ? "Place" : `Place ${orderType}`} {side.toUpperCase()} order
+              </span>
+              {ticket.ok && entry && (
+                <span className="tabular text-[10px] opacity-90">
+                  {sizeText} @ {orderType === "market" ? "market" : formatQuote(entry)}
+                </span>
+              )}
+            </button>
           </div>
-          <div className="text-muted flex justify-between text-[10px]">
-            <span>Overnight swap (if held past {fx ? "5pm New York" : "00:00 UTC"})</span>
-            <span className="tabular">
-              −{formatMoney(ticket.notional * swapRate(symbol))} / night
-            </span>
-          </div>
-        </Section>
-
-        <TradeExplainer
-          ticket={ticket}
-          entry={entry}
-          stopLoss={parseLevel(fields.stopLoss)}
-          takeProfit={parseLevel(fields.takeProfit)}
-          riskPercent={parseLevel(fields.riskPercent)}
-          balance={balance}
-          leverage={leverage}
-          side={side}
-          orderType={orderType}
-          asset={asset}
-        />
-
-        {generalIssues.length > 0 && (
-          <ul className="space-y-2">
-            {generalIssues.map((issue) => (
-              <li key={issue.message}>
-                <IssueNote
-                  issue={issue}
-                  onFix={({ leverage: lev, ...patch }) => {
-                    if (lev) onLeverageChange(Number(lev));
-                    onFieldsChange(patch);
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* ---- Place (always visible at the bottom) ---- */}
-      <div className="border-border shrink-0 border-t p-3">
-        {locked && (
-          <p className="bg-loss/10 text-loss mb-3 flex gap-1.5 rounded-md px-2.5 py-2 text-[10px] leading-snug">
-            <OctagonX className="mt-px size-3.5 shrink-0" />
-            {locked}
-          </p>
-        )}
-        {!locked && riskSet === false && (
-          <p className="text-brand-ink mb-2 text-center text-[10px]">
-            Set your risk management above to start trading.
-          </p>
-        )}
-        {!locked && riskSet !== false && !challenge && <PlanPlaceHint />}
-        {!locked && riskSet !== false && !challenge && ticket.ok && (
-          <MirrorNote riskUsd={ticket.lossAtStop} />
-        )}
-        {!locked && !challenge && <SecondOpinion symbol={symbol} side={side} />}
-        <button
-          type="button"
-          disabled={!ticket.ok || Boolean(locked) || riskSet === false}
-          onClick={onPlace}
-          className={cn(
-            "flex min-h-10 w-full flex-col items-center justify-center rounded-lg px-3 py-1.5 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40",
-            isBuy ? "bg-profit" : "bg-loss",
-          )}
-        >
-          <span className="text-[11px] font-semibold">
-            {orderType === "market" ? "Place" : `Place ${orderType}`} {side.toUpperCase()} order
-          </span>
-          {ticket.ok && entry && (
-            <span className="tabular text-[10px] opacity-90">
-              {sizeText} @ {orderType === "market" ? "market" : formatQuote(entry)}
-            </span>
-          )}
-        </button>
-      </div>
+        </>
+      )}
     </div>
   );
 }

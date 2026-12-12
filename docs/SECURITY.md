@@ -71,6 +71,15 @@ A price guard now sits in front of every copy of the trade rules, and a test
 fails if a Vela upgrade adds a network call or a way to run text as code.
 Details: `docs/VELA_AND_INJECTION_AUDIT.md`.
 
+**Added 12 Dec 2026, the order book (DOM):** a new live feed from Binance
+(`<symbol>@depth20@100ms`), approved by the founder. It uses the same host the
+content security policy already allows (`wss://data-stream.binance.vision`), so
+no new host was opened. Every message goes through `readMessage` (size limit,
+never throws) and `readDepth` (each level a real positive number, in order, best
+bid below best ask, or the message is dropped). The book only ever fills the
+order form for you to check; it can't place an order or move a stop, and it
+never reaches the paper engine's prices.
+
 ## Not yet verified
 
 - Cross-user access while signed in (user A asking for user B's rows). Needs two

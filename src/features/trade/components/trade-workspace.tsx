@@ -28,7 +28,7 @@ import { useNow } from "@/features/plan/use-now";
 import { SideRail, TradeSidePanel } from "./trade-side-panel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListOrdered } from "lucide-react";
-import { priceDecimals } from "@/lib/format";
+import { formatQuote, priceDecimals } from "@/lib/format";
 import { getLiveTick, onLiveTicks, useLiveTick } from "@/features/market/live-store";
 import { cn } from "@/lib/utils";
 import {
@@ -61,6 +61,7 @@ import {
 import { useLocalPref } from "../use-local-pref";
 import { isTypingTarget, workspaceCommandForKey, type WorkspaceCommand } from "../chart-shortcuts";
 import { readPins, togglePinned, WATCHLIST_PREF } from "../watchlist";
+import { orderForLevel } from "@/features/market/order-book";
 import { LOST_SETUP_PREF } from "@/features/hunt/lost-setups";
 import {
   brokerQuote,
@@ -693,6 +694,31 @@ export function TradeWorkspace({
    * pending order: below the market a buy is a LIMIT (buy the dip), above it a
    * STOP (buy the breakout); mirrored for sells.
    */
+  /**
+   * A level clicked in the order book (DOM tab): a limit or stop order there
+   * (orderForLevel), with a starting stop and target to adjust. Like every
+   * shortcut to an order, nothing is sent until you place it.
+   */
+  function pickBookLevel(s: Side, price: number) {
+    if (!quote) return;
+    const kind = orderForLevel(s, price, quote);
+    const d = defaultLevels(s, price);
+    setSide(s);
+    setOrderType(kind);
+    setSeededKey(`${symbol}|${s}`); // these levels win over the automatic seeding
+    setFields((f) => ({
+      ...f,
+      entryPrice: toField(price),
+      stopLoss: toField(d.stopLoss),
+      takeProfit: d.takeProfit !== undefined ? toField(d.takeProfit) : "",
+    }));
+    notify({
+      tone: "neutral",
+      title: `${kind === "limit" ? "Limit" : "Stop"} ${s} ready at ${formatQuote(price)}`,
+      detail: "Check the stop and target, then place it. Nothing is sent yet.",
+    });
+  }
+
   function placeOnChart(kind: PlaceKind, price: number) {
     if (kind === "alert") {
       addPriceAlert(symbol, price, livePrice() || price);
@@ -1316,6 +1342,7 @@ export function TradeWorkspace({
               dailyLossLimit={limits.lossLimit}
               locked={locked}
               onPlace={place}
+              onPickLevel={pickBookLevel}
               balance={account.balance}
               leverage={leverage}
               onLeverageChange={setLeverage}
