@@ -34,6 +34,8 @@ import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { todayStats, usePaperAccount } from "@/features/trade/paper-engine";
 import { breakEndsAt, lossStreak, SESSIONS, type RiskControls } from "../plan-rules";
+import { shrinkImage } from "./shrink-image";
+import { StepsEditor } from "./steps-editor";
 import { PictureViewer } from "@/components/ui/picture-viewer";
 import {
   createPlan,
@@ -368,7 +370,7 @@ const STAGES = [
   {
     field: "steps",
     title: "Find it",
-    hint: "On the chart: the steps you follow to spot a trade",
+    hint: "On the chart: the steps you follow to spot a trade. Add a chart picture to any step.",
     icon: Search,
     add: "Add a step",
     numbered: true,
@@ -518,12 +520,16 @@ function PlanView({
                   <stage.icon className="text-muted size-3.5" aria-hidden />
                 </p>
                 <p className="text-muted text-[12px]">{stage.hint}</p>
-                <EditableList
-                  items={plan[stage.field]}
-                  onChange={(items) => set({ [stage.field]: items })}
-                  addLabel={stage.add}
-                  marker={stage.field === "criteria" ? "box" : stage.numbered ? "number" : "dot"}
-                />
+                {stage.field === "steps" ? (
+                  <StepsEditor plan={plan} addLabel={stage.add} />
+                ) : (
+                  <EditableList
+                    items={plan[stage.field]}
+                    onChange={(items) => set({ [stage.field]: items })}
+                    addLabel={stage.add}
+                    marker={stage.field === "criteria" ? "box" : stage.numbered ? "number" : "dot"}
+                  />
+                )}
               </div>
             </li>
           ))}
@@ -758,28 +764,6 @@ function Examples({
       />
     </div>
   );
-}
-
-/** Resize a picture to at most 900px wide and re-encode as JPEG (~100 KB). */
-function shrinkImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, 900 / img.width);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", 0.72));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("bad image"));
-    };
-    img.src = url;
-  });
 }
 
 // ---------------------------------------------------------------------------

@@ -109,6 +109,16 @@ preference (`jaguar-journal-columns`). Edits in the table go through the same
 Saved reviews are cleaned when read (`cleanReview` in `journal-store.ts`): a
 damaged answer becomes empty instead of crashing the journal.
 
+## Plan step pictures (added 12 Dec 2026)
+
+Each step of a plan can carry a chart picture (`Plan.stepPictures`, at the same
+position as its step). Every change to the steps goes through
+`plan/plan-steps.ts`, so a picture always stays with its step when steps are
+added or removed. Only Jaguar's own small pictures are kept (JPEG, PNG or WebP
+data, never a web address or an SVG); anything else is dropped when read.
+Pictures are shrunk to about 100 KB before saving, and if the browser is out
+of room nothing changes and you're told.
+
 ## The review rhythm (added 12 Dec 2026)
 
 `notes/review-rhythm.ts` knows each review's period (day, week from Monday,

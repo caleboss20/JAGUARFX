@@ -11,6 +11,7 @@
 import { asList, asRecord } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_RISK, type RiskControls } from "./plan-rules";
+import { cleanStepPictures, type Steps } from "./plan-steps";
 
 export type Plan = {
   id: string;
@@ -21,6 +22,8 @@ export type Plan = {
   color: string;
   /** 1. On the chart: the steps you follow to find a trade. */
   steps: string[];
+  /** A chart picture for each step, at the same position ("" = none); see plan-steps.ts. */
+  stepPictures?: string[];
   /** 2. Enter only if: the boxes you tick before every trade. */
   criteria: string[];
   /** 3. While in the trade. */
@@ -83,6 +86,7 @@ export function completePlan(p: Plan): Plan {
     id: typeof p.id === "string" ? p.id : String(p.id ?? ""),
     name: typeof p.name === "string" ? p.name : "",
     steps: textList(p.steps),
+    stepPictures: cleanStepPictures(p.stepPictures, textList(p.steps).length),
     criteria: textList(p.criteria),
     management: textList(p.management),
     exits: textList(p.exits),
@@ -211,6 +215,22 @@ export function setExamples(
 ): boolean {
   const before = getPlanState();
   const plans = before.plans.map((p) => (p.id === id ? { ...p, [which]: examples } : p));
+  if (commit({ ...before, plans })) return true;
+  memory.delete(KEY);
+  commit(before);
+  return false;
+}
+
+/**
+ * A plan's steps and their pictures, changed together (plan-steps.ts). Like
+ * setExamples: when the browser has no room for a new picture, nothing
+ * changes and the caller is told (false).
+ */
+export function setPlanSteps(id: string, next: Steps): boolean {
+  const before = getPlanState();
+  const plans = before.plans.map((p) =>
+    p.id === id ? { ...p, steps: next.steps, stepPictures: next.stepPictures } : p,
+  );
   if (commit({ ...before, plans })) return true;
   memory.delete(KEY);
   commit(before);

@@ -725,7 +725,7 @@ All optional, as always.
 
 ### 11g. Plan, notes, journal and reports
 
-1. **Plan with charts at each step:** a picture and note for each level, such as internal high and range, break of structure, then confirmation of the market shift. Example: price breaks the previous higher low, then makes a lower high, so the turn to bearish is confirmed. (Partly: example pictures for the whole plan)
+1. **Plan with charts at each step:** **BUILT 12 Dec 2026** (a picture per step on the Strategy page and in the Trade plan panel). a picture and note for each level, such as internal high and range, break of structure, then confirmation of the market shift. Example: price breaks the previous higher low, then makes a lower high, so the turn to bearish is confirmed. (Partly: example pictures for the whole plan)
 2. **Trade table like Notion.** **BUILT 12 Dec 2026** (choose columns, sort, filter, search, grade and note in the table). (Downloads BUILT 12 Dec 2026: Journal and Reports export to Excel, CSV, Word and PDF)
 3. **Notes:** hide and show the list on the left. (Have: check it's easy to find)
 4. **Notes:** more templates (partly: 5 exist), and flyers or posters people can add.

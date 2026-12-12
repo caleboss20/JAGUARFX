@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { todayStats, useDailyLimits, usePaperAccount } from "@/features/trade/paper-engine";
 import { toggleTick, updatePlan, usePlans } from "../plan-store";
 import { useNow } from "../use-now";
+import { cleanStepPictures } from "../plan-steps";
 
 export function PlanSidePanel({
   onClose,
@@ -131,7 +132,14 @@ export function PlanSidePanel({
           />
         </div>
 
-        <Stage n={1} title="Find it" hint="What you do on the chart" items={plan.steps} numbered />
+        <Stage
+          n={1}
+          title="Find it"
+          hint="What you do on the chart"
+          items={plan.steps}
+          pictures={cleanStepPictures(plan.stepPictures, plan.steps.length)}
+          numbered
+        />
 
         <section className="mt-4">
           <StageTitle n={2} title="Check it" hint="Enter only if all are true" />
@@ -263,8 +271,13 @@ function Stage(props: {
   title: string;
   hint: string;
   items: string[];
+  /** A picture per item ("" = none): the plan's step pictures. */
+  pictures?: string[];
   numbered?: boolean;
 }) {
+  const pictures = props.pictures ?? [];
+  const withPictures = pictures.map((src, i) => ({ src, i })).filter((x) => x.src);
+  const [big, setBig] = useState<number | null>(null);
   return (
     <section className="mt-4">
       <StageTitle n={props.n} title={props.title} hint={props.hint} />
@@ -279,12 +292,37 @@ function Stage(props: {
               ) : (
                 <span className="bg-foreground/30 mt-1.5 size-1 shrink-0 rounded-full" />
               )}
-              {s}
+              <span className="min-w-0 flex-1">
+                {s}
+                {pictures[i] && (
+                  <button
+                    type="button"
+                    onClick={() => setBig(withPictures.findIndex((x) => x.i === i))}
+                    aria-label={`See the picture for step ${i + 1}`}
+                    className="border-border mt-1 block h-16 w-full cursor-zoom-in overflow-hidden rounded border"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
+                    <img
+                      src={pictures[i]}
+                      alt={`Step ${i + 1}`}
+                      className="size-full object-cover"
+                    />
+                  </button>
+                )}
+              </span>
             </li>
           ))}
         </ol>
       ) : (
         <Empty />
+      )}
+      {big !== null && withPictures.length > 0 && (
+        <PictureViewer
+          pictures={withPictures.map((x) => x.src)}
+          index={Math.max(0, big)}
+          onIndex={setBig}
+          onClose={() => setBig(null)}
+        />
       )}
     </section>
   );

@@ -627,6 +627,46 @@ await check("the review rhythm starts a filled-in daily record", async () => {
   return errors.length ? errors[0] : (await js(`return ${BROKEN}`)) ? "page broke" : "";
 });
 
+await check("plan step pictures show, and damaged ones are left out", async () => {
+  // A 1×1 PNG, as Jaguar saves pictures (a data URL), next to damaged values.
+  const png =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+  await fresh({
+    "jaguar-plans-v1": {
+      plans: [
+        {
+          id: "p1",
+          name: "Break and retest",
+          steps: ["Mark the range", "Wait for the break", "Enter on the retest"],
+          stepPictures: ["https://evil.example/x.png", png, 7],
+        },
+      ],
+      activeId: "p1",
+    },
+  });
+  await go("/plan");
+  // The page opens on your plans: open this one.
+  const card = `[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Break and retest"))`;
+  await until(card);
+  await js(`${card}.click()`);
+  if (
+    !(await until(
+      `[...document.querySelectorAll("input")].some(i=>i.value==="Wait for the break")`,
+    ))
+  )
+    return (
+      "the plan's steps didn't show: " + (await js(`return document.body.innerText.slice(0, 200)`))
+    );
+  const imgs = await js(
+    `return [...document.querySelectorAll("img")].map(i=>i.alt).filter(a=>a.startsWith("Step"))`,
+  );
+  if (imgs.join() !== "Step 2")
+    return `expected only step 2's picture, saw: ${imgs.join() || "none"}`;
+  if (await js(`return [...document.querySelectorAll("img")].some(i=>i.src.startsWith("http"))`))
+    return "a web address was shown as a picture";
+  return errors.length ? errors[0] : (await js(`return ${BROKEN}`)) ? "page broke" : "";
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs
