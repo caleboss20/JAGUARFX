@@ -720,8 +720,8 @@ All optional, as always.
 1. Study FX Replay for features: manual replay, custom indicators, prop-firm simulator, journal, AI coaching, economic calendar, keyboard shortcuts. https://fxreplay.com
 2. Count how often each setup won and lost as you test. (Partly: tags and scorecard)
 3. Expectancy: what you can expect to make per trade, win or lose. (Have in the Journal and Reports; show it clearly in backtests)
-4. **Rule of 100:** test a strategy over 100 trades, then judge win rate, expectancy and drawdown.
-5. Proof for confidence: a clear page showing that your strategy has worked over time.
+4. **Rule of 100:** test a strategy over 100 trades, then judge win rate, expectancy and drawdown. **BUILT 12 Dec 2026** (Backtesting: Proof, per setup tag).
+5. Proof for confidence: a clear page showing that your strategy has worked over time. **BUILT 12 Dec 2026** (each setup's running total in R, with an honest verdict).
 
 ### 11g. Plan, notes, journal and reports
 

@@ -16,6 +16,7 @@ import { MARKETS, marketInfo, TRADE_INTERVALS } from "@/features/market/symbols"
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { statsOf, tagStats } from "../backtest-engine";
+import { ProofCard } from "./proof-card";
 import { TagChip } from "./trade-tags";
 import { deleteSession, newId, saveSession, useSessions, type Session } from "../backtest-store";
 import { BacktestSession } from "./backtest-session";
@@ -146,6 +147,7 @@ export function BacktestView() {
           </section>
         </div>
         <Patterns sessions={sessions} />
+        <ProofCard trades={sessions.flatMap((s) => s.trades)} />
       </div>
     </>
   );
