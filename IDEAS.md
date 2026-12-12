@@ -743,6 +743,11 @@ All optional, as always.
 
 1. Share a trade so others can use the setup, only if you choose to.
 2. Live chat during a live session, for quick feedback. Needs moderation, reporting and rate limits.
+3. **Dens: mentor classes (the founder's idea, 12 Dec 2026; saved for later, not started).** A mentor opens a Den (a class) and students join it. Inside, everyone sees the same live chart in real time: the mentor's market, timeframe and markups (levels, zones, trend lines, the plan) are broadcast to students as they draw, and it works the other way too, so a student can share their chart and markup for the mentor to review. Built on a real-time connection (WebSocket).
+   - _Why it fits:_ beginners learn fastest by watching someone mark structure live; it joins the teaching pen (11c), live chat (above) and shared setups (1).
+   - _What already helps:_ drawings are saved as time and price, never pixels, so a markup can be sent as small data and drawn the same on any screen size; every chart is Vela behind our own types.
+   - _Things to decide first:_ who can open a Den (anyone, or approved mentors), free or paid (if paid, money goes through a proper payment provider and the wording says what Jaguar is), how many students per Den, and recordings or not.
+   - _Before building (inversion):_ Vercel can't hold WebSocket connections itself, so use a real-time service (Supabase Realtime is already in our stack, or a dedicated one); only the mentor can draw on the class chart unless they hand over the pen; every message is checked like outside data (size, type, rate limits), drawings go through the same checks as saved ones; moderation and reporting for chat; a student's own account, trades and notes are never shared without their choice. Comes after the security step (OWASP and CSP, done) and the price guard (11j audit).
 
 ### 11j. Security and data
 
