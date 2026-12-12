@@ -503,6 +503,31 @@ await check("text can be written on top of a supply zone", async () => {
     : `no text was placed (${list.map((d) => d.doc?.type ?? d.type).join()})`;
 });
 
+await check("the watchlist is one click away on the Trade screen", async () => {
+  await fresh();
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  const opened =
+    await js(`const b=[...document.querySelectorAll('nav[aria-label="Watchlist, alerts and plan"] button')].find(x=>x.textContent.trim()==="Watchlist");
+    if (!b) return "no Watchlist button on the right edge";
+    b.click(); return "";`);
+  if (opened) return opened;
+  if (!(await until(`!!document.querySelector('aside[aria-label="Side panel"]')`, 4000)))
+    return "the side panel didn't open";
+  await sleep(300);
+  const text = await js(
+    `return document.querySelector('aside[aria-label="Side panel"]').innerText`,
+  );
+  if (!/ETH/.test(text)) return `the watchlist shows no markets (${text.slice(0, 120)})`;
+  // A second click closes it again.
+  await js(
+    `[...document.querySelectorAll('nav[aria-label="Watchlist, alerts and plan"] button')].find(x=>x.textContent.trim()==="Watchlist").click()`,
+  );
+  return (await until(`!document.querySelector('aside[aria-label="Side panel"]')`, 4000))
+    ? ""
+    : "a second click didn't close it";
+});
+
 await check("Alt+H picks the horizontal line tool, like TradingView", async () => {
   await fresh();
   await go("/trade");
