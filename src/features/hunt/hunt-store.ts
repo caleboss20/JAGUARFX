@@ -208,3 +208,8 @@ export async function rememberTrade(trade: {
 export function setHuntOn(on: boolean) {
   save({ ...getHunt(), on });
 }
+
+/** Hunt alerts only when last time went at least this reward-to-risk (hunt.ts worthAlert). */
+export const HUNT_MIN_RR_PREF = "jaguar-hunt-min-rr";
+/** "Only setups that have proved themselves": the likely win rate needed (0 = off). */
+export const HUNT_MIN_LIKELY_PREF = "jaguar-hunt-min-likely";

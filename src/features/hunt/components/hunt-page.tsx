@@ -34,7 +34,16 @@ import {
   type HuntMatch,
   type HuntSetup,
 } from "../hunt";
-import { removeSetup, renameSetup, setHuntOn, setMatchStatus, useHunt } from "../hunt-store";
+import {
+  HUNT_MIN_LIKELY_PREF,
+  HUNT_MIN_RR_PREF,
+  removeSetup,
+  renameSetup,
+  setHuntOn,
+  setMatchStatus,
+  useHunt,
+} from "../hunt-store";
+import { DEFAULT_MIN_RR, MIN_LIKELY_CHOICES, MIN_RR_CHOICES, rrLabel } from "../hunt";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
@@ -156,6 +165,8 @@ export function HuntPage() {
           />
         </button>
       </div>
+
+      <AlertSettings />
 
       {/* This week */}
       <dl className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-xl border md:grid-cols-4">
@@ -882,5 +893,63 @@ function Picture({ src }: { src: string }) {
         />
       )}
     </>
+  );
+}
+
+/**
+ * When Hunt interrupts you: only for setups that went far enough last time
+ * (your minimum reward-to-risk), and, if you choose, only for setups whose
+ * record has proved itself. Other matches are still kept on this page.
+ */
+function AlertSettings() {
+  const [minRR, setMinRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
+  const [minLikely, setMinLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
+  const select = "border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]";
+  return (
+    <div className="border-border bg-surface space-y-2.5 rounded-xl border p-4 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="hunt-min-rr" className="min-w-0 flex-1">
+          <span className="font-medium">Alert me when last time went at least</span>
+          <span className="text-muted block text-[12px]">
+            Measured from your moment to Hunt&apos;s stop. Smaller matches are kept here quietly,
+            with no sound or pop-up.
+          </span>
+        </label>
+        <select
+          id="hunt-min-rr"
+          value={minRR}
+          onChange={(e) => setMinRR(Number(e.target.value))}
+          className={select}
+        >
+          {MIN_RR_CHOICES.map((r) => (
+            <option key={r} value={r}>
+              {r === 0 ? "Any match" : rrLabel(r)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="hunt-min-likely" className="min-w-0 flex-1">
+          <span className="font-medium">Only setups that have proved themselves</span>
+          <span className="text-muted block text-[12px]">
+            Hunt follows each alert like a trade. The more often a setup plays out, the surer it
+            gets: 10 wins out of 10 is &ldquo;likely at least 72%&rdquo;. No setup is ever a
+            guarantee.
+          </span>
+        </label>
+        <select
+          id="hunt-min-likely"
+          value={minLikely}
+          onChange={(e) => setMinLikely(Number(e.target.value))}
+          className={select}
+        >
+          {MIN_LIKELY_CHOICES.map((p) => (
+            <option key={p} value={p}>
+              {p === 0 ? "Off" : `Likely ${Math.round(p * 100)}%+`}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
   );
 }

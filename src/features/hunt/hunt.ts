@@ -13,6 +13,7 @@
  */
 
 import type { Drawing } from "@/features/trade/drawings-store";
+import { intervalSpec } from "@/features/market/symbols";
 
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 
@@ -86,6 +87,13 @@ export type HuntMatch = {
   outcome?: Outcome;
   /** Result in R (target = +reward/risk, stop = -1). */
   r?: number;
+  /** How far the setup went last time, in R (pastReward), when it fired. */
+  pastR?: number;
+  /**
+   * Recorded without an alert: last time this setup went less than your
+   * minimum reward-to-risk. Kept for the record; no sound, card or chart arrow.
+   */
+  quiet?: boolean;
 };
 
 /** Candles compared (ending at the setup's candle). */
@@ -99,6 +107,12 @@ const SWEEP_SPAN = 3;
 /** Shape scores needed for a match. */
 export const MIN_SCORE_SWEEP = 60;
 export const MIN_SCORE_SHAPE = 82;
+/**
+ * After a match, the same direction on the same chart within this many
+ * candles is the same moment (one alert, not one per candle). As long as
+ * Hunt follows a move (AFTER).
+ */
+export const REPEAT_BARS = 12;
 
 // ---------------------------------------------------------------------------
 // The event: liquidity sweeps
@@ -365,6 +379,89 @@ export function matchSetup(
 /** Candles a shadow trade is followed for before it counts as "none". */
 export const SHADOW_BARS = 48;
 
+/** Candles a stop sits beyond: the extreme of the last few (where the setup is proven wrong). */
+const STOP_CANDLES = 3;
+/** A little room past that extreme, as a share of the price (0.05%). */
+const STOP_BUFFER = 0.0005;
+/** When the candles give no room (the price is already past them): 0.5% away. */
+const STOP_FALLBACK = 0.005;
+
+/**
+ * Hunt's stop: just beyond the extreme of `recent` (above for a short, below
+ * for a long). Shared by the live levels and by last time's reward, so both
+ * measure risk the same way.
+ */
+export function stopBeyond(direction: Direction, recent: Bar[], price: number): number {
+  const short = direction === "short";
+  const buffer = price * STOP_BUFFER;
+  const stop = short
+    ? Math.max(...recent.map((b) => b.h)) + buffer
+    : Math.min(...recent.map((b) => b.l)) - buffer;
+  if (short ? stop <= price : stop >= price)
+    return short ? price * (1 + STOP_FALLBACK) : price * (1 - STOP_FALLBACK);
+  return stop;
+}
+
+/**
+ * How far your setup went last time, in R: from the close of your candle,
+ * with Hunt's stop rule (stopBeyond), the best move your way in the AFTER
+ * candles that followed, counted only until that stop would have been hit
+ * (a move that first stopped you out isn't a win). Undefined for a picture
+ * (no candles) or when the candles after weren't saved.
+ */
+export function pastReward(
+  setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source">,
+): number | undefined {
+  if (setup.source === "picture" || !setup.bars.length) return undefined;
+  const { bars, at, direction } = setup;
+  const after = bars.slice(at + 1, at + 1 + AFTER);
+  if (after.length < 3 || !bars[at]) return undefined;
+  const entry = bars[at].c;
+  const stop = stopBeyond(direction, bars.slice(Math.max(0, at - STOP_CANDLES + 1), at + 1), entry);
+  const risk = Math.abs(entry - stop);
+  if (!(risk > 0)) return undefined;
+  const short = direction === "short";
+  let best = 0;
+  for (const b of after) {
+    // The careful reading: within a candle the stop counts first.
+    if (short ? b.h >= stop : b.l <= stop) break;
+    best = Math.max(best, short ? entry - b.l : b.h - entry);
+  }
+  return Math.round((best / risk) * 10) / 10;
+}
+
+/** The smallest reward-to-risk Hunt alerts on, by default (1:2). 0 = alert on every match. */
+export const DEFAULT_MIN_RR = 2;
+/** Choices in Hunt's setting. */
+export const MIN_RR_CHOICES = [0, 1, 1.5, 2, 3, 4, 5] as const;
+
+/**
+ * Does this match deserve an alert? A setup you avoid always warns you. A
+ * picture can't be measured, so it alerts. Otherwise last time must have gone
+ * at least your minimum reward-to-risk (`minRR` 0: every match).
+ */
+export function worthAlert(
+  setup: Pick<HuntSetup, "avoid">,
+  pastR: number | undefined,
+  minRR: number,
+  /**
+   * "Only setups that have proved themselves": the likely win rate
+   * (likelyWinRate) must be at least this. 0 or undefined: off.
+   */
+  proof?: { minLikely: number; wins: number; decided: number },
+): boolean {
+  if (setup.avoid) return true;
+  if (proof && proof.minLikely > 0) {
+    const likely = likelyWinRate(proof.wins, proof.decided) ?? 0;
+    if (likely + 1e-9 < proof.minLikely) return false;
+  }
+  if (pastR === undefined || !(minRR > 0)) return true;
+  return pastR + 1e-9 >= minRR;
+}
+
+/** "1:3" for 3, "1:1.5" for 1.5. */
+export const rrLabel = (r: number) => `1:${Number(r.toFixed(1))}`;
+
 /**
  * Stop and target for trading a match at `price`:
  *   stop: just beyond the extreme of the last 3 candles (above them for a
@@ -372,13 +469,8 @@ export const SHADOW_BARS = 48;
  *   target: as far as price went last time, but at least 2x the risk.
  */
 export function huntLevels(setup: HuntSetup, bars: Bar[], price: number) {
-  const recent = bars.slice(-3);
-  const buffer = price * 0.0005;
   const short = setup.direction === "short";
-  let stop = short
-    ? Math.max(...recent.map((b) => b.h)) + buffer
-    : Math.min(...recent.map((b) => b.l)) - buffer;
-  if (short ? stop <= price : stop >= price) stop = short ? price * 1.005 : price * 0.995;
+  const stop = stopBeyond(setup.direction, bars.slice(-3), price);
   const risk = Math.abs(price - stop);
   const lastMove = setup.movePct ? (price * setup.movePct) / 100 : 0;
   const reward = Math.max(lastMove, risk * 2);
@@ -452,6 +544,42 @@ export function setupRecord(matches: HuntMatch[]): SetupRecord {
   };
 }
 
+// ---------------------------------------------------------------------------
+// How sure Hunt can be: a win rate that only rises with proof
+// ---------------------------------------------------------------------------
+
+/** 95% confidence (the usual z value for it). */
+const CONFIDENCE_Z = 1.96;
+
+/**
+ * The win rate this setup very likely has at least, from its record so far
+ * (the Wilson lower bound, 95% confidence). It grows with proof, not luck:
+ * 5 wins of 5 is "at least 57%", 20 of 20 "at least 84%", 100 of 100 "at
+ * least 96%". It never reaches 100%: no setup is a guarantee. Undefined
+ * until a shadow trade has been decided.
+ */
+export function likelyWinRate(wins: number, decided: number): number | undefined {
+  if (!(decided > 0)) return undefined;
+  const z = CONFIDENCE_Z;
+  const p = wins / decided;
+  const z2 = z * z;
+  const centre = p + z2 / (2 * decided);
+  const spread = z * Math.sqrt((p * (1 - p) + z2 / (4 * decided)) / decided);
+  return Math.max(0, (centre - spread) / (1 + z2 / decided));
+}
+
+/** "Won 18 of 20 (90%). With this much history, likely at least 72%." */
+export function trustLine(rec: Pick<SetupRecord, "wins" | "losses">): string | undefined {
+  const decided = rec.wins + rec.losses;
+  const likely = likelyWinRate(rec.wins, decided);
+  if (likely === undefined) return undefined;
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  return `Won ${rec.wins} of ${decided} (${pct(rec.wins / decided)}). With this much history, likely at least ${pct(likely)}.`;
+}
+
+/** Choices for "only setups that have proved themselves": 0 = off. */
+export const MIN_LIKELY_CHOICES = [0, 0.5, 0.6, 0.7, 0.8] as const;
+
 /** What one past match taught: + good, - bad, undefined nothing yet. */
 function lesson(m: HuntMatch): number | undefined {
   if (m.status === "not") return -1; // you said it wasn't your setup
@@ -513,10 +641,23 @@ export function onePerMoment(
   const dir = (m: HuntMatch) => setups.find((s) => s.id === m.setupId)?.direction ?? "";
   const key = (m: HuntMatch) => `${m.symbol}|${m.interval}|${m.time}|${dir(m)}`;
   const shown = new Set(existing.map(key));
+  // The same moment seen again on the next candles (a sweep stays visible for
+  // a few): already told, so no second alert.
+  const repeat = (m: HuntMatch) => {
+    const window = REPEAT_BARS * (intervalSpec(m.interval)?.ms ?? 0);
+    return existing.some(
+      (e) =>
+        e.symbol === m.symbol &&
+        e.interval === m.interval &&
+        dir(e) === dir(m) &&
+        e.time < m.time &&
+        m.time - e.time < window,
+    );
+  };
   const best = new Map<string, HuntMatch>();
   for (const m of found) {
     const k = key(m);
-    if (shown.has(k)) continue;
+    if (shown.has(k) || repeat(m)) continue;
     const cur = best.get(k);
     if (!cur || m.score > cur.score) best.set(k, m);
   }
@@ -542,6 +683,7 @@ export function freshPrey(
       m.symbol === symbol &&
       m.interval === interval &&
       m.status === "new" &&
+      !m.quiet &&
       now - m.firedAt < Math.max(2 * barMs, 120_000),
   );
   const setup = match && setups.find((s) => s.id === match.setupId);

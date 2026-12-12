@@ -19,6 +19,11 @@ import {
   lastTimeLabel,
   type HuntMatch,
   type HuntSetup,
+  REPEAT_BARS,
+  pastReward,
+  worthAlert,
+  likelyWinRate,
+  trustLine,
 } from "./hunt";
 
 /** Candles from a list of closes (small wicks). */
@@ -167,7 +172,19 @@ describe("one prey per moment", () => {
   });
   it("never shows the same candle twice", () => {
     expect(onePerMoment([m("4", "b", 90)], [m("1", "a", 64)], setups)).toEqual([]);
-    expect(onePerMoment([m("5", "b", 90, 2)], [m("1", "a", 64)], setups)).toHaveLength(1);
+  });
+
+  it("the same moment on the next candles isn't a new alert; much later it is", () => {
+    const MIN = 60_000;
+    // A sweep stays visible for a few candles: the next one is the same moment.
+    expect(onePerMoment([m("5", "b", 90, 1 + MIN)], [m("1", "a", 64)], setups)).toEqual([]);
+    expect(onePerMoment([m("6", "a", 90, 1 + 5 * MIN)], [m("1", "a", 64)], setups)).toEqual([]);
+    // REPEAT_BARS candles later: a new moment.
+    expect(
+      onePerMoment([m("7", "a", 90, 1 + REPEAT_BARS * MIN)], [m("1", "a", 64)], setups),
+    ).toHaveLength(1);
+    // The other direction is a different moment.
+    expect(onePerMoment([m("8", "c", 90, 1 + MIN)], [m("1", "a", 64)], setups)).toHaveLength(1);
   });
 });
 
@@ -231,5 +248,105 @@ describe("Hunt on the chart", () => {
     expect(lastTimeLabel(setup)).toBe("Last time −1.6%");
     expect(lastTimeLabel({ direction: "long", movePct: 2 })).toBe("Last time +2%");
     expect(lastTimeLabel({ direction: "long", avoid: true })).toBe("Careful: last time");
+  });
+});
+
+describe("last time's reward, in R", () => {
+  // A long from 100: the last 3 candles' low is 98, so the stop is just under 98
+  // (risk about 2.05). Price then rises to 106 before ever touching the stop.
+  const bar = (t: number, o: number, h: number, l: number, c: number) => ({ t, o, h, l, c });
+  const before = [
+    bar(1, 99, 100, 98, 99),
+    bar(2, 99, 100, 98.5, 99.5),
+    bar(3, 99.5, 100.5, 99, 100),
+  ];
+  const setupWith = (after: ReturnType<typeof bar>[]) => ({
+    bars: [...before, ...after],
+    at: 2,
+    direction: "long" as const,
+    source: "chart" as const,
+  });
+
+  it("counts the best move your way, measured against Hunt's stop", () => {
+    const r = pastReward(
+      setupWith([
+        bar(4, 100, 103, 99.5, 102),
+        bar(5, 102, 106, 101, 105),
+        bar(6, 105, 105, 104, 104),
+      ]),
+    )!;
+    expect(r).toBeCloseTo(6 / (100 - (98 - 100 * 0.0005)), 1); // about 2.9R
+  });
+
+  it("stops counting once the stop would have been hit", () => {
+    // Candle 4 rises 1 point first, candle 5 hits the stop, then price flies: only the 1 point counts.
+    const r = pastReward(
+      setupWith([
+        bar(4, 100, 101, 99.5, 100.5),
+        bar(5, 100, 100.5, 97, 98),
+        bar(6, 98, 110, 98, 109),
+      ]),
+    );
+    expect(r).toBeCloseTo(1 / (100 - (98 - 100 * 0.0005)), 1);
+  });
+
+  it("a candle that touches both the stop and a high counts as the stop (the careful reading)", () => {
+    expect(
+      pastReward(
+        setupWith([
+          bar(4, 100, 104, 97, 103),
+          bar(5, 103, 106, 102, 105),
+          bar(6, 105, 106, 104, 105),
+        ]),
+      ),
+    ).toBe(0);
+  });
+
+  it("can't measure a picture", () => {
+    expect(pastReward({ bars: [], at: 0, direction: "long", source: "picture" })).toBeUndefined();
+  });
+});
+
+describe("which matches deserve an alert", () => {
+  it("only those that went at least your minimum reward-to-risk last time", () => {
+    expect(worthAlert({}, 3.1, 2)).toBe(true);
+    expect(worthAlert({}, 2, 2)).toBe(true);
+    expect(worthAlert({}, 1.4, 2)).toBe(false);
+  });
+
+  it("always warns about a setup you avoid, and can't judge a picture", () => {
+    expect(worthAlert({ avoid: true }, 0.5, 3)).toBe(true);
+    expect(worthAlert({}, undefined, 3)).toBe(true);
+  });
+
+  it("minimum 0 means every match", () => {
+    expect(worthAlert({}, 0.2, 0)).toBe(true);
+  });
+});
+
+describe("how sure Hunt can be", () => {
+  it("rises with proof, never reaches 100%", () => {
+    const at = (w: number, d: number) => Math.round(likelyWinRate(w, d)! * 100);
+    expect(at(5, 5)).toBe(57);
+    expect(at(10, 10)).toBe(72);
+    expect(at(20, 20)).toBe(84);
+    expect(at(100, 100)).toBe(96);
+    expect(likelyWinRate(1000, 1000)!).toBeLessThan(1); // 99.6%: even 1,000 wins is no guarantee
+    // The same 90% win rate means more with more history.
+    expect(at(9, 10)).toBeLessThan(at(90, 100));
+    expect(likelyWinRate(0, 0)).toBeUndefined();
+  });
+
+  it("says it in plain words", () => {
+    expect(trustLine({ wins: 18, losses: 2 })).toBe(
+      "Won 18 of 20 (90%). With this much history, likely at least 70%.",
+    );
+  });
+
+  it("proved-only mode holds back a setup without enough proof", () => {
+    const proof = (wins: number, decided: number) => ({ minLikely: 0.7, wins, decided });
+    expect(worthAlert({}, 3, 2, proof(5, 5))).toBe(false); // 57%: not proved yet
+    expect(worthAlert({}, 3, 2, proof(10, 10))).toBe(true); // 72%
+    expect(worthAlert({ avoid: true }, 3, 2, proof(0, 0))).toBe(true); // a warning always shows
   });
 });

@@ -11,26 +11,55 @@
  */
 import { Eye, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { bucketStart, intervalSpec, marketInfo } from "@/features/market/symbols";
 import { alertForPrice, stopAlarm, unlockSoundOnFirstTouch } from "@/features/trade/alerts";
 import {
+  DEFAULT_MIN_RR,
   huntLevels,
   learnedMin,
   matchSetup,
-  recordLine,
+  pastReward,
   resolveShadow,
+  rrLabel,
   setupRecord,
+  trustLine,
+  worthAlert,
   type Bar,
   type HuntMatch,
   type HuntSetup,
 } from "../hunt";
-import { addMatches, getHunt, setMatchOutcome, setMatchStatus, useHunt } from "../hunt-store";
+import {
+  addMatches,
+  getHunt,
+  HUNT_MIN_LIKELY_PREF,
+  HUNT_MIN_RR_PREF,
+  setMatchOutcome,
+  setMatchStatus,
+  useHunt,
+} from "../hunt-store";
+import { useLocalPref } from "@/features/trade/use-local-pref";
+import { formatMoney } from "@/lib/format";
 import { MiniCandles } from "./mini-candles";
 import { avoidLine, avoidRecord, badSide, lastTimeMove } from "../avoid";
 import { avoidRecordFor } from "../use-avoid-record";
-import { usePaperAccount } from "@/features/trade/paper-engine";
+import { dailyLimits, usePaperAccount } from "@/features/trade/paper-engine";
+
+/** Risk per trade used for "what it was worth" when your plan sets none (1%). */
+const FALLBACK_RISK_PCT = 1;
+
+/** Your usual risk in dollars: your plan's risk per trade on your balance. */
+function usualRiskUsd(balance: number, startingBalance: number): number {
+  const pct = dailyLimits(startingBalance).maxRiskPercent;
+  return (balance * (pct > 0 && pct < 100 ? pct : FALLBACK_RISK_PCT)) / 100;
+}
+
+/** "Last time this went 1:3. Risking your usual $100, that was about +$300." */
+export function worthLine(pastR: number | undefined, riskUsd: number): string | undefined {
+  if (pastR === undefined || !(pastR > 0)) return undefined;
+  return `Last time this went ${rrLabel(pastR)}. Risking your usual ${formatMoney(riskUsd)}, that was about +${formatMoney(riskUsd * pastR)}.`;
+}
 
 const TICK_MS = 15_000;
 const SHOW_MS = 120_000;
@@ -66,6 +95,14 @@ export function HuntWatcher() {
     ...new Set(setups.filter((s) => watchable(s.interval)).map((s) => `${s.symbol}|${s.interval}`)),
   ].join(",");
   const [cards, setCards] = useState<{ match: HuntMatch; setup: HuntSetup }[]>([]);
+  const [minRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
+  const [minLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
+  // Read inside the watching loop without restarting it.
+  const prefs = useRef({ minRR, minLikely, riskUsd: 0 });
+  const riskUsd = usualRiskUsd(account.balance, account.startingBalance);
+  useEffect(() => {
+    prefs.current = { minRR, minLikely, riskUsd };
+  }, [minRR, minLikely, riskUsd]);
   useEffect(() => unlockSoundOnFirstTouch(), []);
 
   useEffect(() => {
@@ -102,7 +139,19 @@ export function HuntWatcher() {
             if (!m) continue;
             const entry = bars.at(-1)!.c;
             const lv = huntLevels(s, bars, entry);
+            // Worth a sound and a card? Last time must have gone your minimum
+            // reward-to-risk (and, if you asked, the setup must have proved itself).
+            const pastR = pastReward(s);
+            const rec = setupRecord(getHunt().matches.filter((x) => x.setupId === s.id));
+            const { minRR: rr, minLikely: likely } = prefs.current;
+            const quiet = !worthAlert(s, pastR, rr, {
+              minLikely: likely,
+              wins: rec.wins,
+              decided: rec.wins + rec.losses,
+            });
             found.push({
+              pastR,
+              ...(quiet ? { quiet } : {}),
               entry,
               stop: lv.stop,
               target: lv.target,
@@ -120,12 +169,15 @@ export function HuntWatcher() {
           }
           const fresh = addMatches(found);
           for (const match of fresh) {
+            // Recorded for the setup's history, but not worth interrupting you for.
+            if (match.quiet) continue;
             const setup = getHunt().setups.find((s) => s.id === match.setupId)!;
+            const worth = worthLine(match.pastR, prefs.current.riskUsd);
             alertForPrice(
               setup.avoid ? "Careful: a setup you avoid" : "There's prey out there",
               setup.avoid
                 ? `${preyTitle(setup)} looks like "${setup.name}", a setup you marked as bad. Think twice before trading it.`
-                : `${preyTitle(setup)} just played out your setup "${setup.name}".`,
+                : `${preyTitle(setup)} just played out your setup "${setup.name}".${worth ? ` ${worth}` : ""}`,
               match.id,
               matchHref(match),
             );
@@ -159,9 +211,10 @@ export function HuntWatcher() {
       className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[22rem] flex-col gap-2"
     >
       {cards.map(({ match, setup }) => {
-        const record = recordLine(
+        const record = trustLine(
           setupRecord(matches.filter((m) => m.setupId === setup.id && m.id !== match.id)),
         );
+        const worth = worthLine(match.pastR, riskUsd);
         const avoided = avoidLine(
           avoidRecordFor(
             setup,
@@ -232,12 +285,16 @@ export function HuntWatcher() {
                 .{avoided && ` ${avoided}`}
               </p>
             ) : (
-              <p className="text-muted mt-2 text-[11.5px]">
-                {setup.image ? "The event in your picture." : `${match.score}% alike.`}
-                {setup.movePct !== undefined &&
-                  ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
-                {record && ` Before this: ${record}.`}
-              </p>
+              <div className="mt-2 space-y-1 text-[11.5px] leading-snug">
+                <p className="text-muted">
+                  {setup.image ? "The event in your picture." : `${match.score}% alike.`}
+                  {!worth &&
+                    setup.movePct !== undefined &&
+                    ` Last time price went ${setup.movePct}% ${setup.direction === "short" ? "down" : "up"} after.`}
+                </p>
+                {worth && <p className="text-foreground tabular font-medium">{worth}</p>}
+                {record && <p className="text-muted">{record} Not a guarantee.</p>}
+              </div>
             )}
             <div className="mt-2.5 flex gap-2">
               {setup.avoid ? (
