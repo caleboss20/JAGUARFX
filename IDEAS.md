@@ -668,6 +668,7 @@ All optional, as always.
 
 ### 11h. AI
 1. **A strategy spotter:** the founder describes a strategy and gives pictures of its patterns; the AI watches and alerts when it appears. To discuss before building.
+   - **Our own trained model (discussed 12 Dec 2026, on hold until the founder says go):** fine-tune a pretrained model on the founder's setups instead of only matching shapes. Plan: train on candles (exact, small, fast) and use chart pictures only to label and check; 200 to 500 examples per class from Hunt setups, missed trades, avoid setups and journal trades; split by time, never at random, with no future candles; fine-tune in Python and PyTorch on a free Colab GPU; judge it by precision and by what its alerts would have made after costs, on months it never saw; export to ONNX and run it on our server or in the browser; Hunt alerts with a confidence ("86% like your setup"), never trades. First piece to build in Jaguar: a training-data export (candles, chart picture, label, time-based split). Check each pretrained model's licence first.
 2. Nothing in Jaguar calls an AI model today, so this needs a provider, a key kept on the server, and a spending limit.
 3. Trades it suggests always need the trader's approval.
 
