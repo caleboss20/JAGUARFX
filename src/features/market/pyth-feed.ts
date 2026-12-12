@@ -109,9 +109,9 @@ export async function pythCandles(
   // Asked for an older window than Pyth keeps: let the older source answer.
   if (opts.from !== undefined && rows[0][0] > opts.from + 7 * DAY) return null;
   const out = size.merge ? merge(rows, interval) : rows;
-  return out
-    .filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from))
-    .slice(-opts.limit);
+  const inside = out.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
+  // Like Binance: from a start, the first `limit` candles; up to an end, the last (forex-feed pickWindow).
+  return opts.from !== undefined ? inside.slice(0, opts.limit) : inside.slice(-opts.limit);
 }
 
 /** Pyth's numeric ids, looked up once per server instance. */

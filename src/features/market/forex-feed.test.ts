@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 // forex-feed is server-only; the guard package throws outside Next's server build.
 vi.mock("server-only", () => ({}));
-const { chainOpens, trimSpikes } = await import("./forex-feed");
+const { chainOpens, krakenCovers, pickWindow, trimSpikes } = await import("./forex-feed");
+type KlineRow = import("./forex-feed").KlineRow;
 
 type Row = [number, string, string, string, string, string];
 const row = (t: number, o: number, h: number, l: number, c: number): Row => [
@@ -44,5 +45,25 @@ describe("trimSpikes", () => {
     expect(trimSpikes(calm).map((r) => r.slice(1, 5).map(Number))).toEqual(
       calm.map((r) => r.slice(1, 5).map(Number)),
     );
+  });
+});
+
+describe("which candles a window returns (like Binance)", () => {
+  const row = (t: number): KlineRow => [t, "1", "1", "1", "1", "0"];
+  const rows = [1, 2, 3, 4, 5, 6].map(row);
+  it("from a start: the first ones; up to an end, or neither: the last ones", () => {
+    expect(pickWindow(rows, { limit: 2, from: 2 }).map((r) => r[0])).toEqual([2, 3]);
+    expect(pickWindow(rows, { limit: 2, to: 5 }).map((r) => r[0])).toEqual([4, 5]);
+    expect(pickWindow(rows, { limit: 2 }).map((r) => r[0])).toEqual([5, 6]);
+  });
+  it("hands an older window than Kraken keeps to Yahoo", () => {
+    const bar = 300_000;
+    const oldest = 1_000 * bar; // Kraken's first candle
+    expect(krakenCovers(oldest, { limit: 100 }, bar)).toBe(true);
+    expect(krakenCovers(oldest, { limit: 100, from: oldest + 5 * bar }, bar)).toBe(true);
+    expect(krakenCovers(oldest, { limit: 100, from: oldest - 50 * bar }, bar)).toBe(false);
+    // Only an end: the window starts `limit` candles before it.
+    expect(krakenCovers(oldest, { limit: 1000, to: oldest + 10 * bar }, bar)).toBe(false);
+    expect(krakenCovers(undefined, { limit: 10 }, bar)).toBe(false);
   });
 });

@@ -78,6 +78,37 @@ const KRAKEN_SIZES: Record<string, { m: number; merge?: boolean }> = {
   "3d": { m: 1440, merge: true },
 };
 
+/**
+ * The candles a request asks for, the way Binance answers (the chart and the
+ * backtester expect it): with a start (`from`), the FIRST `limit` candles from
+ * there; with only an end (`to`), or neither, the LAST `limit` up to it.
+ * Before 12 Dec 2026 forex always gave the last ones, so a 5-minute backtest
+ * from 20 Nov jumped to the newest days.
+ */
+export function pickWindow(
+  rows: KlineRow[],
+  opts: { limit: number; from?: number; to?: number },
+): KlineRow[] {
+  const to = opts.to ?? Infinity;
+  const inside = rows.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
+  return opts.from !== undefined ? inside.slice(0, opts.limit) : inside.slice(-opts.limit);
+}
+
+/**
+ * Does Kraken still keep the start of this window? It keeps only its latest
+ * 720 candles; an older window (a backtest from weeks ago) must come from
+ * Yahoo instead. With neither start nor end it's the latest candles: Kraken has those.
+ */
+export function krakenCovers(
+  oldest: number | undefined,
+  opts: { limit: number; from?: number; to?: number },
+  barMs: number,
+): boolean {
+  if (opts.from === undefined && opts.to === undefined) return oldest !== undefined;
+  const start = opts.from ?? (opts.to as number) - opts.limit * barMs;
+  return oldest !== undefined && oldest <= start + barMs;
+}
+
 async function krakenCandles(
   instrument: string,
   interval: TradeInterval,
@@ -104,10 +135,9 @@ async function krakenCandles(
   if (size.merge) rows = mergeRows(rows, interval);
   // Kraken keeps only its latest 720 candles: for an older window, let Yahoo
   // (years of history) answer instead.
-  if (opts.from !== undefined && (!rows.length || rows[0][0] > opts.from)) return null;
-  const to = opts.to ?? Infinity;
-  const inside = rows.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
-  return inside.slice(-opts.limit);
+  const barMs = TRADE_INTERVALS.find((i) => i.value === interval)?.ms ?? 60_000;
+  if (!krakenCovers(rows[0]?.[0], opts, barMs)) return null;
+  return pickWindow(rows, opts);
 }
 
 /**
@@ -307,9 +337,7 @@ export async function getForexCandles(
   }
   // Always lined up on candle starts: Yahoo stamps the newest candle with "now".
   const merged = mergeRows(chainOpens(rows), interval);
-  // Only the candles inside the window asked for, newest `limit` of them.
-  const inside = merged.filter((r) => r[0] <= to && (opts.from === undefined || r[0] >= opts.from));
-  return inside.slice(-opts.limit);
+  return pickWindow(merged, { ...opts, to });
 }
 
 /**
