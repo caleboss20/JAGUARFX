@@ -25,6 +25,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { fitMenu } from "../menu-fit";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { setHuntOn, useHunt } from "@/features/hunt/hunt-store";
@@ -90,19 +91,28 @@ export function ChartContextMenu({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
+  const [pos, setPos] = useState<{ left: number; top: number; maxHeight?: number }>({
+    left: x,
+    top: y,
+  });
   const [copied, setCopied] = useState(false);
   const { on: huntOn } = useHunt();
 
-  // Keep the whole menu on screen (open upward / leftward near the edges).
+  // Keep the whole menu on screen: open upward / leftward near the edges, and
+  // a menu taller than the window scrolls inside (menu-fit.ts).
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
-    setPos({
-      left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
-      top: Math.max(8, y + height > window.innerHeight - 8 ? y - height : y),
-    });
+    setPos(
+      fitMenu({
+        x,
+        y,
+        width: el.offsetWidth,
+        height: el.scrollHeight,
+        viewWidth: window.innerWidth,
+        viewHeight: window.innerHeight,
+      }),
+    );
   }, [x, y]);
 
   useEffect(() => {
@@ -113,12 +123,16 @@ export function ChartContextMenu({
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onClose);
-    window.addEventListener("wheel", onClose, { passive: true });
+    // Scrolling the chart closes the menu; scrolling the menu itself doesn't.
+    const onWheel = (e: WheelEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onClose);
-      window.removeEventListener("wheel", onClose);
+      window.removeEventListener("wheel", onWheel);
     };
   }, [onClose]);
 
@@ -155,7 +169,7 @@ export function ChartContextMenu({
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
       style={pos}
-      className="border-border bg-surface fixed z-[80] w-64 rounded-xl border p-1.5 text-[12.5px] shadow-xl"
+      className="border-border bg-surface fixed z-[80] w-64 overflow-y-auto overscroll-contain rounded-xl border p-1.5 text-[12.5px] shadow-xl"
     >
       <div className="flex items-baseline justify-between gap-2 px-2 pt-1 pb-2">
         <span className="text-muted truncate text-[11px] font-medium">{name}</span>
