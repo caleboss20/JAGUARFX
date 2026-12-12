@@ -17,6 +17,7 @@
  * An account is needed: <AccountGate> sends anyone else to sign up, and brings
  * them back to the page they wanted.
  */
+import { GoalWatcher } from "@/features/goals/goal-watcher";
 import { TimeTracker } from "@/features/dashboard/components/time-tracker";
 import { SessionReminderWatcher } from "@/features/trade/components/session-reminder-watcher";
 import { Suspense } from "react";
@@ -53,6 +54,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           <PriceAlertWatcher />
           {/* "London opens in 10 minutes" (bell menu settings) */}
           <SessionReminderWatcher />
+          {/* A calm note at each quarter of a goal (Dashboard: Your goals) */}
+          <GoalWatcher />
           {/* Counts your time in the app and on the charts (Dashboard: Your time in Jaguar) */}
           <Suspense fallback={null}>
             <TimeTracker />
