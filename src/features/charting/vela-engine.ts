@@ -86,8 +86,8 @@ export type VelaEngine = {
   problem: () => string | null;
   /** Slow connection: the chart shows saved candles, and this says how the fresh ones are doing. */
   onFreshness: (fn: ((state: Freshness) => void) | null) => void;
-  /** Load the same market again (the fresh candles have arrived). */
-  reload: () => Promise<boolean>;
+  /** Load the same market again (the fresh candles have arrived), with at least `bars` of history. */
+  reload: (bars?: number) => Promise<boolean>;
   /** Given candles: show exactly these; resolves true once they are drawn. */
   setBars: (bars: readonly VelaBar[], interval: string) => Promise<boolean>;
   /** Given candles: the next one, or the newest again with its latest prices. */
@@ -738,13 +738,13 @@ export async function createVelaEngine(
       onFreshness = fn;
       if (fn && freshness?.key === marketKey) fn(freshness.state);
     },
-    reload() {
+    reload(bars) {
       const [symbol, timeframe] = marketKey.split("|");
       freshness = null;
       settle?.(false);
       const done = new Promise<boolean>((resolve) => (settle = resolve));
       loaded = null;
-      void c.setMarket({ symbol, timeframe, bars: HISTORY, force: true });
+      void c.setMarket({ symbol, timeframe, bars: historyFor(bars), force: true });
       return done;
     },
     setBars(bars, timeframe) {

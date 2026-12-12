@@ -233,6 +233,38 @@ type ChartProps = {
 };
 
 /** The chart, in a guard: if it breaks, the order panel and the trades carry on. */
+
+/**
+ * The view that shows a time span (from the old timeframe) on these candles:
+ * from the candle at `from` up to `to`, or up to the newest one plus the usual
+ * space on the right (`to` null). At most KEEP_TIME_MOST candles wide.
+ */
+function keptTimeView(
+  data: readonly { time: number }[],
+  kept: { from: number; to: number | null },
+): { from: number; to: number } | null {
+  const count = data.length;
+  if (!count) return null;
+  const indexOf = (time: number) => {
+    let lo = 0;
+    let hi = count - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (data[mid].time <= time) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  const to = kept.to === null ? count + RIGHT_SPACE : indexOf(kept.to);
+  const from = Math.max(to - KEEP_TIME_MOST, indexOf(kept.from));
+  return { from, to: Math.max(to, from + 10) };
+}
+
+/** Two views within a candle of each other (you haven't scrolled or zoomed since). */
+function sameView(a: { from: number; to: number }, b: { from: number; to: number }) {
+  return Math.abs(a.from - b.from) < 1 && Math.abs(a.to - b.to) < 1;
+}
+
 export function TradeChart(props: ChartProps) {
   return (
     <ChartGuard>
@@ -642,6 +674,19 @@ function Chart({
         };
       }
     }
+    // Keeping the same time on screen after a timeframe change: load enough history to reach it.
+    const barMsNow = intervalSpec(interval)?.ms ?? 0;
+    const wantBars =
+      keepTime && barMsNow ? (Date.now() - keepTime.from * 1000) / barMsNow + 50 : undefined;
+    /** The view set for the kept time, to tell later whether you've moved the chart since. */
+    let keptView: { from: number; to: number } | null = null;
+    /** Show the time from the old timeframe on the candles loaded now. */
+    const showKeptTime = (kept: { from: number; to: number | null }) => {
+      const view = keptTimeView(engine.candles.data(), kept);
+      if (!view) return;
+      engine.chart.timeScale().setVisibleLogicalRange(view);
+      keptView = view;
+    };
     engine.onFreshness((state) => {
       if (cancelled) return;
       if (state !== "arrived") return setSavedCandles(state);
@@ -649,17 +694,19 @@ function Chart({
       const scale = engine.chart.timeScale();
       const view = scale.getVisibleLogicalRange();
       const before = engine.candles.data().length;
-      void engine.reload().then((ok) => {
+      // Saved candles can be hours old, so their positions don't match the fresh ones'
+      // times: a kept time you haven't moved away from is shown again by time.
+      const stillKept = keepTime && keptView && view && sameView(view, keptView) ? keepTime : null;
+      void engine.reload(wantBars).then((ok) => {
         if (cancelled || !ok) return;
-        const moved = engine.candles.data().length - before;
-        if (view) scale.setVisibleLogicalRange({ from: view.from + moved, to: view.to + moved });
+        if (stillKept) showKeptTime(stillKept);
+        else {
+          const moved = engine.candles.data().length - before;
+          if (view) scale.setVisibleLogicalRange({ from: view.from + moved, to: view.to + moved });
+        }
         setSavedCandles(null);
       });
     });
-    // Keeping the same time on screen after a timeframe change: load enough history to reach it.
-    const barMsNow = intervalSpec(interval)?.ms ?? 0;
-    const wantBars =
-      keepTime && barMsNow ? (Date.now() - keepTime.from * 1000) / barMsNow + 50 : undefined;
     void engine.load(symbol, interval, wantBars).then((ok) => {
       if (cancelled) return;
       window.clearTimeout(timeout);
@@ -669,24 +716,10 @@ function Chart({
         setProblem(why?.startsWith("Forex") ? why : null);
         return setStatus("error");
       }
-      const data = engine.candles.data();
-      const count = data.length;
-      const indexOf = (time: number) => {
-        let lo = 0;
-        let hi = count - 1;
-        while (lo < hi) {
-          const mid = (lo + hi + 1) >> 1;
-          if (data[mid].time <= time) lo = mid;
-          else hi = mid - 1;
-        }
-        return lo;
-      };
+      const count = engine.candles.data().length;
       if (range) showRange(engine.chart, range);
-      else if (keepTime && count) {
-        const to = keepTime.to === null ? count + RIGHT_SPACE : indexOf(keepTime.to);
-        const from = Math.max(to - KEEP_TIME_MOST, indexOf(keepTime.from));
-        engine.chart.timeScale().setVisibleLogicalRange({ from, to: Math.max(to, from + 10) });
-      } else
+      else if (keepTime && count) showKeptTime(keepTime);
+      else
         engine.chart
           .timeScale()
           .setVisibleLogicalRange({ from: count - VISIBLE, to: count + RIGHT_SPACE });
