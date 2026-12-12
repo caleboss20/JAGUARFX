@@ -459,6 +459,19 @@ await check("text can be written on top of a supply zone", async () => {
     : `no text was placed (${list.map((d) => d.doc?.type ?? d.type).join()})`;
 });
 
+await check("an old or partial saved plan doesn't break the Trade page", async () => {
+  await fresh({
+    "jaguar-plans-v1": {
+      plans: [{ id: "p1", name: "Old plan", risk: { riskPerTradePct: 1 } }],
+      activeId: "p1",
+    },
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(800);
+  return errors.length ? errors[0] : "";
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs

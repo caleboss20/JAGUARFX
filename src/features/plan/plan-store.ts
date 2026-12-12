@@ -8,6 +8,7 @@
  *
  * Ready-made TEMPLATES (plans/templates.ts) can be copied into your own plans.
  */
+import { asList, asRecord } from "@/lib/stored";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_RISK, type RiskControls } from "./plan-rules";
 
@@ -66,16 +67,45 @@ function readRaw(): string | null {
   }
 }
 
+/** Text items only (a damaged list keeps its good items). */
+const textList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+/**
+ * A saved plan made whole: plans from an older Jaguar, or a damaged save, get
+ * every field they're missing (empty lists, default guardrails), so no page
+ * can crash on one.
+ */
+export function completePlan(p: Plan): Plan {
+  const risk = { ...DEFAULT_RISK, ...(asRecord<RiskControls>(p.risk) ?? {}) };
+  return {
+    ...p,
+    id: typeof p.id === "string" ? p.id : String(p.id ?? ""),
+    name: typeof p.name === "string" ? p.name : "",
+    steps: textList(p.steps),
+    criteria: textList(p.criteria),
+    management: textList(p.management),
+    exits: textList(p.exits),
+    examples: textList(p.examples),
+    notes: typeof p.notes === "string" ? p.notes : "",
+    risk: {
+      ...risk,
+      custom: textList(risk.custom),
+      sessions: textList(risk.sessions) as RiskControls["sessions"],
+    },
+  };
+}
+
 export function getPlanState(): State {
   const raw = readRaw();
   if (raw !== cache.raw) {
     let value = EMPTY;
     try {
-      const parsed = raw ? { ...EMPTY, ...(JSON.parse(raw) as State) } : EMPTY;
-      // Plans saved before a guardrail existed get its default.
+      const parsed = raw ? { ...EMPTY, ...(asRecord<State>(JSON.parse(raw)) ?? {}) } : EMPTY;
       value = {
         ...parsed,
-        plans: parsed.plans.map((p) => ({ ...p, risk: { ...DEFAULT_RISK, ...p.risk } })),
+        plans: asList<Plan>(parsed.plans).map(completePlan),
+        ticks: asRecord<State["ticks"]>(parsed.ticks) ?? {},
       };
     } catch {
       /* corrupted: start fresh */
