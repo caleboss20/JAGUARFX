@@ -1,0 +1,136 @@
+# Jaguar: problems we hit and how we solved them
+
+A running record of the real problems met while building Jaguar: what went
+wrong, why, how it was fixed, what now stops it coming back, and what is still
+open. Written for the founder's own review and for investors who want to see
+how the team handles errors.
+
+Started 12 Dec 2026, covering the work from 2 Dec 2026. **Add every new
+problem here when it is solved** (newest at the top of its section).
+
+---
+
+## How we handle problems (the method)
+
+1. **Inversion first.** Before shipping, we ask what would guarantee failure
+   (a trader losing data, a blank page, wrong maths, a supplier vanishing, no
+   connection, confused beginners) and make each one impossible. The list
+   lives in `CLAUDE.md`.
+2. **Find the root cause, not the symptom.** We reproduce the bug, measure it,
+   and only then change code. Several "bugs" turned out to be the network or
+   the test itself (see below), and we fixed the right thing.
+3. **A test for every fix.** Logic lives in small pure modules with tests
+   beside them (632 automated tests on 12 Dec 2026). The money maths has
+   tests that check the browser and the server get the same result to the cent.
+4. **A failure drill.** `npm run smoke` opens the real app in a hidden browser
+   and tries to break it: damaged saved data on every page, no chart, unknown
+   drawings, no internet, dragging a stop, old saved plans. Every new way to
+   fail we find becomes a new check there.
+5. **Never fake, never guess.** A missing price blocks an order; it is never
+   made up. A damaged save reads as empty; it never crashes. User data is never
+   deleted to "fix" a bug.
+
+---
+
+## 1. Trust: the trader's data and money
+
+| Problem                                                                | What the trader saw                                                                          | Root cause                                                                                                                                       | How we fixed it                                                                                                                                                             | What guards it now                                                                   |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Typed notes reset, replays jumped back to "now"** (11 Dec)           | Writing a journal note or running a backtest replay, the text or position suddenly went back | Cloud sync pulled an older copy from the server while the trader was typing, then reloaded the page. Push and pull ran at the same time (a race) | Push and pull now take turns in a queue; the trader's newer edits always win; the page never reloads while you type, only when free                                         | A test reproduces the race; `cloud-sync.ts` comments explain the rule                |
+| **Damaged saved data broke pages** (11 Dec)                            | A page could go blank if a saved value was odd or half-written                               | Code trusted what was in browser storage                                                                                                         | Every saved value is read through one safe reader (`src/lib/stored.ts`): damaged data becomes empty, never a crash. Unknown drawings and indicators are kept, never dropped | Smoke check "damaged saved data: every page still opens"                             |
+| **An old or partial trading plan crashed the Trade screen** (12 Dec)   | Trade page error for someone with a plan saved by an older version                           | New plan fields were read without defaults                                                                                                       | `completePlan` fills any missing field, so an old plan always reads complete                                                                                                | Smoke check "an old or partial saved plan doesn't break the Trade page"              |
+| **Exit marker in the wrong place on a trade closed in parts** (11 Dec) | The journal's exit mark didn't match where the profit was taken                              | Partial take-profits were drawn as one exit                                                                                                      | Each part has its own exit mark at its exact price; the journal explains each part ("partsStory")                                                                           | Tests in `trade-parts.ts`                                                            |
+| **Closed-trade view shows an average exit** (12 Dec, open)             | A trade closed half at TP 1 and half at TP showed an "Exit" line between the two             | The line shows the average of the parts                                                                                                          | Explained to the founder; proposed fix: one mark per part at its real price, plus the reason it closed                                                                      | Not built yet (see Open items)                                                       |
+| **A slow connection could fake a result** (5 Dec)                      | Risk of a stop or target firing on stale prices                                              | Live prices stop arriving but the app kept going                                                                                                 | Orders and closes wait for real prices ("Prices delayed. Your trades wait for live prices"); missed minutes are replayed from real candles afterwards                       | Smoke check "no connection: saved candles show, with a note"                         |
+| **Stops and targets while the tab is closed** (built 5–11 Dec)         | Without it, a stop would only fire when you came back                                        | A browser app only runs while open                                                                                                               | The same rules run in three places: live (`paper-engine.ts`), catch-up when you return (`catch-up.ts`), and the server every minute (`server-watch.ts` via `/api/watch`)    | Tests check the app and the server close the same trade at the same price and amount |
+
+## 2. Money maths (cross pairs, 12 Dec)
+
+**The challenge.** Pairs like GBP/JPY have no US dollar in them. Profit is in
+yen, but the account is in dollars, so every amount (profit, size for your
+risk, margin, fees, swaps) needs a second live price (USD/JPY). Get it wrong
+and trust is gone.
+
+**How we solved it.**
+
+- One conversion rule (`quoteToUsd` in `symbols.ts`) for every place money is
+  worked out: live trading, catch-up, the server watcher, challenge loss
+  limits, both backtesters, the journal.
+- Live trading uses the live helper price. Replays and backtests use the
+  helper's price **at that same minute** (`trade/cross-rates.ts`), so a trade
+  from March uses March's rate. A test proves the app and the server give the
+  same dollar result to nine decimal places, even when today's rate differs.
+- **Never guessed.** If the helper price is missing, the result is "not a
+  number" by design, and every place checks for it: orders and stop changes are
+  refused with a plain message, closes and swaps wait for the next price,
+  equity leaves that trade out instead of showing "NaN". The last rates are
+  saved on the device for up to 3 days so a reload rarely waits.
+- Found while building: the server didn't store a trade's risk (1R) in dollars
+  like the app did; now both do, so the journal never needs an old rate.
+
+## 3. Charts
+
+| Problem                                                        | Root cause                                                                                                                             | How we fixed it                                                                                                         | Guard now                                                                                   |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Changing timeframe zoomed drawings in and out** (11–12 Dec)  | A box drawn on 1h covered a different share of the screen on 5m because a different stretch of time was shown                          | The chart remembers the time on screen and shows the same time on the new timeframe, loading the extra history it needs | Measured on real BTC data: 15m and 5m show the same 27 hours; drawings match within a pixel |
+| **Same, on a slow connection** (12 Dec)                        | Saved candles shown while waiting could be hours old; when fresh ones arrived the view kept its _position in the list_, not the _time_ | When fresh candles replace saved ones, the kept time is shown again by time (unless the trader moved the chart)         | Code comment and test run with a 7-second Binance delay                                     |
+| **Drawn lines broke into pieces** (3 Dec)                      | The editor rebuilt the drawing on every autosave; touchpad interruptions ended the line                                                | Stopped the rebuild; an interrupted stroke continues the same line                                                      | Tests                                                                                       |
+| **"Object is disposed" errors leaving the Trade page** (3 Dec) | The chart was used after it was destroyed                                                                                              | Guarded every chart call on unmount                                                                                     |                                                                                             |
+| **Candles never loaded in production** (2 Dec)                 | Worked locally, failed on the live site                                                                                                | Fixed the data path; added a spinner and a "Try again"                                                                  |                                                                                             |
+| **Chart library replaced** (11 Dec)                            | The first library (lightweight-charts) couldn't do the tools traders expect                                                            | Moved everything to Vela, behind our own types (`chart-api.ts`) so the rest of the app never depends on it directly     | `vela-contract.test.ts` lists everything Jaguar needs from Vela                             |
+| **Jumpy 1-minute candles** (investigated)                      | Looked like a chart bug                                                                                                                | Measured it: Binance delivers prices in bursts on the founder's network; the chart was right                            | Noted, nothing to change in code                                                            |
+
+## 4. Market data (prices)
+
+| Problem                                                                             | What we did                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Free, reliable forex prices are hard to get.** OANDA rejected our account request | Built our own mix: Kraken (official, free) for EUR/USD, GBP/USD, AUD/USD, USD/CAD; Yahoo for the rest; every provider behind our own adapter so it can be swapped                                                                                  |
+| **Forex backtests started on the wrong date** (12 Dec)                              | Providers returned the newest candles instead of those from the chosen start, and Kraken didn't hand over to Yahoo for older dates. Fixed with one window rule (`pickWindow`) and a handover (`krakenCovers`); all 17 markets checked on 5m and 1h |
+| **Real gold price**                                                                 | No free licensed source. Improvised with Binance PAXG (a gold-backed token) as a stand-in, then **hid gold** until a real source is chosen, rather than show a stand-in price as real                                                              |
+| **Yahoo is unofficial**                                                             | Written down as a known risk in `CLAUDE.md` and `IDEAS.md` 11j: fine for free practice, must move to a licensed feed before Jaguar takes payments                                                                                                  |
+
+## 5. Building and shipping
+
+| Problem                                                  | Root cause                                                                                                                                                                                        | Fix / what we keep doing                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Production build failures** (6 Dec and others)         | This Next.js version refuses uncached async work outside `<Suspense>`                                                                                                                             | Run the full build before every push; slow-connection overlay moved inside Suspense                                                      |
+| **Hydration errors** (3–5 Dec)                           | Server and browser rendered different first screens (reading storage too early, random section effects)                                                                                           | First render reads the same snapshot on both sides; effects only after mount                                                             |
+| **Flaky failure drill** (11 and 12 Dec)                  | Twice the "drag a stop" check failed. It was the test: its made-up price drifted, and later its test trade was "opened an hour ago", so the app correctly replayed that hour and the stop was hit | Fixed the test, not the app: it follows the made-up price and opens its trade "just now"; it now says _why_ a trade closed when it fails |
+| **Pushes failing ("Could not resolve host github.com")** | Unstable network                                                                                                                                                                                  | Pushes retry three times automatically                                                                                                   |
+| **A test file emptied by a script** (process slip)       | A file was opened for writing before being read                                                                                                                                                   | Restored from git; rule: always read before writing, edit through small scripts                                                          |
+| **Browser testing needs a real sign-in**                 | The app requires an account, and passwords are never typed by the assistant                                                                                                                       | Built our own test browser scripts with a test session and made-up prices                                                                |
+
+## 6. Product decisions made to avoid failure
+
+- **Accounts required** (11 Dec): everyone signs up before the platform, so
+  data follows the trader across devices.
+- **Keep the chart clean**: new features go in menus, side panels and short
+  notes, never permanent boxes over the candles.
+- **Advise, never force**: every rule and guardrail is optional and editable.
+- **No AGPL code**: the Pine Script add-on for Vela is not installed, because
+  its licence could force Jaguar to publish its own source.
+- **Supplier risk**: Vela is kept in our own copy (`vendor/vela`) so a breaking
+  release or a vanished package can't stop us.
+
+---
+
+## Open items (could not fix yet, or not fixed yet)
+
+| Item                                                                    | Why it's open                                            | Plan                                                             |
+| ----------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
+| Licensed forex feed                                                     | Costs money; needs the founder's decision                | Before payments: Pyth Pro, Polygon, Twelve Data or a broker feed |
+| Real gold price                                                         | Same                                                     | Hidden until then                                                |
+| Our own sign-up email sender                                            | Needs a domain and an email provider account (founder)   | Trust batch                                                      |
+| Login on two devices                                                    | Needs testing with real accounts (founder)               | Trust batch                                                      |
+| Full security review (OWASP Top 10, content security policy)            | Comes from the founder's security prompt, layer by layer | Before anything with AI, chat or sharing                         |
+| Closed-trade view shows an average exit line for trades closed in parts | Found 12 Dec                                             | One mark per part at its real price, plus the reason             |
+| Binance bursts on some networks                                         | Outside our control                                      | The app copes (saved candles, waiting for real prices)           |
+
+## What we keep doing (habits)
+
+- Lint, all tests, the production build and the failure drill before every push.
+- A test beside every new piece of logic; the three copies of the trade rules change together.
+- Every new way to fail gets a smoke check.
+- Measure before fixing: network, test or code?
+- Never guess a price, never delete user data, never fake a result.
+- Write problems and fixes into this file.

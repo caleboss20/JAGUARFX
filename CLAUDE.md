@@ -78,6 +78,8 @@ The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succe
 - **Trust is lost:** wrong maths, fills or rules. The three copies of the trade rules change together and have tests.
 - **Beginners are confused or crowded out:** plain words, one clear action, advise and never force.
 
+Record every problem solved (cause, fix, guard) or left open in `docs/CHALLENGES_LOG.md`: the founder shows it to investors.
+
 `npm run smoke` (with the app running) tries these for real in a hidden browser: damaged saved data on every page, no chart, unknown drawings and indicators, no connection, dragging a stop. Add a check there for each new way to fail you find.
 
 ## Design and product rules
