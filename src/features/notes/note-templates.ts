@@ -5,6 +5,7 @@
  * Pure functions: unit-tested in note-templates.test.ts.
  */
 import { resultR, type StoryTrade } from "@/features/journal/trade-story";
+import { periodOf } from "./review-rhythm";
 
 export type NoteTrade = StoryTrade & { id: string; symbol: string; closedAt: number };
 export type NoteReview = { followedPlan?: boolean; mistakes: string[] };
@@ -20,8 +21,15 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   { kind: "prep", name: "Before I trade today", hint: "Two minutes of prep: news, levels, mood" },
   { kind: "idea", name: "Trade idea", hint: "A setup you're watching, before you take it" },
   { kind: "lesson", name: "Lesson learned", hint: "Something a trade taught you, so you keep it" },
+  { kind: "daily", name: "Daily record", hint: "Today's trades and how you felt, filled in" },
   { kind: "weekly", name: "Weekly review", hint: "This week's numbers, filled in for you" },
   { kind: "monthly", name: "Monthly review", hint: "This month's numbers, filled in for you" },
+  {
+    kind: "quarterly",
+    name: "Refine your edge",
+    hint: "Three months of numbers: keep, change or drop",
+  },
+  { kind: "yearly", name: "Yearly review", hint: "The year against your goals, filled in for you" },
   { kind: "blank", name: "Blank note", hint: "Start from an empty page" },
 ];
 
@@ -153,14 +161,32 @@ export function fromTemplate(
           "- ",
         ].join("\n"),
       };
+    case "daily": {
+      const { from, to } = periodOf("daily", now);
+      return {
+        kind,
+        title: `Daily record · ${day}`,
+        body: [
+          "## Today's numbers (filled in from the journal)",
+          periodNumbers(trades, reviews, from, to, name),
+          "",
+          "## How I felt",
+          "- Before trading:",
+          "- After trading:",
+          "",
+          "## Did I follow my plan?",
+          "- ",
+          "",
+          "## One thing for tomorrow",
+          "- ",
+        ].join("\n"),
+      };
+    }
     case "weekly":
     case "monthly": {
       const weekly = kind === "weekly";
       const d = new Date(now);
-      const from = weekly ? weekStart(now) : new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-      const to = weekly
-        ? from + 7 * 86_400_000
-        : new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+      const { from, to } = periodOf(weekly ? "weekly" : "monthly", now);
       const label = weekly
         ? `Week of ${new Date(from).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
         : d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -179,6 +205,53 @@ export function fromTemplate(
           "",
           `## One thing to focus on next ${weekly ? "week" : "month"}`,
           "- ",
+        ].join("\n"),
+      };
+    }
+    case "quarterly": {
+      const { from, to } = periodOf("quarterly", now);
+      const q = Math.floor(new Date(from).getMonth() / 3) + 1;
+      return {
+        kind,
+        title: `Refine my edge · Q${q} ${new Date(from).getFullYear()}`,
+        body: [
+          "## Three months of numbers (filled in from the journal)",
+          periodNumbers(trades, reviews, from, to, name),
+          "",
+          "## My setups: keep, change or drop",
+          "- Setup that works (keep):",
+          "- Setup that needs a change, and what:",
+          "- Setup to drop:",
+          "",
+          "## Markets and sessions",
+          "- Where I make money (Reports shows it):",
+          "- Where I lose it:",
+          "",
+          "## My rules",
+          "- A rule to add or change in my plan:",
+        ].join("\n"),
+      };
+    }
+    case "yearly": {
+      const { from, to } = periodOf("yearly", now);
+      const year = new Date(from).getFullYear();
+      return {
+        kind,
+        title: `Yearly review · ${year}`,
+        body: [
+          `## ${year} in numbers (filled in from the journal)`,
+          periodNumbers(trades, reviews, from, to, name),
+          "",
+          "## My goals",
+          "- What I set out to do (Dashboard > Goals):",
+          "- What I reached, and what I didn't:",
+          "",
+          "## The biggest lesson of the year",
+          "- ",
+          "",
+          `## Goals for ${year + 1}`,
+          "- Money goal:",
+          "- Habit goal (plan, journal, risk):",
         ].join("\n"),
       };
     }

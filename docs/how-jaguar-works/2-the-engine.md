@@ -109,6 +109,15 @@ preference (`jaguar-journal-columns`). Edits in the table go through the same
 Saved reviews are cleaned when read (`cleanReview` in `journal-store.ts`): a
 damaged answer becomes empty instead of crashing the journal.
 
+## The review rhythm (added 12 Dec 2026)
+
+`notes/review-rhythm.ts` knows each review's period (day, week from Monday,
+month, quarter, year) and whether it's done (a note from its template was
+started in that period), due (near the period's end; the daily record only on
+days you traded) or later. The templates in `notes/note-templates.ts` fill in
+the period's numbers from the journal. The Dashboard card
+(`notes/components/review-rhythm-card.tsx`) starts the note and opens it.
+
 ## Downloads: Excel, CSV, Word, PDF (added 12 Dec 2026)
 
 Journal and Reports have a **Download** menu (`components/ui/export-menu.tsx`).

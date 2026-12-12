@@ -583,6 +583,50 @@ await check("the journal table sorts, filters, adds columns and saves a setup gr
   return errors.length ? errors[0] : (await js(`return ${BROKEN}`)) ? "page broke" : "";
 });
 
+await check("the review rhythm starts a filled-in daily record", async () => {
+  await fresh({
+    "jaguar-paper-v1": {
+      startingBalance: 10000,
+      balance: 10025,
+      positions: [],
+      pending: [],
+      closed: [
+        {
+          id: "r1",
+          symbol: "BTCUSDT",
+          side: "buy",
+          size: 0.01,
+          entry: 60000,
+          exit: 62500,
+          stopLoss: 59000,
+          openedAt: Date.now() - 7e5,
+          closedAt: Date.now() - 6e5,
+          reason: "manual",
+          fees: 0,
+          pnl: 25,
+        },
+      ],
+    },
+    "jaguar-notes-v1": "junk",
+  });
+  await go("/dashboard");
+  if (
+    !(await until(
+      `[...document.querySelectorAll("h2")].some(h=>h.textContent==="Your review rhythm")`,
+    ))
+  )
+    return "no review rhythm card";
+  const row = `[...document.querySelectorAll("li")].find(l=>l.textContent.includes("Daily record"))`;
+  if (!(await js(`return ${row}?.textContent.includes("Due now")`)))
+    return "the daily record wasn't due after trading";
+  await js(`${row}.querySelector("button").click()`);
+  if (!(await until(`location.pathname==="/notes"`))) return "Start didn't open Notes";
+  await sleep(1200);
+  if (!(await js(`return document.body.innerText.includes("Trades: 1")`)))
+    return "the note wasn't filled in";
+  return errors.length ? errors[0] : (await js(`return ${BROKEN}`)) ? "page broke" : "";
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs

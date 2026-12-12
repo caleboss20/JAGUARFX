@@ -14,6 +14,7 @@
  * Journal write to, so it updates as you trade.
  */
 import { GoalsCard } from "@/features/goals/goals-card";
+import { ReviewRhythmCard } from "@/features/notes/components/review-rhythm-card";
 import { executionGap, type ExecutionGap } from "@/features/mirror/adjustments";
 import type { MirrorTrade } from "@/features/mirror/mirror";
 import { TimeSpentCard } from "./time-spent-card";
@@ -261,6 +262,8 @@ export function DashboardView() {
         <GoalsCard />
         <TimeSpentCard />
       </div>
+
+      <ReviewRhythmCard />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
         <ScoreCard data={score} trend={trend} />

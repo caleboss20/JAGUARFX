@@ -729,7 +729,7 @@ All optional, as always.
 2. **Trade table like Notion.** **BUILT 12 Dec 2026** (choose columns, sort, filter, search, grade and note in the table). (Downloads BUILT 12 Dec 2026: Journal and Reports export to Excel, CSV, Word and PDF)
 3. **Notes:** hide and show the list on the left. (Have: check it's easy to find)
 4. **Notes:** more templates (partly: 5 exist), and flyers or posters people can add.
-5. **Review rhythm:** record daily, review weekly, reflect monthly, refine your edge quarterly, review goals yearly, with a template for each. (Partly: weekly and monthly)
+5. **Review rhythm:** record daily, review weekly, reflect monthly, refine your edge quarterly, review goals yearly, with a template for each. **BUILT 12 Dec 2026** (daily, weekly, monthly, quarterly and yearly templates filled in with your numbers; the Dashboard card shows which is due and starts it)
 6. **Written reports by AI:** weekly, monthly and yearly. A paid feature at EdgeFlo, free here for now. (Each one costs money in AI use: see 11h)
 
 ### 11h. AI
