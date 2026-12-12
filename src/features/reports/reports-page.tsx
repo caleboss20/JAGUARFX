@@ -29,6 +29,7 @@ import { useCaptures, useReviews } from "@/features/journal/journal-store";
 import { R_BUCKETS, rDistribution } from "@/features/journal/journal-stats";
 import { riskUsd, sessionAt } from "@/features/journal/trade-story";
 import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
+import { JournalDownload } from "@/features/journal/components/journal-download";
 import { BalanceChart } from "@/features/dashboard/components/balance-chart";
 import {
   AFTER_LABELS,
@@ -629,8 +630,11 @@ function Header({ name }: { name?: string }) {
       <p className="text-muted text-[13px]">
         Where your money comes from, and where it goes{name ? ` · ${name}` : ""}.
       </p>
+      <div className="ml-auto flex items-center gap-2 self-center">
+        <JournalDownload />
+      </div>
       {real && (
-        <div className="ml-auto flex items-center gap-2 self-center">
+        <div className="flex items-center gap-2 self-center">
           <RealAccountPicker />
           <Link
             href="/real/import"

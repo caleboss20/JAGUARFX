@@ -21,6 +21,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { usePaperAccount } from "@/features/trade/paper-engine";
+import { JournalDownload } from "./journal-download";
 import { useNotes, type Note } from "@/features/notes/notes-store";
 import {
   byDay,
@@ -197,6 +198,7 @@ export function JournalView() {
           ))}
         </div>
         <Term k="units" align="right" />
+        <JournalDownload />
       </div>
 
       <CoachNote summary={stats.summary} />

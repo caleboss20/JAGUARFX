@@ -726,7 +726,7 @@ All optional, as always.
 ### 11g. Plan, notes, journal and reports
 
 1. **Plan with charts at each step:** a picture and note for each level, such as internal high and range, break of structure, then confirmation of the market shift. Example: price breaks the previous higher low, then makes a lower high, so the turn to bearish is confirmed. (Partly: example pictures for the whole plan)
-2. **Trade table like Notion.**
+2. **Trade table like Notion.** (Downloads BUILT 12 Dec 2026: Journal and Reports export to Excel, CSV, Word and PDF)
 3. **Notes:** hide and show the list on the left. (Have: check it's easy to find)
 4. **Notes:** more templates (partly: 5 exist), and flyers or posters people can add.
 5. **Review rhythm:** record daily, review weekly, reflect monthly, refine your edge quarterly, review goals yearly, with a template for each. (Partly: weekly and monthly)

@@ -31,6 +31,14 @@ Set in `src/config/security-headers.ts` and sent with every page:
 - **HTTPS only, no file-type guessing, and the camera, location and payment
   features switched off.**
 
+## Downloaded files can't run anything
+
+A spreadsheet treats a cell starting with `=`, `+`, `-` or `@` as a formula,
+so a trade note like `=HYPERLINK(...)` could run when someone opens the file
+(CSV injection). Jaguar's Excel files store text as text, never as formulas,
+and its CSV files put an apostrophe before such text. Word and PDF exports
+escape every value.
+
 ## Rate limits
 
 Our public routes count requests per address and refuse floods with "too

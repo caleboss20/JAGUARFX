@@ -97,6 +97,22 @@ longer keep, cross pairs, imported history) is marked "not checked", never
 guessed. Traders run it from **Settings > Check my record**. Anything others
 will trust later (leaderboards, certificates) must pass it first.
 
+## Downloads: Excel, CSV, Word, PDF (added 12 Dec 2026)
+
+Journal and Reports have a **Download** menu (`components/ui/export-menu.tsx`).
+Each page builds one simple shape, a titled table (`src/lib/export/table.ts`),
+and small writers of our own turn it into a file, all inside the browser:
+
+- **Excel (.xlsx)** and **Word (.docx)** are really ZIP files of XML. Jaguar
+  writes them itself (`zip.ts`, `xlsx.ts`, `docx.ts`) instead of adding a
+  package; checked by opening them in Microsoft Excel and Word.
+- **CSV** for any spreadsheet tool.
+- **PDF** through the browser's print window ("Save as PDF").
+
+The journal export (`journal/journal-export.ts`) has one row per trade (times,
+market, prices, result in $ and R, fees, how it closed, and your review) and a
+summary sheet. New exports only need to build a table.
+
 ## Tests and checks
 
 - **Vitest** tests sit beside the code (`*.test.ts`): 840+ of them.
