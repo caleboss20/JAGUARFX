@@ -44,7 +44,10 @@ import {
   useHunt,
 } from "../hunt-store";
 import { DEFAULT_MIN_RR, MIN_LIKELY_CHOICES, MIN_RR_CHOICES, quietLine, rrLabel } from "../hunt";
-import { higherTimeframe, STYLE_INFO, trendLine, type TradeStyle } from "../timeframes";
+import { higherTimeframe, STYLE_INFO, type TradeStyle } from "../timeframes";
+import { huntStory, type StoryCheck } from "../hunt-story";
+import { usualRiskUsd } from "./hunt-watcher";
+import { usePaperAccount } from "@/features/trade/paper-engine";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
@@ -487,24 +490,10 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
           />
         </Panel>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
-        <span>
-          Your trade: <b>{directionLabel(setup.direction)}</b>
-        </span>
-        {match.pastR !== undefined ? (
-          <span className="text-muted">Last time this went {rrLabel(match.pastR)}.</span>
-        ) : (
-          setup.movePct !== undefined && (
-            <span className="text-muted">
-              Last time price went {setup.movePct}% {setup.direction === "short" ? "down" : "up"} in
-              the next candles.
-            </span>
-          )
-        )}
-        {trendLine(setup.direction, match.higher) && (
-          <span className="text-muted">{trendLine(setup.direction, match.higher)}</span>
-        )}
-      </div>
+      <p className="mt-3 text-[12.5px]">
+        Your trade: <b>{directionLabel(setup.direction)}</b>
+      </p>
+      <StoryPanel match={match} setup={setup} minRR={minRR} />
       {match.quiet && (
         <p className="text-muted mt-2 text-[12.5px]">
           {quietLine(match.quietWhy, { minRR, higherLabel: match.higher?.label }) ??
@@ -1052,6 +1041,76 @@ function TimeframeRules() {
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** How each check reads: a word, not an icon or a colour alone. */
+const CHECK_WORD: Record<StoryCheck["state"], { word: string; className: string }> = {
+  ok: { word: "Yes", className: "text-foreground" },
+  careful: { word: "Careful", className: "text-brand" },
+  unknown: { word: "Unknown", className: "text-muted" },
+};
+
+/**
+ * The story behind a match (hunt-story.ts): what happened last time, what is
+ * happening now, the plan, and a short check, so you understand the setup
+ * before deciding, not just compare two pictures.
+ */
+function StoryPanel({
+  match,
+  setup,
+  minRR,
+}: {
+  match: HuntMatch;
+  setup: HuntSetup;
+  minRR: number;
+}) {
+  const { matches } = useHunt();
+  const account = usePaperAccount();
+  // The record as it stood when Hunt spotted this one.
+  const record = setupRecord(
+    matches.filter((m) => m.setupId === setup.id && m.id !== match.id && m.firedAt < match.firedAt),
+  );
+  const story = huntStory({
+    setup,
+    match,
+    record,
+    riskUsd: usualRiskUsd(account.balance, account.startingBalance),
+    minRR,
+  });
+  const section = (title: string, lines: string[]) =>
+    lines.length > 0 && (
+      <section>
+        <h3 className="text-[12px] font-semibold tracking-wide uppercase">{title}</h3>
+        <div className="mt-1 space-y-1 text-[12.5px] leading-relaxed">
+          {lines.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+        </div>
+      </section>
+    );
+  return (
+    <div className="border-border mt-3 rounded-xl border p-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        {section("What happened last time", story.then)}
+        {section("What is happening now", story.now)}
+        {section("The plan if you go in", story.plan)}
+        <section>
+          <h3 className="text-[12px] font-semibold tracking-wide uppercase">Before you go in</h3>
+          <ul className="mt-1 space-y-1 text-[12.5px] leading-relaxed">
+            {story.checks.map((c) => (
+              <li key={c.text} className="flex gap-2">
+                <span className={cn("w-14 shrink-0 font-semibold", CHECK_WORD[c.state].className)}>
+                  {CHECK_WORD[c.state].word}
+                </span>
+                <span>{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <p className="border-border mt-4 border-t pt-3 text-[12.5px] font-medium">{story.summary}</p>
     </div>
   );
 }

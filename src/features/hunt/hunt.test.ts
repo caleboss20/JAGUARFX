@@ -248,8 +248,8 @@ describe("Hunt on the chart", () => {
     ).toBeNull();
   });
   it("says how price went last time", () => {
-    expect(lastTimeLabel(setup)).toBe("Last time −1.6%");
-    expect(lastTimeLabel({ direction: "long", movePct: 2 })).toBe("Last time +2%");
+    expect(lastTimeLabel(setup)).toBe("Last time down 1.6%");
+    expect(lastTimeLabel({ direction: "long", movePct: 2 })).toBe("Last time up 2%");
     expect(lastTimeLabel({ direction: "long", avoid: true })).toBe("Careful: last time");
   });
 });

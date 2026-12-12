@@ -24,6 +24,7 @@ import {
   resolveShadow,
   setupRecord,
   trustLine,
+  sideWords,
   whyQuiet,
   worthLine,
   type Bar,
@@ -42,6 +43,7 @@ import {
 } from "../hunt-store";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { higherTimeframe, trendLine, trendOf, type Trend } from "../timeframes";
+import { huntStory } from "../hunt-story";
 import { MiniCandles } from "./mini-candles";
 import { avoidLine, avoidRecord, badSide, lastTimeMove } from "../avoid";
 import { avoidRecordFor } from "../use-avoid-record";
@@ -51,7 +53,7 @@ import { dailyLimits, usePaperAccount } from "@/features/trade/paper-engine";
 const FALLBACK_RISK_PCT = 1;
 
 /** Your usual risk in dollars: your plan's risk per trade on your balance. */
-function usualRiskUsd(balance: number, startingBalance: number): number {
+export function usualRiskUsd(balance: number, startingBalance: number): number {
   const pct = dailyLimits(startingBalance).maxRiskPercent;
   return (balance * (pct > 0 && pct < 100 ? pct : FALLBACK_RISK_PCT)) / 100;
 }
@@ -203,7 +205,7 @@ export function HuntWatcher() {
               setup.avoid ? "Careful: a setup you avoid" : "There's prey out there",
               setup.avoid
                 ? `${preyTitle(setup)} looks like "${setup.name}", a setup you marked as bad. Think twice before trading it.`
-                : `${preyTitle(setup)} just played out your setup "${setup.name}".${worth ? ` ${worth}` : ""}`,
+                : `${preyTitle(setup)} just played out your setup "${setup.name}": ${sideWords(setup.direction)}.${worth ? ` ${worth}` : ""}`,
               match.id,
               matchHref(match),
             );
@@ -242,6 +244,13 @@ export function HuntWatcher() {
         );
         const worth = worthLine(match.pastR, riskUsd);
         const trend = trendLine(setup.direction, match.higher);
+        const story = huntStory({
+          setup,
+          match,
+          record: setupRecord(matches.filter((m) => m.setupId === setup.id && m.id !== match.id)),
+          riskUsd,
+          minRR,
+        });
         const avoided = avoidLine(
           avoidRecordFor(
             setup,
@@ -259,7 +268,9 @@ export function HuntWatcher() {
             <div className="flex items-start gap-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-semibold">
-                  {setup.avoid ? "Careful: a setup you avoid." : "There\u2019s prey out there."}
+                  {setup.avoid
+                    ? "Careful: a setup you avoid."
+                    : `There\u2019s prey out there: ${setup.direction === "short" ? "a sell" : "a buy"}.`}
                 </p>
                 <p className="text-muted mt-0.5 text-[12px] leading-snug">
                   <span className="text-foreground font-medium">{preyTitle(setup)}</span>{" "}
@@ -269,7 +280,11 @@ export function HuntWatcher() {
                       before trading it.
                     </>
                   ) : (
-                    <>played out your setup &ldquo;{setup.name}&rdquo;.</>
+                    <>
+                      played out your setup &ldquo;{setup.name}&rdquo;. Hunt suggests{" "}
+                      <b className="text-foreground">{sideWords(setup.direction)}</b>: last time
+                      price went {setup.direction === "short" ? "down" : "up"} after this.
+                    </>
                   )}
                 </p>
               </div>
@@ -318,6 +333,8 @@ export function HuntWatcher() {
                 </p>
                 {worth && <p className="text-foreground tabular font-medium">{worth}</p>}
                 {trend && <p className="text-muted">{trend}</p>}
+                <p className="text-muted">{story.now[0]}</p>
+                <p className="font-medium">{story.summary.split(".")[0]}. Open it to see why.</p>
                 {record && <p className="text-muted">{record} Not a guarantee.</p>}
               </div>
             )}

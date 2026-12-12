@@ -756,9 +756,15 @@ export function freshPrey(
 
 /** "Last time +1.6%" (or "−1.6%" after a short): how far price moved after your moment. */
 export function lastTimeLabel(setup: Pick<HuntSetup, "movePct" | "direction" | "avoid">): string {
-  const sign = setup.direction === "short" ? "−" : "+";
-  const move = setup.movePct !== undefined ? ` ${sign}${setup.movePct}%` : "";
+  // In words, not a sign: "down 0.72%" can't be misread the way "−0.72%" can.
+  const way = setup.direction === "short" ? "down" : "up";
+  const move = setup.movePct !== undefined ? ` ${way} ${setup.movePct}%` : "";
   return `${setup.avoid ? "Careful: last time" : "Last time"}${move}`;
+}
+
+/** "a sell (short)" / "a buy (long)": what Hunt suggests, in words. */
+export function sideWords(direction: Direction): string {
+  return direction === "short" ? "a sell (short)" : "a buy (long)";
 }
 
 /**

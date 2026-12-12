@@ -94,6 +94,8 @@ and trust is gone.
 | **Held-back matches counted as "missed"** (12 Dec, found in our own review) | Matches Hunt kept quietly still went into "Missed wins", "Good skips" and "Spotted", although you were never shown them | Held-back matches are left out of those numbers. "Spotted" says "N more held back", and each one says why (`whyQuiet`, `quietLine`: against the bigger trend, below your reward-to-risk, or not proved yet) and whether holding it back was right ("Held back, rightly" or "Held back, but it would have won +2R") | Tests for each reason; screen check with made-up matches |
 | **Big targets** (12 Dec) | The setting stopped at 1:5 | Choices now go to 1:12. The measure has no upper limit: a 12R run without touching the stop reads 1:12 | A test with a 12R move |
 
+| **Users compared two pictures but didn't understand them** (12 Dec, founder) | A match showed "then" and "now" charts and a % alike, with no explanation | Each match now tells its story (`hunt-story.ts`): what the trigger means (stops taken, who was trapped), how last time unfolded (how far in R, how many candles and how long, how close it came to the stop, whether it turned back later), what is happening now, the plan in prices and dollars, and a "before you go in" check worded as Yes / Careful / Unknown, never by colour alone. It ends with "N of M checks agree. Not a guarantee" | Tests for each part; screen check |
+
 ## 4. Market data (prices)
 
 | Problem                                                                             | What we did                                                                                                                                                                                                                                        |
