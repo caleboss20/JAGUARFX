@@ -16,9 +16,11 @@
  *
  * Phones and tablets get <DesktopOnlyNotice /> instead (see trade-screen.tsx).
  */
+import { ReviewYesterdayPrompt } from "@/features/journal/components/review-yesterday-prompt";
 import { TabTitle } from "./tab-title";
 import { REVENGE_ANSWERED_PREF } from "./account-bar";
-import { revengeCheckDue } from "@/features/plan/plan-rules";
+import { mapReason, noTradeReason, revengeCheckDue } from "@/features/plan/plan-rules";
+import { MAPPED_KEY, mappedToday, readMapped } from "../structure-map";
 import { useActivePlan } from "@/features/plan/plan-store";
 import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
 import { useNow } from "@/features/plan/use-now";
@@ -324,8 +326,17 @@ export function TradeWorkspace({
   // locked: decide it once the page is running (no hydration mismatch).
   const hydrated = useNow() > 0;
   const routineLock = useRoutineLock();
+  // Your own no-trade times and "map before you trade" (Strategy settings, plan-rules.ts).
+  const lockPlan = useActivePlan();
+  const lockNow = useNow();
+  const [mappedRaw] = useLocalPref<string>(MAPPED_KEY, "");
+  const disciplineLock =
+    lockPlan && lockNow
+      ? (noTradeReason(lockPlan.risk, lockNow) ??
+        mapReason(lockPlan.risk, mappedToday(readMapped(mappedRaw), symbol, lockNow)))
+      : undefined;
   const locked = hydrated
-    ? (lockReason(account, symbol) ?? (challenge ? null : routineLock))
+    ? (lockReason(account, symbol) ?? (challenge ? null : (routineLock ?? disciplineLock ?? null)))
     : null;
   // Live bid/ask. Right after switching markets the first bookTicker message can
   // take a few seconds, so fall back to the last traded price (already streaming
@@ -903,6 +914,8 @@ export function TradeWorkspace({
       <ModeNotice />
       {/* The browser tab: market, live price, day change. */}
       <TabTitle symbol={symbol} />
+      {/* Your first visit of the day: review yesterday's trades first? (Strategy setting) */}
+      {!analysis && <ReviewYesterdayPrompt />}
       {!analysis && (
         <AccountBar
           showRoutine={!challenge}
