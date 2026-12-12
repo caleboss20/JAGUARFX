@@ -465,6 +465,36 @@ await check("text can be written on top of a supply zone", async () => {
     : `no text was placed (${list.map((d) => d.doc?.type ?? d.type).join()})`;
 });
 
+await check("Alt+H picks the horizontal line tool, like TradingView", async () => {
+  await fresh();
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(1000);
+  await click(700, 300); // focus the page (no box focused)
+  await send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    modifiers: 1,
+    key: "h",
+    code: "KeyH",
+    windowsVirtualKeyCode: 72,
+  });
+  await send("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    modifiers: 1,
+    key: "h",
+    code: "KeyH",
+    windowsVirtualKeyCode: 72,
+  });
+  await sleep(300);
+  await click(700, 450);
+  await sleep(600);
+  const list = (await get("jaguar-drawings-BTCUSDT")) ?? [];
+  // The chart may draw it with its own tools (saved as a Vela drawing of type "hline").
+  return list.some((d) => d.type === "hline" || (d.type === "vela" && d.doc?.type === "hline"))
+    ? ""
+    : `no horizontal line was drawn (${list.map((d) => d.doc?.type ?? d.type).join() || "nothing"})`;
+});
+
 await check("an old or partial saved plan doesn't break the Trade page", async () => {
   await fresh({
     "jaguar-plans-v1": {

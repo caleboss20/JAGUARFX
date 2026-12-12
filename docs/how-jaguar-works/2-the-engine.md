@@ -109,6 +109,15 @@ preference (`jaguar-journal-columns`). Edits in the table go through the same
 Saved reviews are cleaned when read (`cleanReview` in `journal-store.ts`): a
 damaged answer becomes empty instead of crashing the journal.
 
+## Chart keyboard shortcuts (added 12 Dec 2026)
+
+The same keys as TradingView (`trade/chart-shortcuts.ts`): Alt+H horizontal
+line, Alt+J horizontal ray, Alt+V vertical line, Alt+T trend line, Alt+F
+Fibonacci, Alt+R rectangle, Alt+Z demand zone, Alt+M move measurer, Alt+P
+price range. Esc puts a tool down; Ctrl+Z and Ctrl+Y undo and redo; Ctrl+C and
+Ctrl+V copy a drawing. They never fire while you're typing in a box, and the
+tools menu shows each tool's shortcut.
+
 ## Plan step pictures (added 12 Dec 2026)
 
 Each step of a plan can carry a chart picture (`Plan.stepPictures`, at the same

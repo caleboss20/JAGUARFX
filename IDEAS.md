@@ -652,7 +652,7 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 
 **New or partly there**
 
-- **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move.
+- **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move. **BUILT** (Measurers > Move measurer).
 - **Distance to take profit:** drag a box to see pips, price distance and the rest. (Partly: quick measure, price range)
 - **Supply and demand zones:** adjustable length and height. (11 Dec 2026: own Zones button; text and other tools now go straight on top of a zone. Length and height: check) **BUILT 11 Dec 2026:** zones are as wide as you draw them, or stretch to the right.
 - **Text:** size, colour and style.
@@ -661,7 +661,7 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 - Drawing templates, such as your own Fibonacci levels. (Indicator templates exist)
 - Logarithmic and inverted price scale.
 - Share a chart snapshot by link. (Partly: the chart screenshot exists)
-- Keyboard shortcuts: Alt+H horizontal line, Alt+T trend line, Alt+F Fibonacci, Ctrl+Z undo, Shift+click ruler. (Check which exist)
+- Keyboard shortcuts: Alt+H horizontal line, Alt+T trend line, Alt+F Fibonacci, Ctrl+Z undo, Shift+click ruler. **BUILT 12 Dec 2026** (Alt+H, J, V, T, F, R, Z, M, P; Ctrl+Z/Y; Ctrl+C/V; shown in the tools menu).
 - Long and short position boxes linked to the order ticket. (The boxes exist; check the link)
 - Session boxes or killzones (Asia, London, New York), EMA ribbon, cumulative volume delta, automatic fair value gaps, BOS and CHoCH markers.
 - Renko or volume footprint. (Last: complex)

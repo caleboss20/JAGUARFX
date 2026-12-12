@@ -29,6 +29,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toolOf, type ChartTool, type VelaOnlyTool } from "@/features/charting/vela-drawings";
+import { shortcutLabel } from "../chart-shortcuts";
 import type { Drawing } from "../drawings-store";
 
 type IconType =
@@ -1169,6 +1170,11 @@ function ToolGroup({
                 >
                   <t.icon className="size-[18px] shrink-0" strokeWidth={1.4} />
                   <span className="min-w-0 flex-1 truncate whitespace-nowrap">{t.label}</span>
+                  {shortcutLabel(t.tool) && (
+                    <kbd className="text-muted shrink-0 font-sans text-[10.5px]">
+                      {shortcutLabel(t.tool)}
+                    </kbd>
+                  )}
                   <span
                     className="text-muted hover:text-foreground grid size-4 shrink-0 place-items-center rounded-full border border-current text-[9px] font-semibold"
                     title={t.hint}
@@ -1277,7 +1283,11 @@ export function FavoritesBar({
   favorites: string[];
   tool: ChartTool;
   cursorStyle: CursorStyle;
-  onPick: (t: { tool: ChartTool; cursorStyle?: CursorStyle; action?: "delete" | "wipe-pen" }) => void;
+  onPick: (t: {
+    tool: ChartTool;
+    cursorStyle?: CursorStyle;
+    action?: "delete" | "wipe-pen";
+  }) => void;
   /** Top-left in px within the chart area, or null for the default (top centre). */
   position: { x: number; y: number } | null;
   onMove: (p: { x: number; y: number }) => void;

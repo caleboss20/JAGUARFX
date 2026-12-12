@@ -117,6 +117,7 @@ import {
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
 import { DrawingLayer, type BoxLevels, type DrawTool } from "./drawing-layer";
+import { toolForKey } from "../chart-shortcuts";
 import { DrawingToolbar, toolOfDrawing, FavoritesBar, type CursorStyle } from "./drawing-toolbar";
 import { formatPercent, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -419,6 +420,22 @@ function Chart({
   const [huntSaved, setHuntSaved] = useState<{ text: string; href?: string; link?: string } | null>(
     null,
   );
+
+  // Alt + a letter picks a drawing tool, like TradingView (chart-shortcuts.ts).
+  useEffect(() => {
+    if (compact) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target;
+      if (el instanceof Element && el.closest("input, textarea, select, [contenteditable='true']"))
+        return;
+      const tool = toolForKey(e);
+      if (!tool) return;
+      e.preventDefault();
+      setDrawTool(tool);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [compact]);
 
   // Ctrl+Z undoes the last drawing change, Ctrl+Y / Ctrl+Shift+Z redoes it
   // (not while typing in a box, where the keys belong to the text).
