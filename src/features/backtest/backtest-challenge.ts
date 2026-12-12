@@ -77,12 +77,17 @@ export function challengeAfterBar(
     bar: Bar;
     open: BtOpen[];
     trades: BtTrade[];
+    /** Half the candle's spread when costs are on: open trades close at the bid or ask. */
+    half?: number;
   },
 ): { challenge: BtChallenge; check: ChallengeCheck } {
   const { symbol, startingBalance, bar, open, trades } = o;
+  const half = o.half ?? 0;
+  const out = (t: BtOpen, mid: number) => mid - (t.side === "buy" ? half : -half);
   const balance = startingBalance + trades.reduce((s, t) => s + t.pnl, 0);
-  const worst = balance + openAt(symbol, open, (t) => (t.side === "buy" ? bar.low : bar.high));
-  const atClose = balance + openAt(symbol, open, () => bar.close);
+  const worst =
+    balance + openAt(symbol, open, (t) => out(t, t.side === "buy" ? bar.low : bar.high));
+  const atClose = balance + openAt(symbol, open, (t) => out(t, bar.close));
   const day = rollDay(
     challenge.day ?? {},
     bar.time * 1000,

@@ -39,6 +39,8 @@ export type Session = {
   /** Limit / stop orders waiting for price. */
   pending?: BtPending[];
   trades: BtTrade[];
+  /** Charge the spread (and a firm's commission) like a real broker (backtest-costs.ts). */
+  costs?: boolean;
   /** Practising a prop-firm challenge on these candles (backtest-challenge.ts). */
   challenge?: BtChallenge;
 };

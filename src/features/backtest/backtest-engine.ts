@@ -10,10 +10,16 @@
  *   - a candle that opens past the stop or target (a gap) fills at its open.
  *
  * Size comes from the stop, like the Trade screen: the amount you risk (a %
- * of the backtest balance) divided by the distance to the stop. No fees or
- * spread, so results are the strategy's own.
+ * of the backtest balance) divided by the distance to the stop.
+ *
+ * Costs are optional (backtest-costs.ts). With them, `half` is half the
+ * candle's spread: exits are checked on the bid (buys) or ask (sells), entries
+ * on the ask (buys) or bid (sells), and a trade's commission comes off its
+ * result when it closes. With half = 0 and no commission, results are the
+ * strategy's own.
  */
 import { quoteToUsd } from "@/features/market/symbols";
+import { shiftBar } from "./backtest-costs";
 import { inSessions, SESSIONS, type SessionName } from "@/features/plan/plan-rules";
 
 export type Bar = { time: number; open: number; high: number; low: number; close: number };
@@ -34,6 +40,8 @@ export type BtOpen = {
   note?: string;
   /** Labels: the setup ("Breakout") and any mistakes ("Chased price"). */
   tags?: string[];
+  /** Round-trip commission (dollars), charged when it closes. */
+  commission?: number;
 };
 
 export type ExitReason = "target" | "stop" | "manual";
@@ -77,8 +85,14 @@ export function pnlOf(symbol: string, t: Pick<BtOpen, "side" | "entry" | "size">
 }
 
 /** Did this candle close the trade? Stop first; gaps fill at the candle's open. */
-export function exitOn(t: BtOpen, bar: Bar): { exit: number; reason: ExitReason } | undefined {
+export function exitOn(
+  t: BtOpen,
+  mid: Bar,
+  half = 0,
+): { exit: number; reason: ExitReason } | undefined {
   const d = dir(t.side);
+  // A buy closes at the bid (below the mid), a sell at the ask.
+  const bar = shiftBar(mid, -d * half);
   // Price beyond a level, in the trade's direction: + for a buy above, + for a sell below.
   const past = (price: number, level: number) => (price - level) * d;
   if (past(bar.open, t.stop) <= 0) return { exit: bar.open, reason: "stop" };
@@ -99,7 +113,7 @@ export function closeTrade(
   closedAt: number,
   reason: ExitReason,
 ): BtTrade {
-  const pnl = pnlOf(symbol, t, exit);
+  const pnl = pnlOf(symbol, t, exit) - (t.commission ?? 0);
   return { ...t, exit, closedAt, reason, pnl, r: t.risk > 0 ? pnl / t.risk : 0 };
 }
 
@@ -108,7 +122,9 @@ export function closeTrade(
  * below its price (sells at or above); a stop buys at or above (sells at or
  * below). A candle that opens past the price fills at its open.
  */
-export function fillOn(p: BtPending, bar: Bar): number | undefined {
+export function fillOn(p: BtPending, mid: Bar, half = 0): number | undefined {
+  // A buy fills on the ask (above the mid), a sell on the bid.
+  const bar = shiftBar(mid, dir(p.side) * half);
   const up = (p.side === "buy") === (p.type === "stop"); // fills when price rises to it
   if (up) {
     if (bar.open >= p.price) return bar.open;
@@ -126,19 +142,21 @@ export function stepBar(
   open: BtOpen[],
   bar: Bar,
   pending: BtPending[] = [],
+  /** Half the spread at this candle (0 = no costs). */
+  half = 0,
 ): { open: BtOpen[]; closed: BtTrade[]; pending: BtPending[]; filled: BtOpen[] } {
   const still: BtOpen[] = [];
   const closed: BtTrade[] = [];
   for (const t of open) {
     // A trade can't close on the candle it opened on (it opened at that close).
-    const hit = bar.time > t.openedAt ? exitOn(t, bar) : undefined;
+    const hit = bar.time > t.openedAt ? exitOn(t, bar, half) : undefined;
     if (hit) closed.push(closeTrade(symbol, t, hit.exit, bar.time, hit.reason));
     else still.push(t);
   }
   const waiting: BtPending[] = [];
   const filled: BtOpen[] = [];
   for (const p of pending) {
-    const price = bar.time > p.placedAt ? fillOn(p, bar) : undefined;
+    const price = bar.time > p.placedAt ? fillOn(p, bar, half) : undefined;
     if (price === undefined) {
       waiting.push(p);
       continue;
@@ -152,12 +170,14 @@ export function stepBar(
       risk: p.risk,
       note: p.note,
       tags: p.tags,
+      commission: p.commission,
       entry: price,
       openedAt: bar.time,
     };
     filled.push(t);
     // Filled and stopped in the same candle? Count the stop (the cautious guess).
-    const worst = p.side === "buy" ? bar.low : bar.high;
+    // The stop is checked on the closing side: the bid for a buy, the ask for a sell.
+    const worst = (p.side === "buy" ? bar.low : bar.high) - dir(p.side) * half;
     if ((worst - p.stop) * dir(p.side) <= 0)
       closed.push(closeTrade(symbol, t, p.stop, bar.time, "stop"));
     else still.push(t);

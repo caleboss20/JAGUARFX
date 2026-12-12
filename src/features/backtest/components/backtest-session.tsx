@@ -76,6 +76,13 @@ import {
   type BtChallenge,
 } from "../backtest-challenge";
 import { money, presetById } from "@/features/challenge/rules";
+import {
+  backtestSpread,
+  closePrice,
+  commissionFor,
+  entryPrice,
+  spreadWords,
+} from "../backtest-costs";
 import { CompanionChart } from "./companion-chart";
 import { MonteCarloCard } from "./monte-carlo-card";
 import { TagChip, TagPicker } from "./trade-tags";
@@ -321,8 +328,9 @@ export function BacktestSession({
           if (!bar) break;
           // A cross pair waits here until its helper rate for this candle has loaded.
           if (!helperRef.current.covers(bar.time)) break;
+          const half = halfSpread(next, bar.open, bar.time);
           const r = atTime(bar.time, () =>
-            stepBar(next.symbol, next.open, bar, next.pending ?? []),
+            stepBar(next.symbol, next.open, bar, next.pending ?? [], half),
           );
           next = {
             ...next,
@@ -331,7 +339,7 @@ export function BacktestSession({
             pending: r.pending,
             trades: [...next.trades, ...r.closed],
           };
-          next = atTime(bar.time, () => checkFirmRules(next, bar));
+          next = atTime(bar.time, () => checkFirmRules(next, bar, half));
         }
         return next;
       });
@@ -437,7 +445,16 @@ export function BacktestSession({
   );
   const riskUsd = s.riskUsd ?? (stats.balance * s.riskPct) / 100;
   const now = last?.close;
-  const entry = type === "market" ? now : Number(entryText) || undefined;
+  // With costs on, a market order deals at the ask (buy) or bid (sell), not the mid.
+  const spreadNow = last && s.costs ? backtestSpread(s.symbol, last.close, last.time) : undefined;
+  const halfNow = (spreadNow?.spread ?? 0) / 2;
+  const firm = s.challenge ? presetById(s.challenge.presetId) : undefined;
+  const entry =
+    type === "market"
+      ? now === undefined
+        ? undefined
+        : entryPrice(side, now, halfNow)
+      : Number(entryText) || undefined;
   const stop = Number(stopText) || undefined;
   const entryProblem =
     type === "market" || !entry || now === undefined
@@ -481,6 +498,9 @@ export function BacktestSession({
 
   function place() {
     if (!canPlace || !last || entry === undefined || stop === undefined) return;
+    const commission = s.costs
+      ? priceAt(last.time, () => commissionFor(firm, s.symbol, size, entry))
+      : 0;
     const base = {
       id: newId(),
       side,
@@ -488,6 +508,7 @@ export function BacktestSession({
       target,
       size,
       risk: riskUsd,
+      commission: commission || undefined,
       note: note.trim() || undefined,
       tags: tags.length ? tags : undefined,
     };
@@ -505,29 +526,43 @@ export function BacktestSession({
     setTags([]);
   }
 
-  /** Close all (share 1) or half (0.5) of a trade at the last close. */
+  /** Close all (share 1) or part (0.25, 0.5) of a trade at the last close (bid or ask with costs). */
   function closeNow(id: string, share = 1) {
     if (!last) return;
     setS((p) => {
       const t = p.open.find((x) => x.id === id);
       if (!t) return p;
+      const exit = closePrice(t.side, last.close, halfSpread(p, last.close, last.time));
       if (share >= 1)
         return {
           ...p,
           open: p.open.filter((x) => x.id !== id),
           trades: [
             ...p.trades,
-            atTime(last.time, () => closeTrade(p.symbol, t, last.close, last.time, "manual")),
+            atTime(last.time, () => closeTrade(p.symbol, t, exit, last.time, "manual")),
           ],
         };
-      const part = { ...t, id: newId(), size: t.size * share, risk: t.risk * share };
-      const rest = { ...t, size: t.size - part.size, risk: t.risk - part.risk };
+      // The commission splits with the size: each part pays its own share.
+      const cut = (n?: number, k = share) => (n === undefined ? undefined : n * k);
+      const part = {
+        ...t,
+        id: newId(),
+        size: t.size * share,
+        risk: t.risk * share,
+        commission: cut(t.commission),
+      };
+      const rest = {
+        ...t,
+        size: t.size - part.size,
+        risk: t.risk - part.risk,
+        commission: cut(t.commission, 1 - share),
+      };
       return {
         ...p,
         open: p.open.map((x) => (x.id === id ? rest : x)),
         trades: [
           ...p.trades,
-          atTime(last.time, () => closeTrade(p.symbol, part, last.close, last.time, "manual")),
+          atTime(last.time, () => closeTrade(p.symbol, part, exit, last.time, "manual")),
         ],
       };
     });
@@ -1398,7 +1433,33 @@ export function BacktestSession({
                 <dt className="text-muted">Size</dt>
                 <dd className="tabular-nums">{stopOk ? round(size) : "-"}</dd>
               </div>
+              {spreadNow && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">Spread</dt>
+                  <dd className="tabular-nums">
+                    {spreadWords(s.symbol, spreadNow.spread)}
+                    {spreadNow.widening.factor > 1 && ` (${spreadNow.widening.factor}× wider)`}
+                  </dd>
+                </div>
+              )}
+              {s.costs && firm && stopOk && last && entry !== undefined && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">Commission</dt>
+                  <dd className="tabular-nums">
+                    {formatMoney(
+                      priceAt(last.time, () => commissionFor(firm, s.symbol, size, entry)),
+                    )}
+                  </dd>
+                </div>
+              )}
             </dl>
+            {spreadNow && "why" in spreadNow.widening && (
+              <p className="text-muted mt-2 text-xs" role="status">
+                {spreadNow.widening.why === "news"
+                  ? `${spreadNow.widening.event.title}: the spread is wider for a few minutes, like at a real broker. Many traders wait it out.`
+                  : "The 5pm New York rollover: the spread is wider for a few minutes, at every broker."}
+              </p>
+            )}
             <button
               type="button"
               onClick={place}
@@ -1452,6 +1513,7 @@ export function BacktestSession({
         <OpenTrades
           session={s}
           lastClose={last?.close}
+          half={halfNow}
           lastTime={last?.time}
           priceAt={priceAt}
           onClose={closeNow}
@@ -1477,13 +1539,18 @@ export function BacktestSession({
   );
 }
 
+/** Half the spread at a candle, or 0 when this backtest has no costs. */
+function halfSpread(s: Session, mid: number, atSec: number): number {
+  return s.costs ? backtestSpread(s.symbol, mid, atSec).spread / 2 : 0;
+}
+
 /**
  * After a candle: check the firm's rules when this backtest practises a
  * challenge. The moment it's decided the account locks like the firm's: a
  * failed challenge closes what's open at the candle's close, and waiting
  * orders are cancelled either way.
  */
-function checkFirmRules(s: Session, bar: BacktestBar): Session {
+function checkFirmRules(s: Session, bar: BacktestBar, half = 0): Session {
   const c = s.challenge;
   if (!c || c.free || c.result) return s;
   const preset = presetById(c.presetId);
@@ -1494,11 +1561,14 @@ function checkFirmRules(s: Session, bar: BacktestBar): Session {
     bar,
     open: s.open,
     trades: s.trades,
+    half,
   });
   if (!challenge.result) return { ...s, challenge };
   const closedNow =
     challenge.result.status === "failed"
-      ? s.open.map((t) => closeTrade(s.symbol, t, bar.close, bar.time, "manual"))
+      ? s.open.map((t) =>
+          closeTrade(s.symbol, t, closePrice(t.side, bar.close, half), bar.time, "manual"),
+        )
       : [];
   return {
     ...s,
@@ -1625,6 +1695,7 @@ function OpenTrades({
   session: s,
   lastClose,
   lastTime,
+  half = 0,
   priceAt,
   onClose,
   onBreakEven,
@@ -1633,6 +1704,8 @@ function OpenTrades({
   session: Session;
   lastClose?: number;
   lastTime?: number;
+  /** Half the spread now (0 without costs): open trades are valued at the bid or ask. */
+  half?: number;
   /** Money at a candle's time, with a cross pair's helper rate then. */
   priceAt: <T>(sec: number, work: () => T) => T;
   onClose: (id: string, share?: number) => void;
@@ -1646,9 +1719,9 @@ function OpenTrades({
       <div className="flex items-center gap-1">
         <h2 className="font-semibold">Open trades and orders</h2>
         <InfoTip title="Managing a trade">
-          Break even moves your stop to your entry, so the worst case is no loss. Close half banks
-          part of the profit and lets the rest run. You can also drag the SL and TP lines on the
-          chart.
+          Break even moves your stop to your entry, so the worst case is no loss. Close ¼ or half
+          banks part of the profit and lets the rest run. You can also drag the SL and TP lines on
+          the chart.
         </InfoTip>
       </div>
       {s.open.length === 0 && pending.length === 0 ? (
@@ -1660,7 +1733,15 @@ function OpenTrades({
           {s.open.map((t) => {
             const now =
               lastClose !== undefined && lastTime !== undefined
-                ? priceAt(lastTime, () => closeTrade(s.symbol, t, lastClose, lastTime, "manual"))
+                ? priceAt(lastTime, () =>
+                    closeTrade(
+                      s.symbol,
+                      t,
+                      closePrice(t.side, lastClose, half),
+                      lastTime,
+                      "manual",
+                    ),
+                  )
                 : undefined;
             const atBe = t.stop === t.entry;
             return (
@@ -1711,14 +1792,20 @@ function OpenTrades({
                   >
                     Break even
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onClose(t.id, 0.5)}
-                    title="Close half at the last candle's close"
-                    className={btn}
-                  >
-                    Close half
-                  </button>
+                  {[
+                    [0.25, "Close ¼"],
+                    [0.5, "Close half"],
+                  ].map(([share, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => onClose(t.id, share as number)}
+                      title={`Close ${(share as number) * 100}% at the last candle's close and let the rest run`}
+                      className={btn}
+                    >
+                      {label}
+                    </button>
+                  ))}
                   <button
                     type="button"
                     onClick={() => onClose(t.id)}

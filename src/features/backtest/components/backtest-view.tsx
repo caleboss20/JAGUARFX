@@ -309,6 +309,8 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
   const [riskText, setRiskText] = useState("1");
   // Optional: practise a firm's challenge ("presetId|phase"), with its rules checked each candle.
   const [firmPick, setFirmPick] = useState("");
+  // On by default: practice that hides the spread makes a strategy look better than it is.
+  const [costs, setCosts] = useState(true);
   const [firmId, phaseText] = firmPick.split("|");
   const firm = firmId ? presetById(firmId) : undefined;
   const paper = usePaperAccount();
@@ -332,6 +334,7 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
       : undefined;
     onStart({
       challenge,
+      costs,
       id: newId(),
       name:
         name.trim() ||
@@ -457,6 +460,22 @@ function NewBacktest({ onStart }: { onStart: (s: Session) => void }) {
             {firm
               ? `${firm.firmName}'s own rules, checked on every candle: it fails the moment a loss limit is reached and passes at the target with at least ${firm.minDays} trading day${firm.minDays === 1 ? "" : "s"}. Practice is free here; a real challenge's fee is paid to the firm, not to Jaguar.`
               : "Pass a firm's evaluation on past candles before you pay for a real one."}
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-2">
+          <input
+            type="checkbox"
+            checked={costs}
+            onChange={(e) => setCosts(e.target.checked)}
+            className="accent-brand mt-0.5 size-4"
+          />
+          <span>
+            <span className="font-medium">Include trading costs</span>
+            <span className="text-muted block text-xs">
+              The spread, like a real broker: wider around big news and at the 5pm New York rollover
+              {firm ? `, plus ${firm.firmName}'s commission` : ""}. Off: the strategy&apos;s results
+              with no costs, which always look better than real trading.
+            </span>
           </span>
         </label>
         <div>
