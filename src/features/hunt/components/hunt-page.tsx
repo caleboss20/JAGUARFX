@@ -43,8 +43,8 @@ import {
   setMatchStatus,
   useHunt,
 } from "../hunt-store";
-import { DEFAULT_MIN_RR, MIN_LIKELY_CHOICES, MIN_RR_CHOICES, rrLabel } from "../hunt";
-import { higherTimeframe, STYLE_INFO, type TradeStyle } from "../timeframes";
+import { DEFAULT_MIN_RR, MIN_LIKELY_CHOICES, MIN_RR_CHOICES, quietLine, rrLabel } from "../hunt";
+import { higherTimeframe, STYLE_INFO, trendLine, type TradeStyle } from "../timeframes";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
 import { HuntChart } from "./hunt-chart";
@@ -91,8 +91,9 @@ export function HuntPage() {
   const missed = matches.filter(
     (m) => m.status !== "taken" && (m.outcome === "win" || m.outcome === "loss"),
   );
-  // Setups to avoid have their own record (Has Hunt kept you out of it?), not missed wins.
-  const weekMissed = missed.filter((m) => now - m.firedAt < WEEK && !setupOf(m)?.avoid);
+  // Setups to avoid have their own record (Has Hunt kept you out of it?), not
+  // missed wins. Held-back matches were never shown to you, so you didn't miss them.
+  const weekMissed = missed.filter((m) => now - m.firedAt < WEEK && !setupOf(m)?.avoid && !m.quiet);
   const missedWins = weekMissed.filter((m) => m.outcome === "win");
   const goodSkips = weekMissed.filter((m) => m.outcome === "loss");
   const tabList = tab === "missed" ? missed : matches;
@@ -171,7 +172,15 @@ export function HuntPage() {
 
       {/* This week */}
       <dl className="border-border bg-border grid grid-cols-2 gap-px overflow-hidden rounded-xl border md:grid-cols-4">
-        <Stat label="Spotted this week" value={String(weekMatches.length)} />
+        <Stat
+          label="Spotted this week"
+          value={String(weekMatches.filter((m) => !m.quiet).length)}
+          note={
+            weekMatches.some((m) => m.quiet)
+              ? `${weekMatches.filter((m) => m.quiet).length} more held back`
+              : undefined
+          }
+        />
         <Stat
           label="You hunted"
           value={String(weekMatches.filter((m) => m.status === "taken").length)}
@@ -241,7 +250,7 @@ export function HuntPage() {
                   active={m.id === selectedMatch?.id}
                   onClick={() => setPick(m.id)}
                   title={s ? preyTitle(s) : m.symbol}
-                  sub={s?.name ?? "Deleted setup"}
+                  sub={`${s?.name ?? "Deleted setup"}${m.quiet ? " \u00b7 held back" : ""}`}
                   right={
                     <>
                       {m.outcome === "win" || m.outcome === "loss" ? (
@@ -254,7 +263,7 @@ export function HuntPage() {
                       <span className="text-muted block text-[10.5px]">{ago(m.firedAt)}</span>
                     </>
                   }
-                  dim={m.status === "let-go" || m.status === "not"}
+                  dim={m.status === "let-go" || m.status === "not" || !!m.quiet}
                 />
               );
             })}
@@ -334,6 +343,13 @@ function OutcomeTag({ m, avoid = false }: { m: HuntMatch; avoid?: boolean }) {
     );
   if (m.status === "taken")
     return <span className="text-[11.5px] font-semibold">You hunted it</span>;
+  // Held back: was holding it back right? (You never saw it, so it's not "missed".)
+  if (m.quiet)
+    return m.outcome === "win" ? (
+      <span className="tabular text-[11.5px] font-semibold">Held back, won {fmtR(m.r ?? 0)}</span>
+    ) : (
+      <span className="text-muted text-[11.5px] font-semibold">Held back, rightly</span>
+    );
   return m.outcome === "win" ? (
     <span className="text-profit tabular text-[12px] font-semibold">
       Missed win {fmtR(m.r ?? 0)}
@@ -412,6 +428,7 @@ function Panel({
 
 function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) {
   const [liveDrawings] = useDrawings(match.symbol);
+  const [minRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
   if (!setup) return <p className="text-muted text-[13px]">The setup behind this was deleted.</p>;
   const name = marketInfo(match.symbol)?.displayName ?? match.symbol;
   return (
@@ -474,13 +491,26 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
         <span>
           Your trade: <b>{directionLabel(setup.direction)}</b>
         </span>
-        {setup.movePct !== undefined && (
-          <span className="text-muted">
-            Last time price went {setup.movePct}% {setup.direction === "short" ? "down" : "up"} in
-            the next candles.
-          </span>
+        {match.pastR !== undefined ? (
+          <span className="text-muted">Last time this went {rrLabel(match.pastR)}.</span>
+        ) : (
+          setup.movePct !== undefined && (
+            <span className="text-muted">
+              Last time price went {setup.movePct}% {setup.direction === "short" ? "down" : "up"} in
+              the next candles.
+            </span>
+          )
+        )}
+        {trendLine(setup.direction, match.higher) && (
+          <span className="text-muted">{trendLine(setup.direction, match.higher)}</span>
         )}
       </div>
+      {match.quiet && (
+        <p className="text-muted mt-2 text-[12.5px]">
+          {quietLine(match.quietWhy, { minRR, higherLabel: match.higher?.label }) ??
+            "Held back: no alert was shown."}
+        </p>
+      )}
       {(match.outcome === "win" || match.outcome === "loss") && (
         <p className="border-border mt-3 rounded-lg border px-3 py-2 text-[12.5px]">
           {setup?.avoid ? (
@@ -495,6 +525,18 @@ function MatchDetail({ match, setup }: { match: HuntMatch; setup?: HuntSetup }) 
                 <b>This time it would have worked.</b> Price went your old way. One case
                 doesn&apos;t make a rule: Has Hunt kept you out of it, on the setup, keeps the
                 score.
+              </>
+            )
+          ) : match.quiet ? (
+            match.outcome === "win" ? (
+              <>
+                <b>Held back, but it would have won {fmtR(match.r ?? 0)}.</b> If this happens often,
+                your alert settings may be too strict for this setup.
+              </>
+            ) : (
+              <>
+                <b>Held back, rightly.</b> Price would have hit the stop first: the filter kept you
+                out of a loss.
               </>
             )
           ) : match.status === "taken" ? (

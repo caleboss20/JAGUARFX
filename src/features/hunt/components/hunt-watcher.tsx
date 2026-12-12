@@ -22,10 +22,10 @@ import {
   matchSetup,
   pastReward,
   resolveShadow,
-  rrLabel,
   setupRecord,
   trustLine,
-  worthAlert,
+  whyQuiet,
+  worthLine,
   type Bar,
   type HuntMatch,
   type HuntSetup,
@@ -41,8 +41,7 @@ import {
   useHunt,
 } from "../hunt-store";
 import { useLocalPref } from "@/features/trade/use-local-pref";
-import { formatMoney } from "@/lib/format";
-import { againstTrend, higherTimeframe, trendLine, trendOf, type Trend } from "../timeframes";
+import { higherTimeframe, trendLine, trendOf, type Trend } from "../timeframes";
 import { MiniCandles } from "./mini-candles";
 import { avoidLine, avoidRecord, badSide, lastTimeMove } from "../avoid";
 import { avoidRecordFor } from "../use-avoid-record";
@@ -55,12 +54,6 @@ const FALLBACK_RISK_PCT = 1;
 function usualRiskUsd(balance: number, startingBalance: number): number {
   const pct = dailyLimits(startingBalance).maxRiskPercent;
   return (balance * (pct > 0 && pct < 100 ? pct : FALLBACK_RISK_PCT)) / 100;
-}
-
-/** "Last time this went 1:3. Risking your usual $100, that was about +$300." */
-export function worthLine(pastR: number | undefined, riskUsd: number): string | undefined {
-  if (pastR === undefined || !(pastR > 0)) return undefined;
-  return `Last time this went ${rrLabel(pastR)}. Risking your usual ${formatMoney(riskUsd)}, that was about +${formatMoney(riskUsd * pastR)}.`;
 }
 
 const TICK_MS = 15_000;
@@ -173,18 +166,18 @@ export function HuntWatcher() {
             const { minRR: rr, minLikely: likely, checkTrend: useTrend } = prefs.current;
             // Top-down: a match against the bigger trend is kept quietly.
             const higher = await higherTrend(symbol, interval);
-            const against = useTrend && !s.avoid && againstTrend(s.direction, higher?.trend);
-            const quiet =
-              against ||
-              !worthAlert(s, pastR, rr, {
-                minLikely: likely,
-                wins: rec.wins,
-                decided: rec.wins + rec.losses,
-              });
+            const quietWhy = whyQuiet({
+              setup: s,
+              pastR,
+              minRR: rr,
+              higherTrend: higher?.trend,
+              checkTrend: useTrend,
+              proof: { minLikely: likely, wins: rec.wins, decided: rec.wins + rec.losses },
+            });
             found.push({
               pastR,
               ...(higher ? { higher } : {}),
-              ...(quiet ? { quiet } : {}),
+              ...(quietWhy ? { quiet: true, quietWhy } : {}),
               entry,
               stop: lv.stop,
               target: lv.target,

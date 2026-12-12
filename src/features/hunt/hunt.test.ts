@@ -24,6 +24,9 @@ import {
   worthAlert,
   likelyWinRate,
   trustLine,
+  whyQuiet,
+  quietLine,
+  worthLine,
 } from "./hunt";
 
 /** Candles from a list of closes (small wicks). */
@@ -366,5 +369,63 @@ describe("last time is measured over the setup's own style", () => {
     const scalp = pastReward({ ...base, interval: "1m" })!;
     const day = pastReward({ ...base, interval: "15m" })!;
     expect(day).toBeGreaterThan(scalp);
+  });
+});
+
+describe("why a match is held back", () => {
+  const base = { setup: { direction: "long" as const }, minRR: 2, checkTrend: true };
+  it("against the bigger trend comes first, then reward, then proof", () => {
+    expect(whyQuiet({ ...base, pastR: 3, higherTrend: "down" })).toBe("trend");
+    expect(whyQuiet({ ...base, pastR: 1, higherTrend: "up" })).toBe("reward");
+    expect(whyQuiet({ ...base, pastR: 3, proof: { minLikely: 0.7, wins: 3, decided: 3 } })).toBe(
+      "proof",
+    );
+    expect(whyQuiet({ ...base, pastR: 3, higherTrend: "sideways" })).toBeUndefined();
+  });
+
+  it("the trend check can be off, and a setup you avoid always warns", () => {
+    expect(whyQuiet({ ...base, checkTrend: false, pastR: 3, higherTrend: "down" })).toBeUndefined();
+    expect(
+      whyQuiet({
+        ...base,
+        setup: { direction: "long", avoid: true },
+        pastR: 0,
+        higherTrend: "down",
+      }),
+    ).toBeUndefined();
+  });
+
+  it("says why in plain words", () => {
+    expect(quietLine("reward", { minRR: 2 })).toBe(
+      "Held back: last time went less than your 1:2. No alert was shown.",
+    );
+    expect(quietLine("trend", { minRR: 2, higherLabel: "4h" })).toContain("against the 4h trend");
+  });
+});
+
+describe("what last time was worth", () => {
+  it("in your usual risk, and nothing when it can't say", () => {
+    expect(worthLine(3, 100)).toBe(
+      "Last time this went 1:3. Risking your usual $100.00, that was about +$300.00.",
+    );
+    expect(worthLine(undefined, 100)).toBeUndefined();
+    expect(worthLine(0, 100)).toBeUndefined();
+    expect(worthLine(2, 0)).toBeUndefined();
+  });
+});
+
+describe("big moves are measured in full", () => {
+  it("a run to 12 times the risk reads 1:12", () => {
+    const bar = (t: number, c: number) => ({ t, o: c, h: c + 0.1, l: c - 0.1, c });
+    // Stop just under 99.9 (risk about 0.15); price then climbs to about 102.
+    const bars = [
+      bar(0, 100),
+      bar(1, 100),
+      bar(2, 100),
+      ...Array.from({ length: 12 }, (_, i) => bar(3 + i, 100 + (i + 1) * 0.16)),
+    ];
+    const r = pastReward({ bars, at: 2, direction: "long", source: "chart", interval: "1m" })!;
+    expect(r).toBeGreaterThanOrEqual(12);
+    expect(worthAlert({}, r, 12)).toBe(true);
   });
 });

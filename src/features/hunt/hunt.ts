@@ -14,7 +14,8 @@
 
 import type { Drawing } from "@/features/trade/drawings-store";
 import { intervalSpec } from "@/features/market/symbols";
-import { MEASURE_MOST, measureCandles, type Trend } from "./timeframes";
+import { againstTrend, MEASURE_MOST, measureCandles, type Trend } from "./timeframes";
+import { formatMoney } from "@/lib/format";
 
 export type Bar = { t: number; o: number; h: number; l: number; c: number };
 
@@ -93,11 +94,17 @@ export type HuntMatch = {
   /** The bigger timeframe's trend when it fired (timeframes.ts), if Hunt could read it. */
   higher?: { label: string; trend: Trend };
   /**
-   * Recorded without an alert: last time this setup went less than your
-   * minimum reward-to-risk. Kept for the record; no sound, card or chart arrow.
+   * Recorded without an alert (whyQuiet): kept for the setup's record, with no
+   * sound, card or chart arrow. Not counted as a missed win or a good skip,
+   * since you were never shown it.
    */
   quiet?: boolean;
+  /** Why it was held back. */
+  quietWhy?: QuietReason;
 };
+
+/** Why Hunt held a match back: last time's reward, the bigger trend, or not enough proof yet. */
+export type QuietReason = "reward" | "trend" | "proof";
 
 /** Candles compared (ending at the setup's candle). */
 export const WINDOW = 30;
@@ -418,6 +425,34 @@ export function stopBeyond(direction: Direction, recent: Bar[], price: number): 
 export function pastReward(
   setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source"> & { interval?: string },
 ): number | undefined {
+  return pastJourney(setup)?.bestR;
+}
+
+/** How last time unfolded after your moment, measured with Hunt's own stop. */
+export type PastJourney = {
+  /** The best move your way before the stop, in R (pastReward). */
+  bestR: number;
+  /** Candles after the moment until that best point (1 = the next candle). */
+  candlesToBest: number;
+  /** Candles until price first reached 1R, if it did before the stop. */
+  candlesTo1R?: number;
+  /** How far toward the stop price went before the best point, 0-1 of the risk. */
+  closestToStop: number;
+  /** The stop was hit within the measured candles (after the best point). */
+  stopHit: boolean;
+  /** Candles measured (fewer for setups saved before 12 Dec 2026). */
+  measured: number;
+};
+
+/**
+ * Last time, candle by candle: from the close of your candle, with Hunt's
+ * stop rule (stopBeyond), over as many candles as the setup's timeframe
+ * measures (measureCandles). Within a candle the stop counts first (the
+ * careful reading). Undefined for a picture or with too few saved candles.
+ */
+export function pastJourney(
+  setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source"> & { interval?: string },
+): PastJourney | undefined {
   if (setup.source === "picture" || !setup.bars.length) return undefined;
   const { bars, at, direction } = setup;
   const candles = setup.interval ? measureCandles(setup.interval) : AFTER;
@@ -429,18 +464,40 @@ export function pastReward(
   if (!(risk > 0)) return undefined;
   const short = direction === "short";
   let best = 0;
-  for (const b of after) {
-    // The careful reading: within a candle the stop counts first.
-    if (short ? b.h >= stop : b.l <= stop) break;
-    best = Math.max(best, short ? entry - b.l : b.h - entry);
+  let candlesToBest = 0;
+  let candlesTo1R: number | undefined;
+  let worstAgainst = 0;
+  let worstBeforeBest = 0;
+  let stopHit = false;
+  for (let k = 0; k < after.length; k++) {
+    const b = after[k];
+    if (short ? b.h >= stop : b.l <= stop) {
+      stopHit = true;
+      break;
+    }
+    worstAgainst = Math.max(worstAgainst, short ? b.h - entry : entry - b.l);
+    const gain = short ? entry - b.l : b.h - entry;
+    if (gain > best) {
+      best = gain;
+      candlesToBest = k + 1;
+      worstBeforeBest = worstAgainst;
+    }
+    if (candlesTo1R === undefined && gain >= risk) candlesTo1R = k + 1;
   }
-  return Math.round((best / risk) * 10) / 10;
+  return {
+    bestR: Math.round((best / risk) * 10) / 10,
+    candlesToBest,
+    ...(candlesTo1R !== undefined ? { candlesTo1R } : {}),
+    closestToStop: Math.min(1, Math.max(0, worstBeforeBest / risk)),
+    stopHit,
+    measured: after.length,
+  };
 }
 
 /** The smallest reward-to-risk Hunt alerts on, by default (1:2). 0 = alert on every match. */
 export const DEFAULT_MIN_RR = 2;
 /** Choices in Hunt's setting. */
-export const MIN_RR_CHOICES = [0, 1, 1.5, 2, 3, 4, 5] as const;
+export const MIN_RR_CHOICES = [0, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12] as const;
 
 /**
  * Does this match deserve an alert? A setup you avoid always warns you. A
@@ -702,4 +759,46 @@ export function lastTimeLabel(setup: Pick<HuntSetup, "movePct" | "direction" | "
   const sign = setup.direction === "short" ? "−" : "+";
   const move = setup.movePct !== undefined ? ` ${sign}${setup.movePct}%` : "";
   return `${setup.avoid ? "Careful: last time" : "Last time"}${move}`;
+}
+
+/**
+ * Should this match be held back, and why? A setup you avoid always warns
+ * you. Otherwise, in this order: against the bigger trend (when you check
+ * it), last time below your minimum reward-to-risk, then not proved enough
+ * (when you ask for proof). Undefined: worth an alert.
+ */
+export function whyQuiet(input: {
+  setup: Pick<HuntSetup, "avoid" | "direction">;
+  pastR: number | undefined;
+  minRR: number;
+  higherTrend?: Trend;
+  checkTrend: boolean;
+  proof?: { minLikely: number; wins: number; decided: number };
+}): QuietReason | undefined {
+  const { setup, pastR, minRR, proof } = input;
+  if (setup.avoid) return undefined;
+  if (input.checkTrend && againstTrend(setup.direction, input.higherTrend)) return "trend";
+  if (!worthAlert(setup, pastR, minRR)) return "reward";
+  if (!worthAlert(setup, pastR, 0, proof)) return "proof";
+  return undefined;
+}
+
+/** A held-back match in plain words, for the Hunt page. */
+export function quietLine(
+  why: QuietReason | undefined,
+  info: { minRR: number; higherLabel?: string },
+): string | undefined {
+  if (why === "trend")
+    return `Held back: it went against the ${info.higherLabel ?? "bigger"} trend. No alert was shown.`;
+  if (why === "reward")
+    return `Held back: last time went less than your ${rrLabel(info.minRR)}. No alert was shown.`;
+  if (why === "proof")
+    return "Held back: this setup hasn't proved itself enough yet. No alert was shown.";
+  return undefined;
+}
+
+/** "Last time this went 1:3. Risking your usual $100, that was about +$300." */
+export function worthLine(pastR: number | undefined, riskUsd: number): string | undefined {
+  if (pastR === undefined || !(pastR > 0) || !(riskUsd > 0)) return undefined;
+  return `Last time this went ${rrLabel(pastR)}. Risking your usual ${formatMoney(riskUsd)}, that was about +${formatMoney(riskUsd * pastR)}.`;
 }
