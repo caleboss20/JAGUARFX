@@ -10,7 +10,8 @@ import { useMemo, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { isForex, MARKETS } from "@/features/market/symbols";
+import { helperOf, isForex, MARKETS } from "@/features/market/symbols";
+import { ratesAt } from "@/features/trade/cross-rates";
 import { rDistribution } from "@/features/journal/journal-stats";
 import { sessionAt } from "@/features/journal/trade-story";
 import type { Bar } from "@/features/backtest/backtest-engine";
@@ -162,12 +163,33 @@ export function AutoBacktest() {
     setRun(null);
     try {
       const t = TIMEFRAMES.find((x) => x.value === tf)!;
-      const bars = await loadBars(symbol, tf, t.ms, length, setGot);
+      const all = await loadBars(symbol, tf, t.ms, length, setGot);
+      // Cross pairs: the helper market's history over the same days (GBP/JPY
+      // needs USD/JPY), so each trade's dollars use the rate of its own day.
+      const via = helperOf(symbol);
+      const helper = via
+        ? new Map([
+            [
+              via,
+              {
+                candles: (await loadBars(via, tf, t.ms, length * 2, () => {})).map((b) => ({
+                  ...b,
+                  time: b.time * 1000,
+                })),
+              },
+            ],
+          ])
+        : undefined;
+      const ratesFor = helper ? (sec: number) => ratesAt(helper, sec * 1000) : undefined;
+      // Only the candles the helper history covers: amounts are never guessed.
+      const bars = ratesFor ? all.filter((b) => ratesFor(b.time)(via!) !== undefined) : all;
+      if (bars.length < 2)
+        throw new Error("The dollar rate for this pair couldn't load. Try again.");
       if (bars.length < 300)
         throw new Error(
           "Not enough past candles for this market and timeframe. Try a bigger timeframe.",
         );
-      setRun({ result: runStrategy(symbol, bars, s), bars, symbol, tf, s });
+      setRun({ result: runStrategy(symbol, bars, s, ratesFor), bars, symbol, tf, s });
       setStatus("done");
     } catch (e) {
       setError((e as Error).message || "Couldn't load past prices.");

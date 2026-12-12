@@ -27,6 +27,8 @@ const DEVICE_KEYS = new Set([
   "jaguar-candle-cache",
   "jaguar-chart-engine",
   "jaguar-fx-rates",
+  // The last helper rates for cross pairs (live-store.ts): a price, not your data.
+  "jaguar-fx-last",
   "jaguar-login-fails",
   OWNER_KEY,
 ]);

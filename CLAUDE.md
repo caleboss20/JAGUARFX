@@ -46,7 +46,7 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 - History: `candles-client.ts`. Crypto goes from the browser straight to Binance REST; forex goes through `/api/forex/candles` (Kraken for four pairs, Yahoo as the fallback, Binance PAXG standing in for gold).
 - Live: `live-store.ts` shares one connection per source. Binance WebSocket for crypto and gold, Kraken WebSocket for four forex pairs, and `/api/forex/prices` polling as the fallback. The open chart also has its own stream.
 - Providers' replies are converted to our own types. Tradable markets are a fixed list in `symbols.ts`, not read from an exchange.
-- **Known risk:** some forex prices come from Yahoo's unofficial feed (NZD/USD, USD/JPY, USD/CHF, and the weekly and monthly charts). Cross pairs would depend on two such prices for every dollar amount. Fine for free practice; move to a licensed feed before Jaguar takes payments (IDEAS.md 11j). A missing price or helper rate blocks the order; it is never guessed.
+- **Known risk:** some forex prices come from Yahoo's unofficial feed (NZD/USD, USD/JPY, USD/CHF, and the weekly and monthly charts). Cross pairs (GBP/JPY, EUR/JPY, EUR/GBP) depend on two such prices for every dollar amount: the pair and its helper rate (`cross` in `symbols.ts`; USD/JPY or GBP/USD). Live code uses the live helper price; replays and backtests use the helper's price at that minute (`trade/cross-rates.ts`, `withRates`). Fine for free practice; move to a licensed feed before Jaguar takes payments (IDEAS.md 11j). A missing price or helper rate blocks the order; it is never guessed.
 
 **The chart** is Vela (`@luxalgo/vela`), everywhere: Trade, backtest, Hunt and the journal replay. Only `src/features/charting` knows Vela; the rest uses our own types in `chart-api.ts`. `vela-engine.ts` has two modes: live (Vela asks `jaguar-provider.ts` for candles) and given (the page hands candles over, `given-bars.ts`, `use-given-chart.ts`). `saved-candles.ts` shows the last candles on a slow connection. `trade-chart.tsx` is the Trade and backtest chart, with our own drawings in `drawing-layer.tsx` beside Vela's. Drawings are stored per market as time and price, never pixels. Every chart must keep the visible Vela logo: its licence requires a credit.
 
@@ -60,7 +60,7 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 
 Write every line as if a new teammate reads it in 20, 50 or 100 years. Jaguar is an industry project and will take payments, so weak code becomes a weak, hackable system.
 
-- **Readable first.** Specific names (`addHorizontalLine`, not `handle2`). Small modules with one job. A comment at the top of each file says what it is for and how it fits in; comments inside explain *why*, not what the code already says.
+- **Readable first.** Specific names (`addHorizontalLine`, not `handle2`). Small modules with one job. A comment at the top of each file says what it is for and how it fits in; comments inside explain _why_, not what the code already says.
 - **No vague shortcuts.** No magic numbers without a named constant and a reason. No copy-paste: share the logic. No hidden coupling: data flows through clear functions and types.
 - **Pure logic in pure modules,** with tests beside them; components stay thin.
 - **Depend on little, and own the boundary.** Outside libraries sit behind our own types (like `chart-api.ts` for Vela) and are pinned or kept in our own copy (`vendor/`).

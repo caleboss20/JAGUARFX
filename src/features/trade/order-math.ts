@@ -13,7 +13,7 @@
  *     R:R     = reward $ ÷ risk $
  */
 import { priceDecimals } from "@/lib/format";
-import { quoteToUsd, sizeStep } from "@/features/market/symbols";
+import { canPriceInUsd, quoteToUsd, sizeStep } from "@/features/market/symbols";
 import { CRYPTO_SPREAD_PCT, DEFAULT_GUARDRAILS, LEVERAGE_OPTIONS } from "./paper-account";
 
 export type Side = "buy" | "sell";
@@ -228,7 +228,13 @@ export function computeTicket(input: TicketInput): Ticket {
       : (size / lotUnits) * (input.commissionPerLot ?? 0));
 
   // ---- Guardrails and sanity checks ----
-  if (size <= 0) {
+  if (!canPriceInUsd(input.symbol ?? "")) {
+    issues.push({
+      level: "error",
+      message:
+        "This pair is priced in another currency and its dollar rate hasn't arrived yet. Give it a moment.",
+    });
+  } else if (size <= 0) {
     issues.push({
       level: "error",
       message: "Your stop is too wide for this risk: the size rounds to zero.",
@@ -366,4 +372,21 @@ export function positionPnl(
 ) {
   // In dollars: a USD/CAD profit is in Canadian dollars, converted at the exit price.
   return (price - p.entry) * p.size * (p.side === "buy" ? 1 : -1) * quoteToUsd(p.symbol, price);
+}
+
+/**
+ * A trade's risk at its original stop, in dollars (1R), at the current rate
+ * for a cross pair. Stored on cross-pair trades when they close (app and
+ * server), so the journal's R never needs a past rate.
+ */
+export function riskAtStopUsd(p: {
+  symbol: string;
+  entry: number;
+  stopLoss: number;
+  initialStopLoss?: number;
+  size: number;
+  startSize?: number;
+}): number {
+  const stop = p.initialStopLoss ?? p.stopLoss;
+  return Math.abs(p.entry - stop) * (p.startSize ?? p.size) * quoteToUsd(p.symbol, stop);
 }

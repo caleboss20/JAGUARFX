@@ -111,6 +111,41 @@ export const FOREX_SYMBOLS = [
     spreadPips: 1.5,
     usdBase: true,
   },
+  // Cross pairs: no US dollar on either side. Their profit is in the second
+  // currency (yen, pounds), turned into dollars with a helper rate (`cross`),
+  // see quoteToUsd. Prices from Yahoo every few seconds, like the pairs above.
+  {
+    symbol: "GBP_JPY",
+    displayName: "GBP/JPY",
+    name: "British Pound vs Japanese Yen",
+    color: "#7c2d12",
+    pip: 0.01,
+    lotUnits: 100_000,
+    spreadPips: 2.5,
+    // Yen per dollar: dollars = yen / USD/JPY.
+    cross: { via: "USD_JPY", divide: true },
+  },
+  {
+    symbol: "EUR_JPY",
+    displayName: "EUR/JPY",
+    name: "Euro vs Japanese Yen",
+    color: "#1e3a8a",
+    pip: 0.01,
+    lotUnits: 100_000,
+    spreadPips: 1.8,
+    cross: { via: "USD_JPY", divide: true },
+  },
+  {
+    symbol: "EUR_GBP",
+    displayName: "EUR/GBP",
+    name: "Euro vs British Pound",
+    color: "#334155",
+    pip: 0.0001,
+    lotUnits: 100_000,
+    spreadPips: 1.2,
+    // Dollars per pound: dollars = pounds x GBP/USD.
+    cross: { via: "GBP_USD", divide: false },
+  },
   {
     symbol: "XAU_USD",
     displayName: "XAU/USD",
@@ -142,6 +177,12 @@ export type MarketInfo = {
   usdBase?: boolean;
   /** false: known (old trades still read) but not offered in any list or for new trades. */
   offered?: boolean;
+  /**
+   * Cross pairs (no dollar in them): the market whose price turns the second
+   * currency into dollars. `divide`: dollars = amount / rate (yen and USD/JPY);
+   * otherwise dollars = amount x rate (pounds and GBP/USD).
+   */
+  cross?: { via: string; divide: boolean };
 };
 
 /** Every market Jaguar trades: crypto (Binance prices) then forex (Yahoo Finance prices). */
@@ -405,15 +446,72 @@ export function mergeCandles<
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Helper rates for cross pairs
+// ---------------------------------------------------------------------------
+
+/** A market's price for turning a cross pair's money into dollars, or undefined if unknown. */
+export type RateSource = (symbol: string) => number | undefined;
+
+/** Unknown everywhere until a source is set: the browser sets the live one (live-store.ts). */
+let rates: RateSource = () => undefined;
+
+/** The live source, set once in the browser. */
+export function setLiveRates(source: RateSource) {
+  rates = source;
+}
+
 /**
- * US dollars per 1 unit of the market's price currency. 1 for crypto and
- * XXX/USD pairs (prices are already in dollars). For USD/CAD the price is in
- * Canadian dollars, so 1 CAD = 1 / price USD (at 1.40, 1 CAD = $0.714).
+ * Work something out with other helper rates: a replay or a backtest uses the
+ * helper's price at that moment, not now. Only for synchronous work (the rate
+ * can't leak into anything else), and the previous source always comes back.
+ */
+export function withRates<T>(source: RateSource, work: () => T): T {
+  const before = rates;
+  rates = source;
+  try {
+    return work();
+  } finally {
+    rates = before;
+  }
+}
+
+/** The helper market a cross pair needs (USD_JPY for GBP/JPY), or null. */
+export function helperOf(symbol: string): string | null {
+  return marketInfo(symbol)?.cross?.via ?? null;
+}
+
+/**
+ * Can this market's money be worked out in dollars right now? Always for
+ * crypto and dollar pairs; for a cross pair only while its helper rate is
+ * known. Orders on a cross pair are refused without it: never guessed.
+ */
+export function canPriceInUsd(symbol: string): boolean {
+  const via = helperOf(symbol);
+  if (!via) return true;
+  const r = rates(via);
+  return r !== undefined && Number.isFinite(r) && r > 0;
+}
+
+/**
+ * US dollars per 1 unit of the market's price currency.
+ *   crypto, XXX/USD   1 (prices are already in dollars)
+ *   USD/XXX           1 / price (USD/CAD at 1.40: 1 CAD = $0.714)
+ *   cross pairs       through the helper rate: GBP/JPY's yen / USD/JPY,
+ *                     EUR/GBP's pounds x GBP/USD
+ * NaN for a cross pair whose helper rate is unknown: callers check
+ * canPriceInUsd first, so a made-up amount never reaches a balance.
  * Every profit, loss, margin and fee is in quote currency x this = dollars.
  */
 export function quoteToUsd(symbol: string | undefined, price: number): number {
   if (!symbol || !(price > 0)) return 1;
-  return marketInfo(symbol)?.usdBase ? 1 / price : 1;
+  const m = marketInfo(symbol);
+  if (m?.cross) {
+    const r = rates(m.cross.via);
+    if (r === undefined || !Number.isFinite(r) || !(r > 0)) return Number.NaN;
+    return m.cross.divide ? 1 / r : r;
+  }
+  return m?.usdBase ? 1 / price : 1;
 }
 
 /** A position's value in US dollars: size x price, converted to dollars. */

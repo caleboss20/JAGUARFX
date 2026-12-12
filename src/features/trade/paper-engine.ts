@@ -31,7 +31,17 @@ import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
 import { getLiveTick, sourceOf } from "@/features/market/live-store";
 import { clearGap, gapFrom, sourceSlowNow, sourceSlowSince } from "@/features/market/feed-health";
-import { isForex, lotUnitsOf, sizeStep, marketInfo, valueUsd } from "@/features/market/symbols";
+import {
+  canPriceInUsd,
+  helperOf,
+  isForex,
+  lotUnitsOf,
+  sizeStep,
+  marketInfo,
+  valueUsd,
+  withRates,
+} from "@/features/market/symbols";
+import { ratesAt, type CandlesBySymbol } from "./cross-rates";
 import { resetStreak } from "@/features/dashboard/streak";
 import { addWildRecord, BLOWN_SHARE, getWildRecord } from "./wild";
 import {
@@ -53,7 +63,14 @@ import {
 } from "./apex";
 import { getCalendarEvents } from "@/features/news/use-news";
 import { bigEventsSoon, currenciesFor } from "@/features/news/calendar";
-import { exitFill, FEE_RATE_PER_SIDE, pendingFill, positionPnl, type Side } from "./order-math";
+import {
+  exitFill,
+  FEE_RATE_PER_SIDE,
+  pendingFill,
+  positionPnl,
+  riskAtStopUsd,
+  type Side,
+} from "./order-math";
 import {
   brokerQuote,
   DEFAULT_GUARDRAILS,
@@ -215,6 +232,16 @@ const INITIAL: PaperState = {
   pending: [],
   closed: [],
 };
+
+/** Why an order on a cross pair can't be placed right now (its helper rate isn't known yet). */
+const CROSS_RATE_TEXT = (symbol: string) => {
+  const name = marketInfo(symbol)?.displayName ?? symbol;
+  const via = marketInfo(helperOf(symbol) ?? "")?.displayName ?? "the helper rate";
+  return `${name} is priced in another currency, and Jaguar needs ${via} to turn it into dollars. That price hasn't arrived yet: try again in a moment.`;
+};
+
+/** A number, or 0 for an amount that can't be worked out yet (see positionMargin). */
+const finite = (n: number) => (Number.isFinite(n) ? n : 0);
 
 // ---------------------------------------------------------------------------
 // Store plumbing (same pattern as live-store.ts)
@@ -1254,11 +1281,17 @@ export function settleSwaps(now = Date.now()) {
   const s = load();
   let changed = false;
   const positions = s.positions.map((p) => {
+    const changedBefore = changed;
     const nights = rolloversBetween(p.openedAt, now, p.symbol);
     const due = nights - (p.swapNights ?? 0);
     if (due <= 0) return p;
     changed = true;
     const charge = swapPerNight(valueUsd(p.symbol, p.size, p.entry), p.symbol) * due;
+    // No helper rate for a cross pair right now: charge these nights next time.
+    if (!Number.isFinite(charge)) {
+      changed = changedBefore;
+      return p;
+    }
     emit({
       tone: "loss",
       kind: "swap",
@@ -1380,8 +1413,10 @@ export function usedMargin(s: PaperState) {
 
 /** Margin held by OPEN positions only (what brokers use for margin level). */
 export function positionMargin(s: PaperState) {
+  // A cross pair before its helper rate arrives counts once it can be valued:
+  // new orders wait meanwhile (placeOrder), so nothing opens on a wrong margin.
   return s.positions.reduce(
-    (sum, p) => sum + valueUsd(p.symbol, p.size, p.entry) / (p.leverage ?? 1),
+    (sum, p) => sum + finite(valueUsd(p.symbol, p.size, p.entry) / (p.leverage ?? 1)),
     0,
   );
 }
@@ -1391,7 +1426,7 @@ export function positionMargin(s: PaperState) {
 export function openPnlNow(s: PaperState) {
   return s.positions.reduce((sum, p) => {
     const t = getLiveTick(p.symbol);
-    return t ? sum + markPnl(p, t.price) : sum;
+    return t ? sum + finite(markPnl(p, t.price)) : sum;
   }, 0);
 }
 
@@ -1563,6 +1598,9 @@ function slowBlocked(symbol: string, say = true): boolean {
 export function placeOrder(req: OrderRequest): string | null {
   const s = load();
   if (slowBlocked(req.symbol, false)) return SLOW_TEXT;
+  if (!canPriceInUsd(req.symbol)) return CROSS_RATE_TEXT(req.symbol);
+  const unpriced = s.positions.find((p) => !canPriceInUsd(p.symbol));
+  if (unpriced) return CROSS_RATE_TEXT(unpriced.symbol);
   const locked = lockReason(s, req.symbol);
   if (locked) return locked;
   const challenge = activeAccountInfo().challenge;
@@ -1667,6 +1705,10 @@ function closeIn(
   const avgExit = done.length
     ? (done.reduce((a, d) => a + d.price * d.size, 0) + price * p.size) / fullSize
     : price;
+  const pnl = gross - entryFee - exitFee + swap + partsPnl;
+  // A cross pair whose helper rate is unknown right now: don't close at a
+  // made-up dollar amount; the next price (or the catch-up) closes it.
+  if (!Number.isFinite(pnl)) return s;
   const trade: ClosedTrade = {
     ...p,
     size: fullSize,
@@ -1675,7 +1717,9 @@ function closeIn(
     reason,
     fees: entryFee + exitFee + partsFees,
     swap,
-    pnl: gross - entryFee - exitFee + swap + partsPnl,
+    pnl,
+    // Cross pairs: 1R in dollars at the rate of the day, kept so the journal's R never needs a rate later.
+    ...(helperOf(p.symbol) ? { riskUsd: riskAtStopUsd(p) } : {}),
   };
   const word =
     reason === "take-profit"
@@ -1744,6 +1788,11 @@ export function closePartial(id: string, share: number, mid: number) {
   const at = Date.now();
   const gross = unrealizedPnl({ ...p, size }, price);
   const fee = sideFee(p.symbol, size, price);
+  // A cross pair without its helper rate: say so rather than bank a made-up amount.
+  if (!Number.isFinite(gross - fee)) {
+    emit({ tone: "loss", title: "Not closed yet", detail: CROSS_RATE_TEXT(p.symbol) });
+    return;
+  }
   const startSize = p.startSize ?? p.size;
   const pos: Position = {
     ...p,
@@ -1799,6 +1848,8 @@ export function updatePosition(
   const s = load();
   const p = s.positions.find((x) => x.id === id);
   if (!p) return "That position is already closed.";
+  // The risk checks below are in dollars: wait for a cross pair's helper rate.
+  if (!canPriceInUsd(p.symbol)) return CROSS_RATE_TEXT(p.symbol);
   const buy = p.side === "buy";
   let error: string | null = null;
   const apexInfo = activeAccountInfo().wild;
@@ -2138,11 +2189,18 @@ export async function catchUpMissed(
     }
     if (gap === undefined && now - from < 2 * 60_000) continue; // live prices cover it
     let got: { candles: MidCandle[]; barMs: number };
+    // A cross pair's helper candles (GBP/JPY needs USD/JPY), so each missed
+    // stop or target is priced in dollars at its own minute, like the server.
+    const via = helperOf(symbol);
+    let helper: { candles: MidCandle[] } | undefined;
     try {
       got = await fetchCandles(symbol, from, now, gap !== undefined);
+      if (via) helper = await fetchCandles(via, from, now, gap !== undefined);
     } catch {
       continue; // try again next time
     }
+    if (via && !helper?.candles.length) continue; // never guessed: try again next time
+    const helperPrices: CandlesBySymbol = new Map(via && helper ? [[via, helper]] : []);
     // Finished candles, starting after the moment each item was last checked. After a
     // slow connection the candle still forming counts too: its high and low are real.
     const done = got.candles.filter((c) =>
@@ -2153,13 +2211,16 @@ export async function catchUpMissed(
     );
     let s = load();
     for (const e of events) {
+      // Cross pairs: the helper rate of this event's minute (no change for other markets).
+      const atMinute = <T>(work: () => T): T =>
+        via ? withRates(ratesAt(helperPrices, e.at), work) : work();
       if (e.kind === "fill") {
         const o = s.pending.find((x) => x.id === e.id);
-        if (o && !lockReason(s)) s = fillPendingIn(s, o, e.price, e.at);
+        if (o && !lockReason(s)) s = atMinute(() => fillPendingIn(s, o, e.price, e.at));
       } else if (e.kind === "part") {
-        s = takePartIn(s, e.id, e.index, e.at);
+        s = atMinute(() => takePartIn(s, e.id, e.index, e.at));
       } else if (s.positions.some((x) => x.id === e.id)) {
-        s = closeIn(s, e.id, e.price, e.reason, e.at);
+        s = atMinute(() => closeIn(s, e.id, e.price, e.reason, e.at));
         const t = s.closed.find((x) => x.id === e.id);
         if (t)
           emit({
@@ -2516,6 +2577,7 @@ function stopOut(s: PaperState): PaperState {
       const t = getLiveTick(p.symbol);
       if (!t) continue;
       const pnl = markPnl(p, t.price);
+      if (!Number.isFinite(pnl)) continue; // can't be valued yet: not closed on a guess
       if (!worst || pnl < worst.pnl)
         worst = { id: p.id, price: exitPrice(p.side, t.price, p.symbol), pnl };
     }

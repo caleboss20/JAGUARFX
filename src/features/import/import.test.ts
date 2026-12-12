@@ -71,7 +71,7 @@ describe("reading numbers, times and symbols", () => {
     expect(mapSymbol("GOLD")).toBe("XAU_USD");
     expect(mapSymbol("BTCUSD")).toBe("BTCUSDT");
     expect(mapSymbol("BINANCE:ETHUSDT")).toBe("ETHUSDT");
-    expect(mapSymbol("GBPJPY.pro")).toBe("GBPJPY");
+    expect(mapSymbol("GBPJPY.pro")).toBe("GBP_JPY"); // a Jaguar market since 12 Dec 2026
     expect(mapSymbol("US30.cash")).toBe("US30");
     expect(mapSymbol("NAS100")).toBe("NAS100");
   });
@@ -211,7 +211,7 @@ describe("cTrader history", () => {
     });
     expect(r.trades[0].openedAt).toBe(Date.UTC(2026, 10, 4, 9));
     expect(r.trades[1]).toMatchObject({
-      symbol: "GBPJPY",
+      symbol: "GBP_JPY",
       side: "sell",
       size: 20_000,
       pnl: -68.21,

@@ -17,6 +17,7 @@ import { BINANCE_REST_URL, isForex } from "@/features/market/symbols";
 import type { MidCandle } from "@/features/trade/catch-up";
 import type { PaperState } from "@/features/trade/paper-engine";
 import { checkFrom, watchAccount, watchFrom } from "@/features/trade/server-watch";
+import { withHelpers } from "@/features/trade/cross-rates";
 
 export const maxDuration = 60;
 
@@ -103,7 +104,9 @@ export async function POST(request: Request) {
   for (const j of jobs) {
     const w = watchFrom(j.state, j.checkedTo);
     for (const x of [...w.positions, ...w.orders])
-      earliest.set(x.symbol, Math.min(earliest.get(x.symbol) ?? Infinity, x.from));
+      // A cross pair's helper too (GBP/JPY needs USD/JPY for its dollar amounts).
+      for (const symbol of withHelpers([x.symbol]))
+        earliest.set(symbol, Math.min(earliest.get(symbol) ?? Infinity, x.from));
   }
   const prices = new Map<string, { candles: MidCandle[]; barMs: number }>();
   await Promise.all(

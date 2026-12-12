@@ -49,7 +49,8 @@ export function riskPerUnit(t: StoryTrade): number {
 /** Dollars at risk when the trade opened (1R): size x stop distance, in dollars. */
 export function riskUsd(t: StoryTrade): number {
   if (t.riskUsd !== undefined) return t.riskUsd;
-  return riskPerUnit(t) * t.size * quoteToUsd(t.symbol, t.initialStopLoss ?? t.stopLoss);
+  const usd = riskPerUnit(t) * t.size * quoteToUsd(t.symbol, t.initialStopLoss ?? t.stopLoss);
+  return Number.isFinite(usd) ? usd : 0; // 0 = unknown: resultR shows 0, never NaN
 }
 
 /** Net result in R (after costs). 0 when the risk is unknown. */

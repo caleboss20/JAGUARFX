@@ -33,7 +33,15 @@ import {
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { marketInfo, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
+import {
+  helperOf,
+  marketInfo,
+  TRADE_INTERVALS,
+  withRates,
+  type TradeInterval,
+} from "@/features/market/symbols";
+import { ratesAt } from "@/features/trade/cross-rates";
+import { useHelperBars } from "../use-helper-bars";
 import {
   TradeChart,
   type BacktestBar,
@@ -236,6 +244,32 @@ export function BacktestSession({
     return () => ac.abort();
   }, [s.symbol, s.interval, reloadKey]);
 
+  // ---- Cross pairs: the helper's history (GBP/JPY needs USD/JPY) ----
+  // Each trade's dollars use the helper rate at its candle; until that history
+  // is loaded, the replay waits and orders can't be placed (never guessed).
+  const helper = useHelperBars(
+    s.symbol,
+    s.interval,
+    tf * 1000,
+    bars.length ? { from: bars[0].time, to: bars[bars.length - 1].time } : undefined,
+  );
+  const helperRef = useRef(helper);
+  useEffect(() => {
+    helperRef.current = helper;
+  }, [helper]);
+  /** Work out money at a candle's time (UNIX seconds) with that moment's helper rate. */
+  const atTime = useCallback(
+    <T,>(sec: number, work: () => T): T =>
+      helperRef.current.prices.size
+        ? withRates(ratesAt(helperRef.current.prices, sec * 1000), work)
+        : work(),
+    [],
+  );
+
+  /** The same, for drawing (reads the hook's value, not the ref). */
+  const priceAt = <T,>(sec: number, work: () => T): T =>
+    helper.prices.size ? withRates(ratesAt(helper.prices, sec * 1000), work) : work();
+
   const ready = status === "ready";
   const shown = ready ? countShown(bars, until, tf) : 0;
   const last = shown ? bars[shown - 1] : undefined;
@@ -266,26 +300,33 @@ export function BacktestSession({
   // ---- Replay: reveal candles; each one fills orders and hits stops / targets ----
   // (step is defined below; goTo uses it through stepRef.)
   const stepRef = useRef<(count?: number) => void>(() => {});
-  const step = useCallback((count = 1) => {
-    setS((prev) => {
-      const all = barsRef.current;
-      const t = tfSeconds(prev.interval);
-      let next = prev;
-      for (let i = 0; i < count; i++) {
-        const bar = all[countShown(all, next.until!, t)];
-        if (!bar) break;
-        const r = stepBar(next.symbol, next.open, bar, next.pending ?? []);
-        next = {
-          ...next,
-          until: bar.time + t,
-          open: r.open,
-          pending: r.pending,
-          trades: [...next.trades, ...r.closed],
-        };
-      }
-      return next;
-    });
-  }, []);
+  const step = useCallback(
+    (count = 1) => {
+      setS((prev) => {
+        const all = barsRef.current;
+        const t = tfSeconds(prev.interval);
+        let next = prev;
+        for (let i = 0; i < count; i++) {
+          const bar = all[countShown(all, next.until!, t)];
+          if (!bar) break;
+          // A cross pair waits here until its helper rate for this candle has loaded.
+          if (!helperRef.current.covers(bar.time)) break;
+          const r = atTime(bar.time, () =>
+            stepBar(next.symbol, next.open, bar, next.pending ?? []),
+          );
+          next = {
+            ...next,
+            until: bar.time + t,
+            open: r.open,
+            pending: r.pending,
+            trades: [...next.trades, ...r.closed],
+          };
+        }
+        return next;
+      });
+    },
+    [atTime],
+  );
   useEffect(() => {
     stepRef.current = step;
   }, [step]);
@@ -413,9 +454,17 @@ export function BacktestSession({
     (target - entry) * (side === "buy" ? 1 : -1) <= 0
       ? `For a ${side}, the target goes ${side === "buy" ? "above" : "below"} the entry.`
       : "";
-  const size = stopOk ? sizeFor(s.symbol, riskUsd, entry!, stop!) : 0;
+  const rateReady = !!last && helper.covers(last.time);
+  const size =
+    stopOk && last ? priceAt(last.time, () => sizeFor(s.symbol, riskUsd, entry!, stop!)) : 0;
   const canPlace =
-    ready && !!last && stopOk && !entryProblem && !targetProblem && entry !== undefined;
+    ready &&
+    !!last &&
+    rateReady &&
+    stopOk &&
+    !entryProblem &&
+    !targetProblem &&
+    entry !== undefined;
 
   function place() {
     if (!canPlace || !last || entry === undefined || stop === undefined) return;
@@ -453,14 +502,20 @@ export function BacktestSession({
         return {
           ...p,
           open: p.open.filter((x) => x.id !== id),
-          trades: [...p.trades, closeTrade(p.symbol, t, last.close, last.time, "manual")],
+          trades: [
+            ...p.trades,
+            atTime(last.time, () => closeTrade(p.symbol, t, last.close, last.time, "manual")),
+          ],
         };
       const part = { ...t, id: newId(), size: t.size * share, risk: t.risk * share };
       const rest = { ...t, size: t.size - part.size, risk: t.risk - part.risk };
       return {
         ...p,
         open: p.open.map((x) => (x.id === id ? rest : x)),
-        trades: [...p.trades, closeTrade(p.symbol, part, last.close, last.time, "manual")],
+        trades: [
+          ...p.trades,
+          atTime(last.time, () => closeTrade(p.symbol, part, last.close, last.time, "manual")),
+        ],
       };
     });
   }
@@ -1346,6 +1401,13 @@ export function BacktestSession({
                   ? `${side === "buy" ? "Buy" : "Sell"} now`
                   : `Place ${side} ${type}`}
             </button>
+            {helperOf(s.symbol) && last && !rateReady && (
+              <p className="text-muted mt-2 text-xs" role="status">
+                {helper.failed
+                  ? `The ${marketInfo(helperOf(s.symbol)!)?.displayName} rate couldn't load, so ${name} can't be priced in dollars here. Try another date.`
+                  : `Loading the ${marketInfo(helperOf(s.symbol)!)?.displayName} rate that turns ${name} into dollars…`}
+              </p>
+            )}
           </section>
         ) : (
           <button
@@ -1366,6 +1428,7 @@ export function BacktestSession({
           session={s}
           lastClose={last?.close}
           lastTime={last?.time}
+          priceAt={priceAt}
           onClose={closeNow}
           onBreakEven={breakEven}
           onCancel={(id) =>
@@ -1393,6 +1456,7 @@ function OpenTrades({
   session: s,
   lastClose,
   lastTime,
+  priceAt,
   onClose,
   onBreakEven,
   onCancel,
@@ -1400,6 +1464,8 @@ function OpenTrades({
   session: Session;
   lastClose?: number;
   lastTime?: number;
+  /** Money at a candle's time, with a cross pair's helper rate then. */
+  priceAt: <T>(sec: number, work: () => T) => T;
   onClose: (id: string, share?: number) => void;
   onBreakEven: (id: string) => void;
   onCancel: (id: string) => void;
@@ -1425,7 +1491,7 @@ function OpenTrades({
           {s.open.map((t) => {
             const now =
               lastClose !== undefined && lastTime !== undefined
-                ? closeTrade(s.symbol, t, lastClose, lastTime, "manual")
+                ? priceAt(lastTime, () => closeTrade(s.symbol, t, lastClose, lastTime, "manual"))
                 : undefined;
             const atBe = t.stop === t.entry;
             return (

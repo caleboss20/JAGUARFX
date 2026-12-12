@@ -98,3 +98,17 @@ describe("automatic backtest", () => {
     }
   });
 });
+
+describe("automatic backtest on a cross pair", () => {
+  it("sizes and pays GBP/JPY in dollars at USD/JPY of each candle", () => {
+    // GBP/JPY-like prices; USD/JPY is 150 when the trade opens, 120 when it closes.
+    const bars = barsOf([100, 100, 100, 100, 104, 106, 112]);
+    const closeTime = bars[6].time;
+    const ratesFor = (sec: number) => (s: string) =>
+      s === "USD_JPY" ? (sec >= closeTime ? 120 : 150) : undefined;
+    const t = runStrategy("GBP_JPY", bars, breakout(), ratesFor).trades[0];
+    expect(t.reason).toBe("target");
+    // Sized to lose $100 at the stop at 150; the target pays 2R in yen, worth more at 120.
+    expect(t.pnl).toBeCloseTo(200 * (150 / 120), 6);
+  });
+});

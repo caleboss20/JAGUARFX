@@ -19,8 +19,11 @@ export type ReplayTrade = {
   side: "buy" | "sell";
   openedAt: number;
   closedAt?: number;
-  /** Profit or loss if closed at this market price (spread and quote currency included). */
-  pnlAt: (mid: number) => number;
+  /**
+   * Profit or loss if closed at this market price (spread and quote currency
+   * included), at moment `at` (a cross pair's dollar rate depends on it).
+   */
+  pnlAt: (mid: number, at: number) => number;
 };
 
 export type ReplayDay = { dayKey?: string; dayBase?: number; high?: number };
@@ -93,8 +96,8 @@ export function findBreach(o: {
       const close = c ? c.close : lastClose[x.symbol];
       if (bad === undefined || close === undefined) continue;
       prices[x.symbol] = bad;
-      worst += x.pnlAt(bad);
-      closeEq += x.pnlAt(close);
+      worst += x.pnlAt(bad, t);
+      closeEq += x.pnlAt(close, t);
     }
     const dFloor = dayBase - dailyAmt;
     const mFloor = (o.preset.maxLossType === "trailing" ? Math.max(start, high) : start) - maxAmt;

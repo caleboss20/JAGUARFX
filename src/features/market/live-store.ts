@@ -22,7 +22,7 @@
  * Browser-only: only call these from Client Components.
  */
 import { useSyncExternalStore } from "react";
-import { BINANCE_WS_URL, FOREX_SYMBOLS, TICKER_SYMBOLS } from "./symbols";
+import { BINANCE_WS_URL, FOREX_SYMBOLS, setLiveRates, TICKER_SYMBOLS } from "./symbols";
 import {
   feedConnected,
   feedMessage,
@@ -102,6 +102,59 @@ function notify() {
   listeners.forEach((listener) => listener());
 }
 
+// ---- Helper rates for cross pairs (symbols.ts quoteToUsd) ----
+// GBP/JPY's yen become dollars with USD/JPY, EUR/GBP's pounds with GBP/USD.
+// The live price is used; until it arrives after a reload, the last one seen
+// on this device (at most RATE_MAX_AGE_MS old). Nothing older is ever used.
+
+/** The helper markets cross pairs need. */
+const HELPERS = new Set<string>(
+  FOREX_SYMBOLS.flatMap((m) => ("cross" in m && m.cross ? [m.cross.via] : [])),
+);
+/** This device's last helper rates (not account data: see DEVICE_KEYS). */
+export const LAST_RATES_KEY = "jaguar-fx-last";
+/** A saved rate older than this isn't used (a weekend's last price still counts on Monday morning). */
+const RATE_MAX_AGE_MS = 3 * 86_400_000;
+/** Save the latest rate at most this often. */
+const RATE_SAVE_MS = 30_000;
+let ratesSavedAt = 0;
+const lastRates = new Map<string, { price: number; at: number }>();
+
+function rememberRate(symbol: string, price: number) {
+  if (!(price > 0)) return;
+  const isNew = !lastRates.has(symbol);
+  lastRates.set(symbol, { price, at: Date.now() });
+  // A helper seen for the first time is saved at once; after that, every RATE_SAVE_MS.
+  if (!isNew && Date.now() - ratesSavedAt < RATE_SAVE_MS) return;
+  ratesSavedAt = Date.now();
+  try {
+    localStorage.setItem(LAST_RATES_KEY, JSON.stringify(Object.fromEntries(lastRates)));
+  } catch {
+    // Storage blocked: the live rate still works this visit.
+  }
+}
+
+function savedRate(symbol: string): number | undefined {
+  if (!lastRates.size) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAST_RATES_KEY) ?? "{}") as Record<
+        string,
+        { price?: unknown; at?: unknown }
+      >;
+      for (const [k, v] of Object.entries(saved))
+        if (typeof v?.price === "number" && typeof v?.at === "number")
+          lastRates.set(k, { price: v.price, at: v.at });
+    } catch {
+      // Damaged or blocked: wait for the live rate.
+    }
+  }
+  const r = lastRates.get(symbol);
+  return r && r.price > 0 && Date.now() - r.at < RATE_MAX_AGE_MS ? r.price : undefined;
+}
+
+if (typeof window !== "undefined")
+  setLiveRates((symbol) => ticks.get(symbol)?.price ?? savedRate(symbol));
+
 /** Busy markets send many trades a second: redraw at most every 50 ms. */
 function scheduleNotify() {
   if (pending) return;
@@ -112,6 +165,7 @@ function scheduleNotify() {
 }
 
 function setTick(symbol: string, price: number, pushHistory: boolean) {
+  if (HELPERS.has(symbol)) rememberRate(symbol, price);
   const previous = ticks.get(symbol);
   const open = opens.get(symbol);
   // Always store a NEW object: useSyncExternalStore compares snapshots by

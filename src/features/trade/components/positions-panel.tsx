@@ -473,7 +473,8 @@ function PositionRow({
     (p.initialStopLoss !== undefined && p.initialStopLoss !== p.entry
       ? p.initialStopLoss
       : undefined);
-  const pct = (pnl / valueUsd(p.symbol, p.size, p.entry)) * 100;
+  // NaN for a cross pair until its dollar rate arrives: shown as 0 rather than "NaN%".
+  const pct = (pnl / valueUsd(p.symbol, p.size, p.entry)) * 100 || 0;
   return (
     <>
       <tr

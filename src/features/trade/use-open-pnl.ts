@@ -15,7 +15,9 @@ export function useOpenPnl(): number {
     () =>
       account.positions.reduce((sum, p) => {
         const tick = getLiveTick(p.symbol);
-        return tick ? sum + markPnl(p, tick.price) : sum;
+        const pnl = tick ? markPnl(p, tick.price) : 0;
+        // A cross pair before its dollar rate arrives (a few seconds): left out, never NaN.
+        return Number.isFinite(pnl) ? sum + pnl : sum;
       }, 0),
     () => 0,
   );

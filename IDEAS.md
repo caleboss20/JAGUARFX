@@ -16,6 +16,7 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
 - **Experienced traders** (5+ years, real money): see "Experienced traders" below.
 
 **Principles (always):**
+
 - Beginner-first: plain words, a short explanation under every feature.
 - Trader freedom: advise, never force. Every rule is optional and editable.
 - Dead simple to use. If a step needs explaining, cut it.
@@ -29,10 +30,11 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
 **The idea:** Jaguar remembers your setups and tells you when the chart repeats one.
 
 - **Name:** **Hunt**, a sidebar tab. A jaguar is a patient ambush hunter.
-  - Page subtitle: *"Patient, like a jaguar. Jaguar watches the chart for setups you've won before, and tells you when it's time to pounce."*
+  - Page subtitle: _"Patient, like a jaguar. Jaguar watches the chart for setups you've won before, and tells you when it's time to pounce."_
 - **It must fit every strategy:** FVG, liquidity sweeps, big candles, supply and demand, indicators, or whatever someone's mentor taught them.
 
 ### How it works: 3 moments
+
 1. **Remember:** right-click a candle on the chart and choose **"Remember this setup"**.
    - No screenshot, no form. The name and direction are filled in automatically.
    - The same button is in the journal ("Save as a setup"), replay and backtesting.
@@ -41,8 +43,9 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
 3. **Pounce:** when the chart repeats, an alert appears.
 
 ### The alert
+
 > **There's prey out there.** BTC/USD 5m just played out your setup "Sweep of the high, short."
-> Last time this made you +2.4R. *(Plain line: the chart now looks like your winning trade from 12 Nov.)*
+> Last time this made you +2.4R. _(Plain line: the chart now looks like your winning trade from 12 Nov.)_
 > [ View the hunt ] [ Not now ]
 
 - It shows in Jaguar on any page, with a sound, and as a desktop notification. Phone push comes later, with accounts.
@@ -52,6 +55,7 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
 - The buttons **"Same setup" / "Not this time"** teach it what your setups look like.
 
 ### Missed prey: tracking missed trades automatically
+
 - Every alert you don't act on, and every pending order you cancel, becomes a **shadow trade**. Jaguar follows it with the setup's stop and target.
   - Target hit first: **Missed win** (+R).
   - Stop hit first: **Good skip** (loss avoided).
@@ -60,6 +64,7 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
 - It shows good skips too, on purpose, so the feature doesn't create FOMO.
 
 ### Fits every strategy
+
 - **Teach by example (main way):** show it a few moments and it learns the shape. No rules needed.
 - **Building blocks (optional, behind "More"):**
   - Sweep of a high or low, break of structure, change of character
@@ -71,20 +76,22 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
   - Combined with "and", "then" and "within N candles"
 - **Starter templates by style:** Smart money, Price action, Supply and demand, Breakout, Indicators.
 - **Picture cards:** beginners tap "This looks like what I trade".
-- **Learn from my trades:** after about 20 trades: *"Most of your wins were pullbacks to the EMA 21 on 15m. Save this as a setup?"*
+- **Learn from my trades:** after about 20 trades: _"Most of your wins were pullbacks to the EMA 21 on 15m. Save this as a setup?"_
 - **Linked to Strategy:** setups are stored inside a Strategy, and Hunt reads them from there. The first save creates **"My setups"** automatically. **Never** block someone or send them to make a strategy first.
 - **Optional screenshot upload:** for people who have their mentor's images. Reference only.
 
 ### Hunt screen layout (professional, matches Journal and Strategy)
+
 - **Header:** "Hunt", the subtitle, and "Watching N setups" with an On/Off switch.
 - **Stats strip:** Spotted, Taken, Missed wins (+R), Good skips.
 - **Tabs:** Prey now · Missed prey · My setups. Themed names under consideration: Scent, Tracks.
 - **List on the left, detail on the right:**
   - Each row: market, timeframe, time, direction, setup name, an amber match % bar.
   - Detail: Then and Now charts, the last result, what's different, Hunt it / Let it go.
-- **Empty state:** *"Show Jaguar your first setup"*, with three ways in.
+- **Empty state:** _"Show Jaguar your first setup"_, with three ways in.
 
 ### Hunt on the chart: the jaguar eye
+
 - A small eye icon on the chart, quietly watching.
   - **Watching:** calm.
   - **Setup forming:** opens wider and shows a match % ("Sweep setup: 70%").
@@ -93,6 +100,7 @@ Last updated: 11 Dec 2026. **The current build list is section 11.**
 - If it clutters the chart, move it into the chart toolbar.
 
 ### Hunt on the Dashboard
+
 - A card **"Your hunt this week"**: setups spotted, trades taken, missed wins, good skips, and the setup you miss most (for example "shorts after a sweep of the high").
 
 ### Hunt from a picture (the founder, 5 Dec 2026; free version built)
@@ -105,6 +113,7 @@ Send Hunt a screenshot of a setup (from YouTube, TikTok, a course, a friend) and
 - **Free version: Built (5 Dec 2026).** "Add from a picture" on the Hunt page: choose, drop or paste (Ctrl+V) a screenshot, pick what it shows (sweep of a high or low, break of a high or low), buy or sell, market and timeframe, an optional name and note. Hunt matches on that event alone and shows the picture as "Then" on alerts and on the Hunt page. The AI version is still to build.
 
 ### Build order
+
 1. Remember this setup: **Done** (right-click "Remember this setup" / "I missed this trade", and "Remember this setup" on a journal trade).
 2. Matcher (the sweep event and shape similarity): **Done** (sweep within 3 candles of a 20-candle high or low; shape score 60%+ with a sweep, 82%+ shape only).
 3. "There's prey out there" alert: **Done** (card, repeating alarm, desktop notification).
@@ -117,6 +126,7 @@ Send Hunt a screenshot of a setup (from YouTube, TikTok, a course, a friend) and
 10. Homepage: "Never miss your setup twice." with a real screenshot of the right-click menu, and a Hunt tab in "Explore the platform": **Done**.
 
 **Still to decide:**
+
 - How to define a sweep (how many candles to close back inside).
 - Whether matches can come from another market or timeframe.
 - Themed or plain section names.
@@ -126,21 +136,25 @@ Send Hunt a screenshot of a setup (from YouTube, TikTok, a course, a friend) and
 ---
 
 ## 2. Two-sided game plan (Planned)
-- Before a session, write your scenarios on the chart: *"If price sweeps the high, I short to demand. If it taps demand, I go long."*
+
+- Before a session, write your scenarios on the chart: _"If price sweeps the high, I short to demand. If it taps demand, I go long."_
 - Jaguar watches each scenario live and tells you when one starts.
-- If you only planned one direction, it asks: *"What will you do if price goes the other way first?"* This fixes the founder's exact miss.
+- If you only planned one direction, it asks: _"What will you do if price goes the other way first?"_ This fixes the founder's exact miss.
 - Each scenario can show your past examples from Hunt.
 
 ## 3. Practice cards (Planned)
+
 - Jaguar freezes a chart at a decision moment from **your own** history: wins, losses and missed trades.
 - You pick Long, Short or Skip, then see what happened.
 - Spaced repetition, like Anki: the cards you get wrong come back more often.
 
 ## 4. A check from your own record before every order (Planned)
-- In the order ticket, one line from your history: *"Your shorts on BTC 5m: 7 wins out of 9. After 2 losses in a row: 1 win out of 6."*
+
+- In the order ticket, one line from your history: _"Your shorts on BTC 5m: 7 wins out of 9. After 2 losses in a row: 1 win out of 6."_
 - Advice only, never a block.
 
 ## 5. Jaguar Coach: AI (Later, after accounts)
+
 - Not a generic chatbot. It uses an existing model (for example Claude) with the user's own data. No training needed.
 - **Explain this trade** (journal), **Weekly review**, **Recall explained**, **Read the chart for beginners**.
 - **Strict rule:** it explains, compares and asks. It **never** says buy or sell.
@@ -148,12 +162,13 @@ Send Hunt a screenshot of a setup (from YouTube, TikTok, a course, a friend) and
 - Only add an "AI" badge when real AI is inside.
 
 ## 6. Prop-firm challenge practice (Later: the founder's own idea, build only when asked)
-- **Goal:** confidence. *"If I pass it here, I'm likely to pass the paid one."*
+
+- **Goal:** confidence. _"If I pass it here, I'm likely to pass the paid one."_
 - **Main selling point: the lost fee.** When you fail a paid challenge, the fee is gone (no account, no refund; firms often refund it only with the first payout after passing). Most buyers fail, often several times: 3 fails at $99 is about $300 gone. Jaguar: **fail here for free until you're ready.**
 - **Homepage section, speaking to the pain** (draft):
-  - Headline: *"Every failed challenge costs you the fee. Fail here for free."*
-  - Pain line: *"$99 gone. Then another $99. You knew the strategy. The rules broke you: one bad day over the daily loss limit, one trade too many."*
-  - Promise: *"Practise the exact rules of the challenge you're aiming for, as many times as you need. Jaguar tells you when you're ready, so the next fee you pay is the last one."*
+  - Headline: _"Every failed challenge costs you the fee. Fail here for free."_
+  - Pain line: _"$99 gone. Then another $99. You knew the strategy. The rules broke you: one bad day over the daily loss limit, one trade too many."_
+  - Promise: _"Practise the exact rules of the challenge you're aiming for, as many times as you need. Jaguar tells you when you're ready, so the next fee you pay is the last one."_
   - Proof block: the readiness meter filling up, plus "Passed 3 in a row".
   - Honest: never promise a guaranteed pass. Promise practice and a readiness signal.
 - **Accuracy is everything** (the founder will use it to pass their own Equity Edge challenge first). Copy each firm's rules down to how they are measured:
@@ -167,38 +182,43 @@ Send Hunt a screenshot of a setup (from YouTube, TikTok, a course, a friend) and
 - **First user: the founder.** Pass the Equity Edge-style preset here first, then buy the real one. The founder plans to take Equity Edge and other prop-firm challenges in about 6 months.
 - **Target:** someone who passes the practice challenge here should feel **60 to 80% confident** they'll pass the real one, because they've practised the same rules over and over. The confidence comes from repetition plus tracking their habits (which rule they break, when, after what), shown back to them. Never advertised as a guarantee.
 - **Presets that copy each firm's published rules:** profit target, daily loss, max drawdown, minimum days, time limit, special rules.
-  - The firm is named in plain text only (*"Matches FTMO's 2-Step rules"*), **no logos**.
+  - The firm is named in plain text only (_"Matches FTMO's 2-Step rules"_), **no logos**.
   - "Not affiliated", with rules dated ("Rules as of Dec 2026").
 - **A challenge dashboard like the firms' own:** profit target bar, daily loss used, drawdown room, trading days, a status ("On track", "Careful", "Failed: daily loss broken at 14:32").
 - **Readiness meter:** for example "Ready for FTMO-style 2-Step: 72%". Ready = passed 3 times in a row. It shows what made you fail most.
 - **A shareable certificate** when ready.
-- **Homepage:** a section *"Pass the challenge here first. Then pay."* with preset cards, a "Your own rules" card and a sample readiness meter. The "funded account" card in "Wherever you are" links to it.
+- **Homepage:** a section _"Pass the challenge here first. Then pay."_ with preset cards, a "Your own rules" card and a sample readiness meter. The "funded account" card in "Wherever you are" links to it.
 
 ### 6a. Firm rules, checked on 5 Dec 2026 (official pages only)
+
 Percentages are of the starting balance unless said otherwise. "Static" = the floor never moves. "Trailing" = the floor rises with your best balance.
 
 Ordered by how much each firm's official pages told us, most first.
 
 **1. FTMO** (most detail: every rule defined with examples) (ftmo.com/en/trading-objectives)
-| Challenge | Target | Daily loss | Max loss | Other |
-|---|---|---|---|---|
-| 2-Step | 10%, then 5% | 5% | 10% static | 4 trading days per phase |
-| 1-Step | 10% | 3% | 10% below the highest midnight balance (trails up at end of day, never down) | Consistency: best day ≤ 50% of total profit |
-| Instant (no challenge) | none | 3% | 10% trailing on closed balance, live | Consistency 30% for payouts. **Built** (6 Dec 2026): €169–€2,999, $5K–$100K, 90% share |
-- Daily loss: equity (open trades count) may not drop below *midnight balance − 5%*; resets 00:00 Prague time. Day 1 uses the starting balance.
+
+| Challenge              | Target       | Daily loss | Max loss                                                                     | Other                                                                                  |
+| ---------------------- | ------------ | ---------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 2-Step                 | 10%, then 5% | 5%         | 10% static                                                                   | 4 trading days per phase                                                               |
+| 1-Step                 | 10%          | 3%         | 10% below the highest midnight balance (trails up at end of day, never down) | Consistency: best day ≤ 50% of total profit                                            |
+| Instant (no challenge) | none         | 3%         | 10% trailing on closed balance, live                                         | Consistency 30% for payouts. **Built** (6 Dec 2026): €169–€2,999, $5K–$100K, 90% share |
+
+- Daily loss: equity (open trades count) may not drop below _midnight balance − 5%_; resets 00:00 Prague time. Day 1 uses the starting balance.
 - Target counts only with all trades closed. A trading day = a day you opened at least one trade.
 - Consistency over the limit is not a fail: you just keep trading until the best day is ≤ 50%.
 
 **2. Equity Edge** (full rules page; minimum days missing) (equityedge.io/trading-rules/trading-rules-and-guidelines)
-| Challenge | Target | Daily loss | Max loss |
-|---|---|---|---|
-| 1-Step Legacy | 10% | 4% | 6% trailing (highest balance or equity) |
-| 1-Step Swift | 8% | 3% | 5% trailing |
-| 1-Step Flagship | 10% | 4% | 6% trailing |
-| 2-Step Legacy | 10%, then 5% | 5% | 10% static |
-| 2-Step Swift | 8%, then 5% | 4% | 8% static |
-| 2-Step Flagship | 8%, then 5% | 4% | 10% static |
-| Instant (no challenge) | none | 3% | 5% trailing |
+
+| Challenge              | Target       | Daily loss | Max loss                                |
+| ---------------------- | ------------ | ---------- | --------------------------------------- |
+| 1-Step Legacy          | 10%          | 4%         | 6% trailing (highest balance or equity) |
+| 1-Step Swift           | 8%           | 3%         | 5% trailing                             |
+| 1-Step Flagship        | 10%          | 4%         | 6% trailing                             |
+| 2-Step Legacy          | 10%, then 5% | 5%         | 10% static                              |
+| 2-Step Swift           | 8%, then 5%  | 4%         | 8% static                               |
+| 2-Step Flagship        | 8%, then 5%  | 4%         | 10% static                              |
+| Instant (no challenge) | none         | 3%         | 5% trailing                             |
+
 - Daily loss counts open and closed losses, from the higher of balance or equity at the start of the day. Resets 22:00 London.
 - News: no opening/closing 4 min around high-impact news (Legacy/Swift); Flagship evaluation has none; Instant 8 min each side, no weekend holding. USD news = all pairs; other news = that currency's pairs and its indices.
 - Banned: hedging, martingale, HFT, tick scalping, arbitrage, EAs/copiers, gap trading. "Gambling" policy: using the whole daily limit in one trade, or adding risk into news, can get profits removed.
@@ -208,74 +228,73 @@ Ordered by how much each firm's official pages told us, most first.
 - Platforms: MetaTrader 5 or Match-Trader (no own trading screen). Match-Trader has a public demo at demo.match-trader.com (needs a free demo sign-up).
 
 **Equity Edge prices, 5 Dec 2026** (fee paid once; may include a running discount)
-| Size | 1-Step Legacy | 1-Step Swift | 1-Step Flagship | 2-Step Legacy | 2-Step Swift | 2-Step Flagship | Instant |
-|---|---|---|---|---|---|---|---|
-| $2,500 | $24 | $15 | $35 | $25 | $18 | $40 | $24 |
-| $5,000 | $29 | $19 | $55 | $32 | $22 | $60 | $50 |
-| $10,000 | $54 | $42 | $98 | $59 | $46 | $105 | $75 |
-| $25,000 | $128 | $117 | $198 | $153 | $142 | $205 | $151 |
-| $50,000 | $278 | $257 | $315 | $296 | $274 | $325 | $175 |
-| $100,000 | $526 | $407 | $550 | $549 | $472 | $565 | $305 |
-| $200,000 | - | - | $1,099 | - | - | $1,125 | $605 |
-| $300,000 | - | - | - | - | - | - | $899 |
+
+| Size     | 1-Step Legacy | 1-Step Swift | 1-Step Flagship | 2-Step Legacy | 2-Step Swift | 2-Step Flagship | Instant |
+| -------- | ------------- | ------------ | --------------- | ------------- | ------------ | --------------- | ------- |
+| $2,500   | $24           | $15          | $35             | $25           | $18          | $40             | $24     |
+| $5,000   | $29           | $19          | $55             | $32           | $22          | $60             | $50     |
+| $10,000  | $54           | $42          | $98             | $59           | $46          | $105            | $75     |
+| $25,000  | $128          | $117         | $198            | $153          | $142         | $205            | $151    |
+| $50,000  | $278          | $257         | $315            | $296          | $274         | $325            | $175    |
+| $100,000 | $526          | $407         | $550            | $549          | $472         | $565            | $305    |
+| $200,000 | -             | -            | $1,099          | -             | -            | $1,125          | $605    |
+| $300,000 | -             | -            | -               | -             | -            | -               | $899    |
+
 - When you pass: the fee is gone (no refunds), you get a funded account of the same size, payouts every 14 days, you keep 80% of profit (90% on Instant or VIP), scaling up to $200k.
 
 **3. Topstep (futures)** (full parameters page) (help.topstep.com, Trading Combine parameters)
+
 | Account | Target | Max loss | Best day under | Contracts |
-|---|---|---|---|---|
-| $50K | $3,000 | $2,000 | $1,650 | 5 mini |
-| $100K | $6,000 | $3,000 | $3,300 | 10 mini |
-| $150K | $9,000 | $4,500 | $4,950 | 15 mini |
+| ------- | ------ | -------- | -------------- | --------- |
+| $50K    | $3,000 | $2,000   | $1,650         | 5 mini    |
+| $100K   | $6,000 | $3,000   | $3,300         | 10 mini   |
+| $150K   | $9,000 | $4,500   | $4,950         | 15 mini   |
+
 - Max loss trails the end-of-day balance up, locks once it reaches the start balance. Touching it, even on open loss, ends the account.
 - Consistency: best day under 55% of the target; going over raises the target. At least 2 trading days. Daily loss limit is optional.
 - Day trading only: everything closed by 3:10 PM Chicago time.
 
 **4. FundedNext Stellar** (summary table only) (fundednext.com/cfds)
+
 - 2-Step: 8%, then 5%; daily 5%; max 10% static; 5 trading days; news allowed. When funded: never more than 3% at risk at once.
 - Also 1-Step (10%), Lite (8% then 4%) and Instant (no target, no daily limit).
 
 **5. The5ers High Stakes** (summary table only) (the5ers.com/high-stakes)
+
 - 2-Step: 8% (shown as 10% on a new version), then 5%. Daily 5%, max 10% (some sizes 4% / 8%). 3 profitable days, each closing at least +0.5%. No time limit. No trades 2 min either side of high-impact news. Leverage 1:100.
 
 **What Jaguar's engine needs to support all of these:** dollar or % limits; static, trailing-live and trailing-end-of-day floors (with "stops at start"); daily reset time and zone per firm; balance vs equity basis; phases; minimum days (any trade / profitable day ≥ X%); consistency (best day vs total profit or vs target, as "keep going" not "fail"); news windows; weekend and end-of-day close; max risk at once; contract/lot caps.
 
 ### 6b. How to make it feel real and bring people back (5 Dec 2026, not built)
+
 **Founder's rule: it must be like the real challenge.** If the real firms don't do something, Jaguar doesn't do it inside a challenge. No practice modes, no extra warnings, no fail lines on the chart.
 
 **Before you start: read and understand every rule**
-1. **Rules briefing** before the first trade: each rule on its own card, in plain English, with a worked example using *your* account size (like FTMO's own examples): *"$100,000 account: your daily limit is $5,000. It's set from your balance at midnight Prague time. Open trades count."*
-2. **A short check** at the end (3 or 4 questions, e.g. *"You closed yesterday at $102,000. Where is today's limit?"*). Wrong answer = the card explains it again. You start only when you get them right, and tick "I've read the rules", like the real firms' terms.
+
+1. **Rules briefing** before the first trade: each rule on its own card, in plain English, with a worked example using _your_ account size (like FTMO's own examples): _"$100,000 account: your daily limit is $5,000. It's set from your balance at midnight Prague time. Open trades count."_
+2. **A short check** at the end (3 or 4 questions, e.g. _"You closed yesterday at $102,000. Where is today's limit?"_). Wrong answer = the card explains it again. You start only when you get them right, and tick "I've read the rules", like the real firms' terms.
 3. The rules stay one click away during the challenge ("Rules" on the strip), word for word the same as the briefing.
 
-**Exactly like the real one**
-4. **Same conditions as the firm:** lots like MT5 (not units), the firm's leverage (FTMO 1:100), spread, commission per lot, swap overnight, slippage around news.
-5. **Same measurements:** reset time and zone, balance vs equity, static or trailing, minimum days, consistency, news windows, weekend rules, banned strategies. Fail at the same moment the firm would.
-6. **Same dashboard as the firm's:** firms show a metrics page (FTMO's Account MetriX: profit target, daily loss limit, max loss limit, trading days, each "passed / not passed / failed"). Jaguar shows the same objectives, same numbers, nothing extra.
-7. **Every stage:** Phase 1 → Phase 2 (fresh account) → Funded, with payout days and payout rules.
-8. **Fail message like the firm's email:** which rule, when, final numbers. The account locks (read-only). A new try is a new account, like buying again.
+**Exactly like the real one** 4. **Same conditions as the firm:** lots like MT5 (not units), the firm's leverage (FTMO 1:100), spread, commission per lot, swap overnight, slippage around news. 5. **Same measurements:** reset time and zone, balance vs equity, static or trailing, minimum days, consistency, news windows, weekend rules, banned strategies. Fail at the same moment the firm would. 6. **Same dashboard as the firm's:** firms show a metrics page (FTMO's Account MetriX: profit target, daily loss limit, max loss limit, trading days, each "passed / not passed / failed"). Jaguar shows the same objectives, same numbers, nothing extra. 7. **Every stage:** Phase 1 → Phase 2 (fresh account) → Funded, with payout days and payout rules. 8. **Fail message like the firm's email:** which rule, when, final numbers. The account locks (read-only). A new try is a new account, like buying again.
 
 **Jaguar's own tools during a challenge (follow what the firms allow)**
+
 - Real challengers use their own charts (TradingView), alerts, journals (TradeZella) and calculators next to the firm. So in Jaguar these stay on: chart and drawings, Hunt alerts (like TradingView alerts), journal and review, position size calculator, take profit in parts (FTMO and MT5 allow partial closes).
-- Off, because firms ban it or don't have it: Auto-test / anything that trades for you (EAs and copy trading are banned at Equity Edge), Jaguar's rule warnings and plan locks, near-target and win nudges inside the trade screen. Your own plan rules can still be *checked after* in the journal, like a trader's own notebook.
+- Off, because firms ban it or don't have it: Auto-test / anything that trades for you (EAs and copy trading are banned at Equity Edge), Jaguar's rule warnings and plan locks, near-target and win nudges inside the trade screen. Your own plan rules can still be _checked after_ in the journal, like a trader's own notebook.
 - Challenge trades are tagged in the journal and stats with the try ("FTMO-style 2-Step, try 4"), kept apart from Cub, Wild and Apex.
 
-**Why people come back (outside the challenge, after the try)**
-9. **Rule fit check:** run your past Jaguar trades through each firm's rules. *"Your last 60 trades would have passed FTMO 2-Step, but failed Topstep on day 4 (best day too big)."*
-10. **Readiness meter:** ready = 3 passes in a row on the same preset. Shows what stops you most.
-11. **Why you fail, across tries:** *"4 of your 6 fails were the daily loss, each after 2 losses in a row."* Shown after a try, never during it.
-12. **Fees not spent:** *"6 practice tries. At $99 each, that's $594 you didn't pay to learn this."*
-13. **Today's challenge card on the dashboard:** phase, day, distance to target, room left today.
-14. **Try history:** each try as a card: balance line against the fail floor, how it ended, the rule that ended it.
-15. **Rules change notices:** rules are dated; when a firm changes them, tell users and offer the new preset.
-16. **Ready certificate** (see 6c) plus "Check the firm's official page before you pay".
+**Why people come back (outside the challenge, after the try)** 9. **Rule fit check:** run your past Jaguar trades through each firm's rules. _"Your last 60 trades would have passed FTMO 2-Step, but failed Topstep on day 4 (best day too big)."_ 10. **Readiness meter:** ready = 3 passes in a row on the same preset. Shows what stops you most. 11. **Why you fail, across tries:** _"4 of your 6 fails were the daily loss, each after 2 losses in a row."_ Shown after a try, never during it. 12. **Fees not spent:** _"6 practice tries. At $99 each, that's $594 you didn't pay to learn this."_ 13. **Today's challenge card on the dashboard:** phase, day, distance to target, room left today. 14. **Try history:** each try as a card: balance line against the fail floor, how it ended, the rule that ended it. 15. **Rules change notices:** rules are dated; when a firm changes them, tell users and offer the new preset. 16. **Ready certificate** (see 6c) plus "Check the firm's official page before you pay".
 
 **Build order (suggested)**
+
 - First: rules engine, FTMO 2-Step and Equity Edge presets, rules briefing and check, the firm-style dashboard strip, fail message and locked account.
 - Then: journal tags, rule fit check, readiness meter, why-you-fail, fees not spent, dashboard card.
 - Later: funded stage with payouts, certificate, more firms. **Built 6 Dec 2026:** funded rewards every 14 days, readiness meter, why you fail, rule fit check, ready certificate, first-visit "challenges first" (flexible). Rules change notices built 6 Dec (Challenges page). Still to build: more firms.
 
 ### 6b-2. What the real challenge screen looks like (Match-Trader, which Equity Edge uses; seen on match-trader.com, 5 Dec 2026)
+
 Copy the layout and how it works, so challengers feel at home. Never their logo, name or colours.
+
 - **Top bar:** account picker (each challenge is its own account: "LIVE / DEMO", name, number, balance, "+ New Trading Account"), main tabs **Trade · Prop · Copy Trading · Explore**, and Profit and Balance on the right.
 - **Left:** symbol list (Fav / Top Movers / All Symbols, price, % change, spread), with a one-click card for the chosen symbol: SELL (red) and BUY (green) with the price, lot size with - / +, "Advanced Order".
 - **Centre:** TradingView chart; stop and take-profit are lines you drag on the chart. Below it, tabs **Open Positions · Pending Orders · Closed Positions** with a row per trade (symbol, volume, open price, SL, TP, swap, commission, profit).
@@ -292,13 +311,15 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - Dark theme by default.
 
 **Decision (5 Dec 2026): keep Jaguar's own layout and colours.** Looking like Match-Trader doesn't teach the rules. Familiarity comes from the rules briefing, the same numbers and the same words the firms use (Profit target, Max daily loss, Max loss, Trading days, Phase, Funded), and practising until passing feels normal. So the screens above are reference only; take ideas, not looks.
+
 - **Trade screen in a challenge:** Jaguar's normal Trade screen plus a challenge panel: one card per goal with a bar and **In progress / Passed / Failed**, "Max daily loss: $412 left, resets in 3h 12m", phase and day. "Rules" link to the briefing.
 - **Challenge status page:** the full view (goals, balance chart with the target and max loss lines, daily summary, try history), in Jaguar's style.
 - **Use the firm's words and numbers exactly**; everything else is Jaguar.
 - No special tour needed: the rules briefing before the first trade already explains each card, and the panel's "Rules" link reopens it.
 
 **Staying on the right side of copyright and trademarks** (not legal advice; ask a lawyer before naming firms publicly)
-- Copy *layout and how things work* (where buttons sit, goal cards, tabs): that's generally not protected.
+
+- Copy _layout and how things work_ (where buttons sit, goal cards, tabs): that's generally not protected.
 - Never copy their logo, icons, pictures, exact colours and look, or their text word for word. Draw everything in Jaguar's own style.
 - Name firms only to describe the rules: "Matches Equity Edge's 2-Step Legacy rules (as of 5 Dec 2026)". Always "Not affiliated with or endorsed by Equity Edge, FTMO or MetaQuotes."
 - Rules are facts: copy the numbers, but explain them in our own words with our own examples.
@@ -316,8 +337,9 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - Later: the certificate (founder will give design ideas).
 
 ### 6c. The ready certificate (mock-up shown in chat, 5 Dec 2026)
+
 - Given after 3 passes in a row on one preset. Thin amber bar on top, Jaguar mark, "Challenge practice certificate", ID and date.
-- Name in a serif, then: *"passed the FTMO-style 2-Step rules on a $100,000 practice account, 3 times in a row, without breaking a single rule."*
+- Name in a serif, then: _"passed the FTMO-style 2-Step rules on a $100,000 practice account, 3 times in a row, without breaking a single rule."_
 - Amber seal, white inside (white on amber): shield check, "Ready", "3 of 3 passes".
 - 4 facts: tries in all, most of a daily limit used, least room above the floor, trading days.
 - Small chart: balance of the 3 passes (green) above the fail line (red, dashed).
@@ -325,7 +347,9 @@ Copy the layout and how it works, so challengers feel at home. Never their logo,
 - Light and dark versions; download as an image to share.
 
 ## 7. Experienced traders: real money (Planned)
+
 See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-in-one desk next to their broker**:
+
 - **Import real trades (key feature):** MT4 and MT5 statements or CSV, cTrader export, TradingView paper export, and later automatic broker sync (for example MetaApi for MT4/5, the cTrader Open API).
   - Then journal, stats, missed prey and Hunt work on **real-money** trades.
 - **Replace 4 tools with 1:** chart and alerts (TradingView), journal (TradeZella), backtesting (FX Replay and similar), position calculator. One subscription and one place.
@@ -336,39 +360,44 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 - **Broker connection (Later):** place real orders from Jaguar, with guardrails still on.
 
 ## 8. Homepage
-- **Done:** hero *"Become the trader you know you can be."* plus the section *"Wherever you are, you can get better."* (3 cards).
+
+- **Done:** hero _"Become the trader you know you can be."_ plus the section _"Wherever you are, you can get better."_ (3 cards).
 - **Next (12:30):** turn "Wherever you are" into **4 cards, each with its own 3D art** (like the "3 steps" section), so every visitor recognises their own problem and the promise that answers it:
-  1. **Just starting out:** *"I'm scared to lose real money while I learn."* Promise: learn on live prices, mistakes cost nothing.
-  2. **Blew an account:** *"I keep breaking my own rules."* Promise: guardrails, a journal that shows why, rebuilt discipline.
-  3. **Aiming for a funded account:** *"I'm afraid of failing another paid challenge."* Promise: practise the exact rules until Jaguar says you're ready.
-  4. **Experienced (5, 10, 12+ years):** *"My charts, journal and backtests are spread across 4 tools."* Promise: one desk for journal, backtest, alerts and Hunt, next to your broker.
+  1. **Just starting out:** _"I'm scared to lose real money while I learn."_ Promise: learn on live prices, mistakes cost nothing.
+  2. **Blew an account:** _"I keep breaking my own rules."_ Promise: guardrails, a journal that shows why, rebuilt discipline.
+  3. **Aiming for a funded account:** _"I'm afraid of failing another paid challenge."_ Promise: practise the exact rules until Jaguar says you're ready.
+  4. **Experienced (5, 10, 12+ years):** _"My charts, journal and backtests are spread across 4 tools."_ Promise: one desk for journal, backtest, alerts and Hunt, next to your broker.
   - Only promise what works today. Parts still being built carry a "Coming soon" badge (for example trade import, challenges, Hunt) and lose it as each one ships.
   - 3D art ideas: a seedling or first step · a comeback or rebuild · a trophy or funded certificate · a command desk or several screens in one.
 - **Later:** the challenge section (see 6), and a Hunt showcase once it's built.
 
 ## 9. Chart and platform backlog (Planned)
+
 - **Group 1 (Done):** 20 indicators, templates, custom and seconds timeframes, saved layouts, right-click menu, alert removal on the chart, new loading screen, instant chart from saved candles.
 - **Group 2:** alerts on indicators and drawings, alerts with several conditions.
 - **Group 3:** watchlist and screener.
 - **Group 4:** auto chart patterns, CSV export, economic calendar on the live chart.
 
 ## 9b. Habit and privacy (Done 2026-12-04)
+
 - **Daily streak** on the Dashboard, like a language app: every day you place a trade (or a trade in a backtest) adds one; miss a whole day and it resets. Shows the last 7 days and your best run.
 - **Hide my money**: an eye button by "Total balance" hides every dollar amount on the Dashboard and in the trade account bar, like a banking app.
 - **Undo breakeven**: after Breakeven, the button becomes "Undo breakeven" and puts the old stop back. The confirm explains slippage (a stop can fill a few cents past its level).
 - Later: a "streak freeze" (one missed day forgiven per week), streak milestones.
 
 ## 9c. Real stakes: make paper money feel real (Planned, discussed 2026-12-04)
+
 **The problem:** traders say paper trading isn't real, because losing fake money doesn't hurt, so fear and greed never show up. **The aim:** close that gap as far as possible, so your psychology shows up in Jaguar before it costs real money. It won't be 100% the same as real money, and we say so honestly.
 
-**The insight:** people don't only fear losing money. They fear losing things they *earned* and *can't get back*: a streak, a rank, a record, their word. Jaguar puts those on the line.
+**The insight:** people don't only fear losing money. They fear losing things they _earned_ and _can't get back_: a streak, a rank, a record, their word. Jaguar puts those on the line.
 
 **Ideas, best first:**
+
 1. **Three levels, Cub, Wild and Apex** (the founder, 2026-12-04; the jaguar grows up):
    - **Money ranges (the founder, 2026-12-04, built):** Cub **$10 to $100** and Wild **$10 to $5,000**, because that's what young traders in Ghana can really afford (100 to 1,500 cedis). Small accounts (under $1,000) trade like a broker's **cent account**: forex from 10 units, gold from 0.01 ounce, so $10 can risk cents. Apex has **no range**: it starts with exactly what you grew in Wild. The old Main account keeps its $10,000. **To do:** show your own currency next to dollars (see "Your own currency" below).
    - **Cub** (beginner): practice accounts, reset any time, $10 to $100 (built).
    - **Wild** (intermediate): **Built 2026-12-04.** A Wild account starts with what you'd really deposit ($100 to $5,000). Resets still work but stay on your record. Tap the lock **3 times** (1 "No more resets." 2 "No more top-ups." 3 "You can't undo this. Ever.") and it can never be reset, deleted or switched off. Lose 90% with nothing open and it's **blown**: written on your record ("Wild: blown in 9 days ($500 down to $41)"), your streak starts again, and trading on it stops. **One Wild account at a time** (the founder): like a real broker account you grow for years, a new one opens only once the current one is blown; turning Wild mode off also goes on the record. Opened from "Wild mode" in the sidebar menu and the Trade account menu.
-   - **Apex** (the "feels completely real" level): **Built 2026-12-04, money reworked the same day.** You **graduate**: after 30 days alive in Wild, and with Wild **not below where it started**, nothing open, and all 4 quiz answers right, Wild's money moves into Apex (no more, no less) and Wild closes as a win on your record ("graduated to Apex after 31 days ($50 grown to $65)"). New money comes only from an optional **monthly deposit set once** (none, $5 to $250), arriving on the same day each month, never changeable. Rules, each with its real-money "why": locked from the first second, "what is this money in your life" (losses shown as a share of it: *mental accounting*), type the dollars you could lose before every order, 2% a trade and 5% a day, 15 minutes off after a loss (*break-even effect*), stops only tighten (*disposition effect*), ~1 second fills at the price then, 3x spread around big news, a monthly statement with deposits, blown at 30% of what you put in (record, streak, climb again from a new Wild, Apex closed 30 days). Opened from Settings > Your level, the sidebar menu and the account menu.
+   - **Apex** (the "feels completely real" level): **Built 2026-12-04, money reworked the same day.** You **graduate**: after 30 days alive in Wild, and with Wild **not below where it started**, nothing open, and all 4 quiz answers right, Wild's money moves into Apex (no more, no less) and Wild closes as a win on your record ("graduated to Apex after 31 days ($50 grown to $65)"). New money comes only from an optional **monthly deposit set once** (none, $5 to $250), arriving on the same day each month, never changeable. Rules, each with its real-money "why": locked from the first second, "what is this money in your life" (losses shown as a share of it: _mental accounting_), type the dollars you could lose before every order, 2% a trade and 5% a day, 15 minutes off after a loss (_break-even effect_), stops only tighten (_disposition effect_), ~1 second fills at the price then, 3x spread around big news, a monthly statement with deposits, blown at 30% of what you put in (record, streak, climb again from a new Wild, Apex closed 30 days). Opened from Settings > Your level, the sidebar menu and the account menu.
    - **Choose your level in Settings (the founder, 2026-12-04; built):** a "Your level" section in Settings with the three (Cub, Wild, Apex) side by side; once you choose and lock, it's locked forever. Apex must push the psychology "really, really high": it should feel completely real.
    - **Homepage (suggested by Gemini, agreed; built 2026-12-04 with 3D paw, claw badge and summit):** show Cub, Wild and Apex as the path on the homepage, so visitors see where they'll grow.
 2. **Your money in real life:** say once what the money means ("$500 is my rent"). Losses then show in your own terms ("This trade lost a week of transport money").
@@ -380,22 +409,25 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 8. **Later, think carefully:** a small real commitment (a fee refunded when you pass, like the prop-firm idea). Needs legal care, so it isn't gambling.
 
 **Open question (the founder, 2026-12-04):** should Cub go up to $5,000 (or start at $100) and Wild start higher? The worry: $10 to $100 in Cub feels small. The other side: Wild is "what you'd really deposit", and most young traders won't have 50,000 cedis unless a prop firm gives it. Suggested answer: let **Cub** go from $10 up to $5,000 (practise any size, no pressure), keep **Wild** at $10 to $5,000 (your real deposit), so the levels differ by **rules, not money**. Waiting on the founder.
-  - **Decided and built (2026-12-04):** Cub and Wild both go from **$10 to $100,000** (Cub has prop-firm sizes as quick picks). A new Wild account asks where the money would come from (savings, salary, family or a gift, a prop firm) and how long it took to save, then says it in life terms ("$25,000 is 2 years of saving"), shown on the Wild card too. Apex's "stops only get tighter" is **on by default and the trader's choice** (off = Jaguar warns on every widened stop, like a real broker allows). Apex stays like a real account: no reset, top-up or delete; only blowing it ends it, and that stays on the record.
-  - **Wild locked from the first second (the founder, 2026-12-04, built):** "all those easy stuff should only be done in Cub". Wild is now like a real account from the moment it opens: no reset, no top-up, no delete, no switching it off (the 3-tap lock is gone; older Wild accounts were locked from when they began). Only blowing it (on the record) or graduating to Apex ends it. Opening one asks "I understand" first.
-  - **Founder, later the same day:** "we shouldn't restrict them by the amount", maybe $10 up to $100,000 for both. Ideas to make a big range still feel honest:
-    - **Cub, any size ($10 to $100,000):** with prop-firm sizes as quick picks ($5k, $10k, $25k, $50k, $100k), so someone practising for a challenge without doing one can still use real-looking sizes.
-    - **Wild, any size, one honest question:** "Where would this money come from?" (savings, salary, a gift, a prop firm) and "How long did it take you to save it?" Jaguar then shows it in life terms: "$5,000 is 20 months of your savings." Big is allowed; it just has to feel big.
-    - **Wild "funded" option:** "I'll trade a prop firm's money" unlocks big sizes but uses that firm-style rule set (daily and total loss limits), so big money comes with big rules.
-    - **Size grows with you:** start Wild at what you'd deposit; each month you survive, Jaguar offers a top-up like real savings would (you choose, it goes on the record).
-    - **Your own currency, not just cedis (the founder, 2026-12-04: "beyond Ghana, not everyone uses cedis"):** Jaguar picks your currency from your device (cedis, naira, shillings, rupees, reais...), changeable in Settings, and shows it next to every dollar amount ("$500 (≈ ₦780,000)"), with daily rates from a free exchange-rate service that covers African, Asian and Latin American currencies. Trading itself stays in dollars, like real brokers. Ties into Wild's "where does this money come from". **Built 2026-12-04:** guessed from the device (about 40 currencies), Settings > Your currency, shown under the Dashboard and Broker journal balance, under the order ticket's risk / reward, and in the Wild deposit sentence; rates from open.er-api.com through /api/fx, cached on our server.
+
+- **Decided and built (2026-12-04):** Cub and Wild both go from **$10 to $100,000** (Cub has prop-firm sizes as quick picks). A new Wild account asks where the money would come from (savings, salary, family or a gift, a prop firm) and how long it took to save, then says it in life terms ("$25,000 is 2 years of saving"), shown on the Wild card too. Apex's "stops only get tighter" is **on by default and the trader's choice** (off = Jaguar warns on every widened stop, like a real broker allows). Apex stays like a real account: no reset, top-up or delete; only blowing it ends it, and that stays on the record.
+- **Wild locked from the first second (the founder, 2026-12-04, built):** "all those easy stuff should only be done in Cub". Wild is now like a real account from the moment it opens: no reset, no top-up, no delete, no switching it off (the 3-tap lock is gone; older Wild accounts were locked from when they began). Only blowing it (on the record) or graduating to Apex ends it. Opening one asks "I understand" first.
+- **Founder, later the same day:** "we shouldn't restrict them by the amount", maybe $10 up to $100,000 for both. Ideas to make a big range still feel honest:
+  - **Cub, any size ($10 to $100,000):** with prop-firm sizes as quick picks ($5k, $10k, $25k, $50k, $100k), so someone practising for a challenge without doing one can still use real-looking sizes.
+  - **Wild, any size, one honest question:** "Where would this money come from?" (savings, salary, a gift, a prop firm) and "How long did it take you to save it?" Jaguar then shows it in life terms: "$5,000 is 20 months of your savings." Big is allowed; it just has to feel big.
+  - **Wild "funded" option:** "I'll trade a prop firm's money" unlocks big sizes but uses that firm-style rule set (daily and total loss limits), so big money comes with big rules.
+  - **Size grows with you:** start Wild at what you'd deposit; each month you survive, Jaguar offers a top-up like real savings would (you choose, it goes on the record).
+  - **Your own currency, not just cedis (the founder, 2026-12-04: "beyond Ghana, not everyone uses cedis"):** Jaguar picks your currency from your device (cedis, naira, shillings, rupees, reais...), changeable in Settings, and shows it next to every dollar amount ("$500 (≈ ₦780,000)"), with daily rates from a free exchange-rate service that covers African, Asian and Latin American currencies. Trading itself stays in dollars, like real brokers. Ties into Wild's "where does this money come from". **Built 2026-12-04:** guessed from the device (about 40 currencies), Settings > Your currency, shown under the Dashboard and Broker journal balance, under the order ticket's risk / reward, and in the Wild deposit sentence; rates from open.er-api.com through /api/fx, cached on our server.
 
 **Guide (built 2026-12-04):** a /guide page in the sidebar explains everything for a complete beginner: the 3 levels, how you climb, each Apex rule with an example and its why, trading words, and "I'm confused about..." (including cent accounts). Linked from the Wild and Apex screens and Settings > Your level.
 
 **Still to decide:** how Apex works exactly; whether new traders are offered Wild on day one or after their first week (trader freedom: always opt-in, explained well).
 
 ## 9d. Mirror: trading is a reflection of you (the founder's idea; BUILT 2026-12-04)
+
 **Built:** /mirror (practice) and /real/mirror (broker trades). This week's one thing to work on; Patience, Discipline, Calm, Consistency (0 to 100) against last month; habits found in your own trades with their numbers, cost and one tip (revenge trades, overtrading, cutting winners, losses past the stop, moved stops, holding losers, size jumps, costly feelings, broken plans); what you do well; and a quiet "Mirror:" note on the order ticket when a new order looks like your usual losers (right after a loss, 4th trade of the day, bigger size). Next: a weekly reminder to open the mirror, and AI wording later (Jaguar Coach).
-"The market is a reflection of you." A feature that shows the trader *themself*, so the mindset is built before a real account.
+"The market is a reflection of you." A feature that shows the trader _themself_, so the mindset is built before a real account.
+
 - **Your patterns, in your words:** from closed trades and journal feelings, Jaguar finds habits and says them plainly: "You close winners early: your average win is half your average loss." "After a loss you trade again within 5 minutes, and those trades lose 7 times out of 10." "You move your stop away in 1 trade out of 4."
 - **One mirror a week:** a short weekly page: what you did well, the one habit costing you most, and one small thing to try next week. No scores to chase, just the truth.
 - **Before you click:** when a new order looks like one of your bad habits (right after a loss, bigger than usual, no reason written), a quiet note: "This looks like the trades you usually lose. Still go?" Trader freedom: advise, never block.
@@ -403,9 +435,11 @@ See the answer of 4 Dec 2026 in the chat. In short, Jaguar becomes their **all-i
 - **Mindset lessons tied to your own trades:** short explanations (loss aversion, revenge trading, fear of missing out) shown only when your own record shows that habit.
 
 ## 9e. Pro features, free: pull traders from the paid tools (the founder, 2026-12-04; researched, not built)
+
 The idea: look at what the big tools charge for and give it free in Jaguar, so even a trader with 5 or 10 years on TradeZella moves over. Prices from third-party reviews (Dec 2026), check the official pages before quoting them publicly.
 
 **What they charge**
+
 - **TradeZella** (journal, no free plan): Essential $35/mo, Pro $59/mo, Ultra $99/mo. Pro unlocks **Trade Replay** (replay your own trades, 1-second charts), AI insights and agents, 10 automated backtests a month, up to 50 accounts. All tiers: 300+ reports, prop-firm sync, economic calendar.
 - **TraderSync**: about $30 to $80/mo; replay, backtesting and AI grading sit in the top Elite tier.
 - **Edgewonk**: about $169 to $197/yr; known for **psychology tracking** (feelings, mistakes, discipline score). No auto-sync.
@@ -415,22 +449,28 @@ The idea: look at what the big tools charge for and give it free in Jaguar, so e
 - **TradingView**: free = 2 indicators per chart, 1 chart per tab, 3 alerts, bar replay on daily bars only. Paid ($15 to $70/mo) = up to 25+ indicators, 2 to 16 charts per tab, hundreds of alerts, minute-level bar replay.
 
 **Free in Jaguar: already have**
+
 - Unlimited indicators on the chart, drawing tools, patterns, Gann (see the chart tools memory).
 - Backtester with bar replay, unlimited sessions.
 - Journal with feelings, trade review ("What happened in this trade"), Strategy playbooks, guardrails, economic calendar and news, price alerts, several paper accounts.
 
 **Gaps to build, best first (to pull experienced traders)**
+
 1. **Import your history: BUILT 2026-12-04** at /import (also in the account menu and the Journal). Reads MetaTrader 5 reports (UTF-16 HTML), MetaTrader 4 detailed statements, cTrader CSV, TradingView paper orders (matched first-in first-out) and balance history, and any CSV (you pick the columns). Broker suffixes map to Jaguar markets (EURUSD.r, XAUUSDm, GOLD); 1R comes from the broker's own money, so JPY pairs and indices are right; deposits and withdrawals move the balance but never count as profit; re-importing never duplicates. Trades go into a history-only account, so the Journal, Dashboard, trade reviews and score all work on them. Next: MetaTrader XLSX, NinjaTrader / Tradovate CSV, and a Reports page.
 2. **Trade Replay of your own trades**: replay the chart bar by bar around any closed trade, entry to exit (TradeZella Pro).
 3. **Reports: BUILT 2026-12-04** at /reports (sidebar; /performance redirects there). Your edge and your leak in a sentence, then net, win rate, profit factor, expectancy ($ and R), payoff, max drawdown, streaks, costs, green days, best/worst day, hold times; result curve; weekday x hour heatmap; by weekday, hour, market, side, hold time, exit; R distribution; your journal scored (setup grade, plan, mistakes, feelings, plan followed); month by month. Filters: period, market, side. "What are reports for?" in plain words. **Practice | Real trades** switch (the founder's idea) on the Journal and Reports, so paper trading and imported real trades never mix. Still to do: MAE/MFE from candles.
+
 - **Automatic MetaTrader sync: WAIT FOR ACCOUNTS (the founder, 2026-12-04).** It needs a server account for MetaTrader to send trades to, so it's built right after accounts (Supabase), not before. Plan then: a small "Jaguar Sync" Expert Advisor posts each closed trade to the trader's account. Until then: import a file.
 - **Trades that run with the device off: WAIT FOR ACCOUNTS (the founder, 2026-12-05).** Today practice trades live in the browser, so nothing watches them while the laptop sleeps; catch-up replays the missed candles on return, so results are right but late (no alert at the moment the stop hits, and the account only updates when you open Jaguar). Real fix, like a broker: with accounts (Supabase), open trades and pending orders are saved on the server and a small always-on worker watches prices (Binance / Kraken streams) and closes stops, targets and pending fills the moment they happen, then sends a push notification or email ("Your BTC stop was hit at 23:00, −$50"). Catch-up stays as the backup.
 - **Sign in like Canva: Google One Tap (the founder, 2026-12-05).** Not a chain of pages: a small "Sign in to Jaguar with Google" card at the top right, one click and you're in and routed on. Built with Google Identity Services + Supabase signInWithIdToken. Keep a normal "Continue with Google" button (and an email link) as backup, because One Tap doesn't always show (Safari, not signed in to Google, or you closed it recently).
 - **Your own profile picture and name (the founder, 2026-12-05). BUILT.** Settings → Profile: add or change a picture (cropped square, shrunk to 256 px) and the name Jaguar shows; the sidebar shows them. Logged in: saved to your account (Supabase storage "avatars"), on every device. Guest: kept in this browser.
 - **Practice and imported history are separate sections (the founder, built 2026-12-04):** the imported history has its own sidebar section (folded to one line just above the account, with Overview, Journal, Reports, Import), and practice pages always show practice. Named **Broker journal** (the founder, 2026-12-04; "Real trading" sounded like depositing real money in Jaguar), with Overview, Trades, Reports and Import inside.
+
 4. **Multi-chart layout**: 2 or 4 charts side by side (TradingView paid).
 5. **Unlimited alerts that never expire** (TradingView free has 3).
+
 - **Automatic backtesting: BUILT 2026-12-04** at Backtesting > Automatic (/backtest/auto). Build a strategy from plain blocks (moving-average cross, price vs MA, RSI level / turn, MACD cross, breakout, Supertrend flip, Bollinger, hours), buys / sells / both with mirrored rules; stop by ATR, % or swing; reward:risk target; exit on opposite signal or after N candles; risk % and fees per market. Four one-click presets. Runs on up to 5,000 real candles (Binance paging for crypto and gold, Kraken / Yahoo for forex), enters at the next candle's open (no hindsight), stop before target, and shows the full report with a buy-and-hold comparison. Next: compare two strategies side by side, walk-forward test.
+
 6. **Psychology score** like Edgewonk, which fits the Mirror idea (9d).
 7. **AI insights** later, with Jaguar Coach (section 5).
 8. Prop-firm simulator: this is the founder's own idea (section 6), build only when asked.
@@ -438,21 +478,25 @@ The idea: look at what the big tools charge for and give it free in Jaguar, so e
 **How to sell it:** a homepage line and a comparison table: "What others charge for, free in Jaguar", with their real prices next to $0.
 
 ## 9f. Learn from BabyPips (the founder, 2026-12-05; not built)
+
 BabyPips grew on a free step-by-step course (School of Pipsology), free tools (position size, pip value, market hours) and its economic calendar. Jaguar's edge: learn AND practise in one place.
+
 1. **Jaguar School:** short lessons that each end with a task done in Jaguar on live prices, checked automatically (place a trade with a stop; risk exactly 1%; Mirror checks revenge trades). Lessons follow Cub, Wild, Apex; finishing earns the Trading License the homepage promises. Recommended next.
 2. **Free public tools, no account:** position size calculator, pip value calculator, market sessions clock, risk / reward. Pages search engines send traders to; each is a door into Jaguar.
 3. **Sessions clock on the Trade screen:** which sessions are open now, tied to Reports ("You trade best in London. It opens in 40 min").
-Later: accounts and cloud (unlock MetaTrader sync, sharing with a mentor), prop-firm practice when asked, Jaguar Coach and a weekly recap, the phone version (not for now, the founder 2026-12-05).
+   Later: accounts and cloud (unlock MetaTrader sync, sharing with a mentor), prop-firm practice when asked, Jaguar Coach and a weekly recap, the phone version (not for now, the founder 2026-12-05).
 
 ## 9g. EdgeFlo's paid features (researched 2026-12-05; not built)
+
 EdgeFlo (from their help centre, 2026-12-05): Basic $35/month ($385/year, 1 broker account), Plus $59/month ($649/year, up to 3 accounts, priority support, plus FloAI chat and a weekly AI report). Both include guardrails, News Block, risk calculator, journal with auto import, emotions, voice and AI reflection prompts, trade plans with stats, calendar, dashboard and EdgeScore, Sanctuary, Notebook, pre-market routine, Academy, TradeLocker / cTrader. 7-day trial with full Plus, card required. Jaguar already has, free: risk calculator, guardrails that block, pre-trading routine, plan beside the chart, alerts, partial closes, dashboard and equity curve, sessions, a score, journal with emotions and calendar, economic calendar, notes, plan builder with presets and per-plan stats, guide.
 To build (best first):
+
 1. **The Den** (their "Sanctuary"): meditation timer, ambient sounds, reset tools after a loss, intention before trading, check-in after. Pairs with Mirror.
 2. **Voice journaling:** speak your trade review (browser speech-to-text, free).
 3. **News trade lock:** optional, lock or warn, around high-impact news.
 4. **Auto-split orders:** one order, several take-profits.
 5. **Notes templates, folders, pinned notes.**
-Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker connection (TradeLocker / cTrader) after accounts.
+   Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker connection (TradeLocker / cTrader) after accounts.
 
 **Left to match EdgeFlo / TradeZella, free (checked 2026-12-05; accounts, prop-firm challenge and Jaguar School held by the founder):** 1. close part of a trade by hand (25% / 50%); 2. add a trade by hand (no file); 3. daily profit target guardrail (lock or warn); 4. pre-trading routine that can lock trading until ticked (optional); 5. reflection questions in reviews (no AI); 6. colour tags on notes, save a news event; 7. MAE / MFE (best and worst point while open) added up in Reports. Built since: voice journaling, news trade lock, take profit in parts, notes folders.
 
@@ -465,6 +509,7 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 **Apex stops: flexible, not locked (the founder, 2026-12-05; built):** real brokers let you move a stop further away, so Apex should too. Planned: you may widen a stop, but Jaguar warns first with the new risk in dollars and percent ("this trade now risks $31, 3.1%: over your 2% limit"); widening past the 2% per-trade limit is still blocked; every widened stop is noted in the journal and Mirror.
 
 **Suggested by Claude (2026-12-05); the founder approved all 10 to build (not built yet):**
+
 1. Mistakes cost ledger: dollars lost to each tagged mistake per month.
 2. "What if you'd left it alone?": what the original plan would have made on trades you touched (closed early, moved stop).
 3. Your best and worst hours, from your own results, on the chart's time axis. **Built 6 Dec as a 24-hour strip on Mirror** (not yet on the chart axis).
@@ -475,13 +520,15 @@ Later: AI coach and AI weekly reports (Jaguar Coach, a paid extra), live broker 
 8. Sunday letter: one thing done well, one to fix, one rule to try, checked next week. **Built 6 Dec (Mirror).**
 9. Ready for real money?: an honest readiness check from Apex survival, consistency, discipline.
 10. Apex certificate: a private page with your verified record.
-Build order suggestion: 1, 2, 9 first.
-Built (2026-12-05): 1 and 2 (Mirror, "What your habits cost"), 6 (Dashboard streak card, "Rules kept"), 9 (Dashboard, "Ready for real money?"). Also built from the competitor list: best / worst point of each trade (Reports, "How far your trades went").
+    Build order suggestion: 1, 2, 9 first.
+    Built (2026-12-05): 1 and 2 (Mirror, "What your habits cost"), 6 (Dashboard streak card, "Rules kept"), 9 (Dashboard, "Ready for real money?"). Also built from the competitor list: best / worst point of each trade (Reports, "How far your trades went").
 
 **Jaguar user guide PDF (the founder, 2026-12-05; not made yet):** one full beginner document covering every feature (what it does, how to use it, step by step, with screenshots), good enough to hand to a beginner who then uses Jaguar perfectly. Start from the in-app guide (src/features/guide) and keep both in step.
 
 ## 9h. The founder's ideas from a real loss (2026-12-05; BUILT)
+
 The founder sold BTC after a liquidity sweep, moved the stop further, and lost $82.51 on a trade planned to risk about $35. Then missed a long on the bounce. From that:
+
 - **Stop moves checked on every account (built):** moving a stop further asks first, showing the risk before and after; past your plan's risk per trade (or the 1% safe default) it is blocked and says the furthest the stop can go, or only flagged if your plan warns. Real brokers let you move stops anywhere (the risk is yours); prop firms only enforce their loss limits. Moving a stop closer, or past entry, is always allowed: it lowers risk or locks in profit (that's trailing).
 - **Modify shows the cost live (built):** risk, profit at target and reward : risk when opened, now and after the change.
 - **"You lost on a setup like this before" (built):** before an order, the last 30 candles are compared with the 30 before your recent losing trades (same direction); 80%+ alike shows both charts, what you lost, your noted mistakes and feeling, and lets you choose.
@@ -494,40 +541,45 @@ The founder sold BTC after a liquidity sweep, moved the stop further, and lost $
 - **One Hunt match per moment (built):** the same candle never shows twice; only your closest setup is shown.
 
 ## 9i. What beginner traders complain about (research, 2026-12-05)
+
 Sources: trading forums, journal-app reviews, prop-firm failure write-ups, Ghana/Nigeria finance press. Mostly anecdotes and vendor blogs, no independent survey: treat as direction, not data.
 
-| Complaint | In Jaguar? |
-|---|---|
-| Revenge trading and the daily loss limit end most prop challenges | Yes: losing-streak break, daily loss lock, revenge trades in Mirror, lost-setup warning |
-| Overtrading, taking setups you wouldn't normally take | Yes: trades-a-day limit, Mirror |
-| Paper trading doesn't feel real, no emotions | Partly: Wild/Apex, feelings check, local currency. Gap below |
-| Paper fills are too perfect: limits fill on a touch, no slippage | Partly: spread is charged. Gap below |
-| Journals: setups too vague to compare; adding trades by hand missing | Partly: plans, setup grade, Reports by plan. Add a trade by hand still queued |
-| Strategy hopping before a strategy had time to work | No. Gap below |
-| Signal groups and fake "account managers" (Telegram/WhatsApp), with Ghana and Nigeria retail forex unregulated | No. Gap below |
-| Trading high-impact news (NFP, CPI) by accident | Yes: news heads-up |
+| Complaint                                                                                                      | In Jaguar?                                                                              |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Revenge trading and the daily loss limit end most prop challenges                                              | Yes: losing-streak break, daily loss lock, revenge trades in Mirror, lost-setup warning |
+| Overtrading, taking setups you wouldn't normally take                                                          | Yes: trades-a-day limit, Mirror                                                         |
+| Paper trading doesn't feel real, no emotions                                                                   | Partly: Wild/Apex, feelings check, local currency. Gap below                            |
+| Paper fills are too perfect: limits fill on a touch, no slippage                                               | Partly: spread is charged. Gap below                                                    |
+| Journals: setups too vague to compare; adding trades by hand missing                                           | Partly: plans, setup grade, Reports by plan. Add a trade by hand still queued           |
+| Strategy hopping before a strategy had time to work                                                            | No. Gap below                                                                           |
+| Signal groups and fake "account managers" (Telegram/WhatsApp), with Ghana and Nigeria retail forex unregulated | No. Gap below                                                                           |
+| Trading high-impact news (NFP, CPI) by accident                                                                | Yes: news heads-up                                                                      |
 
 New ideas from it (not built):
+
 1. **Check a signal group:** paste a group's calls (or type them as they come); Jaguar paper-trades each one from the moment it was posted, and the record can't be edited or have losers deleted. In a month you know if the group is real. Fits our first users in Ghana and Nigeria.
 2. **Real fills, optional:** limit orders fill only when price trades through the level, and market/stop orders get a little slippage on fast candles. A switch in Settings, so results match a real broker.
 3. **Strategy hopping check:** switching your active plan after a few trades shows how many trades the old plan had and suggests 20+ before judging (fits idea 7, two-week experiments).
 4. **Scam red flags lesson:** a short guide card: guaranteed returns, "send money to my account manager", broadcast-only channels, screenshots of wins only.
 
 ## 9j. Make it feel like real money: research round 2 (the founder asked, 2026-12-05; not built)
+
 **Why Jaguar exists, in the founder's words:** Brad Goh says to treat trading like a university course and master the skill before chasing money. He has written that he opened a live account about 60 days after he started learning, over-leveraged, forced trades, failed 6 funding challenges and blew 7 accounts. Jaguar is the place to do those years of learning without paying for them in real money.
 
 **What the research says (direction, not proof):**
-- People take more risk with money they were *given* than money they *earned* by effort (windfall vs earned-money experiments; Stanford GSB "working hard money decreases risk tolerance"). Play money is the ultimate windfall.
+
+- People take more risk with money they were _given_ than money they _earned_ by effort (windfall vs earned-money experiments; Stanford GSB "working hard money decreases risk tolerance"). Play money is the ultimate windfall.
 - Things you built yourself feel more valuable, but only if you finish them (IKEA effect, Norton, Mochon and Ariely 2012).
 - With real rewards, people become more careful straight after a loss than with pretend rewards (balloon-task brain study).
-- After a loss you *closed*, people take less risk; while a loss is still *open*, they take more and chase (the realization effect).
+- After a loss you _closed_, people take less risk; while a loss is still _open_, they take more and chase (the realization effect).
 - Money feels real when paying is tightly coupled to what you give up (cash vs card "pain of paying").
 - Stakes plus a referee work best: stickK reports about 61% success with money on the line and a referee, against 14.5% with neither (the company's own numbers).
 - Pilots trained under stress in a simulator did better under stress in a real aircraft (stress inoculation research).
 - Losing time hurts more than losing money, because time can't be made back.
 
 **Ideas, best first:**
-1. **Earn your Wild money:** Wild's starting balance isn't typed in, it's *earned* in Cub. Each proof of skill pays a "deposit" into your Wild savings (e.g. 10 trades with a stop and plan kept, a week inside your daily limit, a journal review streak). You built that money, so you'll guard it. Trader freedom: you can still open Wild with any amount, but it's marked "given, not earned".
+
+1. **Earn your Wild money:** Wild's starting balance isn't typed in, it's _earned_ in Cub. Each proof of skill pays a "deposit" into your Wild savings (e.g. 10 trades with a stop and plan kept, a week inside your daily limit, a journal review streak). You built that money, so you'll guard it. Trader freedom: you can still open Wild with any amount, but it's marked "given, not earned".
 2. **Losing costs time, not just money:** if Apex or Wild is blown, the money comes back only after the time it took you to save it (from the "how long did it take you to save?" answer when Wild opened). "This $500 took you 3 months to save. You can trade it again on 5 March." Cub stays open meanwhile.
 3. **The trading degree (Brad Goh's university idea):** a path in semesters: Cub (learn the rules), Wild (survive), Apex (prove it), each with a minimum time and a transcript graded on discipline, not profit. A "Too early?" card when you want to rush: most people who go live in their first months blow accounts. Fits Jaguar School later (build only when asked).
 4. **Pay yourself (withdrawals):** in Apex you can withdraw profit. Withdrawn money leaves the account for good, takes 1 to 3 days like a real broker, and goes into "Money you kept", which you can never trade again. The balance stops being a score and becomes money you protect.
@@ -539,12 +591,14 @@ New ideas from it (not built):
 Sources: x.com/Bradgohtrades (his own posts), theubj.com profile, Stanford GSB, Springer J. Risk Uncertainty 2023 (windfall gains), Harvard DASH (IKEA effect), PMC4935847 (real vs hypothetical rewards), ResearchGate (realization effect), APA 2008 and INSEAD (pain of paying), PMC5316505 and stickK (commitment contracts), aviation stress-training dissertation (archive.org).
 
 ## 10. Business
+
 - Everything is **free for now**. A **Pro plan later** for the advanced parts (Hunt extras, AI coach limits, challenge extras).
 - Accounts and cloud saving with **Supabase**, when the main features are done.
 - **Marketing (the founder, 2026-12-05; Claude to help when the app is nearly done):** YouTube recordings of the founder learning to trade with Jaguar as a real beginner; build-in-public posts on LinkedIn (Jaguar is live, so it can be shown now).
 - **Validate:** once Hunt works, give it to 10 to 20 real traders and watch whether they come back.
 
 ## 11. The big build list (the founder, 11 Dec 2026)
+
 Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Statuses come from a quick look through the code, not from testing each feature.
 **New** = not in Jaguar. **Partly** = some of it exists. **Have** = already there, check it's good enough. **Bug** = broken today.
 
@@ -562,19 +616,21 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 **Built on 11 Dec 2026 (after this list was written):** Vela is the only chart (11k); Vela kept in our own copy with a contract test, damaged saved data can't break pages, `npm run smoke` (11j); analysis mode with a Trade / Analysis switch and a first-visit choice (11b); a Zones button (supply, demand, premium and discount, fair value gap, order block, liquidity) and text straight on top of zones (11c); Hunt's eye in the chart's top bar and Add to my strategy in the right-click menu (11e); setups to avoid, with a scoreboard: where price went last time, losses dodged, losses taken anyway, how often the warning is right (11e); strategy pictures without a fixed limit, plus a bad-setups section (11g); Vela's menus in our style (11c); the morning hype on a streak (11d-11).
 
 ### 11a. Fix first
-| What | Status | Notes |
-|---|---|---|
-| Replay on the chart jumps back to the present after about 30 seconds | Fixed 11 Dec 2026, confirm on the live site | Cause: cloud save's push and pull ran at the same time; the pull took this browser's own copy from seconds before for a change from elsewhere, wrote it back and reloaded the page. They now take turns, your newer work wins over the cloud (except trading accounts), and a reload waits until you leave a text box. Test: `cloud-race.test.ts` |
-| Notes go back to the start page while you're typing in a sheet | Fixed 11 Dec 2026, confirm on the live site | Same cause and fix as the replay bug above: the old copy overwrote what you were typing, then the page reloaded |
-| Backtest: once you leave the first screen you can't see or change the time; you should reach any date, and see the charts from before your date up to today | Done 12 Dec 2026 (Go to date, Up to today, 1,000 candles before the start) | The start screen has a date and a random date; the session needs them too |
-| Backtesting in general has big problems: test everything and make it work well | Checked 12 Dec 2026 | Every offered market on 5m and 1h, real prices, a start 20 days back: all 17 load, start on the right date and step. Found and fixed: forex backtests on short timeframes jumped to the newest days (the forex route returned the last candles instead of the first from your start, and Kraken's short history didn't hand over to Yahoo) |
-| Drawings made on a high timeframe (trend lines, premium and discount) become huge or messy on a low one, so you zoom in and out all the time | Partly (12 Dec 2026: a timeframe change keeps the same time on screen; Vela's minimum candle spacing limits it) | They should look fitted to the timeframe, with the chart still easy to scroll. Drawings can already be limited to chosen timeframes. 11 Dec 2026: fixed points between two candles jumping to the left edge on a higher timeframe; the size on low timeframes is still open |
-| A premium and discount box lying over a trend line blocks you from selecting, changing or deleting the line | Done 11 Dec 2026 | While the pointer is over a chart drawing, zone and premium/discount fills let the click through (`velaAt` in drawing-layer.tsx) |
-| Partial profits: the trade details must show each part, the amount, and what the rest won or lost at the stop. The journal must tell the whole story | Done 11 Dec 2026 | A "Closed in parts" table in the trade details and the journal: each part, the rest and how it ended, adding up to the result (`trade-parts.ts`) |
-| Double-check fills, spreads widening at big news, stop and target triggers, and partial-profit maths (breakeven moves at 1R and 2R) | Partly | 11 Dec 2026: reviewed. Fixed a real bug: take profit in parts only worked with the tab open; catch-up and the server watcher now bank parts and move the stop to breakeven too, with one shared function (`take-part.ts`) and tests that the app and the server end the same. **Parked for later (the founder, 11 Dec 2026):** spreads widening around high-impact news (the spread is fixed today; it needs the news calendar in all three places) |
-| Login and cloud save must work across browsers and laptops with no lost data | Partly | Built; still to be tested on the live site |
+
+| What                                                                                                                                                        | Status                                                                                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Replay on the chart jumps back to the present after about 30 seconds                                                                                        | Fixed 11 Dec 2026, confirm on the live site                                                                     | Cause: cloud save's push and pull ran at the same time; the pull took this browser's own copy from seconds before for a change from elsewhere, wrote it back and reloaded the page. They now take turns, your newer work wins over the cloud (except trading accounts), and a reload waits until you leave a text box. Test: `cloud-race.test.ts`                                                                                                   |
+| Notes go back to the start page while you're typing in a sheet                                                                                              | Fixed 11 Dec 2026, confirm on the live site                                                                     | Same cause and fix as the replay bug above: the old copy overwrote what you were typing, then the page reloaded                                                                                                                                                                                                                                                                                                                                     |
+| Backtest: once you leave the first screen you can't see or change the time; you should reach any date, and see the charts from before your date up to today | Done 12 Dec 2026 (Go to date, Up to today, 1,000 candles before the start)                                      | The start screen has a date and a random date; the session needs them too                                                                                                                                                                                                                                                                                                                                                                           |
+| Backtesting in general has big problems: test everything and make it work well                                                                              | Checked 12 Dec 2026                                                                                             | Every offered market on 5m and 1h, real prices, a start 20 days back: all 17 load, start on the right date and step. Found and fixed: forex backtests on short timeframes jumped to the newest days (the forex route returned the last candles instead of the first from your start, and Kraken's short history didn't hand over to Yahoo)                                                                                                          |
+| Drawings made on a high timeframe (trend lines, premium and discount) become huge or messy on a low one, so you zoom in and out all the time                | Partly (12 Dec 2026: a timeframe change keeps the same time on screen; Vela's minimum candle spacing limits it) | They should look fitted to the timeframe, with the chart still easy to scroll. Drawings can already be limited to chosen timeframes. 11 Dec 2026: fixed points between two candles jumping to the left edge on a higher timeframe; the size on low timeframes is still open                                                                                                                                                                         |
+| A premium and discount box lying over a trend line blocks you from selecting, changing or deleting the line                                                 | Done 11 Dec 2026                                                                                                | While the pointer is over a chart drawing, zone and premium/discount fills let the click through (`velaAt` in drawing-layer.tsx)                                                                                                                                                                                                                                                                                                                    |
+| Partial profits: the trade details must show each part, the amount, and what the rest won or lost at the stop. The journal must tell the whole story        | Done 11 Dec 2026                                                                                                | A "Closed in parts" table in the trade details and the journal: each part, the rest and how it ended, adding up to the result (`trade-parts.ts`)                                                                                                                                                                                                                                                                                                    |
+| Double-check fills, spreads widening at big news, stop and target triggers, and partial-profit maths (breakeven moves at 1R and 2R)                         | Partly                                                                                                          | 11 Dec 2026: reviewed. Fixed a real bug: take profit in parts only worked with the tab open; catch-up and the server watcher now bank parts and move the stop to breakeven too, with one shared function (`take-part.ts`) and tests that the app and the server end the same. **Parked for later (the founder, 11 Dec 2026):** spreads widening around high-impact news (the spread is fixed today; it needs the news calendar in all three places) |
+| Login and cloud save must work across browsers and laptops with no lost data                                                                                | Partly                                                                                                          | Built; still to be tested on the live site                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### 11b. Chart: room, feel and quick wins
+
 - **Wide, open Trade page (11 Dec 2026, BUILT):** edge-to-edge chart, icon-only sidebar, shorter bars, space after the last candle, smaller text in the order panel.
 
 1. **Not building (the founder, 11 Dec 2026).** **Suggested trade for new visitors (with stop and target):** people don't like it. Take it off, or ask first in a popup and show it only if they agree.
@@ -591,9 +647,11 @@ Everything the founder listed on 11 Dec 2026, grouped so nothing is lost. Status
 12. **Session alerts:** a reminder just before New York, London or Asia opens. **BUILT 11 Dec 2026** (bell menu; sessions also shown along the chart's bottom).
 
 ### 11c. Drawing tools and TradingView parity
+
 Do a deep study of TradingView's drawing tools first: https://www.tradingview.com/support/solutions/43000703396-drawing-tools-available-on-tradingview/
 
 **New or partly there**
+
 - **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move.
 - **Distance to take profit:** drag a box to see pips, price distance and the rest. (Partly: quick measure, price range)
 - **Supply and demand zones:** adjustable length and height. (11 Dec 2026: own Zones button; text and other tools now go straight on top of a zone. Length and height: check) **BUILT 11 Dec 2026:** zones are as wide as you draw them, or stretch to the right.
@@ -609,13 +667,16 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 - Renko or volume footprint. (Last: complex)
 
 **Asked for and already there, check the quality**
+
 - Custom and seconds timeframes, bar replay with speed control, object tree, favourites toolbar, magnet.
 - Trend line, ray, horizontal line and ray, rectangle, channel, Fibonacci, price and date ranges, brush, highlighter, text, callout.
 - Stochastic, SuperTrend, Ichimoku, RSI, MACD, Bollinger Bands, moving averages, anchored VWAP, volume profiles, ATR.
 - Candles, hollow candles, Heikin Ashi, line and area.
 
 ### 11d. Discipline and habits
+
 All optional, as always.
+
 1. **Treat it like your own money:** a message when someone starts paper trading. How you trade here is a reflection of you.
 2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.) **BUILT 12 Dec 2026** (Strategy setting).
 3. **No-trade times:** pick days or weeks off, and hours when the charts lock. **BUILT 12 Dec 2026** (days off, locked hours, time off until a date).
@@ -635,7 +696,9 @@ All optional, as always.
     - a simple consistency score
 
 ### 11e. Hunt and Mirror
+
 **Hunt**
+
 1. Separate switches: popup on or off, and watching on or off. (Partly: one switch today)
 2. Watch in the background on the server, with push notifications and sound. (Today it needs an open tab)
 3. Show match confidence and your record: "82% match, won 3 of last 4". (Partly)
@@ -645,6 +708,7 @@ All optional, as always.
 7. **Not building (the founder, 11 Dec 2026): Hunt stays an alert.** **Automatic trades:** when Hunt sees something like 1:4, place it with a stop and target. Open question: where the stop goes, and whether results are accurate enough. Backtest it first, paper accounts only.
 
 **Mirror**
+
 1. Two lines on one chart: your real result, and your result without rule-breaking trades (revenge, widened stops, too much risk).
 2. Leak detector in plain words: "Your win rate drops 40% within 15 minutes of a loss." (Partly)
 3. Tilt score: fast re-entries and size jumps after a loss, as a daily and weekly discipline score. (Partly: Jaguar Score)
@@ -652,6 +716,7 @@ All optional, as always.
 5. Homepage section beside Hunt: "Hunt watches the market. Mirror watches you."
 
 ### 11f. Backtesting and proof that a strategy works
+
 1. Study FX Replay for features: manual replay, custom indicators, prop-firm simulator, journal, AI coaching, economic calendar, keyboard shortcuts. https://fxreplay.com
 2. Count how often each setup won and lost as you test. (Partly: tags and scorecard)
 3. Expectancy: what you can expect to make per trade, win or lose. (Have in the Journal and Reports; show it clearly in backtests)
@@ -659,6 +724,7 @@ All optional, as always.
 5. Proof for confidence: a clear page showing that your strategy has worked over time.
 
 ### 11g. Plan, notes, journal and reports
+
 1. **Plan with charts at each step:** a picture and note for each level, such as internal high and range, break of structure, then confirmation of the market shift. Example: price breaks the previous higher low, then makes a lower high, so the turn to bearish is confirmed. (Partly: example pictures for the whole plan)
 2. **Trade table like Notion.**
 3. **Notes:** hide and show the list on the left. (Have: check it's easy to find)
@@ -667,32 +733,36 @@ All optional, as always.
 6. **Written reports by AI:** weekly, monthly and yearly. A paid feature at EdgeFlo, free here for now. (Each one costs money in AI use: see 11h)
 
 ### 11h. AI
+
 1. **A strategy spotter:** the founder describes a strategy and gives pictures of its patterns; the AI watches and alerts when it appears. To discuss before building.
    - **Our own trained model (discussed 12 Dec 2026, on hold until the founder says go):** fine-tune a pretrained model on the founder's setups instead of only matching shapes. Plan: train on candles (exact, small, fast) and use chart pictures only to label and check; 200 to 500 examples per class from Hunt setups, missed trades, avoid setups and journal trades; split by time, never at random, with no future candles; fine-tune in Python and PyTorch on a free Colab GPU; judge it by precision and by what its alerts would have made after costs, on months it never saw; export to ONNX and run it on our server or in the browser; Hunt alerts with a confidence ("86% like your setup"), never trades. First piece to build in Jaguar: a training-data export (candles, chart picture, label, time-based split). Check each pretrained model's licence first.
 2. Nothing in Jaguar calls an AI model today, so this needs a provider, a key kept on the server, and a spending limit.
 3. Trades it suggests always need the trader's approval.
 
 ### 11i. Community
+
 1. Share a trade so others can use the setup, only if you choose to.
 2. Live chat during a live session, for quick feedback. Needs moderation, reporting and rate limits.
 
 ### 11j. Security and data
+
 - **An account is needed for the platform (the founder, 11 Dec 2026). BUILT.** Visitors sign up first; guest practice on the device moves into the account. Before inviting people: check that sign-up emails reach addresses outside the project, because Supabase's built-in email is limited and meant for testing (it needs our own email sender).
 
 1. **OWASP Top 10:** check the app against all ten and fix what's missing. No content security policy was found in the code.
 2. **Vela and prompt injection audit (no code changes until the founder approves):**
-   - *Present first:* how data flows today, the weak points, the proposed changes, and a test plan.
-   - *Check:* the skill's full instructions, the Snyk W011 warning, how Binance, Coinbase and Hyperliquid data is fetched, how `listSymbols()`, candles and exchange metadata would flow into Jaguar, and whether outside data reaches an AI, a tool or code that runs.
-   - *Protect:* treat exchange data as untrusted; validate each provider's replies and symbols; handle odd Unicode, control characters, long or broken values; show names as plain text; keep data apart from AI instructions; keep keys away from AI actions; check permissions on the server; allow AI only named actions; need approval for trades.
-   - *Test:* malicious symbol names, injected instructions in metadata, Unicode and control characters, broken data, AI calls that aren't allowed, attempts to read secrets, and real HIP-3 symbols, which must still work.
-   - *Limits:* don't block all HIP-3 symbols, don't break the charts, don't replace the market-data design.
-   - *First look (11 Dec 2026, not the audit):* the installed skill is one page of instructions with no scripts. Jaguar doesn't include Vela, Coinbase or Hyperliquid, has a fixed list of markets, and calls no AI model, so this path doesn't exist in Jaguar today. The plan in 11k feeds Vela from our own data, not its bundled providers, which avoids `listSymbols()` from Hyperliquid.
-**Gold taken off for now (the founder, 12 Dec 2026):** its price was Binance's PAXG token, about $20 below real spot gold. It's hidden from every list and from new trades (`offered: false` in symbols.ts); old gold trades still show. Bring it back with a real XAU/USD feed: Swissquote's public spot quotes (free, live only, unofficial) with PAXG history shifted to match, or a licensed feed with real gold history.
-3. **Free price data is a known risk (noted 12 Dec 2026, must be fixed before Jaguar takes payments).** NZD/USD, USD/JPY and USD/CHF come from Yahoo's unofficial feed every few seconds, and weekly and monthly charts too. Cross pairs (GBP/JPY, EUR/JPY, EUR/GBP...) would be worse: the dollar value of every profit, loss, margin and fee would depend on TWO unofficial Yahoo prices (the pair and a helper rate like USD/JPY). Yahoo can change, slow down or stop without notice, and its terms don't cover commercial use. Fine for free practice; before charging money, move every forex price to a licensed feed (Pyth Pro, Polygon, Twelve Data, or a broker's), and never let a missing helper rate be guessed: block the order instead.
+   - _Present first:_ how data flows today, the weak points, the proposed changes, and a test plan.
+   - _Check:_ the skill's full instructions, the Snyk W011 warning, how Binance, Coinbase and Hyperliquid data is fetched, how `listSymbols()`, candles and exchange metadata would flow into Jaguar, and whether outside data reaches an AI, a tool or code that runs.
+   - _Protect:_ treat exchange data as untrusted; validate each provider's replies and symbols; handle odd Unicode, control characters, long or broken values; show names as plain text; keep data apart from AI instructions; keep keys away from AI actions; check permissions on the server; allow AI only named actions; need approval for trades.
+   - _Test:_ malicious symbol names, injected instructions in metadata, Unicode and control characters, broken data, AI calls that aren't allowed, attempts to read secrets, and real HIP-3 symbols, which must still work.
+   - _Limits:_ don't block all HIP-3 symbols, don't break the charts, don't replace the market-data design.
+   - _First look (11 Dec 2026, not the audit):_ the installed skill is one page of instructions with no scripts. Jaguar doesn't include Vela, Coinbase or Hyperliquid, has a fixed list of markets, and calls no AI model, so this path doesn't exist in Jaguar today. The plan in 11k feeds Vela from our own data, not its bundled providers, which avoids `listSymbols()` from Hyperliquid.
+     **Gold taken off for now (the founder, 12 Dec 2026):** its price was Binance's PAXG token, about $20 below real spot gold. It's hidden from every list and from new trades (`offered: false` in symbols.ts); old gold trades still show. Bring it back with a real XAU/USD feed: Swissquote's public spot quotes (free, live only, unofficial) with PAXG history shifted to match, or a licensed feed with real gold history.
+3. **Free price data is a known risk (noted 12 Dec 2026, must be fixed before Jaguar takes payments).** NZD/USD, USD/JPY and USD/CHF come from Yahoo's unofficial feed every few seconds, and weekly and monthly charts too. Cross pairs (GBP/JPY, EUR/JPY, EUR/GBP, built 12 Dec 2026) make it worse: the dollar value of every profit, loss, margin and fee would depend on TWO unofficial Yahoo prices (the pair and a helper rate like USD/JPY). Yahoo can change, slow down or stop without notice, and its terms don't cover commercial use. Fine for free practice; before charging money, move every forex price to a licensed feed (Pyth Pro, Polygon, Twelve Data, or a broker's), and never let a missing helper rate be guessed: block the order instead (built that way: orders, stop changes, closes and swaps wait for the rate; replays use the rate of the same minute).
 4. **A Jaguar market-data service** that manages providers, history, live prices and consistency. (Partly: shared live store, fallbacks and our own forex routes, but crypto goes straight from the browser to Binance and there's no central service)
-4. **Explain to the founder** how chart data is fetched, processed and shown.
+5. **Explain to the founder** how chart data is fetched, processed and shown.
 
 ### 11k. Move the charts to Vela (decided by the founder, 11 Dec 2026; DONE: Vela is the only chart, the old one is removed; results in `docs/charting/VELA_PHASE6_RESULTS.md`)
+
 - **Vela replaces TradingView Lightweight Charts** as the engine that draws our charts. Full brief: `docs/charting/VELA_MIGRATION_BRIEF.md`. Assessment and security audit: `docs/charting/VELA_ASSESSMENT.md`. Test page results: `docs/charting/VELA_PHASE2_RESULTS.md`.
 - **Phase 4 (11 Dec 2026, BUILT, Vela chart only):** all 105 of Vela's indicators and its drawing tools, inside our own icons and menus. Results: `docs/charting/VELA_PHASE4_RESULTS.md`.
 - Jaguar keeps its own look, layout and market data. Vela draws the chart; it doesn't take over the app.
@@ -702,6 +772,7 @@ All optional, as always.
 - **Study Vela too:** what it does well, and the problem we solve that it doesn't: making you a better trader, not only giving you a chart.
 
 ### 11l. Content, homepage and launch
+
 1. **Docs site** for newcomers, like Vercel's and Supabase's.
 2. **FundedNext** as the next challenge firm: research its official rules, and use its colours like the other firms.
 3. **News page:** add Anthropic and more companies. Anthropic needs checking first: show a live price only if its shares trade publicly, otherwise headlines only.

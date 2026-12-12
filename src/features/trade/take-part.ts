@@ -45,6 +45,8 @@ export function bankPart(
   const gross = positionPnl({ ...pos, size }, part.price);
   const partFee = fee(pos.symbol, size, part.price);
   const net = gross - partFee;
+  // A cross pair without its helper rate: wait for the next price.
+  if (!Number.isFinite(net)) return null;
   const first = !pos.parts!.some((x) => x.done);
   // Stop to breakeven after the first part, if you asked (only ever tighter).
   const breakeven =

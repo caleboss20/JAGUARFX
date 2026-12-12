@@ -36,7 +36,7 @@ import {
   type ExitReason,
   type Side,
 } from "@/features/backtest/backtest-engine";
-import { quoteToUsd } from "@/features/market/symbols";
+import { quoteToUsd, withRates, type RateSource } from "@/features/market/symbols";
 
 export type Condition =
   | { kind: "ma-cross"; ma: "ema" | "sma"; fast: number; slow: number }
@@ -283,8 +283,17 @@ export type AutoResult = {
  * Run the strategy over the candles (time in UNIX seconds, oldest first).
  * Results in money use the market's quote conversion, like the Trade screen.
  */
-export function runStrategy(symbol: string, bars: Bar[], s: Strategy): AutoResult {
+export function runStrategy(
+  symbol: string,
+  bars: Bar[],
+  s: Strategy,
+  /** Cross pairs: helper rates at a candle's time in seconds (cross-rates.ts). */
+  ratesFor?: (timeSec: number) => RateSource,
+): AutoResult {
   const n = bars.length;
+  // Money at candle i uses the helper rate of that candle (GBP/JPY: USD/JPY then).
+  const atBar = <T>(i: number, work: () => T): T =>
+    ratesFor ? withRates(ratesFor(bars[i].time), work) : work();
   const sigs = s.conditions.map((c) => signals(c, bars));
   const all = (side: "long" | "short", i: number) =>
     sigs.length > 0 && sigs.every((g) => g[side][i]);
@@ -292,7 +301,11 @@ export function runStrategy(symbol: string, bars: Bar[], s: Strategy): AutoResul
   const trades: AutoTrade[] = [];
   let balance = s.startBalance;
   let open:
-    | (Omit<AutoTrade, "closedAt" | "exit" | "reason" | "fees" | "pnl" | "r"> & { bar: number })
+    | (Omit<AutoTrade, "closedAt" | "exit" | "reason" | "fees" | "pnl" | "r"> & {
+        bar: number;
+        /** Paid at entry, in dollars at that candle's rate. */
+        entryFee: number;
+      })
     | null = null;
   const fee = (price: number, size: number) =>
     (price * size * quoteToUsd(symbol, price) * s.feePct) / 100;
@@ -300,12 +313,14 @@ export function runStrategy(symbol: string, bars: Bar[], s: Strategy): AutoResul
   const close = (exit: number, bar: number, reason: AutoTrade["reason"]) => {
     if (!open) return;
     const d = open.side === "buy" ? 1 : -1;
-    const gross = (exit - open.entry) * d * open.size * quoteToUsd(symbol, exit);
-    const fees = fee(open.entry, open.size) + fee(exit, open.size);
+    const o = open;
+    const gross = atBar(bar, () => (exit - o.entry) * d * o.size * quoteToUsd(symbol, exit));
+    const fees = o.entryFee + atBar(bar, () => fee(exit, o.size));
     const pnl = gross - fees;
     balance += pnl;
-    const { bar: _b, ...t } = open;
+    const { bar: _b, entryFee: _f, ...t } = open;
     void _b;
+    void _f;
     trades.push({
       ...t,
       closedAt: bars[bar].time * 1000,
@@ -350,7 +365,7 @@ export function runStrategy(symbol: string, bars: Bar[], s: Strategy): AutoResul
         const d = side === "buy" ? 1 : -1;
         if (stop !== null && (entry - stop) * d > 0) {
           const risk = (balance * s.riskPct) / 100;
-          const size = sizeFor(symbol, risk, entry, stop);
+          const size = atBar(i + 1, () => sizeFor(symbol, risk, entry, stop));
           if (size > 0)
             open = {
               id: `a${i}`,
@@ -362,6 +377,7 @@ export function runStrategy(symbol: string, bars: Bar[], s: Strategy): AutoResul
               risk,
               openedAt: bars[i + 1].time * 1000,
               bar: i + 1,
+              entryFee: atBar(i + 1, () => fee(entry, size)),
             };
         }
       }

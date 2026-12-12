@@ -12,9 +12,16 @@
  */
 import { catchParts, missedEvents, type MidCandle } from "./catch-up";
 import { bankPart } from "./take-part";
-import { FEE_RATE_PER_SIDE, positionPnl } from "./order-math";
+import { FEE_RATE_PER_SIDE, positionPnl, riskAtStopUsd } from "./order-math";
 import { brokerQuote, exitPrice } from "./paper-account";
-import { lotUnitsOf, valueUsd } from "@/features/market/symbols";
+import {
+  helperOf,
+  lotUnitsOf,
+  valueUsd,
+  withRates,
+  type RateSource,
+} from "@/features/market/symbols";
+import { ratesAt } from "./cross-rates";
 import { commissionPerSide, presetById } from "@/features/challenge/rules";
 import { findBreach, type ReplayTrade } from "@/features/challenge/replay";
 import type { ClosedTrade, PaperState, Position } from "./paper-engine";
@@ -80,6 +87,8 @@ export function watchMarket(
   candles: MidCandle[],
   barMs: number,
   checkedTo: number,
+  /** Cross pairs: helper rates at an event's moment (cross-rates.ts). Without it, the live ones. */
+  ratesFor?: (at: number) => RateSource,
 ): { state: PaperState; closed: WatchedTrade[]; filled: string[] } {
   const w = watchFrom(s, checkedTo);
   const events = missedEvents(
@@ -93,61 +102,66 @@ export function watchMarket(
   const closed: WatchedTrade[] = [];
   const filled: string[] = [];
   for (const e of events) {
-    if (e.kind === "fill") {
-      const o = state.pending.find((x) => x.id === e.id);
-      if (!o) continue;
-      const fee = stateFee(state, o.symbol, o.size, e.price);
-      const pos: Position = {
-        id: o.id,
-        symbol: o.symbol,
-        side: o.side,
-        size: o.size,
-        entry: e.price,
-        stopLoss: o.stopLoss,
-        initialStopLoss: o.stopLoss,
-        takeProfit: o.takeProfit,
-        initialTakeProfit: o.takeProfit,
-        balanceAtOpen: state.balance,
-        leverage: o.leverage,
-        openedAt: e.at,
-        ...(o.parts?.length
-          ? {
-              startSize: o.size,
-              parts: o.parts.map((x) => ({ ...x })),
-              beAfterFirst: o.beAfterFirst,
-            }
-          : {}),
-      };
-      state = {
-        ...state,
-        balance: state.balance - fee,
-        pending: state.pending.filter((x) => x.id !== o.id),
-        positions: [...state.positions, pos],
-      };
-      filled.push(o.id);
-    } else if (e.kind === "part") {
-      // Take profit in parts: the same banking as the app (take-part.ts).
-      const p = state.positions.find((x) => x.id === e.id);
-      const banked =
-        p && bankPart(p, e.index, e.at, (sym, size, price) => stateFee(state, sym, size, price));
-      if (!banked) continue;
-      state = {
-        ...state,
-        balance: state.balance + banked.net,
-        positions: state.positions.map((x) => (x.id === e.id ? banked.pos : x)),
-      };
-    } else {
-      const p = state.positions.find((x) => x.id === e.id);
-      if (!p) continue;
-      const r = closePosition(state, p, e.price, e.reason, e.at);
-      state = {
-        ...state,
-        balance: state.balance + r.balanceChange,
-        positions: state.positions.filter((x) => x.id !== p.id),
-        closed: [r.trade, ...state.closed].slice(0, 500),
-      };
-      closed.push(r.trade);
-    }
+    const apply = () => {
+      if (e.kind === "fill") {
+        const o = state.pending.find((x) => x.id === e.id);
+        if (!o) return;
+        const fee = stateFee(state, o.symbol, o.size, e.price);
+        const pos: Position = {
+          id: o.id,
+          symbol: o.symbol,
+          side: o.side,
+          size: o.size,
+          entry: e.price,
+          stopLoss: o.stopLoss,
+          initialStopLoss: o.stopLoss,
+          takeProfit: o.takeProfit,
+          initialTakeProfit: o.takeProfit,
+          balanceAtOpen: state.balance,
+          leverage: o.leverage,
+          openedAt: e.at,
+          ...(o.parts?.length
+            ? {
+                startSize: o.size,
+                parts: o.parts.map((x) => ({ ...x })),
+                beAfterFirst: o.beAfterFirst,
+              }
+            : {}),
+        };
+        state = {
+          ...state,
+          balance: state.balance - fee,
+          pending: state.pending.filter((x) => x.id !== o.id),
+          positions: [...state.positions, pos],
+        };
+        filled.push(o.id);
+      } else if (e.kind === "part") {
+        // Take profit in parts: the same banking as the app (take-part.ts).
+        const p = state.positions.find((x) => x.id === e.id);
+        const banked =
+          p && bankPart(p, e.index, e.at, (sym, size, price) => stateFee(state, sym, size, price));
+        if (!banked) return;
+        state = {
+          ...state,
+          balance: state.balance + banked.net,
+          positions: state.positions.map((x) => (x.id === e.id ? banked.pos : x)),
+        };
+      } else {
+        const p = state.positions.find((x) => x.id === e.id);
+        if (!p) return;
+        const r = closePosition(state, p, e.price, e.reason, e.at);
+        if (!Number.isFinite(r.balanceChange)) return;
+        state = {
+          ...state,
+          balance: state.balance + r.balanceChange,
+          positions: state.positions.filter((x) => x.id !== p.id),
+          closed: [r.trade, ...state.closed].slice(0, 500),
+        };
+        closed.push(r.trade);
+      }
+    };
+    if (ratesFor) withRates(ratesFor(e.at), apply);
+    else apply();
   }
   return { state, closed, filled };
 }
@@ -182,6 +196,7 @@ export function closePosition(
       swap,
       pnl: gross - entryFee - exitFee + swap + partsPnl,
       closedWhileAway: true,
+      ...(helperOf(p.symbol) ? { riskUsd: riskAtStopUsd(p) } : {}),
     },
     balanceChange: gross - exitFee + swap,
   };
@@ -199,16 +214,24 @@ function replayAll(s: PaperState, prices: Prices, checkedTo: number, before = In
   for (const symbol of symbols) {
     const p = prices.get(symbol);
     const candles = p?.candles.filter((c) => c.time < before) ?? [];
-    if (!p || !p.candles.length) {
+    // A cross pair waits for its helper's candles too (GBP/JPY needs USD/JPY):
+    // its dollar amounts are never guessed.
+    const via = helperOf(symbol);
+    const helper = via ? prices.get(via) : undefined;
+    if (!p || !p.candles.length || (via && !helper?.candles.length)) {
       upTo = -Infinity;
       continue;
     }
-    const r = watchMarket(state, symbol, candles, p.barMs, checkedTo);
+    const r = watchMarket(state, symbol, candles, p.barMs, checkedTo, (at) => ratesAt(prices, at));
     state = r.state;
     closed.push(...r.closed);
     filled.push(...r.filled);
     const last = p.candles[p.candles.length - 1];
     upTo = Math.min(upTo, last.time + p.barMs);
+    if (helper) {
+      const h = helper.candles[helper.candles.length - 1];
+      upTo = Math.min(upTo, h.time + p.barMs);
+    }
   }
   return { state, closed, filled, upTo };
 }
@@ -248,7 +271,8 @@ export function watchAccount(
     side: p.side,
     openedAt: p.openedAt,
     closedAt: closedAt.get(p.id),
-    pnlAt: (mid) => positionPnl(p, exitPrice(p.side, mid, p.symbol)),
+    pnlAt: (mid, at) =>
+      withRates(ratesAt(prices, at), () => positionPnl(p, exitPrice(p.side, mid, p.symbol))),
   }));
   const candles: Record<string, MidCandle[]> = {};
   let barMs = 60_000;
@@ -290,7 +314,9 @@ export function watchAccount(
   const closed = [...cut.closed];
   for (const p of state.positions) {
     const mid = breach.prices[p.symbol] ?? prices.get(p.symbol)?.candles.at(-1)?.close ?? p.entry;
-    const r = closePosition(state, p, exitPrice(p.side, mid, p.symbol), "rule-break", breach.at);
+    const r = withRates(ratesAt(prices, breach.at), () =>
+      closePosition(state, p, exitPrice(p.side, mid, p.symbol), "rule-break", breach.at),
+    );
     state = {
       ...state,
       balance: state.balance + r.balanceChange,
