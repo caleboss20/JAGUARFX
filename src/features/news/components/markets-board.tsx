@@ -14,7 +14,7 @@ import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { formatQuote } from "@/lib/format";
 import { useLiveTick } from "@/features/market/live-store";
-import { isOffered, MARKETS, marketInfo } from "@/features/market/symbols";
+import { isOffered, MARKETS } from "@/features/market/symbols";
 import { isAbout, pictureSrc, timeAgo, type Headline } from "../headlines";
 import { compactNumber, dayChange, GROUP_LABELS, WATCHLIST, type Quote } from "../quotes";
 import { MarketIcon } from "./market-icon";

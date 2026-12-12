@@ -24,6 +24,7 @@
  * Pure rules and numbers live here (tested); the engine enforces them.
  */
 import { useSyncExternalStore } from "react";
+import { NEWS_SPREAD_MAJOR } from "./news-spread";
 
 const DAY = 86_400_000;
 
@@ -52,10 +53,6 @@ export const APEX_DAILY_LOSS_PERCENT = 5;
 export const APEX_COOL_OFF_MIN = 15;
 /** How long a market order takes to fill (ms), like a real broker's delay. */
 export const APEX_FILL_DELAY_MS = 1_200;
-/** Market orders around big news cost this many times the normal spread. */
-export const APEX_NEWS_SPREAD = 3;
-/** "Around big news": this many minutes before and after a high-impact report. */
-export const APEX_NEWS_WINDOW_MIN = 5;
 
 /** Monthly deposits you can set once when you open Apex (0 = none). */
 export const APEX_MONTHLY_OPTIONS = [0, 5, 10, 25, 50, 100, 250] as const;
@@ -104,7 +101,7 @@ export const APEX_RULES = [
   },
   {
     title: "Fills like a real broker",
-    text: `Market orders take about a second to fill, at whatever the price is then. Around big news (${APEX_NEWS_WINDOW_MIN} minutes either side) the spread is ${APEX_NEWS_SPREAD} times wider.`,
+    text: `Market orders take about a second to fill, at whatever the price is then. Around big news and at the daily rollover the spread widens, as it does in every Jaguar account (about ${NEWS_SPREAD_MAJOR} times on major pairs).`,
     why: "Real orders don't fill at the exact price you saw, and spreads jump when news hits. Better to learn that here.",
   },
   {

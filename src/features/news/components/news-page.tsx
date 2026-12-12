@@ -11,6 +11,14 @@
  *              slides in: "Why is it moving?" with the stories about it
  */
 import {
+  NEWS_AFTER_MS,
+  NEWS_BEFORE_MS,
+  NEWS_SPREAD_CROSS,
+  NEWS_SPREAD_CRYPTO,
+  NEWS_SPREAD_MAJOR,
+  ROLLOVER_SPREAD,
+} from "@/features/trade/news-spread";
+import {
   ArrowUpRight,
   ChevronDown,
   ChevronRight,
@@ -162,6 +170,17 @@ export function NewsPage() {
 
       {tab === "calendar" && (
         <Section title="Economic calendar">
+          {/* What big news does to your costs, like at a real broker (news-spread.ts). */}
+          <p className="text-muted mb-3 max-w-2xl text-[12.5px] leading-relaxed">
+            <b className="text-foreground">Around a high-impact report, spreads widen.</b> From{" "}
+            {NEWS_BEFORE_MS / 60_000} minutes before to {NEWS_AFTER_MS / 60_000} minutes after,
+            Jaguar charges what a real broker does: about {NEWS_SPREAD_MAJOR}× the normal spread on
+            major pairs, {NEWS_SPREAD_CROSS}× on cross pairs and gold, {NEWS_SPREAD_CRYPTO}× on
+            crypto, and about {ROLLOVER_SPREAD}× on forex at the 5pm New York rollover. A tight stop
+            can be hit by the spread alone. Jaguar reminds you 15 minutes before big news for the
+            markets you trade. Most professionals don&apos;t open new trades until it&apos;s out and
+            prices calm down.
+          </p>
           <CalendarTab
             events={calendar.data}
             loaded={calendar.loaded}
@@ -958,8 +977,12 @@ function EventTable({
           <th className={cn(th, "w-[92px]")}>Currency</th>
           <th className={cn(th, "w-[72px]")}>Impact</th>
           <th className={th}>Report</th>
-          <th className={cn(th, "hidden w-[84px] text-right md:table-cell lg:w-[110px]")}>Expected</th>
-          <th className={cn(th, "hidden w-[96px] pr-3 text-right md:table-cell lg:w-[110px]")}>Last time</th>
+          <th className={cn(th, "hidden w-[84px] text-right md:table-cell lg:w-[110px]")}>
+            Expected
+          </th>
+          <th className={cn(th, "hidden w-[96px] pr-3 text-right md:table-cell lg:w-[110px]")}>
+            Last time
+          </th>
         </tr>
       </thead>
       <tbody>

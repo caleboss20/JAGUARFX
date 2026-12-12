@@ -98,7 +98,7 @@ const baseRows = () => ({
   "server:push-devices": JSON.stringify([device]),
 });
 
-const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(binanceRows)));
+const fetchMock = vi.fn(async () => new Response(JSON.stringify(binanceRows)));
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", "pub");

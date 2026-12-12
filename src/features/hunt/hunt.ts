@@ -14,7 +14,7 @@
 
 import type { Drawing } from "@/features/trade/drawings-store";
 import { intervalSpec, marketInfo } from "@/features/market/symbols";
-import { spreadFor } from "@/features/trade/paper-account";
+import { normalSpread } from "@/features/trade/paper-account";
 import { againstTrend, MEASURE_MOST, measureCandles, type Trend } from "./timeframes";
 import { formatMoney } from "@/lib/format";
 
@@ -529,8 +529,9 @@ export function pastJourney(setup: JourneySetup, settings?: StopSettings): PastJ
     settings,
   });
   // The spread is a real cost: you enter on the far side of it, so it adds
-  // to the risk and comes off every gain (paper-account.ts spreadFor).
-  const spread = setup.symbol ? spreadFor(entry, setup.symbol) : 0;
+  // to the risk and comes off every gain. The normal spread: last time's result
+  // shouldn't change with today's news (paper-account.ts normalSpread).
+  const spread = setup.symbol ? normalSpread(entry, setup.symbol) : 0;
   const distance = Math.abs(entry - stop);
   const risk = distance + spread;
   if (!(distance > 0)) return undefined;

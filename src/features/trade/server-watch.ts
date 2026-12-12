@@ -108,7 +108,7 @@ export function watchMarket(
     barMs,
     w.orders.filter((o) => o.symbol === symbol),
     w.positions.filter((p) => p.symbol === symbol),
-    (mid) => brokerQuote(mid, symbol),
+    (mid, at) => brokerQuote(mid, symbol, at),
   );
   let state = s;
   const closed: WatchedTrade[] = [];
@@ -276,7 +276,7 @@ function replayWithStopOut(s: PaperState, prices: Prices, checkedTo: number, bef
     const p = state.positions.find((x) => x.id === hit.id);
     if (p) {
       const r = withRates(ratesAt(prices, hit.at), () =>
-        closePosition(state, p, exitPrice(p.side, hit.price, p.symbol), "stop-out", hit.at),
+        closePosition(state, p, exitPrice(p.side, hit.price, p.symbol, hit.at), "stop-out", hit.at),
       );
       if (Number.isFinite(r.balanceChange)) {
         state = {
@@ -330,7 +330,7 @@ function stopOutIn(
       pnlAt: (mid, at) =>
         withRates(
           ratesAt(prices, at),
-          () => positionPnl(p, exitPrice(p.side, mid, p.symbol)) + (p.swap ?? 0),
+          () => positionPnl(p, exitPrice(p.side, mid, p.symbol, at)) + (p.swap ?? 0),
         ),
       // The same margin the engine counts (positionMargin): value at entry over leverage.
       marginAt: (at) =>
@@ -383,7 +383,7 @@ export function watchAccount(
     openedAt: p.openedAt,
     closedAt: closedAt.get(p.id),
     pnlAt: (mid, at) =>
-      withRates(ratesAt(prices, at), () => positionPnl(p, exitPrice(p.side, mid, p.symbol))),
+      withRates(ratesAt(prices, at), () => positionPnl(p, exitPrice(p.side, mid, p.symbol, at))),
   }));
   const candles: Record<string, MidCandle[]> = {};
   let barMs = 60_000;
@@ -426,7 +426,7 @@ export function watchAccount(
   for (const p of state.positions) {
     const mid = breach.prices[p.symbol] ?? prices.get(p.symbol)?.candles.at(-1)?.close ?? p.entry;
     const r = withRates(ratesAt(prices, breach.at), () =>
-      closePosition(state, p, exitPrice(p.side, mid, p.symbol), "rule-break", breach.at),
+      closePosition(state, p, exitPrice(p.side, mid, p.symbol, breach.at), "rule-break", breach.at),
     );
     state = {
       ...state,

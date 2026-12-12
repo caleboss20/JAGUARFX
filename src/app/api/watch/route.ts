@@ -22,6 +22,8 @@ import type { PaperState } from "@/features/trade/paper-engine";
 import { checkFrom, tabIsWatching, watchAccount, watchFrom } from "@/features/trade/server-watch";
 import { withHelpers } from "@/features/trade/cross-rates";
 import { huntOnServer } from "@/features/hunt/server-hunt";
+import { getCalendar } from "@/features/news/news-sources";
+import { setSpreadNews } from "@/features/trade/news-spread";
 
 export const maxDuration = 60;
 
@@ -86,6 +88,8 @@ export async function POST(request: Request) {
   if (error) return Response.json({ error: "Not allowed" }, { status: 403 });
 
   const now = Date.now();
+  // Wider spreads around big news, the same as in the app (news-spread.ts).
+  setSpreadNews((await getCalendar().catch(() => null)) ?? []);
   // Accounts an open tab is watching right now are left to the tab.
   const rows = (data as Row[]).filter((r) => !tabIsWatching(r.heartbeat, now));
   const jobs = rows.flatMap((r) => {

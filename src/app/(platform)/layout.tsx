@@ -27,6 +27,7 @@ import { AccountGate } from "@/features/auth/components/account-gate";
 import { PriceAlertWatcher } from "@/features/trade/components/price-alert-watcher";
 import { TargetNearWatcher } from "@/features/trade/components/target-near-watcher";
 import { HuntWatcher } from "@/features/hunt/components/hunt-watcher";
+import { NewsWatcher } from "@/features/news/components/news-watcher";
 import { WildModeDialog } from "@/features/trade/components/wild-mode-dialog";
 import { ApexDialog } from "@/features/trade/components/apex-dialog";
 import { MissedPrices, ToastsOffTrade } from "@/features/trade/components/missed-prices";
@@ -61,6 +62,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
             <TimeTracker />
           </Suspense>
           <TargetNearWatcher />
+          {/* Big news: wider spreads like a real broker, and a heads-up before it. */}
+          <NewsWatcher />
           {/* Tells you when the chart plays out one of your remembered setups. */}
           <HuntWatcher />
           {/* Wild mode: opened from the account menus. */}

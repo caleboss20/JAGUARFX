@@ -80,14 +80,15 @@ export type CatchEvent =
 
 /**
  * What would have happened over these candles (oldest first, `time` = open
- * time in ms, prices are mid prices; `quote` turns one into bid / ask).
+ * time in ms, prices are mid prices; `quote` turns one into bid / ask at
+ * that candle's time, so a news or rollover spread applies only then).
  */
 export function missedEvents(
   candles: MidCandle[],
   barMs: number,
   orders: CatchOrder[],
   positions: CatchPosition[],
-  quote: (mid: number) => Quote,
+  quote: (mid: number, at: number) => Quote,
 ): CatchEvent[] {
   const events: CatchEvent[] = [];
   const waiting = [...orders];
@@ -104,11 +105,11 @@ export function missedEvents(
       if (c.time < p.from) continue;
       const buy = p.side === "buy";
       // Opened past a level: fills at the open (a gap), like live trading.
-      let hit = exitFill(p, quote(c.open));
+      let hit = exitFill(p, quote(c.open, c.time));
       let breakevenNext = false;
       if (!hit) {
-        const worst = quote(buy ? c.low : c.high);
-        const best = quote(buy ? c.high : c.low);
+        const worst = quote(buy ? c.low : c.high, c.time);
+        const best = quote(buy ? c.high : c.low, c.time);
         const stop = exitFill(p, worst);
         if (stop?.reason === "stop-loss") hit = { price: p.stopLoss, reason: "stop-loss" };
         else {
@@ -139,11 +140,11 @@ export function missedEvents(
     for (let i = waiting.length - 1; i >= 0; i--) {
       const o = waiting[i];
       if (c.time < o.from) continue;
-      let price = pendingFill(o, quote(c.open));
+      let price = pendingFill(o, quote(c.open, c.time));
       if (price === null) {
         // Buy limits and sell stops trigger on the way down; buy stops and sell limits on the way up.
         const down = (o.side === "buy") === (o.type === "limit");
-        if (pendingFill(o, quote(down ? c.low : c.high)) !== null) price = o.price;
+        if (pendingFill(o, quote(down ? c.low : c.high, c.time)) !== null) price = o.price;
       }
       if (price !== null) {
         events.push({ kind: "fill", id: o.id, at: c.time, price });

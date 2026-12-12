@@ -278,15 +278,23 @@ export function soundBlocked() {
 export function alertForPrice(title: string, body: string, tag: string, href: string) {
   const s = readAlertSettings();
   if (s.sound) startAlarm(tag, s);
-  if (s.desktop && desktopSupported() && Notification.permission === "granted") {
-    try {
-      const n = new Notification(`Jaguar · ${title}`, { body, icon: "/icon.svg", tag });
-      n.onclick = () => {
-        window.focus();
-        window.location.assign(href);
-      };
-    } catch {
-      // Some browsers only allow notifications from a service worker: ignore.
-    }
+  desktopNotice(title, body, tag, href);
+}
+
+/**
+ * A desktop notification only (no sound), when your alert settings allow it:
+ * a click opens `href` on this site. For calm heads-ups like big news coming.
+ */
+export function desktopNotice(title: string, body: string, tag: string, href: string) {
+  const s = readAlertSettings();
+  if (!s.desktop || !desktopSupported() || Notification.permission !== "granted") return;
+  try {
+    const n = new Notification(`Jaguar · ${title}`, { body, icon: "/icon.svg", tag });
+    n.onclick = () => {
+      window.focus();
+      window.location.assign(href);
+    };
+  } catch {
+    // Some browsers only allow notifications from a service worker: ignore.
   }
 }

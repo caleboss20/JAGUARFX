@@ -54,8 +54,6 @@ import {
   apexOrderBlock,
   APEX_BLOWN_SHARE,
   APEX_FILL_DELAY_MS,
-  APEX_NEWS_SPREAD,
-  APEX_NEWS_WINDOW_MIN,
   depositsDue,
   depositTime,
   lossInLife,
@@ -63,6 +61,7 @@ import {
   type ApexAccess,
 } from "./apex";
 import { getCalendarEvents } from "@/features/news/use-news";
+import { spreadWidening } from "./news-spread";
 import { bigEventsSoon, currenciesFor } from "@/features/news/calendar";
 import {
   exitFill,
@@ -76,7 +75,6 @@ import {
 import {
   brokerQuote,
   DEFAULT_GUARDRAILS,
-  spreadFor,
   exitPrice,
   maxDailyLoss,
   PAPER_ACCOUNT,
@@ -1200,14 +1198,6 @@ function apexToday(s: PaperState) {
   return { todayPnl, lastLossAt };
 }
 
-/** Is a big report for this market due or just out? Apex market orders then cost more. */
-export function newsNow(symbol: string, now = Date.now()) {
-  const window = APEX_NEWS_WINDOW_MIN * 60_000;
-  return bigEventsSoon(getCalendarEvents(), now, currenciesFor(symbol), window).some(
-    (e) => e.at >= now - window,
-  );
-}
-
 export function renameAccount(id: string, name: string) {
   const a = loadAccounts();
   const clean = name.trim().slice(0, 24);
@@ -1566,15 +1556,14 @@ function apexMarketFill(req: OrderRequest) {
       const q = brokerQuote(tick.price, req.symbol);
       price = req.side === "buy" ? q.ask : q.bid;
     }
-    if (newsNow(req.symbol)) {
-      const extra = ((APEX_NEWS_SPREAD - 1) * spreadFor(price, req.symbol)) / 2;
-      price += req.side === "buy" ? extra : -extra;
+    // The quote already carries any news or rollover spread (news-spread.ts), as for every account.
+    const wide = spreadWidening(req.symbol, Date.now());
+    if ("why" in wide)
       emit({
         tone: "loss",
-        title: "News spread",
-        detail: `A big report is due or just out, so the spread is ${APEX_NEWS_SPREAD}× wider, like at a real broker.`,
+        title: wide.why === "news" ? "News spread" : "Rollover spread",
+        detail: `${wide.why === "news" ? "A big report is due or just out" : "It's the daily rollover"}, so the spread is ${wide.factor}× wider, like at a real broker.`,
       });
-    }
     // The stop must still be on the losing side of the real fill.
     if (req.side === "buy" ? req.stopLoss >= price : req.stopLoss <= price) {
       emit({
@@ -2216,8 +2205,8 @@ export async function catchUpMissed(
     const done = got.candles.filter((c) =>
       gap !== undefined ? c.time < now : c.time + got.barMs <= now,
     );
-    const events = missedEvents(done, got.barMs, orders, positions, (mid) =>
-      brokerQuote(mid, symbol),
+    const events = missedEvents(done, got.barMs, orders, positions, (mid, at) =>
+      brokerQuote(mid, symbol, at),
     );
     let s = load();
     for (const e of events) {
@@ -2383,7 +2372,7 @@ export async function repairLateExits(
         got.barMs,
         [],
         [{ id: t.id, side: t.side, stopLoss: t.stopLoss, takeProfit: t.takeProfit, from }],
-        (mid) => brokerQuote(mid, t.symbol),
+        (mid, at) => brokerQuote(mid, t.symbol, at),
       ).find((x) => x.kind === "exit");
       fixes.set(t.id, e && e.at < t.closedAt - GAP_MS ? { at: e.at, price: e.price } : null);
     } catch {

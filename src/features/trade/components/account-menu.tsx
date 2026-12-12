@@ -16,7 +16,6 @@ import {
   RotateCcw,
   Trash2,
   Trophy,
-  Upload,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";

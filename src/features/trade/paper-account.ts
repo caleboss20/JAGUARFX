@@ -6,6 +6,7 @@
  * numbers. Per-user settings replace these once accounts exist.
  */
 import { isForex, marketInfo, newYorkOffsetHours, newYorkTime } from "@/features/market/symbols";
+import { spreadWidening } from "./news-spread";
 
 export const PAPER_ACCOUNT = {
   /** Default starting balance; traders can pick another (STARTING_BALANCE_OPTIONS). */
@@ -76,26 +77,35 @@ export function leverageOptions(symbol: string): readonly number[] {
  */
 export const CRYPTO_SPREAD_PCT = 0.0003;
 
-/**
- * The spread (ask minus bid) for a market at this price. Crypto: a % of the
- * price. Forex: a fixed number of pips per pair, like a Standard account
- * (EUR/USD 1.0 pip = 0.00010; see FOREX_SYMBOLS in market/symbols.ts).
- */
-export function spreadFor(mid: number, symbol?: string) {
+/** The normal spread, before any widening: what the market charges on a quiet minute. */
+export function normalSpread(mid: number, symbol?: string) {
   const m = symbol ? marketInfo(symbol) : undefined;
   if (m?.kind === "forex" && m.pip && m.spreadPips) return m.pip * m.spreadPips;
   return mid * CRYPTO_SPREAD_PCT;
 }
 
+/**
+ * The spread (ask minus bid) for a market at this price and moment. Crypto: a
+ * % of the price. Forex: a fixed number of pips per pair, like a Standard
+ * account (EUR/USD 1.0 pip = 0.00010; see FOREX_SYMBOLS in market/symbols.ts).
+ * Wider around big news and at the rollover (news-spread.ts), like a real
+ * broker. `at` is the moment priced: now for live prices, the candle's time
+ * in a replay (catch-up, the server watcher).
+ */
+export function spreadFor(mid: number, symbol?: string, at = Date.now()) {
+  const base = normalSpread(mid, symbol);
+  return symbol ? base * spreadWidening(symbol, at).factor : base;
+}
+
 /** Broker-style quote around a mid price: bid below, ask above, one spread apart. */
-export function brokerQuote(mid: number, symbol?: string) {
-  const half = spreadFor(mid, symbol) / 2;
+export function brokerQuote(mid: number, symbol?: string, at?: number) {
+  const half = spreadFor(mid, symbol, at) / 2;
   return { bid: mid - half, ask: mid + half };
 }
 
 /** The price an open position would close at: longs sell at the bid, shorts buy at the ask. */
-export function exitPrice(side: "buy" | "sell", mid: number, symbol?: string) {
-  const q = brokerQuote(mid, symbol);
+export function exitPrice(side: "buy" | "sell", mid: number, symbol?: string, at?: number) {
+  const q = brokerQuote(mid, symbol, at);
   return side === "buy" ? q.bid : q.ask;
 }
 
