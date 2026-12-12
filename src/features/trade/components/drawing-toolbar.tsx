@@ -47,8 +47,8 @@ type ToolDef = {
   hint: string;
   icon: IconType;
   section?: string;
-  /** A one-off action (the bin) instead of a drawing tool. */
-  action?: "delete";
+  /** A one-off action (the bin, wiping pen strokes) instead of a drawing tool. */
+  action?: "delete" | "wipe-pen";
   cursorStyle?: CursorStyle;
 };
 const keyOf = (t: ToolDef) => `${t.tool}:${t.cursorStyle ?? t.action ?? ""}`;
@@ -632,6 +632,13 @@ const OWN_GROUPS: Group[] = [
       },
       {
         section: "Measurers",
+        tool: "measuredmove",
+        label: "Move measurer",
+        hint: "Drag over a swing to measure it, then drag the box to another high or low: it shows where the same move would end",
+        icon: DatePriceRangeIcon,
+      },
+      {
+        section: "Measurers",
         tool: "measure",
         label: "Quick measure",
         hint: "Click two points: a ruler that disappears on the next click",
@@ -798,6 +805,7 @@ export function DrawingToolbar({
   onHiddenChange,
   hasSelection,
   onDelete,
+  onWipePen,
   favorites,
   onToggleFavorite,
   favoritesShown,
@@ -822,6 +830,8 @@ export function DrawingToolbar({
   hasSelection: boolean;
   /** Deletes the selected drawing, or all drawings when nothing is selected. */
   onDelete: () => void;
+  /** Clear the brush and highlighter strokes on this chart (teaching). */
+  onWipePen?: () => void;
   /** Starred tools (keys), shown in the floating favourites toolbar. */
   favorites: string[];
   onToggleFavorite: (key: string) => void;
@@ -940,6 +950,7 @@ export function DrawingToolbar({
                   ? "Delete the selected drawing (Delete key)"
                   : "Delete all drawings",
               },
+              TRASH_GROUP.tools[1],
             ],
           }}
           tool={tool}
@@ -948,7 +959,7 @@ export function DrawingToolbar({
           onCursorStyleChange={onCursorStyleChange}
           favorites={favorites}
           onToggleFavorite={onToggleFavorite}
-          onAction={onDelete}
+          onAction={(a) => (a === "wipe-pen" ? onWipePen?.() : onDelete())}
         />
 
         <span className="bg-border my-1 h-px w-5" aria-hidden />
@@ -1006,7 +1017,7 @@ function ToolGroup({
   onCursorStyleChange: (style: CursorStyle) => void;
   favorites: string[];
   onToggleFavorite: (key: string) => void;
-  onAction?: (action: "delete") => void;
+  onAction?: (action: "delete" | "wipe-pen") => void;
 }) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -1193,6 +1204,13 @@ const TRASH_GROUP: Group = {
       hint: "Deletes the selected drawing, or all drawings when none is selected",
       icon: Trash2,
     },
+    {
+      tool: "cursor",
+      action: "wipe-pen",
+      label: "Wipe pen strokes",
+      hint: "Clears every brush and highlighter stroke on this chart in one click (for teaching). Your other drawings stay; Ctrl+Z brings the strokes back",
+      icon: EraserIcon,
+    },
   ],
 };
 
@@ -1259,7 +1277,7 @@ export function FavoritesBar({
   favorites: string[];
   tool: ChartTool;
   cursorStyle: CursorStyle;
-  onPick: (t: { tool: ChartTool; cursorStyle?: CursorStyle; action?: "delete" }) => void;
+  onPick: (t: { tool: ChartTool; cursorStyle?: CursorStyle; action?: "delete" | "wipe-pen" }) => void;
   /** Top-left in px within the chart area, or null for the default (top centre). */
   position: { x: number; y: number } | null;
   onMove: (p: { x: number; y: number }) => void;

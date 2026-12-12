@@ -6,6 +6,11 @@ export const HISTORY = 500;
 const MORE = 1000;
 const MOST = 10_000;
 
+/** Candles to load first: the usual HISTORY, or more when asked (up to MOST). */
+export function historyFor(wanted?: number): number {
+  return Math.min(MOST, Math.max(HISTORY, Math.ceil(wanted ?? 0)));
+}
+
 export function loadOlderOnScroll(chart: Vela): () => void {
   let oldest: number | null = null;
   let atStart = false; // nothing older exists

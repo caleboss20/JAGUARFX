@@ -40,7 +40,7 @@ import { GivenBars } from "./given-bars";
 import { createJaguarProvider } from "./jaguar-provider";
 import { freshOrSaved, type Freshness } from "./saved-candles";
 import { pickMarket } from "./pick-market";
-import { HISTORY, loadOlderOnScroll } from "./older-history";
+import { HISTORY, historyFor, loadOlderOnScroll } from "./older-history";
 import { paintOverlay, prepareCanvas, type OverlayLine } from "./overlay";
 import {
   drawStudies,
@@ -80,7 +80,8 @@ export type VelaEngine = {
   volume: VolumeSeries;
   setMarkers: (list: Marker[]) => void;
   /** Show a market; resolves true once its candles are on the chart. */
-  load: (symbol: string, interval: string) => Promise<boolean>;
+  /** `bars`: load at least this many candles (more history, e.g. to keep the same time on screen). */
+  load: (symbol: string, interval: string, bars?: number) => Promise<boolean>;
   /** Why the last load failed, when the source said so. */
   problem: () => string | null;
   /** Slow connection: the chart shows saved candles, and this says how the fresh ones are doing. */
@@ -718,7 +719,7 @@ export async function createVelaEngine(
       schedule();
     },
     problem: () => problem,
-    load(symbol, timeframe) {
+    load(symbol, timeframe, bars) {
       const key = `${symbol}|${timeframe}`;
       problem = null;
       settle?.(false); // a newer request replaces one still waiting
@@ -729,7 +730,7 @@ export async function createVelaEngine(
         marketKey = key;
         loaded = null;
         freshness = null;
-        void c.setMarket({ symbol, timeframe, bars: HISTORY });
+        void c.setMarket({ symbol, timeframe, bars: historyFor(bars) });
       }
       return done;
     },

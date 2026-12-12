@@ -420,3 +420,9 @@ export function quoteToUsd(symbol: string | undefined, price: number): number {
 export function valueUsd(symbol: string | undefined, size: number, price: number): number {
   return size * price * quoteToUsd(symbol, price);
 }
+
+/** A price distance in pips for a forex market (EUR/USD 0.0025 = 25 pips), or null for crypto. */
+export function pipsFor(symbol: string, distance: number): number | null {
+  const pip = marketInfo(symbol)?.pip;
+  return pip ? Math.abs(distance) / pip : null;
+}

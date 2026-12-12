@@ -133,9 +133,10 @@ const MOST_VISIBLE = 500;
 /**
  * Changing timeframe keeps the same stretch of time on screen, so a drawing made
  * on 1h is the same size on 5m (no zooming in and out). At most this many
- * candles, so the chart stays readable and easy to scroll.
+ * candles (about one pixel each on a laptop: Vela draws them as close as half
+ * a pixel), so 1h to 5m (12 times the candles) still fits a typical view.
  */
-const KEEP_TIME_MOST = 600;
+const KEEP_TIME_MOST = 1500;
 
 /** Candles visible when a chart (re)loads; the rest is a scroll away. */
 const VISIBLE = 120;
@@ -431,6 +432,13 @@ function Chart({
     });
     if (ok) saveDrawings(symbol, []);
   }
+  /** Teaching: clear every brush and highlighter stroke here in one click (undo brings them back). */
+  function wipePenStrokes() {
+    const pen = new Set(["freehand", "highlighter"]);
+    const list = getDrawings(symbol);
+    const kept = list.filter((d) => !(d.type === "vela" && pen.has(d.doc.type)));
+    if (kept.length !== list.length) saveDrawings(symbol, kept);
+  }
   const tick = useLiveTick(symbol);
 
   // ---- Vela's drawing tools: our icons pick them up, our list keeps what they draw ----
@@ -648,7 +656,11 @@ function Chart({
         setSavedCandles(null);
       });
     });
-    void engine.load(symbol, interval).then((ok) => {
+    // Keeping the same time on screen after a timeframe change: load enough history to reach it.
+    const barMsNow = intervalSpec(interval)?.ms ?? 0;
+    const wantBars =
+      keepTime && barMsNow ? (Date.now() - keepTime.from * 1000) / barMsNow + 50 : undefined;
+    void engine.load(symbol, interval, wantBars).then((ok) => {
       if (cancelled) return;
       window.clearTimeout(timeout);
       if (!ok) {
@@ -1480,6 +1492,7 @@ function Chart({
               onHiddenChange={setDrawHidden}
               hasSelection={selectedDrawing !== null}
               onDelete={deleteDrawings}
+              onWipePen={wipePenStrokes}
               favorites={favorites}
               onToggleFavorite={toggleFavorite}
               favoritesShown={favShown}

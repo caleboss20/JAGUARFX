@@ -93,7 +93,15 @@ export type Drawing =
      */
     | {
         id: string;
-        type: "pricerange" | "daterange" | "dprange" | "forecast" | "ghost" | "vprofile";
+        /** measuredmove: a swing measured from a to b; drag it to a new swing to see where the same move ends. */
+        type:
+          | "pricerange"
+          | "daterange"
+          | "dprange"
+          | "measuredmove"
+          | "forecast"
+          | "ghost"
+          | "vprofile";
         a: DrawingPoint;
         b: DrawingPoint;
       }

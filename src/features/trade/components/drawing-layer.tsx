@@ -28,7 +28,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TRADE_INTERVALS } from "@/features/market/symbols";
+import { pipsFor, TRADE_INTERVALS } from "@/features/market/symbols";
 import { formatQuote, priceDecimals } from "@/lib/format";
 import { useLocalPref } from "../use-local-pref";
 import {
@@ -971,6 +971,12 @@ export function DrawingLayer({
   }
 
   /** The ruler: box from start to end, arrows, and a change / bars / time label. */
+  /** " · 23.5 pips" for forex (pips are how forex traders count), nothing for crypto. */
+  function pipsText(distance: number): string {
+    const pips = pipsFor(symbol, distance);
+    return pips === null ? "" : ` · ${pips.toFixed(1)} pips`;
+  }
+
   function renderMeasure(
     m: { a: DrawingPoint; b: DrawingPoint },
     mode: "both" | "price" | "date" = "both",
@@ -998,7 +1004,7 @@ export function DrawingLayer({
     const midY = (pa.y + pb.y) / 2;
     const lines = [
       mode !== "date" &&
-        `${change >= 0 ? "+" : "−"}${formatQuote(Math.abs(change))} (${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(2)}%)`,
+        `${change >= 0 ? "+" : "−"}${formatQuote(Math.abs(change))} (${pctChange >= 0 ? "+" : ""}${pctChange.toFixed(2)}%)${pipsText(change)}`,
       mode !== "price" && `${bars} bars, ${span}`,
     ].filter((l): l is string => Boolean(l));
     const boxH = lines.length * 15 + 8;
@@ -1969,10 +1975,10 @@ export function DrawingLayer({
                   {showTags && (
                     <>
                       {tag(tpAbove ? Math.min(yTp, ay) - 16 : Math.max(yTp, ay) + 16, TV_PROFIT, [
-                        `Target ${at(d.tp)}: ${money(tpDist)} (${((tpDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * tpDist)}`,
+                        `Target ${at(d.tp)}: ${money(tpDist)}${pipsText(tpDist)} (${((tpDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * tpDist)}`,
                       ])}
                       {tag(tpAbove ? Math.max(ySl, ay) + 16 : Math.min(ySl, ay) - 16, TV_LOSS, [
-                        `Stop ${at(d.sl)}: ${money(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
+                        `Stop ${at(d.sl)}: ${money(slDist)}${pipsText(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
                       ])}
                       {/* Just inside the profit zone, past the entry line (like TradingView). */}
                       {tag(ay + (tpAbove ? -24 : 24), openPnl >= 0 ? TV_PROFIT : TV_LOSS, [
@@ -2368,6 +2374,51 @@ export function DrawingLayer({
                   {selected && interactive && (
                     <Handle x={c.x} y={c.y} onDown={(e) => startDrag(e, d, "c")} />
                   )}
+                </g>
+              );
+            }
+
+            if (d.type === "measuredmove") {
+              // Move measurer: the measured box, plus a dashed line where the same
+              // move ends from wherever you drag it (b), tagged with that price.
+              const yEnd = by;
+              return (
+                <g key={d.id}>
+                  <rect
+                    x={Math.min(ax, bx)}
+                    y={Math.min(ay, by)}
+                    width={Math.max(4, Math.abs(bx - ax))}
+                    height={Math.max(4, Math.abs(by - ay))}
+                    fill="transparent"
+                    style={{
+                      pointerEvents: interactive ? "all" : "none",
+                      cursor: interactive ? "move" : undefined,
+                    }}
+                    onPointerDown={(e) => startDrag(e, d, "move")}
+                  />
+                  {renderMeasure(d, "price")}
+                  <line
+                    x1={Math.max(ax, bx)}
+                    x2={width}
+                    y1={yEnd}
+                    y2={yEnd}
+                    stroke={COLOR}
+                    strokeWidth={1}
+                    strokeDasharray="5 4"
+                    style={{ pointerEvents: "none" }}
+                  />
+                  <text
+                    x={Math.max(ax, bx) + 6}
+                    y={yEnd - 5}
+                    fontSize={11}
+                    fontWeight={600}
+                    fill={COLOR}
+                    className="tabular"
+                    style={{ pointerEvents: "none" }}
+                  >
+                    Same move ends at {formatQuote(d.b.price)}
+                  </text>
+                  {handles}
                 </g>
               );
             }
