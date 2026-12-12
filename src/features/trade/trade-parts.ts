@@ -104,3 +104,49 @@ export function exitsOf(
     pnl: r.pnl,
   }));
 }
+
+/** How a trade's last piece closed, in a few words for a chart label. */
+const REASON_SHORT: Record<CloseReason, string> = {
+  "take-profit": "TP hit",
+  "stop-loss": "SL hit",
+  manual: "Closed",
+  "stop-out": "Stopped out",
+  "rule-break": "Rule broken",
+};
+
+const signedMoney = (n: number) => `${n >= 0 ? "+" : "−"}$${Math.abs(n).toFixed(2)}`;
+
+/**
+ * Chart labels for a closed trade's exits, each at the price it really got
+ * (never the average of the parts, a price nothing happened at):
+ *   in one go   "TP hit +$190.91"
+ *   in parts    "Part 1 · 50% +$51.20", then "TP hit +$139.71" for the rest
+ */
+export function exitMarks(
+  t: ClosedTrade,
+): { id: string; label: string; at: number; price: number; pnl: number }[] {
+  const story = partsStory(t);
+  const how = REASON_SHORT[t.reason] ?? "Closed";
+  if (!story)
+    return [
+      {
+        id: "exit",
+        label: `${how} ${signedMoney(t.pnl)}`,
+        at: t.closedAt,
+        price: t.exit,
+        pnl: t.pnl,
+      },
+    ];
+  return story.rows.map((r, i) => {
+    const rest = r.label === "The rest";
+    return {
+      id: rest ? "rest" : `part${i + 1}`,
+      label: rest
+        ? `${how} ${signedMoney(r.pnl)}`
+        : `${r.label} · ${Math.round(r.share * 100)}% ${signedMoney(r.pnl)}`,
+      at: r.at,
+      price: r.price,
+      pnl: r.pnl,
+    };
+  });
+}

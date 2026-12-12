@@ -1321,7 +1321,15 @@ function Chart({
               color,
               text: m.text,
             }
-          : { time, position: "aboveBar", shape: "circle", color, text: m.text };
+          : {
+              time,
+              // A buy's exit label goes above, a sell's below (away from the entry arrow).
+              position: m.side === "buy" ? "aboveBar" : "belowBar",
+              shape: "circle",
+              color,
+              text: m.text,
+              ...(m.price !== undefined ? { price: m.price } : {}),
+            };
       })
       .sort((a, b) => a.time - b.time);
     if (spotted) {
@@ -2016,6 +2024,8 @@ export type ChartMarker = {
   side: "buy" | "sell";
   tone: "profit" | "loss" | "neutral";
   text: string;
+  /** An exit's exact price: the mark sits on it, not above the candle. */
+  price?: number;
 };
 
 /** Levels you can drop onto the chart with a click. */

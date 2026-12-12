@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClosedTrade } from "./paper-engine";
-import { exitsOf, partsStory } from "./trade-parts";
+import { exitMarks, exitsOf, partsStory } from "./trade-parts";
 
 // A long from 100, stop 90 (1R = 10), 1 unit, closed in parts.
 const base: ClosedTrade = {
@@ -85,4 +85,30 @@ it("marks each real exit on the chart, never the average", () => {
   expect(exitsOf({ ...base, exit: 108, pnl: 8 })).toEqual([
     { label: "Exit", at: base.closedAt, price: 108, pnl: 8 },
   ]);
+});
+
+describe("chart labels for a closed trade's exits", () => {
+  it("in parts: each exit at its own price, never the average, and how the rest closed", () => {
+    // Like the founder's trade: half at TP 1 (110), the rest at the target (130).
+    const t: ClosedTrade = {
+      ...base,
+      reason: "take-profit",
+      parts: [{ price: 110, share: 0.5, done: { at: 5, price: 110, size: 0.5, pnl: 5, fee: 0 } }],
+      exit: 120, // the average of 110 and 130
+      pnl: 20,
+    };
+    const marks = exitMarks(t);
+    expect(marks.map((m) => [m.label, m.price])).toEqual([
+      ["Part 1 \u00b7 50% +$5.00", 110],
+      ["TP hit +$15.00", 130],
+    ]);
+    expect(marks.some((m) => m.price === 120)).toBe(false);
+  });
+
+  it("in one go: one exit, saying why", () => {
+    const t = { ...base, reason: "stop-loss", exit: 90, pnl: -10 } as ClosedTrade;
+    expect(exitMarks(t)).toEqual([
+      { id: "exit", label: "SL hit \u2212$10.00", at: 9, price: 90, pnl: -10 },
+    ]);
+  });
 });

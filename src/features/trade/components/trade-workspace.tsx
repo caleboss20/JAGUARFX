@@ -23,6 +23,7 @@ import { mapReason, noTradeReason, revengeCheckDue } from "@/features/plan/plan-
 import { MAPPED_KEY, mappedToday, readMapped } from "../structure-map";
 import { useActivePlan } from "@/features/plan/plan-store";
 import { SPLIT_BE_PREF, SPLIT_PREF, splitParts, type SplitPlan } from "../split-targets";
+import { exitMarks } from "../trade-parts";
 import { useNow } from "@/features/plan/use-now";
 import { TradeSidePanel } from "./trade-side-panel";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -578,13 +579,16 @@ export function TradeWorkspace({
         title: "TP",
       });
     }
-    chartLines.push({
-      id: `${t.id}-exit`,
-      price: t.exit,
-      kind: t.pnl >= 0 ? "tp" : "sl",
-      style: "position",
-      title: `Exit ${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}`,
-    });
+    // Each real exit at its own price ("Part 1 · 50%", then "TP hit"): never the
+    // average of the parts, which is a price nothing happened at.
+    for (const x of exitMarks(t))
+      chartLines.push({
+        id: `${t.id}-${x.id}`,
+        price: x.price,
+        kind: x.pnl >= 0 ? "tp" : "sl",
+        style: "position",
+        title: x.label,
+      });
   }
 
   // ---- Markers: entry arrows for open trades here, plus the selected trade's entry / exit ----
@@ -611,14 +615,16 @@ export function TradeWorkspace({
       tone: t.side === "buy" ? "profit" : "loss",
       text: `${t.side === "buy" ? "Buy" : "Sell"} ${short2(t.size)}`,
     });
-    chartMarkers.push({
-      id: `${t.id}-out`,
-      time: t.closedAt,
-      kind: "exit",
-      side: t.side,
-      tone: t.pnl >= 0 ? "profit" : "loss",
-      text: `Exit ${t.pnl >= 0 ? "+" : "−"}$${Math.abs(t.pnl).toFixed(2)}`,
-    });
+    for (const x of exitMarks(t))
+      chartMarkers.push({
+        id: `${t.id}-${x.id}-out`,
+        time: x.at,
+        kind: "exit",
+        side: t.side,
+        tone: x.pnl >= 0 ? "profit" : "loss",
+        text: x.label,
+        price: x.price,
+      });
   }
   // Scroll window: from entry to exit (closed), or around the entry / order time.
   const focusRange = selClosed
