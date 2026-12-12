@@ -23,6 +23,14 @@ export type OrderType = "market" | "limit" | "stop";
 /** Commission per side. 0: Jaguar models a Standard account (cost = spread, see paper-account.ts). */
 export const FEE_RATE_PER_SIDE = 0;
 
+/**
+ * Stop out, like every regulated broker (ESMA's rule for retail accounts):
+ * when MARGIN LEVEL (equity / margin held by open positions) falls below 50%,
+ * the biggest losing position is closed. Shared by the live engine and the
+ * server's watcher (stop-out-replay.ts), so both use the same line.
+ */
+export const STOP_OUT_LEVEL = 0.5;
+
 export type TicketInput = {
   /** The market, so USD/CAD profits are converted to dollars (optional for crypto / XXX/USD). */
   symbol?: string;

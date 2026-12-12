@@ -8,11 +8,13 @@
  * engine's closeIn / fillPendingIn. Pure: tested in server-watch.test.ts.
  *
  * Trades closed here carry `closedWhileAway`, so the app can tell you about
- * them when you come back.
+ * them when you come back. Stop out runs here too (stop-out-replay.ts): a
+ * trade without a stop can't take the account below zero while you're away.
  */
 import { catchParts, missedEvents, type MidCandle } from "./catch-up";
 import { bankPart } from "./take-part";
-import { FEE_RATE_PER_SIDE, positionPnl, riskAtStopUsd } from "./order-math";
+import { FEE_RATE_PER_SIDE, positionPnl, riskAtStopUsd, STOP_OUT_LEVEL } from "./order-math";
+import { findStopOut } from "./stop-out-replay";
 import { brokerQuote, exitPrice } from "./paper-account";
 import {
   helperOf,
@@ -236,6 +238,105 @@ function replayAll(s: PaperState, prices: Prices, checkedTo: number, before = In
   return { state, closed, filled, upTo };
 }
 
+/** Stop outs one replay can apply before it gives up (each closes one trade). */
+const MAX_STOP_OUTS = 50;
+
+/**
+ * replayAll, plus the broker's stop out: find the first candle where margin
+ * level fell below the line, replay up to it, close the biggest loser there
+ * at that candle's worst price, then carry on from that candle.
+ */
+function replayWithStopOut(s: PaperState, prices: Prices, checkedTo: number, before = Infinity) {
+  let state = s;
+  let from = checkedTo;
+  const closed: WatchedTrade[] = [];
+  const filled: string[] = [];
+  for (let i = 0; i <= MAX_STOP_OUTS; i++) {
+    const run = replayAll(state, prices, from, before);
+    const hit = i < MAX_STOP_OUTS ? stopOutIn(state, run, prices, from, before) : undefined;
+    if (!hit) {
+      closed.push(...run.closed);
+      filled.push(...run.filled);
+      return { state: run.state, closed, filled, upTo: run.upTo };
+    }
+    const cut = replayAll(state, prices, from, hit.at);
+    closed.push(...cut.closed);
+    filled.push(...cut.filled);
+    state = cut.state;
+    const p = state.positions.find((x) => x.id === hit.id);
+    if (p) {
+      const r = withRates(ratesAt(prices, hit.at), () =>
+        closePosition(state, p, exitPrice(p.side, hit.price, p.symbol), "stop-out", hit.at),
+      );
+      if (Number.isFinite(r.balanceChange)) {
+        state = {
+          ...state,
+          balance: state.balance + r.balanceChange,
+          positions: state.positions.filter((x) => x.id !== p.id),
+          closed: [r.trade, ...state.closed].slice(0, 500),
+        };
+        closed.push(r.trade);
+      }
+    }
+    from = hit.at;
+  }
+  return { state, closed, filled, upTo: -Infinity };
+}
+
+/** Where a replay's trades first hit the stop out line (if they did). */
+function stopOutIn(
+  s: PaperState,
+  run: ReturnType<typeof replayAll>,
+  prices: Prices,
+  from: number,
+  before: number,
+) {
+  const closedAt = new Map(run.closed.map((t) => [t.id, t.closedAt]));
+  const opened = [
+    ...s.positions,
+    ...run.filled.flatMap((id) => {
+      const p = run.state.positions.find((x) => x.id === id) ?? run.closed.find((x) => x.id === id);
+      return p ? [p] : [];
+    }),
+  ];
+  if (!opened.length) return undefined;
+  const candles: Record<string, MidCandle[]> = {};
+  let barMs = 60_000;
+  for (const [sym, p] of prices) {
+    candles[sym] = p.candles;
+    barMs = p.barMs;
+  }
+  const to = Math.min(before, Number.isFinite(run.upTo) ? run.upTo : before);
+  if (!Number.isFinite(to)) return undefined;
+  return findStopOut({
+    balance: s.balance,
+    balanceSteps: run.closed.map((t) => ({ at: t.closedAt, change: t.pnl })),
+    trades: opened.map((p) => ({
+      id: p.id,
+      symbol: p.symbol,
+      side: p.side,
+      openedAt: p.openedAt,
+      closedAt: closedAt.get(p.id),
+      pnlAt: (mid, at) =>
+        withRates(
+          ratesAt(prices, at),
+          () => positionPnl(p, exitPrice(p.side, mid, p.symbol)) + (p.swap ?? 0),
+        ),
+      // The same margin the engine counts (positionMargin): value at entry over leverage.
+      marginAt: (at) =>
+        withRates(
+          ratesAt(prices, at),
+          () => valueUsd(p.symbol, p.size, p.entry) / (p.leverage ?? 1),
+        ),
+    })),
+    candles,
+    barMs,
+    from,
+    to,
+    level: STOP_OUT_LEVEL,
+  });
+}
+
 /**
  * One account, everything a broker (and, for a challenge, the firm) would
  * have done while nobody watched: stops, targets and pending orders, and for
@@ -251,7 +352,7 @@ export function watchAccount(
   now: number,
 ): { state: PaperState; closed: WatchedTrade[]; filled: string[]; upTo: number; failed: boolean } {
   checkedTo = checkFrom(s, checkedTo);
-  const run = replayAll(s, prices, checkedTo);
+  const run = replayWithStopOut(s, prices, checkedTo);
   const c = s.challenge;
   const preset = c && presetById(c.preset);
   if (!c || !preset || c.failedAt || c.passedAt) return { ...run, failed: false };
@@ -309,7 +410,7 @@ export function watchAccount(
   }
 
   // Replay only up to the breach, then the firm closes everything.
-  const cut = replayAll(s, prices, checkedTo, breach.at);
+  const cut = replayWithStopOut(s, prices, checkedTo, breach.at);
   let state = cut.state;
   const closed = [...cut.closed];
   for (const p of state.positions) {

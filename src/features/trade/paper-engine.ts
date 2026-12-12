@@ -70,6 +70,7 @@ import {
   pendingFill,
   positionPnl,
   riskAtStopUsd,
+  STOP_OUT_LEVEL,
   type Side,
 } from "./order-math";
 import {
@@ -2570,12 +2571,11 @@ export function onPrice(symbol: string, mid: number) {
 }
 
 /**
- * Stop out, like every regulated broker (ESMA's rule for retail accounts):
- * when MARGIN LEVEL (equity ÷ margin held by open positions) falls below 50%,
- * the biggest losing position is closed at market, then the next, until the
- * level is back above 50%. It stops a paper account going below zero.
+ * Stop out (STOP_OUT_LEVEL in order-math.ts): when margin level falls below
+ * 50%, the biggest losing position is closed at market, then the next, until
+ * the level is back above 50%. It stops a paper account going below zero.
+ * With the tab closed, the server does the same (stop-out-replay.ts).
  */
-export const STOP_OUT_LEVEL = 0.5;
 
 function stopOut(s: PaperState): PaperState {
   for (let i = 0; i < 100; i++) {

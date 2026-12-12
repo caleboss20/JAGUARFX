@@ -67,6 +67,21 @@ and trust is gone.
   saved on the device for up to 3 days so a reload rarely waits.
 - Found while building: the server didn't store a trade's risk (1R) in dollars
   like the app did; now both do, so the journal never needs an old rate.
+- **Stop out while away (12 Dec).** Live, a broker-style stop out closes the
+  biggest losing trade when margin level falls below 50%, so an account can't
+  go below zero. The server's watcher didn't, so a trade with no stop could
+  keep losing past zero while the tab was closed. Now the server finds the
+  first candle where the level fell below the line (each trade at its worst
+  price in that candle), closes the biggest loser there, and carries on
+  (`stop-out-replay.ts`, one shared `STOP_OUT_LEVEL`). Tested: a crash closes
+  the trade near the line, not at the bottom. **Still open:** a guest's
+  browser catch-up stops out on the first live price after the replay, not at
+  the exact moment.
+- **The three places checked against each other (12 Dec).** Fills, stops,
+  targets and take-profit parts use one set of maths (`order-math.ts`,
+  `take-part.ts`); a new test walks live ticks and the server's replay through
+  the same split trade with breakeven and gets the same money, within a
+  dollar (live closes at the first price past the stop, the replay at the stop).
 
 ## 3. Charts
 

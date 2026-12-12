@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   catchUpMissed,
   getPaperState,
+  onPrice,
   placeOrder,
   resetAccount,
   type PaperState,
@@ -144,6 +145,8 @@ describe("the minute watcher on a prop-firm challenge", () => {
     size: 1,
     entry: 40_000,
     stopLoss,
+    // A challenge account's usual leverage: $400 of margin, far from a stop out.
+    leverage: 100,
     openedAt: T0 - MIN,
   });
   const challenge = {
@@ -245,5 +248,120 @@ describe("take profit in parts while no tab is open", () => {
     }
     expect(server.state.balance).toBeCloseTo(app.balance, 9);
     expect(server.state.closed[0].pnl).toBeCloseTo(app.closed[0].pnl, 9);
+  });
+});
+
+describe("all three places agree on a split trade with breakeven", () => {
+  it("live ticks, and the server's replay of the same prices, bank the same money", () => {
+    vi.useFakeTimers();
+    const opened = new Date(2026, 11, 8, 9, 0).getTime();
+    vi.setSystemTime(opened);
+    resetAccount(10_000);
+    placeOrder({
+      symbol: "BTCUSDT",
+      displayName: "BTC/USD",
+      side: "buy",
+      type: "market",
+      price: 48_000,
+      size: 0.1,
+      stopLoss: 47_000,
+      takeProfit: 50_000,
+      leverage: 10,
+      parts: [{ price: 49_000, share: 0.5 }],
+      beAfterFirst: true,
+    });
+    const before: PaperState = JSON.parse(JSON.stringify(getPaperState()));
+    const entry = before.positions[0].entry;
+
+    // Live: price walks up through 1R, then back down through the entry, one step at a time.
+    const t0 = Math.ceil(opened / MIN) * MIN;
+    const path = [48_500, 49_050, 48_600, entry + 20, entry - 1];
+    path.forEach((mid, i) => {
+      vi.setSystemTime(t0 + i * MIN + 30_000);
+      onPrice("BTCUSDT", mid);
+    });
+    const live = getPaperState();
+
+    // Server: the same prices as one-minute candles.
+    const candles: MidCandle[] = path.map((mid, i) => {
+      const prev = i ? path[i - 1] : 48_000;
+      return {
+        time: t0 + i * MIN,
+        open: prev,
+        high: Math.max(prev, mid),
+        low: Math.min(prev, mid),
+        close: mid,
+      };
+    });
+    const server = watchMarket(before, "BTCUSDT", candles, MIN, 0);
+
+    for (const s of [live, server.state]) {
+      expect(s.positions).toHaveLength(0);
+      expect(s.closed[0].parts?.[0].done?.price).toBe(49_000);
+    }
+    // Live closes the rest at the first price past breakeven; the replay at breakeven itself.
+    // The difference is at most one step of price past the stop: here under a dollar.
+    expect(Math.abs(live.closed[0].pnl - server.state.closed[0].pnl)).toBeLessThan(1);
+    expect(Math.abs(live.balance - server.state.balance)).toBeLessThan(1);
+  });
+});
+
+describe("the minute watcher stops out like a broker", () => {
+  const T0 = Date.UTC(2026, 11, 7, 10, 0);
+  // 1 BTC at $40,000 with 10:1 leverage holds $4,000 of margin, and has no stop.
+  const noStop: Position = {
+    id: "n",
+    symbol: "BTCUSDT",
+    side: "buy",
+    size: 1,
+    entry: 40_000,
+    stopLoss: 0,
+    leverage: 10,
+    openedAt: T0 - MIN,
+  };
+  const account = (): PaperState => ({
+    startingBalance: 10_000,
+    balance: 10_000,
+    positions: [noStop],
+    pending: [],
+    closed: [],
+  });
+  const bar = (i: number, low: number, close: number): MidCandle => ({
+    time: T0 + i * MIN,
+    open: close,
+    high: close,
+    low,
+    close,
+  });
+
+  it("closes a trade without a stop where margin level fell below 50%, not later", () => {
+    // Equity under $2,000 (half the margin) means price under about $32,000.
+    const candles = [bar(0, 39_000, 39_500), bar(1, 31_000, 33_000), bar(2, 20_000, 21_000)];
+    const r = watchAccount(
+      account(),
+      new Map([["BTCUSDT", { candles, barMs: MIN }]]),
+      T0,
+      T0 + 10 * MIN,
+    );
+    expect(r.closed).toHaveLength(1);
+    expect(r.closed[0].reason).toBe("stop-out");
+    expect(r.closed[0].closedAt).toBe(T0 + MIN);
+    expect(r.closed[0].exit).toBeLessThanOrEqual(31_000);
+    expect(r.closed[0].exit).toBeGreaterThan(30_900);
+    expect(r.state.positions).toHaveLength(0);
+    // Closed near $31,000, never at the later $20,000: the account stays above zero.
+    expect(r.state.balance).toBeGreaterThan(0);
+  });
+
+  it("leaves the trade open while margin level stays above the line", () => {
+    const candles = [bar(0, 39_000, 39_500), bar(1, 35_000, 36_000)];
+    const r = watchAccount(
+      account(),
+      new Map([["BTCUSDT", { candles, barMs: MIN }]]),
+      T0,
+      T0 + 10 * MIN,
+    );
+    expect(r.closed).toHaveLength(0);
+    expect(r.state.positions).toHaveLength(1);
   });
 });
