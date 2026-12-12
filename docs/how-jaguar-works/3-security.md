@@ -104,3 +104,14 @@ trust relies on it.
 The key stays on the server, with a spending limit; outside text (news,
 exchange data, notes) is passed to the AI as data, never as instructions; and
 the AI gets no tool that can change a user's data without them.
+
+## The Vela and outside-data audit (plan, 12 Dec 2026)
+
+Everything that comes from outside (prices, news titles, imported files, the
+chart library itself) was traced to where it enters. Symbol names never come
+from an exchange, news is shown as plain text, and Vela has no `eval` and
+makes no network calls in the parts we use. One real gap: live prices aren't
+checked to be positive and sensible before the engine fills stops and targets
+on them. The fix (a price guard in all three copies of the trade rules), its
+tests and a Vela upgrade check are in `docs/VELA_AND_INJECTION_AUDIT.md`,
+waiting for the founder's approval.

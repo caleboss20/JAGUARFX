@@ -64,6 +64,11 @@ Status: Fixed, Needs the founder, Open, or Accepted.
 - **Market symbols** are a fixed list (`symbols.ts`); Jaguar uses no Coinbase
   or Hyperliquid data.
 
+Planned, waiting for approval: live prices from Binance and Kraken reach the
+paper engine without a check that they are positive and sensible, so a broken
+message could fill stops at a wrong price. The fix and its tests are in
+`docs/VELA_AND_INJECTION_AUDIT.md`, with the Vela scan results.
+
 ## Not yet verified
 
 - Cross-user access while signed in (user A asking for user B's rows). Needs two
