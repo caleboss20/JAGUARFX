@@ -7,7 +7,7 @@
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import type { Candle } from "@/features/journal/trade-story";
 import type { MirrorTrade } from "./mirror";
-import { leftAlone, type LeftAlone } from "./mistakes";
+import { leftAlone, targetMoveResult, type LeftAlone, type TargetMoveResult } from "./mistakes";
 
 const DAY = 86_400_000;
 const BAR = 15 * 60_000;
@@ -50,6 +50,59 @@ export async function leftAloneMany(
     try {
       const r = leftAlone(t, await candlesAfter(t, now, signal));
       if (settled) cache.set(t.id, r);
+      if (r) results.push(r);
+    } catch {
+      if (signal?.aborted) break;
+      failed++;
+    }
+  }
+  return { results, failed };
+}
+
+/** Candle sizes for reading a whole trade: the finest that covers it in one request. */
+const DURING_STEPS = [
+  { ms: 60_000, api: "1m" },
+  { ms: 5 * 60_000, api: "5m" },
+  { ms: 15 * 60_000, api: "15m" },
+] as const;
+/** Candles one request may return. */
+const DURING_LIMIT = 1000;
+
+/** The candles while a trade was open, as fine as one request allows. */
+export async function candlesDuring(t: MirrorTrade, signal?: AbortSignal) {
+  const span = t.closedAt - t.openedAt;
+  const step = DURING_STEPS.find((s) => span / s.ms <= DURING_LIMIT) ?? DURING_STEPS[2];
+  const first = Math.floor(t.openedAt / step.ms) * step.ms;
+  const rows = await fetchKlines<Row>(
+    klinesUrl(t.symbol, step.api, { limit: DURING_LIMIT, startTime: first, endTime: t.closedAt }),
+    signal,
+  );
+  return {
+    barMs: step.ms,
+    candles: rows.map((r): Candle => ({ time: r[0], high: +r[2], low: +r[3] })),
+  };
+}
+
+const moveCache = new Map<string, TargetMoveResult | undefined>();
+
+/** targetMoveResult() for each trade (past prices don't change, so results are cached). */
+export async function targetMovesMany(
+  trades: MirrorTrade[],
+  signal?: AbortSignal,
+): Promise<{ results: TargetMoveResult[]; failed: number }> {
+  const results: TargetMoveResult[] = [];
+  let failed = 0;
+  for (const t of trades) {
+    if (signal?.aborted) break;
+    if (moveCache.has(t.id)) {
+      const hit = moveCache.get(t.id);
+      if (hit) results.push(hit);
+      continue;
+    }
+    try {
+      const { candles, barMs } = await candlesDuring(t, signal);
+      const r = targetMoveResult(t, candles, barMs);
+      moveCache.set(t.id, r);
       if (r) results.push(r);
     } catch {
       if (signal?.aborted) break;

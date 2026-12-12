@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { MirrorTrade } from "./mirror";
-import { leftAlone, leftAloneTotals, mistakesLedger } from "./mistakes";
+import {
+  leftAlone,
+  leftAloneTotals,
+  mistakesLedger,
+  targetMoveResult,
+  targetMoveTotals,
+} from "./mistakes";
 
 const H = 3_600_000;
 let n = 0;
@@ -62,5 +68,51 @@ describe("leftAlone", () => {
   it("skips trades that closed on their own or had no target", () => {
     expect(leftAlone(trade({ ...base, reason: "take-profit" }), [])).toBeNull();
     expect(leftAlone(trade({ pnl: 5 }), [])).toBeNull();
+  });
+});
+
+describe("moving your target, in dollars", () => {
+  const T0 = Date.UTC(2026, 11, 12, 7, 0);
+  const MINUTE = 60_000;
+  const base = {
+    id: "m",
+    symbol: "BTCUSDT",
+    side: "buy" as const,
+    entry: 100,
+    stopLoss: 100,
+    initialStopLoss: 95,
+    initialTakeProfit: 110,
+    takeProfit: 125,
+    size: 1,
+    exit: 100,
+    pnl: 0.5,
+    openedAt: T0,
+    closedAt: T0 + 60 * MINUTE,
+    reason: "stop-loss" as const,
+  };
+  const c = (m: number, high: number, low: number) => ({ time: T0 + m * MINUTE, high, low });
+
+  it("price reached your first target: the difference is what moving it cost", () => {
+    const r = targetMoveResult(base, [c(10, 111, 99)], MINUTE)!;
+    expect(r).toEqual({ reached: true, diff: 10 - 0.5 });
+  });
+
+  it("price never reached it: moving it cost nothing you could have banked", () => {
+    expect(targetMoveResult(base, [c(10, 108, 99)], MINUTE)).toEqual({ reached: false, diff: 0 });
+  });
+
+  it("a target you didn't move isn't counted", () => {
+    expect(
+      targetMoveResult({ ...base, takeProfit: 110 }, [c(10, 111, 99)], MINUTE),
+    ).toBeUndefined();
+  });
+
+  it("adds up both ways, honestly", () => {
+    const totals = targetMoveTotals([
+      { reached: true, diff: 9.5 },
+      { reached: true, diff: -15 },
+      { reached: false, diff: 0 },
+    ]);
+    expect(totals).toEqual({ moved: 3, reached: 2, cost: 9.5, paid: 15 });
   });
 });

@@ -21,6 +21,7 @@
  *     Stops, targets and pending orders trigger on the correct side of the spread.
  *   - No leverage: positions can't be bigger than the balance.
  */
+import { targetMovedFurther, type TargetMove } from "./target-moves";
 import { bankPart, type BankedPart } from "./take-part";
 import { catchParts } from "./catch-up";
 import { asList, asRecord } from "@/lib/stored";
@@ -120,6 +121,8 @@ export type Position = {
   takeProfit?: number;
   /** The target when the trade opened (older trades don't have it). */
   initialTakeProfit?: number;
+  /** Each time the target was moved further away or removed (target-moves.ts). */
+  targetMoves?: TargetMove[];
   /** The account balance when it opened, so its risk % stays as it was. */
   balanceAtOpen?: number;
   /** e.g. 10 for 10:1 (older saved trades without it count as 1:1). */
@@ -1922,6 +1925,11 @@ export function updatePosition(
     widenedAny && patch.stopLoss !== undefined
       ? { at: Date.now(), from: p.stopLoss, to: patch.stopLoss, extra: lossAfter - lossBefore }
       : undefined;
+  // Asking for more: recorded so the journal and Mirror can tell the truth later.
+  const targetMove: TargetMove | undefined =
+    "takeProfit" in patch && targetMovedFurther(p.side, p.takeProfit, patch.takeProfit)
+      ? { at: Date.now(), from: p.takeProfit, to: patch.takeProfit, price }
+      : undefined;
   commit({
     ...s,
     positions: s.positions.map((x) =>
@@ -1933,6 +1941,7 @@ export function updatePosition(
               ? { levelsAt: Date.now() }
               : {}),
             ...(move ? { stopMoves: [...(x.stopMoves ?? []), move] } : {}),
+            ...(targetMove ? { targetMoves: [...(x.targetMoves ?? []), targetMove] } : {}),
           }
         : x,
     ),

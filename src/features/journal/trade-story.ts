@@ -24,6 +24,10 @@ export type StoryTrade = {
   /** Stop when the trade opened (older trades may not have it). */
   initialStopLoss?: number;
   takeProfit?: number;
+  /** The target when the trade opened; differs from takeProfit if you moved it. */
+  initialTakeProfit?: number;
+  /** Each time you moved the target further or removed it (trade/target-moves.ts). */
+  targetMoves?: { at: number; from?: number; to?: number; price: number }[];
   size: number;
   pnl: number;
   openedAt: number;
@@ -74,6 +78,8 @@ export type Excursions = {
   /** After you closed: did price go on to reach your target / your stop? */
   targetHitAfter: boolean;
   stopHitAfter: boolean;
+  /** While the trade was open, price reached the target you first set (useful when you moved it). */
+  originalTargetReached?: boolean;
 };
 
 /**
@@ -88,7 +94,9 @@ export function excursions(t: StoryTrade, candles: Candle[], barMs: number): Exc
   let worst = 0;
   let targetHitAfter = false;
   let stopHitAfter = false;
+  let originalTargetReached = false;
   const stop = t.initialStopLoss ?? t.stopLoss;
+  const firstTarget = t.initialTakeProfit;
 
   for (const c of candles) {
     const end = c.time + barMs;
@@ -100,13 +108,14 @@ export function excursions(t: StoryTrade, candles: Candle[], barMs: number): Exc
     if (during && risk > 0) {
       best = Math.max(best, (d * (good - t.entry)) / risk);
       worst = Math.min(worst, (d * (bad - t.entry)) / risk);
+      if (firstTarget !== undefined && d * (good - firstTarget) >= 0) originalTargetReached = true;
     }
     if (after) {
       if (t.takeProfit !== undefined && d * (good - t.takeProfit) >= 0) targetHitAfter = true;
       if (d * (bad - stop) <= 0) stopHitAfter = true;
     }
   }
-  return { bestR: best, worstR: worst, targetHitAfter, stopHitAfter };
+  return { bestR: best, worstR: worst, targetHitAfter, stopHitAfter, originalTargetReached };
 }
 
 /** Trading session by UTC hour, in plain words. */
@@ -131,6 +140,67 @@ export function formatDuration(ms: number): string {
 const r = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}R`;
 
 /**
+ * A move of at least this many R that you kept less than half of is called
+ * out plainly as profit handed back.
+ */
+const GAVE_BACK_R = 2;
+
+/** The target ended further away than where it started, or was removed. */
+export function targetWasMoved(t: StoryTrade): boolean {
+  if ((t.targetMoves ?? []).length) return true;
+  const first = t.initialTakeProfit;
+  if (first === undefined) return false;
+  if (t.takeProfit === undefined) return true;
+  return t.side === "buy" ? t.takeProfit > first + 1e-12 : t.takeProfit < first - 1e-12;
+}
+
+/** What the target you first set would have paid, in R (before costs). */
+export function firstTargetR(t: StoryTrade): number | undefined {
+  const risk = riskPerUnit(t);
+  if (t.initialTakeProfit === undefined || !(risk > 0)) return undefined;
+  return Math.abs(t.initialTakeProfit - t.entry) / risk;
+}
+
+/**
+ * The truth about a moved target, without softening it: price reached the
+ * target you set, you asked for more, and it cost you. Also says when moving
+ * it paid (once is luck; Mirror counts it over many trades).
+ */
+function movedTarget(t: StoryTrade, ex: Excursions): Insight | undefined {
+  if (!targetWasMoved(t)) return undefined;
+  const planR = firstTargetR(t);
+  const res = resultR(t);
+  const first = t.initialTakeProfit;
+  const to = t.targetMoves?.at(-1)?.to ?? t.takeProfit;
+  const price = (n: number) => n.toLocaleString("en-US");
+  const where = to === undefined ? "removed it" : `moved it to ${price(to)}`;
+  const firstAt = first !== undefined ? ` at ${price(first)}` : "";
+  const times = (t.targetMoves ?? []).length;
+  const often = times > 1 ? ` (${times} times)` : "";
+  const risk = riskUsd(t);
+  if (ex.originalTargetReached && planR !== undefined && res < planR - 0.05) {
+    const lost =
+      risk > 0
+        ? ` That is about $${((planR - res) * risk).toFixed(2)} less than your own plan would have paid.`
+        : "";
+    return {
+      tone: "warn",
+      text: `Price reached your target${firstAt} (${r(planR)}). Instead of taking it, you ${where}${often}, and price turned: you kept ${r(res)}.${lost} Moving a target once price gets there is hoping, not planning. Next time take the target, or close most of it there and let only a small part run with the stop moved into profit.`,
+    };
+  }
+  if (t.reason === "take-profit" && planR !== undefined && res > planR) {
+    return {
+      tone: "info",
+      text: `You moved your target further${often} and price reached the new one: ${r(res)} instead of ${r(planR)}. It paid this time. Once is luck: Mirror shows whether moving targets pays across all your trades.`,
+    };
+  }
+  return {
+    tone: "info",
+    text: `You moved your target further during the trade${often}, from${firstAt || " your first target"} to ${to === undefined ? "no target at all" : price(to)}. Decide your target before entering, and change it only for a reason you wrote down.`,
+  };
+}
+
+/**
  * The read itself: a few short, plain-English lessons, most important first.
  * Written for beginners: say what happened, then what to try next time.
  */
@@ -138,6 +208,11 @@ export function tradeStory(t: StoryTrade, ex: Excursions): Insight[] {
   const out: Insight[] = [];
   const res = resultR(t);
   const minutes = (t.closedAt - t.openedAt) / MINUTE;
+
+  // The truth first: a moved target is the biggest lesson when it cost money.
+  const moved = movedTarget(t, ex);
+  if (moved) out.push(moved);
+  const gaveBack = ex.bestR - res;
 
   if (t.reason === "rule-break") {
     out.push({
@@ -156,7 +231,13 @@ export function tradeStory(t: StoryTrade, ex: Excursions): Insight[] {
     });
   } else if (t.reason === "stop-loss") {
     const bankedParts = (t.parts ?? []).some((p) => p.done);
-    if (ex.bestR >= 1 && bankedParts) {
+    if (bankedParts && ex.bestR >= GAVE_BACK_R && res < ex.bestR / 2) {
+      // Banking a part helped, but the honest headline is what was handed back.
+      out.push({
+        tone: "warn",
+        text: `Price went ${r(ex.bestR)} your way and you kept ${r(res)}: you gave back ${gaveBack.toFixed(1)}R. Banking a part on the way stopped this from being a loss, but most of the move went back to the market. Next time, move your stop to lock in profit once price is well past +1R.`,
+      });
+    } else if (ex.bestR >= 1 && bankedParts) {
       out.push({
         tone: "good",
         text: `Price went ${r(ex.bestR)} your way before turning back. You banked part of it on the way, so the stop only took the rest: that's the point of closing in parts.`,

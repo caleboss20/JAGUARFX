@@ -104,8 +104,8 @@ function Hours({ trades, now }: { trades: MirrorTrade[]; now: number }) {
             <>
               {bw.best[0] && (
                 <>
-                  Your best hour: <b>{hourLabel(bw.best[0].hour)}</b> (
-                  {bw.best[0].wins} of {bw.best[0].trades} won, {formatMoney(bw.best[0].pnl)}).{" "}
+                  Your best hour: <b>{hourLabel(bw.best[0].hour)}</b> ({bw.best[0].wins} of{" "}
+                  {bw.best[0].trades} won, {formatMoney(bw.best[0].pnl)}).{" "}
                 </>
               )}
               {bw.worst[0] && (
@@ -169,7 +169,8 @@ function SundayLetter({
   return (
     <section className="mt-8">
       <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
-        <Mail className="text-brand size-4" /> {sunday ? "Your Sunday letter" : "Your weekly letter"}
+        <Mail className="text-brand size-4" />{" "}
+        {sunday ? "Your Sunday letter" : "Your weekly letter"}
       </h2>
       <p className="text-muted mt-0.5 mb-3 text-[12.5px]">
         Read it on Sunday, before the new week. Written from your last 7 days of trades.

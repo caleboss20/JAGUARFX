@@ -11,8 +11,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatMoney } from "@/lib/format";
 import type { MirrorReview, MirrorTrade } from "../mirror";
-import { leftAloneMany } from "../left-alone-client";
-import { leftAloneTotals, mistakesLedger, type LeftAlone } from "../mistakes";
+import { leftAloneMany, targetMovesMany } from "../left-alone-client";
+import { targetWasMoved } from "@/features/journal/trade-story";
+import {
+  leftAloneTotals,
+  mistakesLedger,
+  targetMoveTotals,
+  type LeftAlone,
+  type TargetMoveResult,
+} from "../mistakes";
 
 const DAY = 86_400_000;
 const MAX_CHECKS = 15;
@@ -52,7 +59,30 @@ export function HabitCosts({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (!ledger.length && !checkable.length) return null;
+  // Trades where you moved your target further (or removed it).
+  const movedTargets = useMemo(
+    () =>
+      month
+        .filter(targetWasMoved)
+        .sort((a, b) => b.closedAt - a.closedAt)
+        .slice(0, MAX_CHECKS),
+    [month],
+  );
+  const movedKey = movedTargets.map((t) => t.id).join(",");
+  const [moves, setMoves] = useState<{ key: string; results: TargetMoveResult[] }>();
+  useEffect(() => {
+    if (!movedTargets.length) return;
+    const ctl = new AbortController();
+    void targetMovesMany(movedTargets, ctl.signal).then(({ results }) => {
+      if (!ctl.signal.aborted) setMoves({ key: movedKey, results });
+    });
+    return () => ctl.abort();
+    // `movedKey` stands for `movedTargets`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [movedKey]);
+  const moveTotals = moves?.key === movedKey ? targetMoveTotals(moves.results) : null;
+
+  if (!ledger.length && !checkable.length && !movedTargets.length) return null;
   const totals = whatIf?.key === key ? leftAloneTotals(whatIf.results) : null;
   const top = ledger[0]?.cost ?? 0;
 
@@ -162,6 +192,59 @@ export function HabitCosts({
             </>
           )}
         </article>
+
+        {movedTargets.length > 0 && (
+          <article className="border-border bg-surface rounded-xl border p-4 md:col-span-2">
+            <h3 className="text-[14px] font-semibold">Moving your target</h3>
+            <p className="text-muted mt-0.5 text-[12.5px]">
+              Trades where you pushed your take profit further, or removed it, while the trade was
+              open.
+            </p>
+            {!moveTotals ? (
+              <p className="text-muted mt-3 text-[13px]">
+                Checking the prices during {movedTargets.length} trade
+                {movedTargets.length === 1 ? "" : "s"}...
+              </p>
+            ) : (
+              <>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <div className="bg-foreground/[0.04] rounded-lg p-3">
+                    <p className="text-muted text-[11.5px]">Times you moved it</p>
+                    <p className="mt-0.5 text-[18px] font-semibold tabular-nums">
+                      {moveTotals.moved}
+                    </p>
+                    <p className="text-muted text-[11.5px]">
+                      price had reached your first target in {moveTotals.reached}
+                    </p>
+                  </div>
+                  <div className="bg-foreground/[0.04] rounded-lg p-3">
+                    <p className="text-muted text-[11.5px]">Moving it cost you</p>
+                    <p className="text-loss mt-0.5 text-[18px] font-semibold tabular-nums">
+                      {moveTotals.cost > 0 ? `−${formatMoney(moveTotals.cost)}` : formatMoney(0)}
+                    </p>
+                    <p className="text-muted text-[11.5px]">your plan would have paid more</p>
+                  </div>
+                  <div className="bg-foreground/[0.04] rounded-lg p-3">
+                    <p className="text-muted text-[11.5px]">Moving it paid you</p>
+                    <p className="text-profit mt-0.5 text-[18px] font-semibold tabular-nums">
+                      {moveTotals.paid > 0 ? `+${formatMoney(moveTotals.paid)}` : formatMoney(0)}
+                    </p>
+                    <p className="text-muted text-[11.5px]">the new target paid more</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-[12.5px] leading-relaxed">
+                  {moveTotals.cost > moveTotals.paid
+                    ? `The truth: moving your target has cost you ${formatMoney(moveTotals.cost - moveTotals.paid)} more than it made. Your first target was the better plan. Take it, or close most of the trade there and let only a small part run.`
+                    : moveTotals.paid > moveTotals.cost
+                      ? `Moving your target has paid ${formatMoney(moveTotals.paid - moveTotals.cost)} more than it cost so far. That may mean your first targets are too close. Set them further before entering, instead of moving them during the trade.`
+                      : moveTotals.reached === 0
+                        ? "Price never reached your first target on these trades, so moving it cost nothing you could have banked."
+                        : "Moving your target has broken even so far."}
+                </p>
+              </>
+            )}
+          </article>
+        )}
       </div>
     </section>
   );

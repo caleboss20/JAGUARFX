@@ -130,3 +130,64 @@ describe("helpers", () => {
     expect(formatDuration(72 * 60 * MIN)).toBe("3 days");
   });
 });
+
+/** Excursions with nothing notable, for the tests below. */
+const quiet = { bestR: 0.3, worstR: -1, targetHitAfter: false, stopHitAfter: false };
+
+describe("the truth about a moved target", () => {
+  // Your trade: target 110 (+2R) set at entry, moved to 125 when price got close,
+  // price reached 110, turned, and the stop (moved to entry) closed it about flat.
+  const moved: StoryTrade = {
+    ...buy,
+    initialTakeProfit: 110,
+    takeProfit: 125,
+    targetMoves: [{ at: T0 + 20 * MIN, from: 110, to: 125, price: 109 }],
+    stopLoss: 100,
+    exit: 100,
+    pnl: 0.45, // +0.09R
+  };
+
+  it("sees that price reached the target you first set", () => {
+    const ex = excursions(
+      moved,
+      [candle(10, 106, 99), candle(25, 111, 104), candle(40, 104, 99)],
+      MIN,
+    );
+    expect(ex.originalTargetReached).toBe(true);
+    expect(ex.bestR).toBeCloseTo(2.2);
+  });
+
+  it("says it to your face, first, with the money it cost", () => {
+    const [first] = tradeStory(moved, { ...quiet, bestR: 2.2, originalTargetReached: true });
+    expect(first.tone).toBe("warn");
+    expect(first.text).toContain("Price reached your target at 110 (+2.0R)");
+    expect(first.text).toContain("you moved it to 125");
+    expect(first.text).toContain("you kept +0.1R");
+    expect(first.text).toContain("about $9.55 less than your own plan");
+    expect(first.text).toContain("hoping, not planning");
+  });
+
+  it("says so when moving it paid, without calling it skill", () => {
+    const paid = { ...moved, reason: "take-profit" as const, exit: 125, pnl: 25 };
+    const [first] = tradeStory(paid, { ...quiet, bestR: 5, originalTargetReached: true });
+    expect(first.text).toContain("It paid this time. Once is luck");
+  });
+
+  it("a removed target counts as moved", () => {
+    const removed = { ...moved, takeProfit: undefined, targetMoves: undefined };
+    const [first] = tradeStory(removed, { ...quiet, bestR: 2.2, originalTargetReached: true });
+    expect(first.text).toContain("you removed it");
+  });
+});
+
+describe("profit handed back is called out", () => {
+  it("a big move kept small is a warning, even with a part banked", () => {
+    const banked = { ...buy, parts: [{ done: { at: 0 } }], exit: 100, pnl: 0.45 };
+    const story = tradeStory(banked, { ...quiet, bestR: 4.18 });
+    const giveBack = story.find((i) => i.text.includes("you gave back"))!;
+    expect(giveBack.tone).toBe("warn");
+    expect(giveBack.text).toContain(
+      "Price went +4.2R your way and you kept +0.1R: you gave back 4.1R",
+    );
+  });
+});

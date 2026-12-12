@@ -8,7 +8,15 @@
  *   leftAlone()       for a trade you closed by hand: what would have
  *                     happened if you had left the stop and target alone
  */
-import { plannedRR, riskUsd, type Candle } from "@/features/journal/trade-story";
+import {
+  excursions,
+  firstTargetR,
+  plannedRR,
+  resultR,
+  riskUsd,
+  targetWasMoved,
+  type Candle,
+} from "@/features/journal/trade-story";
 import { revengeTrades, type MirrorReview, type MirrorTrade } from "./mirror";
 
 export type LedgerRow = {
@@ -108,5 +116,44 @@ export function leftAloneTotals(results: LeftAlone[]) {
     saved: decided.reduce((s, r) => s + Math.max(0, -r.diff), 0),
     toTarget: decided.filter((r) => r.outcome === "target").length,
     toStop: decided.filter((r) => r.outcome === "stop").length,
+  };
+}
+
+export type TargetMoveResult = {
+  /** Price reached the target you first set while the trade was open. */
+  reached: boolean;
+  /** Dollars your first target would have paid, minus what you got. Positive = moving it cost you. */
+  diff: number;
+};
+
+/**
+ * A trade whose target you moved further (or removed): did moving it cost
+ * you or pay you? If price reached your first target, your plan would have
+ * paid that target, so the difference is real money. If it never reached it,
+ * moving it changed nothing you could have banked (diff 0). Undefined for
+ * trades whose target wasn't moved, or whose risk is unknown.
+ */
+export function targetMoveResult(
+  t: MirrorTrade,
+  candles: Candle[],
+  barMs: number,
+): TargetMoveResult | undefined {
+  if (!targetWasMoved(t)) return undefined;
+  const planR = firstTargetR(t);
+  const risk = riskUsd(t);
+  if (planR === undefined || !(risk > 0)) return undefined;
+  const { originalTargetReached } = excursions(t, candles, barMs);
+  if (!originalTargetReached) return { reached: false, diff: 0 };
+  return { reached: true, diff: (planR - resultR(t)) * risk };
+}
+
+/** Moving targets, added up: what it cost when it cost, what it paid when it paid. */
+export function targetMoveTotals(results: TargetMoveResult[]) {
+  const reached = results.filter((r) => r.reached);
+  return {
+    moved: results.length,
+    reached: reached.length,
+    cost: reached.reduce((s, r) => s + Math.max(0, r.diff), 0),
+    paid: reached.reduce((s, r) => s + Math.max(0, -r.diff), 0),
   };
 }
