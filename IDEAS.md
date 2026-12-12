@@ -678,7 +678,7 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 All optional, as always.
 
 1. **Treat it like your own money:** a message when someone starts paper trading. How you trade here is a reflection of you. **BUILT 12 Dec 2026** (in the risk setup before your first trade).
-2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.) **BUILT 12 Dec 2026** (Strategy setting).
+2. **Map before you trade:** the app sees when you open the chart and unlocks orders after you've marked your structure. (From the founder placing a trade with no plan, just because price moved.) **BUILT 12 Dec 2026** (Strategy setting; lock orders or just warn, your choice).
 3. **No-trade times:** pick days or weeks off, and hours when the charts lock. **BUILT 12 Dec 2026** (days off, locked hours, time off until a date).
 4. **After a loss:** the Trade button turns lighter, and clicking it asks: revenge trading, or staying disciplined? **BUILT 11 Dec 2026** (Strategy setting, 1 to 15 minutes).
 5. **Review before the next day:** on your first visit after a trading day, go through those trades first. **BUILT 12 Dec 2026** (on by default).

@@ -26,6 +26,8 @@ import { todayStats, usePaperAccount } from "@/features/trade/paper-engine";
 import { checkOrder, lossStreak } from "../plan-rules";
 import { toggleTick, usePlans } from "../plan-store";
 import { useNow } from "../use-now";
+import { useLocalPref } from "@/features/trade/use-local-pref";
+import { MAPPED_KEY, mappedToday, readMapped } from "@/features/trade/structure-map";
 
 const FOLDED = [
   { field: "steps", title: "Find it" },
@@ -37,7 +39,10 @@ export function PlanPanel({
   riskPercent,
   rewardRisk,
   hasStop,
+  symbol,
 }: {
+  /** The market the order is for (for "map before you trade"). */
+  symbol: string;
   riskPercent: number;
   rewardRisk?: number;
   hasStop: boolean;
@@ -46,6 +51,7 @@ export function PlanPanel({
   const account = usePaperAccount();
   const now = useNow();
   const [open, setOpen] = useState<string | null>(null);
+  const [mappedRaw] = useLocalPref<string>(MAPPED_KEY, "");
   const plan = plans.find((p) => p.id === activeId);
 
   if (!plan) {
@@ -77,6 +83,7 @@ export function PlanPanel({
         profitToday: Math.max(0, todayStats(account).realizedPnl),
         startingBalance: account.startingBalance,
         streak: lossStreak(account.closed),
+        mappedToday: mappedToday(readMapped(mappedRaw), symbol, now),
       }).filter((w) => w.id !== "risk" && w.level === "warn") // locks show above the Place button
     : [];
 

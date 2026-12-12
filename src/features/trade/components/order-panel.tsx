@@ -293,6 +293,7 @@ export function OrderPanel({
         {/* ---- Your active plan: checklist + rule warnings (not in a challenge) ---- */}
         {!challenge && (
           <PlanPanel
+            symbol={symbol}
             riskPercent={parseLevel(fields.riskPercent) ?? 0}
             rewardRisk={ticket.riskReward}
             hasStop={Number(fields.stopLoss) > 0}

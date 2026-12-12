@@ -159,3 +159,33 @@ it("an old or damaged saved plan reads back complete", async () => {
   expect(p.risk.custom).toEqual([]);
   expect(completePlan({ id: "q", criteria: ["a", 5, null] } as never).criteria).toEqual(["a"]);
 });
+
+describe("map before you trade: lock or warn", () => {
+  const base = {
+    riskPercent: 1,
+    hasStop: true,
+    now: Date.UTC(2026, 11, 9, 13),
+    tradesToday: 0,
+    lossToday: 0,
+    startingBalance: 10_000,
+    streak: { count: 0 },
+  };
+  it("locks by default, and only warns when you chose warn", () => {
+    expect(mapReason({ mapBeforeTrade: true }, false)).toBeTruthy();
+    expect(mapReason({ mapBeforeTrade: true, mapMode: "warn" }, false)).toBeUndefined();
+    const warnRisk = { ...DEFAULT_RISK, mapBeforeTrade: true, mapMode: "warn" as const };
+    expect(
+      checkOrder(warnRisk, { ...base, mappedToday: false }).some(
+        (i) => i.id === "map" && i.level === "warn",
+      ),
+    ).toBe(true);
+    expect(checkOrder(warnRisk, { ...base, mappedToday: true }).some((i) => i.id === "map")).toBe(
+      false,
+    );
+    expect(
+      checkOrder({ ...DEFAULT_RISK, mapBeforeTrade: true }, { ...base, mappedToday: false }).some(
+        (i) => i.id === "map",
+      ),
+    ).toBe(false);
+  });
+});

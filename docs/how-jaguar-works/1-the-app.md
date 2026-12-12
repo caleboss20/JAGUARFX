@@ -51,3 +51,8 @@ The account you have selected decides what most pages show.
 Plan before you trade, a checklist before each entry, stops on every trade,
 a check after a loss, a review of yesterday, no-trade times around news, and
 an honest record. Celebrations stay calm and factual.
+
+**Map before you trade** (Strategy > guardrails): before your first order on
+a market each day, draw your key levels on its chart. You choose **Lock
+orders** (the order buttons wait until you've drawn) or **Just warn me** (a
+reminder in the order panel, and you decide).

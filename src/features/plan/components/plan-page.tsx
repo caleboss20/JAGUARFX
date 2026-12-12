@@ -1020,9 +1020,22 @@ function RulesCard({
         <Switch on={!!risk.mapBeforeTrade} onChange={(on) => onChange({ mapBeforeTrade: on })} />
         Map my structure before I trade
         <InfoTip title="Map before you trade">
-          Orders on a market stay locked until you&apos;ve drawn on its chart that day: your key
-          highs and lows, a zone or a trend line. So you never trade just because price moved.
+          Before your first order on a market each day, draw on its chart: your key highs and lows,
+          a zone or a trend line. So you never trade just because price moved. Lock: orders wait
+          until you&apos;ve drawn. Warn: you&apos;re reminded and choose.
         </InfoTip>
+        {risk.mapBeforeTrade && (
+          <select
+            aria-label="When I haven't mapped"
+            value={risk.mapMode ?? "lock"}
+            onChange={(e) => onChange({ mapMode: e.target.value as "lock" | "warn" })}
+            onClick={(e) => e.preventDefault()}
+            className="border-border bg-surface ml-auto h-7 rounded-md border px-1.5 text-[12px]"
+          >
+            <option value="lock">Lock orders</option>
+            <option value="warn">Just warn me</option>
+          </select>
+        )}
       </label>
       <label className="mt-2.5 flex cursor-pointer items-center gap-2.5 text-[12.5px]">
         <Switch

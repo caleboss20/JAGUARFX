@@ -57,6 +57,8 @@ export type RiskControls = {
   revengeMinutes?: number;
   /** Orders on a market stay locked until you've drawn on its chart today (your structure). */
   mapBeforeTrade?: boolean;
+  /** "lock" = orders wait until you've mapped (missing = lock), "warn" = tell me, let me choose. */
+  mapMode?: "lock" | "warn";
   /** Days you don't trade, 0 = Sunday ... 6 = Saturday (your local time). */
   daysOff?: number[];
   /** Hours you don't trade, from-to in your local time (22-7 wraps past midnight). */
@@ -164,12 +166,12 @@ export function noTradeReason(
   return undefined;
 }
 
-/** Locked until you've mapped this market today (when you asked for it), or undefined. */
+/** Locked until you've mapped this market today (when you asked for it, in lock mode), or undefined. */
 export function mapReason(
-  risk: Pick<RiskControls, "mapBeforeTrade">,
+  risk: Pick<RiskControls, "mapBeforeTrade" | "mapMode">,
   mappedToday: boolean,
 ): string | undefined {
-  if (!risk.mapBeforeTrade || mappedToday) return undefined;
+  if (!risk.mapBeforeTrade || risk.mapMode === "warn" || mappedToday) return undefined;
   return "Map your structure first: draw your key levels on this chart (highs, lows, zones or a trend line), then trading unlocks.";
 }
 
@@ -199,10 +201,12 @@ export type OrderContext = {
   profitToday?: number;
   startingBalance: number;
   streak: { count: number; lastLossAt?: number };
+  /** Have you drawn on this market's chart today? (only asked when "map before you trade" warns) */
+  mappedToday?: boolean;
 };
 
 export type RuleIssue = {
-  id: "risk" | "rr" | "stop" | "session" | "break" | "trades" | "loss" | "profit";
+  id: "risk" | "rr" | "stop" | "session" | "break" | "trades" | "loss" | "profit" | "map";
   /** "stop" = a daily limit is hit (trading is locked); "warn" = breaks a rule, you can still choose. */
   level: "stop" | "warn";
   text: string;
@@ -216,6 +220,12 @@ const minutes = (ms: number) => Math.max(1, Math.ceil(ms / 60_000));
 export function checkOrder(risk: RiskControls, o: OrderContext): RuleIssue[] {
   const issues: RuleIssue[] = [];
   const limitLevel = risk.limitMode === "lock" ? "stop" : "warn";
+  if (risk.mapBeforeTrade && risk.mapMode === "warn" && o.mappedToday === false)
+    issues.push({
+      id: "map",
+      level: "warn",
+      text: "You haven't mapped this chart today. Mark your key levels first, so you trade your plan, not the move.",
+    });
   const lossLimit = (o.startingBalance * risk.dailyLossPct) / 100;
   if (lossLimit > 0 && o.lossToday >= lossLimit)
     issues.push({
