@@ -528,6 +528,52 @@ await check("the watchlist is one click away on the Trade screen", async () => {
     : "a second click didn't close it";
 });
 
+await check("the whiteboard chart type hides the candles but keeps the chart", async () => {
+  // Strong green or red pixels on the chart canvases, left of the price scale (the candles).
+  const candleInk = () =>
+    js(`let n=0; for (const c of document.querySelectorAll("[data-jaguar-chart] canvas")) {
+      let ctx; try { ctx=c.getContext("2d"); } catch { continue } if (!ctx || c.width<200) continue;
+      const w=Math.floor(c.width*0.8), h=c.height; const d=ctx.getImageData(0,0,w,h).data;
+      for (let i=0;i<d.length;i+=16){ const r=d[i],g=d[i+1],b=d[i+2],a=d[i+3];
+        if (a>200 && (g-r>60&&g-b>20 || r-g>60&&r-b>20)) n++ } } return n`);
+  await fresh({ "jaguar-chart-type": "candles" });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(1500);
+  const withCandles = await candleInk();
+  if (withCandles < 50) return `couldn't see the candles to compare (${withCandles} pixels)`;
+  await fresh({ "jaguar-chart-type": "whiteboard" });
+  await go("/trade");
+  if (!(await until(CHART))) return "the whiteboard chart didn't load";
+  await sleep(1500);
+  const blank = await candleInk();
+  return blank < withCandles / 20 ? "" : `candles still show (${blank} vs ${withCandles} pixels)`;
+});
+
+await check(
+  "the watchlist shows Instrument, Last and Chg columns and its prices tick live",
+  async () => {
+    await fresh({ "jaguar-trade-side-tab": "watchlist" });
+    await go("/trade");
+    if (!(await until(CHART))) return "the chart didn't load";
+    await js(`const b=[...document.querySelectorAll('nav[aria-label="Watchlist, alerts and plan"] button')].find(x=>x.textContent.trim()==="Watchlist");
+    if (b && !document.querySelector('aside[aria-label="Side panel"]')) b.click();`);
+    if (!(await until(`!!document.querySelector('aside[aria-label="Side panel"]')`, 4000)))
+      return "the side panel didn't open";
+    const btc = `[...document.querySelectorAll('aside[aria-label="Side panel"] li')].find(li=>/BTC/.test(li.innerText))?.innerText.replace(/\\s+/g," ")`;
+    if (!(await until(`/[0-9]/.test(${btc} ?? "")`, 8000))) return "no BTC price in the watchlist";
+    const panel = await js(
+      `return document.querySelector('aside[aria-label="Side panel"]').innerText`,
+    );
+    if (!/Instrument/.test(panel) || !/Last/.test(panel) || !/Chg/.test(panel))
+      return "no Instrument, Last and Chg columns";
+    const first = await js(`return ${btc}`);
+    return (await until(`(${btc}) !== ${JSON.stringify(first)}`, 8000))
+      ? ""
+      : `the BTC price didn't change (${first})`;
+  },
+);
+
 await check("Alt+H picks the horizontal line tool, like TradingView", async () => {
   await fresh();
   await go("/trade");

@@ -331,14 +331,18 @@ export function useChartStudies({
               }
             : chartType === "line"
               ? { style: "line", color: p.brand }
-              : chartType === "area"
-                ? {
-                    style: "area",
-                    lineColor: p.brand,
-                    topColor: withAlpha(p.brand, 0.35),
-                    bottomColor: withAlpha(p.brand, 0.02),
-                  }
-                : { style: "candles" },
+              : // Whiteboard: the price is still there (it sets the scale and times)
+                // but drawn invisible, so only your drawings show.
+                chartType === "whiteboard"
+                ? { style: "line", color: CLEAR }
+                : chartType === "area"
+                  ? {
+                      style: "area",
+                      lineColor: p.brand,
+                      topColor: withAlpha(p.brand, 0.35),
+                      bottomColor: withAlpha(p.brand, 0.02),
+                    }
+                  : { style: "candles" },
       );
 
       // ---- Indicators: on the price, or each in its own pane underneath ----

@@ -660,6 +660,8 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 - Split charts: sync crosshair, symbol and drawings. (Partly: up to 5 charts, no crosshair sync found)
 - Drawing templates, such as your own Fibonacci levels. (Indicator templates exist)
 - Logarithmic and inverted price scale.
+- **Whiteboard: hide the candles** to draw an entry model on a blank board with a real price scale and times (from a trader's video drawn on TradingView). **BUILT 12 Dec 2026** (chart type "Whiteboard (no candles)"). Next: one click to save that drawing as a plan step picture.
+- **Watchlist like EdgeFlo:** search with a filter, Instrument, Last and Chg columns, pinned markets on top, crypto and forex groups, live prices with the forex pipette smaller, underlined tabs. **BUILT 12 Dec 2026.**
 - Share a chart snapshot by link. (Partly: the chart screenshot exists)
 - Keyboard shortcuts: Alt+H horizontal line, Alt+T trend line, Alt+F Fibonacci, Ctrl+Z undo, Shift+click ruler. **BUILT 12 Dec 2026** (Alt+H, J, V, T, F, R, Z, M, P; Ctrl+Z/Y; Ctrl+C/V; shown in the tools menu).
 - Long and short position boxes linked to the order ticket. (The boxes exist; check the link)

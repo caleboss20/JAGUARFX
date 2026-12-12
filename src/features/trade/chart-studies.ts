@@ -475,7 +475,7 @@ export function pivots(bars: TimedBar[], period: "day" | "week" | "month") {
 // Chart types (the indicator list and settings live in indicators.ts)
 // ---------------------------------------------------------------------------
 
-export type ChartType = "candles" | "hollow" | "heikin" | "bars" | "line" | "area";
+export type ChartType = "candles" | "hollow" | "heikin" | "bars" | "line" | "area" | "whiteboard";
 
 export const CHART_TYPES: { id: ChartType; label: string; hint: string }[] = [
   { id: "candles", label: "Candles", hint: "Open, high, low and close for each period." },
@@ -492,4 +492,9 @@ export const CHART_TYPES: { id: ChartType; label: string; hint: string }[] = [
   { id: "bars", label: "Bars", hint: "Like candles, drawn as thin bars (OHLC)." },
   { id: "line", label: "Line", hint: "Just the closing prices joined up. The calmest view." },
   { id: "area", label: "Area", hint: "A line with the space under it shaded." },
+  {
+    id: "whiteboard",
+    label: "Whiteboard (no candles)",
+    hint: "Hides the price, keeping the price scale and times: a blank board to draw your entry model on. Switch back any time.",
+  },
 ];

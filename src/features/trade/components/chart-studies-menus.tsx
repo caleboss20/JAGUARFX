@@ -17,12 +17,13 @@ import {
   Eye,
   EyeOff,
   Plus,
+  Presentation,
   Save,
   Search,
   Settings2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CHART_TYPES, type ChartType } from "../chart-studies";
 import {
   EXTRA_COLORS,
@@ -49,29 +50,11 @@ import {
   type VelaStudy,
 } from "@/features/charting/vela-indicators";
 import { cn } from "@/lib/utils";
-
-/** Closes a dropdown on a click outside it or on Esc. */
-function useDropdown() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-  return { open, setOpen, ref };
-}
+import { useDropdown } from "@/components/ui/use-dropdown";
 
 function TypeIcon({ type, className }: { type: ChartType; className?: string }) {
   if (type === "line") return <ChartLine className={className} />;
+  if (type === "whiteboard") return <Presentation className={className} />;
   if (type === "area") return <ChartArea className={className} />;
   if (type === "bars") return <ChartNoAxesColumn className={className} />;
   if (type === "hollow")

@@ -2,8 +2,9 @@
 /**
  * The right-hand panel on the Trade page, with three tabs (like EdgeFlo's):
  *
- *   Watchlist   every market, live price and day change; star the ones you
+ *   Watchlist   every market, live price and day change; pin the ones you
  *               follow to keep them on top; click one to open it on the chart
+ *               (watchlist.tsx)
  *   Alerts      your price alerts, each with a remove button
  *   Plan        your active plan, readable while you trade (plan-side-panel.tsx)
  *
@@ -12,24 +13,20 @@
  * an icon to open that tab, click it again to close. The tab you used last
  * is remembered.
  */
-import { Bell, ListChecks, Search, Star, Target, Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Bell, ListChecks, Target, Trash2, X } from "lucide-react";
 import { CoinBadge } from "@/features/market/components/coin-badge";
-import { MARKETS, marketInfo } from "@/features/market/symbols";
+import { marketInfo } from "@/features/market/symbols";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
 import { formatQuote } from "@/lib/format";
-import { parseStored } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { removePriceAlert, usePriceAlerts } from "../price-alerts";
 import { useLocalPref } from "../use-local-pref";
-import { LivePrice } from "./market-picker";
+import { Watchlist } from "./watchlist";
 
 export type SideTab = "watchlist" | "alerts" | "plan";
 export const SIDE_TAB_PREF = "jaguar-side-tab";
 /** A first visit opens the Watchlist: the tab people look for first. */
 const DEFAULT_SIDE_TAB: SideTab = "watchlist";
-/** The markets you starred, in the order you starred them. */
-const WATCHLIST_PREF = "jaguar-watchlist";
 
 const TABS: { id: SideTab; label: string; Icon: typeof Bell }[] = [
   { id: "watchlist", label: "Watchlist", Icon: ListChecks },
@@ -102,8 +99,8 @@ export function TradeSidePanel({
   const [tab, setTab] = useSideTab();
   return (
     <div className="flex h-full flex-col">
-      <div className="border-border flex h-11 shrink-0 items-center gap-0.5 border-b px-2">
-        <div role="tablist" aria-label="Side panel" className="flex items-center gap-0.5">
+      <div className="border-border flex h-11 shrink-0 items-stretch border-b pr-1">
+        <div role="tablist" aria-label="Side panel" className="flex flex-1 items-stretch">
           {TABS.map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -112,10 +109,10 @@ export function TradeSidePanel({
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cn(
-                "flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors",
+                "-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors",
                 tab === id
-                  ? "bg-foreground/[0.06] text-foreground"
-                  : "text-muted hover:text-foreground",
+                  ? "border-brand text-foreground"
+                  : "text-muted hover:text-foreground border-transparent",
               )}
             >
               <Icon className="size-3.5" />
@@ -128,7 +125,7 @@ export function TradeSidePanel({
           onClick={onClose}
           aria-label="Close the side panel"
           title="Close"
-          className="text-muted hover:text-foreground hover:bg-foreground/5 ml-auto grid size-7 place-items-center rounded-md"
+          className="text-muted hover:text-foreground hover:bg-foreground/5 my-auto ml-1 grid size-7 place-items-center rounded-md"
         >
           <X className="size-4" />
         </button>
@@ -138,100 +135,6 @@ export function TradeSidePanel({
         {tab === "alerts" && <AlertsList onPick={onSymbolChange} />}
         {tab === "plan" && <PlanSidePanel onClose={onClose} bare />}
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Watchlist
-// ---------------------------------------------------------------------------
-
-function Watchlist({ symbol, onPick }: { symbol: string; onPick: (s: string) => void }) {
-  const [raw, setRaw] = useLocalPref<string>(WATCHLIST_PREF, "");
-  const starred = parseStored<string[]>(raw, []).filter((s) => marketInfo(s));
-  const [query, setQuery] = useState("");
-  const toggle = (s: string) =>
-    setRaw(JSON.stringify(starred.includes(s) ? starred.filter((x) => x !== s) : [...starred, s]));
-
-  const q = query.trim().toLowerCase();
-  const rows = useMemo(
-    () =>
-      MARKETS.filter(
-        (m) =>
-          !q ||
-          m.displayName.toLowerCase().includes(q) ||
-          m.name.toLowerCase().includes(q) ||
-          m.symbol.toLowerCase().includes(q),
-      ),
-    [q],
-  );
-  const pinned = starred.map((s) => rows.find((m) => m.symbol === s)).filter((m) => !!m);
-  const rest = rows.filter((m) => !starred.includes(m.symbol));
-
-  const row = (m: (typeof MARKETS)[number]) => (
-    <li key={m.symbol} className="group flex items-center">
-      <button
-        type="button"
-        onClick={() => onPick(m.symbol)}
-        className={cn(
-          "flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1.5 text-left",
-          m.symbol === symbol ? "bg-brand/10" : "hover:bg-foreground/[0.04]",
-        )}
-      >
-        <CoinBadge symbol={m.symbol} className="size-6 text-[9px]" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12px] font-semibold">{m.displayName}</span>
-          <span className="text-muted block truncate text-[10.5px]">{m.name}</span>
-        </span>
-        <LivePrice symbol={m.symbol} align="right" small />
-      </button>
-      <button
-        type="button"
-        onClick={() => toggle(m.symbol)}
-        aria-pressed={starred.includes(m.symbol)}
-        aria-label={starred.includes(m.symbol) ? `Unpin ${m.displayName}` : `Pin ${m.displayName}`}
-        title={starred.includes(m.symbol) ? "Unpin from the top" : "Pin to the top"}
-        className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-md",
-          starred.includes(m.symbol)
-            ? "text-brand-ink"
-            : "text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-        )}
-      >
-        <Star className={cn("size-3.5", starred.includes(m.symbol) && "fill-current")} />
-      </button>
-    </li>
-  );
-
-  return (
-    <div className="p-2">
-      <label className="border-border focus-within:border-brand flex h-8 items-center gap-2 rounded-md border px-2">
-        <Search className="text-muted size-3.5" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search markets"
-          aria-label="Search markets"
-          className="min-w-0 flex-1 bg-transparent text-[12px] outline-none"
-        />
-      </label>
-      {pinned.length > 0 && (
-        <>
-          <p className="text-muted px-2 pt-3 pb-1 text-[10px] font-semibold tracking-[0.1em] uppercase">
-            Pinned
-          </p>
-          <ul>{pinned.map(row)}</ul>
-        </>
-      )}
-      <p className="text-muted px-2 pt-3 pb-1 text-[10px] font-semibold tracking-[0.1em] uppercase">
-        {pinned.length ? "All markets" : "Markets"}
-      </p>
-      <ul>{rest.map(row)}</ul>
-      {rows.length === 0 && (
-        <p className="text-muted px-2 py-6 text-center text-[12px]">
-          No market matches &ldquo;{query}&rdquo;.
-        </p>
-      )}
     </div>
   );
 }

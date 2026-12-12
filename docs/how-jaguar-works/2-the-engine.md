@@ -137,6 +137,23 @@ replay missed time (in the browser and on the server) go through `toBar`, the
 chart's candle check, so the three copies of the trade rules see the same
 clean prices.
 
+## Whiteboard chart and the live watchlist (added 12 Dec 2026)
+
+**Whiteboard** is a chart type (`chart-studies.ts`): the price is still loaded,
+because it sets the price scale and the times your drawings sit on, but it is
+drawn as an invisible line (`use-chart-studies.ts`), so only your drawings
+show. Drawings stay saved as time and price, so switching back to candles
+shows them in the same places.
+
+The **watchlist** (`components/watchlist.tsx`, logic in `trade/watchlist.ts`)
+reads each market from the shared live price store (`useLiveTick`), the same
+feed as the chart, so its prices change on every tick. It is laid out like a
+trading platform's: search and a filter (all, crypto, forex, pinned only),
+Instrument, Last and Chg columns, pinned markets first in the order you
+pinned them, then crypto and forex. Prices are coloured by the day's change,
+and forex prices show their last digit (the pipette, a tenth of a pip)
+smaller. Pins are saved under `jaguar-watchlist`.
+
 ## Chart keyboard shortcuts (added 12 Dec 2026)
 
 The same keys as TradingView (`trade/chart-shortcuts.ts`): Alt+H horizontal
