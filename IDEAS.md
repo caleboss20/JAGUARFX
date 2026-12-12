@@ -748,7 +748,7 @@ All optional, as always.
 
 - **An account is needed for the platform (the founder, 11 Dec 2026). BUILT.** Visitors sign up first; guest practice on the device moves into the account. Before inviting people: check that sign-up emails reach addresses outside the project, because Supabase's built-in email is limited and meant for testing (it needs our own email sender).
 
-1. **OWASP Top 10:** check the app against all ten and fix what's missing. No content security policy was found in the code.
+1. **OWASP Top 10:** check the app against all ten and fix what's missing. No content security policy was found in the code. **First pass DONE 12 Dec 2026**: CSP and headers, rate limits, safer picture route, sandboxed note print, Vitest 4. Register and what needs the founder: `docs/SECURITY.md` (database caps and bucket listing proposed, Supabase password length and email confirmation, and the server as referee before leaderboards or payments).
 2. **Vela and prompt injection audit (no code changes until the founder approves):**
    - _Present first:_ how data flows today, the weak points, the proposed changes, and a test plan.
    - _Check:_ the skill's full instructions, the Snyk W011 warning, how Binance, Coinbase and Hyperliquid data is fetched, how `listSymbols()`, candles and exchange metadata would flow into Jaguar, and whether outside data reaches an AI, a tool or code that runs.

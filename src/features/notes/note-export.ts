@@ -59,6 +59,10 @@ export function downloadWord(note: Note) {
 export function downloadPdf(note: Note) {
   const frame = document.createElement("iframe");
   frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+  // No scripts in the print frame: the note's HTML is saved data, so even if
+  // it ever held a <script> or an onerror="", it can't run on Jaguar's page.
+  // Same origin so we can write into it; modals so it may print.
+  frame.setAttribute("sandbox", "allow-same-origin allow-modals");
   document.body.appendChild(frame);
   const doc = frame.contentDocument!;
   doc.open();

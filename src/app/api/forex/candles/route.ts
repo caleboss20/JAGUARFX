@@ -11,8 +11,13 @@
  */
 import { FOREX_UNAVAILABLE, getForexCandles } from "@/features/market/forex-feed";
 import { isForex, TRADE_INTERVALS, type TradeInterval } from "@/features/market/symbols";
+import { callerOf, createRateLimit, tooMany } from "@/lib/rate-limit";
+
+/** A busy backtest loads a few pages a minute; 120 a minute leaves room and stops floods. */
+const allow = createRateLimit(120, 60_000);
 
 export async function GET(request: Request) {
+  if (!allow(callerOf(request))) return tooMany(60);
   const q = new URL(request.url).searchParams;
   const symbol = q.get("symbol") ?? "";
   const interval = q.get("interval") as TradeInterval;

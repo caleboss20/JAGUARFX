@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./src/config/security-headers";
 
 const nextConfig: NextConfig = {
   // Next.js 16 rendering model: 'use cache' + <Suspense> + Partial Prerendering.
@@ -11,10 +12,18 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
 
+  // Security headers on every page and route (src/config/security-headers.ts).
   // The service worker (public/sw.js, Hunt alerts by push): always the newest
   // copy, and it may only load code from this site.
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: securityHeaders({
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+          dev: process.env.NODE_ENV === "development",
+        }),
+      },
       {
         source: "/sw.js",
         headers: [
