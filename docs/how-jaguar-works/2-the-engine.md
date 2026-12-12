@@ -97,6 +97,18 @@ longer keep, cross pairs, imported history) is marked "not checked", never
 guessed. Traders run it from **Settings > Check my record**. Anything others
 will trust later (leaderboards, certificates) must pass it first.
 
+## The journal's trade table (added 12 Dec 2026)
+
+`journal/trade-table.ts` holds the table's logic as data: each column says how
+to read its value from a trade and its review, and sorting, filtering,
+searching and the footer totals all use that. The component
+(`components/journal-list.tsx`) only draws it. Your chosen columns are a
+preference (`jaguar-journal-columns`). Edits in the table go through the same
+`updateReview` as the trade's own page.
+
+Saved reviews are cleaned when read (`cleanReview` in `journal-store.ts`): a
+damaged answer becomes empty instead of crashing the journal.
+
 ## Downloads: Excel, CSV, Word, PDF (added 12 Dec 2026)
 
 Journal and Reports have a **Download** menu (`components/ui/export-menu.tsx`).

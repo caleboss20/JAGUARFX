@@ -145,7 +145,6 @@ function TradeReviewBody({
   older?: string;
   nextToReview?: string;
 }) {
-  const journalBase = useScope().journal;
   const capture = useCapture(trade.id);
   const review = useReviews()[trade.id] ?? EMPTY_REVIEW;
   const [view, setView] = useState<ViewId>("entry");

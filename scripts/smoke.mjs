@@ -515,6 +515,74 @@ await check("a backtest with a damaged prop-firm challenge still opens", async (
   return bad.join("\n      ");
 });
 
+await check("the journal table sorts, filters, adds columns and saves a setup grade", async () => {
+  const trade = (id, symbol, pnl, hoursAgo) => ({
+    id,
+    symbol,
+    side: "buy",
+    size: 0.01,
+    entry: 60000,
+    exit: 60000 + pnl * 100,
+    stopLoss: 59000,
+    openedAt: Date.now() - hoursAgo * 36e5 - 6e5,
+    closedAt: Date.now() - hoursAgo * 36e5,
+    reason: "manual",
+    fees: 0,
+    pnl,
+  });
+  await fresh({
+    "jaguar-paper-v1": {
+      startingBalance: 10000,
+      balance: 10010,
+      positions: [],
+      pending: [],
+      closed: [trade("t1", "BTCUSDT", 25, 1), trade("t2", "ETHUSDT", -15, 2)],
+    },
+    // A damaged review must not break the table.
+    "jaguar-journal-reviews-v1": { t2: { reasons: "junk", mistakes: null, note: 5 } },
+  });
+  await go("/journal");
+  if (!(await until(`document.querySelector('[aria-label="Search trades"]')`)))
+    return "no trade table: " + (await js(`return document.body.innerText.slice(0, 200)`));
+  const rows = () =>
+    js(
+      `return [...document.querySelectorAll("tbody tr")].map(r=>r.innerText.replace(/\\s+/g," "))`,
+    );
+  if ((await rows()).length !== 2) return `expected 2 rows, saw ${(await rows()).length}`;
+  await js(
+    `[...document.querySelectorAll("thead button")].find(b=>b.textContent.startsWith("Result")).click()`,
+  );
+  await sleep(300);
+  if (!(await rows())[0].includes("25")) return "sorting by result didn't put the win first";
+  await js(
+    `const s=document.querySelector('select[aria-label="Outcome"]'); const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set; set.call(s,"loss"); s.dispatchEvent(new Event("change",{bubbles:true}))`,
+  );
+  await sleep(300);
+  const losses = await rows();
+  if (losses.length !== 1 || !losses[0].includes("ETH")) return "the losses filter didn't work";
+  await js(`[...document.querySelectorAll("button")].find(b=>b.textContent==="Clear").click()`);
+  await js(
+    `const box=[...document.querySelectorAll("details label")].find(l=>l.textContent.includes("Note")).querySelector("input"); box.click()`,
+  );
+  await sleep(300);
+  if (
+    !(await js(
+      `return [...document.querySelectorAll("thead th")].some(t=>t.textContent.includes("Note"))`,
+    ))
+  )
+    return "the Note column didn't appear";
+  await js(
+    `const s=document.querySelector('tbody select[aria-label="Setup grade"]'); const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set; set.call(s,"A+"); s.dispatchEvent(new Event("change",{bubbles:true}))`,
+  );
+  await sleep(300);
+  const saved = await get("jaguar-journal-reviews-v1");
+  if (!Object.values(saved ?? {}).some((r) => r?.setup === "A+"))
+    return "the setup grade wasn't saved";
+  if (!(await js(`return localStorage["jaguar-journal-columns"] ?? ""`)))
+    return "the chosen columns weren't remembered";
+  return errors.length ? errors[0] : (await js(`return ${BROKEN}`)) ? "page broke" : "";
+});
+
 /** All the app's source, to find every saved key. */
 function source(folder = "src") {
   return fs

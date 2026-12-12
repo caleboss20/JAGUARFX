@@ -84,3 +84,16 @@ describe("trade table", () => {
     expect(Math.round(s.winRate)).toBe(67);
   });
 });
+
+describe("damaged saved reviews", () => {
+  it("are cleaned instead of breaking the journal", async () => {
+    const { cleanReviews, reviewProgress } = await import("./journal-store");
+    const clean = cleanReviews({
+      t2: { reasons: "junk", mistakes: null, note: 5, setup: "Z" },
+      t3: "x",
+    });
+    expect(clean.t2).toMatchObject({ reasons: [], mistakes: [], note: "", setup: undefined });
+    expect(reviewProgress(clean.t3).done).toBe(0);
+    expect(cleanReviews([1, 2])).toEqual({});
+  });
+});

@@ -96,6 +96,50 @@ export const FEELINGS = [
 
 export const EMPTY_REVIEW: Review = { reasons: [], mistakes: [], management: "", note: "" };
 
+const SETUPS = new Set(["A+", "A", "B", "C"]);
+const EXECUTIONS = new Set(["Great", "Good", "Okay", "Poor"]);
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+const words = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+/**
+ * A saved review with anything damaged put back to empty (a list that isn't
+ * a list, a note that isn't text), so one bad value never breaks the
+ * journal. Answers that are fine are all kept.
+ */
+export function cleanReview(raw: unknown): Review {
+  const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const reflections =
+    r.reflections && typeof r.reflections === "object" && !Array.isArray(r.reflections)
+      ? Object.fromEntries(
+          Object.entries(r.reflections).filter(
+            (e): e is [string, string] => typeof e[1] === "string",
+          ),
+        )
+      : undefined;
+  return {
+    followedPlan: typeof r.followedPlan === "boolean" ? r.followedPlan : undefined,
+    wrongIfHappened: typeof r.wrongIfHappened === "boolean" ? r.wrongIfHappened : undefined,
+    planId: typeof r.planId === "string" ? r.planId : undefined,
+    setup: SETUPS.has(text(r.setup)) ? (r.setup as SetupGrade) : undefined,
+    execution: EXECUTIONS.has(text(r.execution)) ? (r.execution as Execution) : undefined,
+    reasons: words(r.reasons),
+    mistakes: words(r.mistakes),
+    feelingIn: typeof r.feelingIn === "string" ? r.feelingIn : undefined,
+    feelingOut: typeof r.feelingOut === "string" ? r.feelingOut : undefined,
+    management: text(r.management),
+    note: text(r.note),
+    reflections,
+    updatedAt: typeof r.updatedAt === "number" ? r.updatedAt : undefined,
+  };
+}
+
+/** Every saved review, cleaned (see cleanReview). */
+export function cleanReviews(value: unknown): Record<string, Review> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).map(([id, r]) => [id, cleanReview(r)]));
+}
+
 /** The questions counted for "x of 7 answered". */
 export function reviewProgress(r: Review): { done: number; total: number } {
   const answered = [
@@ -122,7 +166,7 @@ const listeners = new Set<() => void>();
 const memory = new Map<string, string>(); // fallback when storage is blocked
 const cache = new Map<string, { raw: string | null; value: unknown }>();
 
-function read<T>(key: string, fallback: T): T {
+function read<T>(key: string, fallback: T, clean?: (value: T) => T): T {
   let raw: string | null;
   try {
     raw = localStorage.getItem(key);
@@ -135,7 +179,10 @@ function read<T>(key: string, fallback: T): T {
   try {
     value = parseStored(raw, fallback);
     if (Array.isArray(value)) value = asList(value) as T;
-  } catch {}
+    if (clean) value = clean(value);
+  } catch {
+    value = fallback;
+  }
   cache.set(key, { raw, value });
   return value;
 }
@@ -224,14 +271,14 @@ export function useCapture(tradeId: string): Capture | undefined {
 export function useReviews(): Reviews {
   return useSyncExternalStore(
     subscribe,
-    () => read<Reviews>(REVIEWS_KEY, NO_REVIEWS),
+    () => read<Reviews>(REVIEWS_KEY, NO_REVIEWS, cleanReviews),
     () => NO_REVIEWS,
   );
 }
 
 /** Merge changes into a trade's review (saved immediately). */
 export function updateReview(tradeId: string, patch: Partial<Review>) {
-  const all = read<Reviews>(REVIEWS_KEY, NO_REVIEWS);
+  const all = read<Reviews>(REVIEWS_KEY, NO_REVIEWS, cleanReviews);
   const next = { ...EMPTY_REVIEW, ...all[tradeId], ...patch, updatedAt: Date.now() };
   write(REVIEWS_KEY, { ...all, [tradeId]: next });
 }
