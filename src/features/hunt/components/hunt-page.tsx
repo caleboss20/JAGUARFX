@@ -43,10 +43,18 @@ import {
   setMatchStatus,
   useHunt,
 } from "../hunt-store";
-import { DEFAULT_MIN_RR, MIN_LIKELY_CHOICES, MIN_RR_CHOICES, quietLine, rrLabel } from "../hunt";
+import {
+  DEFAULT_MIN_RR,
+  MIN_LIKELY_CHOICES,
+  MIN_RR_CHOICES,
+  quietLine,
+  rrLabel,
+  type StopRule,
+} from "../hunt";
 import { higherTimeframe, STYLE_INFO, type TradeStyle } from "../timeframes";
 import { huntStory, type StoryCheck } from "../hunt-story";
 import { usualRiskUsd } from "./hunt-watcher";
+import { useHuntStop } from "../use-hunt-stop";
 import { usePaperAccount } from "@/features/trade/paper-engine";
 import { preyTitle, watchable } from "./hunt-watcher";
 import { useDrawings } from "@/features/trade/drawings-store";
@@ -939,8 +947,8 @@ function AlertSettings() {
         <label htmlFor="hunt-min-rr" className="min-w-0 flex-1">
           <span className="font-medium">Alert me when last time went at least</span>
           <span className="text-muted block text-[12px]">
-            Measured from your moment to Hunt&apos;s stop. Smaller matches are kept here quietly,
-            with no sound or pop-up.
+            Measured from your moment to your stop (set below), after the spread. Smaller matches
+            are kept here quietly, with no sound or pop-up.
           </span>
         </label>
         <select
@@ -996,6 +1004,7 @@ function AlertSettings() {
         </label>
         <TimeframeRules />
       </div>
+      <StopSetting />
     </div>
   );
 }
@@ -1066,6 +1075,7 @@ function StoryPanel({
   setup: HuntSetup;
   minRR: number;
 }) {
+  const { settings: stop } = useHuntStop();
   const { matches } = useHunt();
   const account = usePaperAccount();
   // The record as it stood when Hunt spotted this one.
@@ -1077,6 +1087,7 @@ function StoryPanel({
     match,
     record,
     riskUsd: usualRiskUsd(account.balance, account.startingBalance),
+    stop,
     minRR,
   });
   const section = (title: string, lines: string[]) =>
@@ -1111,6 +1122,88 @@ function StoryPanel({
         </section>
       </div>
       <p className="border-border mt-4 border-t pt-3 text-[12.5px] font-medium">{story.summary}</p>
+    </div>
+  );
+}
+
+/** The stop choices, in plain words. */
+const STOP_CHOICES: { value: StopRule; label: string; hint: string }[] = [
+  {
+    value: "wick",
+    label: "Beyond the sweep wick",
+    hint: "Just past the wick that took the stops (or your candle's wick). If price goes back past it, the idea is wrong. Tight: bigger R, stopped more often.",
+  },
+  {
+    value: "swing",
+    label: "Beyond the last swing",
+    hint: "Past the lowest low (or highest high) of the last 10 candles. Wider: smaller R, survives more noise.",
+  },
+  {
+    value: "fixed",
+    label: "A fixed distance",
+    hint: "The same distance every time: pips on forex and gold, a % on crypto.",
+  },
+];
+
+/**
+ * Where Hunt puts the stop. Reward-to-risk only means something next to a
+ * stop, so this one choice is used everywhere: last time's R, your minimum,
+ * the plan Hunt fills in, and the dollar amounts. The spread is always counted.
+ */
+function StopSetting() {
+  const { settings, setRule, setPips, setPct } = useHuntStop();
+  const choice = STOP_CHOICES.find((c) => c.value === settings.rule)!;
+  const num = "border-border bg-surface tabular h-7 w-16 rounded-md border px-1.5 text-[12px]";
+  return (
+    <div className="border-border space-y-2 border-t pt-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="hunt-stop-rule" className="min-w-0 flex-1">
+          <span className="font-medium">Where your stop goes</span>
+          <span className="text-muted block text-[12px]">
+            {choice.hint} Every R, your minimum and the plan use this stop, after the spread.
+          </span>
+        </label>
+        <select
+          id="hunt-stop-rule"
+          value={settings.rule}
+          onChange={(e) => setRule(e.target.value)}
+          className="border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]"
+        >
+          {STOP_CHOICES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {settings.rule === "fixed" && (
+        <div className="flex flex-wrap items-center gap-3 text-[12px]">
+          <label className="flex items-center gap-1.5">
+            Forex and gold
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={settings.pips}
+              onChange={(e) => Number(e.target.value) > 0 && setPips(Number(e.target.value))}
+              className={num}
+            />
+            pips
+          </label>
+          <label className="flex items-center gap-1.5">
+            Crypto
+            <input
+              type="number"
+              min={0.05}
+              step={0.05}
+              value={settings.pct}
+              onChange={(e) => Number(e.target.value) > 0 && setPct(Number(e.target.value))}
+              className={num}
+            />
+            %
+          </label>
+        </div>
+      )}
     </div>
   );
 }

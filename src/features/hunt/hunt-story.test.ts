@@ -49,7 +49,9 @@ describe("the story behind a match", () => {
   it("explains what the sweep means and how last time unfolded", () => {
     expect(story.then[0]).toContain("dipped below the recent low at 99.00");
     expect(story.then[0]).toContain("trapped");
-    expect(story.then.join(" ")).toMatch(/went up as far as 1:\d+(\.\d)? of Hunt's stop/);
+    expect(story.then.join(" ")).toMatch(
+      /went up as far as 1:\d+(\.\d)? with your stop, after the spread/,
+    );
     expect(story.then.join(" ")).toContain("covered the risk (1:1)");
   });
 
@@ -96,5 +98,20 @@ describe("durations in words", () => {
     expect(durationText(12, "1m")).toBe("about 12 minutes");
     expect(durationText(8, "15m")).toBe("about 2 hours");
     expect(durationText(30, "4h")).toBe("about 5 days");
+  });
+});
+
+describe("the plan follows your stop setting", () => {
+  it("recomputes the stop from the candles Hunt saw, and names it", () => {
+    const seen = Array.from({ length: 12 }, (_, i) => ({ t: i, o: 200, h: 201, l: 199, c: 200 }));
+    const fixed = { rule: "fixed" as const, pips: 15, pct: 0.5 };
+    const s = huntStory({
+      setup,
+      match: { ...match, bars: seen },
+      riskUsd: 0,
+      minRR: 2,
+      stop: fixed,
+    });
+    expect(s.plan[1]).toBe("Stop at 199.00, a fixed 0.5% away.");
   });
 });

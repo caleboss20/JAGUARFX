@@ -13,7 +13,8 @@
  */
 
 import type { Drawing } from "@/features/trade/drawings-store";
-import { intervalSpec } from "@/features/market/symbols";
+import { intervalSpec, marketInfo } from "@/features/market/symbols";
+import { spreadFor } from "@/features/trade/paper-account";
 import { againstTrend, MEASURE_MOST, measureCandles, type Trend } from "./timeframes";
 import { formatMoney } from "@/lib/format";
 
@@ -391,42 +392,104 @@ export function matchSetup(
 /** Candles a shadow trade is followed for before it counts as "none". */
 export const SHADOW_BARS = 48;
 
-/** Candles a stop sits beyond: the extreme of the last few (where the setup is proven wrong). */
-const STOP_CANDLES = 3;
-/** A little room past that extreme, as a share of the price (0.05%). */
-const STOP_BUFFER = 0.0005;
+// ---- Where the stop goes: your choice (a Hunt setting), used everywhere ----
+
+/**
+ * "wick": just beyond the wick that made your moment (for a sweep, the wick
+ * that took the stops: if price goes back past it, the idea is wrong).
+ * "swing": beyond the last swing low or high (wider, survives more noise).
+ * "fixed": a set distance (pips on forex and gold, a % on crypto).
+ */
+export type StopRule = "wick" | "swing" | "fixed";
+export type StopSettings = { rule: StopRule; pips: number; pct: number };
+/** The founder's style (liquidity sweeps): beyond the sweep wick. */
+export const DEFAULT_STOP: StopSettings = { rule: "wick", pips: 15, pct: 0.3 };
+
+/** Candles the swing stop looks back over. */
+const SWING_CANDLES = 10;
+/** Candles whose average size sets the stop's room. */
+const ROOM_CANDLES = 14;
+/**
+ * Room past the wick or swing: a tenth of an average candle. Measured in
+ * candle sizes, so it fits 1m crypto and daily forex alike (a fixed % of the
+ * price was far too wide on 1m forex and far too tight on daily charts).
+ */
+const ROOM_SHARE = 0.1;
 /** When the candles give no room (the price is already past them): 0.5% away. */
 const STOP_FALLBACK = 0.005;
 
 /**
- * Hunt's stop: just beyond the extreme of `recent` (above for a short, below
- * for a long). Shared by the live levels and by last time's reward, so both
+ * The stop for a trade in `direction` entered at `entry`, from the candles up
+ * to and including the moment (oldest first). Always on the losing side of
+ * the entry. Shared by the live plan and by last time's reward, so both
  * measure risk the same way.
  */
-export function stopBeyond(direction: Direction, recent: Bar[], price: number): number {
+export function stopFor(input: {
+  direction: Direction;
+  recent: Bar[];
+  entry: number;
+  trigger?: Trigger;
+  symbol?: string;
+  settings?: StopSettings;
+}): number {
+  const { direction, recent, entry } = input;
+  const s = input.settings ?? DEFAULT_STOP;
   const short = direction === "short";
-  const buffer = price * STOP_BUFFER;
+  const fallback = short ? entry * (1 + STOP_FALLBACK) : entry * (1 - STOP_FALLBACK);
+  if (s.rule === "fixed") {
+    const pip = input.symbol ? marketInfo(input.symbol)?.pip : undefined;
+    const distance = pip ? s.pips * pip : (entry * s.pct) / 100;
+    if (!(distance > 0)) return fallback;
+    return short ? entry + distance : entry - distance;
+  }
+  if (!recent.length) return fallback;
+  const span =
+    s.rule === "swing"
+      ? SWING_CANDLES
+      : input.trigger === "sweep-high" || input.trigger === "sweep-low"
+        ? SWEEP_SPAN
+        : 1;
+  const zone = recent.slice(-span);
+  const sized = recent.slice(-ROOM_CANDLES);
+  const room = (ROOM_SHARE * sized.reduce((a, b) => a + (b.h - b.l), 0)) / sized.length;
   const stop = short
-    ? Math.max(...recent.map((b) => b.h)) + buffer
-    : Math.min(...recent.map((b) => b.l)) - buffer;
-  if (short ? stop <= price : stop >= price)
-    return short ? price * (1 + STOP_FALLBACK) : price * (1 - STOP_FALLBACK);
+    ? Math.max(...zone.map((b) => b.h)) + room
+    : Math.min(...zone.map((b) => b.l)) - room;
+  if (short ? stop <= entry : stop >= entry) return fallback;
   return stop;
+}
+
+/** "just beyond the sweep wick" for the plan's wording. */
+export function stopWords(
+  settings: StopSettings,
+  setup: Pick<HuntSetup, "direction" | "trigger" | "symbol">,
+): string {
+  const low = setup.direction === "long";
+  if (settings.rule === "fixed")
+    return marketInfo(setup.symbol)?.pip
+      ? `a fixed ${settings.pips} pips away`
+      : `a fixed ${settings.pct}% away`;
+  if (settings.rule === "swing") return `beyond the last swing ${low ? "low" : "high"}`;
+  return setup.trigger === "sweep-high" || setup.trigger === "sweep-low"
+    ? "just beyond the sweep wick"
+    : `just beyond your candle's ${low ? "low" : "high"}`;
 }
 
 /**
  * How far your setup went last time, in R: from the close of your candle,
- * with Hunt's stop rule (stopBeyond), the best move your way in the candles
+ * with your stop rule (stopFor), the best move your way in the candles
  * that followed (as many as its timeframe's style measures: measureCandles;
  * setups saved before 12 Dec 2026 kept only AFTER), counted only until that stop would have been hit
  * (a move that first stopped you out isn't a win). Undefined for a picture
  * (no candles) or when the candles after weren't saved.
  */
-export function pastReward(
-  setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source"> & { interval?: string },
-): number | undefined {
-  return pastJourney(setup)?.bestR;
+export function pastReward(setup: JourneySetup, stop?: StopSettings): number | undefined {
+  return pastJourney(setup, stop)?.bestR;
 }
+
+/** What last time's measure needs from a setup (the rest is optional, for older data and tests). */
+type JourneySetup = Pick<HuntSetup, "bars" | "at" | "direction" | "source"> &
+  Partial<Pick<HuntSetup, "interval" | "trigger" | "symbol">>;
 
 /** How last time unfolded after your moment, measured with Hunt's own stop. */
 export type PastJourney = {
@@ -446,22 +509,31 @@ export type PastJourney = {
 
 /**
  * Last time, candle by candle: from the close of your candle, with Hunt's
- * stop rule (stopBeyond), over as many candles as the setup's timeframe
+ * stop rule (stopFor, your Hunt setting), over as many candles as the setup's timeframe
  * measures (measureCandles). Within a candle the stop counts first (the
  * careful reading). Undefined for a picture or with too few saved candles.
  */
-export function pastJourney(
-  setup: Pick<HuntSetup, "bars" | "at" | "direction" | "source"> & { interval?: string },
-): PastJourney | undefined {
+export function pastJourney(setup: JourneySetup, settings?: StopSettings): PastJourney | undefined {
   if (setup.source === "picture" || !setup.bars.length) return undefined;
   const { bars, at, direction } = setup;
   const candles = setup.interval ? measureCandles(setup.interval) : AFTER;
   const after = bars.slice(at + 1, at + 1 + candles);
   if (after.length < 3 || !bars[at]) return undefined;
   const entry = bars[at].c;
-  const stop = stopBeyond(direction, bars.slice(Math.max(0, at - STOP_CANDLES + 1), at + 1), entry);
-  const risk = Math.abs(entry - stop);
-  if (!(risk > 0)) return undefined;
+  const stop = stopFor({
+    direction,
+    recent: bars.slice(0, at + 1),
+    entry,
+    trigger: setup.trigger,
+    symbol: setup.symbol,
+    settings,
+  });
+  // The spread is a real cost: you enter on the far side of it, so it adds
+  // to the risk and comes off every gain (paper-account.ts spreadFor).
+  const spread = setup.symbol ? spreadFor(entry, setup.symbol) : 0;
+  const distance = Math.abs(entry - stop);
+  const risk = distance + spread;
+  if (!(distance > 0)) return undefined;
   const short = direction === "short";
   let best = 0;
   let candlesToBest = 0;
@@ -475,8 +547,8 @@ export function pastJourney(
       stopHit = true;
       break;
     }
-    worstAgainst = Math.max(worstAgainst, short ? b.h - entry : entry - b.l);
-    const gain = short ? entry - b.l : b.h - entry;
+    worstAgainst = Math.max(worstAgainst, (short ? b.h - entry : entry - b.l) + spread);
+    const gain = (short ? entry - b.l : b.h - entry) - spread;
     if (gain > best) {
       best = gain;
       candlesToBest = k + 1;
@@ -532,9 +604,21 @@ export const rrLabel = (r: number) => `1:${Number(r.toFixed(1))}`;
  *         short, below for a long): where the setup is proven wrong;
  *   target: as far as price went last time, but at least 2x the risk.
  */
-export function huntLevels(setup: HuntSetup, bars: Bar[], price: number) {
+export function huntLevels(
+  setup: HuntSetup,
+  bars: Bar[],
+  price: number,
+  settings: StopSettings = DEFAULT_STOP,
+) {
   const short = setup.direction === "short";
-  const stop = stopBeyond(setup.direction, bars.slice(-3), price);
+  const stop = stopFor({
+    direction: setup.direction,
+    recent: bars,
+    entry: price,
+    trigger: setup.trigger,
+    symbol: setup.symbol,
+    settings,
+  });
   const risk = Math.abs(price - stop);
   const lastMove = setup.movePct ? (price * setup.movePct) / 100 : 0;
   const reward = Math.max(lastMove, risk * 2);

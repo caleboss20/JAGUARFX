@@ -100,6 +100,7 @@ import {
 } from "./chart-layout";
 import { SavedLayoutsMenu, type SavedLayout } from "./saved-layouts";
 import { huntLevels } from "@/features/hunt/hunt";
+import { useHuntStop } from "@/features/hunt/use-hunt-stop";
 import { checkLostSetup } from "@/features/hunt/lost-setups";
 import { LostSetupBody } from "@/features/hunt/components/lost-setup-body";
 import { useReviews } from "@/features/journal/journal-store";
@@ -384,6 +385,7 @@ export function TradeWorkspace({
 
   // ---- "Hunt it": direction, stop and target from the Hunt match, once ----
   const [huntDone, setHuntDone] = useState(!huntMatchId);
+  const { settings: huntStop } = useHuntStop();
   if (!huntDone && quote) {
     setHuntDone(true);
     const m = getHunt().matches.find((x) => x.id === huntMatchId);
@@ -391,7 +393,7 @@ export function TradeWorkspace({
     if (m && setup && m.symbol === symbol) {
       const s: Side = setup.direction === "long" ? "buy" : "sell";
       const price = s === "buy" ? quote.ask : quote.bid;
-      const lv = huntLevels(setup, m.bars, price);
+      const lv = huntLevels(setup, m.bars, price, huntStop);
       setSide(s);
       setOrderType("market");
       setOrderPanelOpen(true);

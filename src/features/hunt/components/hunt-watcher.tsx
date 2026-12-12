@@ -44,6 +44,7 @@ import {
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { higherTimeframe, trendLine, trendOf, type Trend } from "../timeframes";
 import { huntStory } from "../hunt-story";
+import { useHuntStop } from "../use-hunt-stop";
 import { MiniCandles } from "./mini-candles";
 import { avoidLine, avoidRecord, badSide, lastTimeMove } from "../avoid";
 import { avoidRecordFor } from "../use-avoid-record";
@@ -95,12 +96,15 @@ export function HuntWatcher() {
   const [minRR] = useLocalPref<number>(HUNT_MIN_RR_PREF, DEFAULT_MIN_RR);
   const [minLikely] = useLocalPref<number>(HUNT_MIN_LIKELY_PREF, 0);
   const [checkTrend] = useLocalPref<boolean>(HUNT_TREND_PREF, true);
+  const { settings: stop } = useHuntStop();
   // Read inside the watching loop without restarting it.
-  const prefs = useRef({ minRR, minLikely, checkTrend, riskUsd: 0 });
+  const prefs = useRef({ minRR, minLikely, checkTrend, stop, riskUsd: 0 });
   const riskUsd = usualRiskUsd(account.balance, account.startingBalance);
   useEffect(() => {
-    prefs.current = { minRR, minLikely, checkTrend, riskUsd };
-  }, [minRR, minLikely, checkTrend, riskUsd]);
+    prefs.current = { minRR, minLikely, checkTrend, stop, riskUsd };
+    // The three stop values, not the object (a new object each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minRR, minLikely, checkTrend, stop.rule, stop.pips, stop.pct, riskUsd]);
   useEffect(() => unlockSoundOnFirstTouch(), []);
 
   useEffect(() => {
@@ -160,10 +164,10 @@ export function HuntWatcher() {
             const m = matchSetup(s, bars, learnedMin(s, getHunt().matches));
             if (!m) continue;
             const entry = bars.at(-1)!.c;
-            const lv = huntLevels(s, bars, entry);
+            const lv = huntLevels(s, bars, entry, prefs.current.stop);
             // Worth a sound and a card? Last time must have gone your minimum
             // reward-to-risk (and, if you asked, the setup must have proved itself).
-            const pastR = pastReward(s);
+            const pastR = pastReward(s, prefs.current.stop);
             const rec = setupRecord(getHunt().matches.filter((x) => x.setupId === s.id));
             const { minRR: rr, minLikely: likely, checkTrend: useTrend } = prefs.current;
             // Top-down: a match against the bigger trend is kept quietly.
@@ -250,6 +254,7 @@ export function HuntWatcher() {
           record: setupRecord(matches.filter((m) => m.setupId === setup.id && m.id !== match.id)),
           riskUsd,
           minRR,
+          stop,
         });
         const avoided = avoidLine(
           avoidRecordFor(

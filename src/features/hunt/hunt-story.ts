@@ -11,7 +11,11 @@
 import { intervalSpec } from "@/features/market/symbols";
 import { formatMoney, formatQuote } from "@/lib/format";
 import {
+  DEFAULT_STOP,
+  huntLevels,
   likelyWinRate,
+  stopWords,
+  type StopSettings,
   pastJourney,
   rrLabel,
   type HuntMatch,
@@ -74,18 +78,22 @@ export type HuntStory = {
 
 export function huntStory(input: {
   setup: HuntSetup;
-  match: Pick<HuntMatch, "entry" | "stop" | "target" | "score" | "level" | "higher" | "time">;
+  match: Pick<HuntMatch, "entry" | "stop" | "target" | "score" | "level" | "higher" | "time"> &
+    Partial<Pick<HuntMatch, "bars">>;
   /** The setup's record before this match (setupRecord). */
   record?: Pick<SetupRecord, "wins" | "losses">;
   /** Your usual risk in dollars (0 or less: amounts left out). */
   riskUsd: number;
   minRR: number;
+  /** Your stop setting (Hunt page); default: beyond the sweep wick. */
+  stop?: StopSettings;
 }): HuntStory {
   const { setup, match, record, riskUsd, minRR } = input;
+  const stopSettings = input.stop ?? DEFAULT_STOP;
   const long = setup.direction === "long";
   const way = long ? "up" : "down";
   const picture = setup.source === "picture" || !setup.bars.length;
-  const journey = pastJourney(setup);
+  const journey = pastJourney(setup, stopSettings);
 
   // ---- Then
   const then: string[] = [];
@@ -97,7 +105,7 @@ export function huntStory(input: {
   if (journey) {
     if (journey.bestR > 0) {
       then.push(
-        `From the close of that candle, price went ${way} as far as ${rrLabel(journey.bestR)} of Hunt's stop in ${journey.candlesToBest} candle${journey.candlesToBest === 1 ? "" : "s"} (${durationText(journey.candlesToBest, setup.interval)}).`,
+        `From the close of that candle, price went ${way} as far as ${rrLabel(journey.bestR)} with your stop, after the spread, in ${journey.candlesToBest} candle${journey.candlesToBest === 1 ? "" : "s"} (${durationText(journey.candlesToBest, setup.interval)}).`,
       );
       if (journey.candlesTo1R)
         then.push(
@@ -134,7 +142,15 @@ export function huntStory(input: {
 
   // ---- Plan (matches saved before Hunt filled in levels have none: no plan)
   const plan: string[] = [];
-  const { entry, stop, target } = match;
+  // With the candles Hunt saw, the plan follows your current stop setting, so
+  // its words and numbers always agree; older matches keep their saved levels.
+  const levels =
+    match.entry !== undefined && match.bars?.length
+      ? huntLevels(setup, match.bars, match.entry, stopSettings)
+      : undefined;
+  const entry = match.entry;
+  const stop = levels?.stop ?? match.stop;
+  const target = levels?.target ?? match.target;
   const priced = entry !== undefined && stop !== undefined && target !== undefined;
   const risk = priced ? Math.abs(entry - stop) : 0;
   const rr = priced && risk > 0 ? Math.round((Math.abs(target - entry) / risk) * 10) / 10 : 0;
@@ -142,7 +158,7 @@ export function huntStory(input: {
     const stopPct = entry > 0 ? (risk / entry) * 100 : 0;
     plan.push(
       `${long ? "Buy" : "Sell"} near ${formatQuote(entry)}.`,
-      `Stop at ${formatQuote(stop)}, just beyond the last 3 candles' ${long ? "lows" : "highs"} (${stopPct.toFixed(2)}% away).`,
+      `Stop at ${formatQuote(stop)}, ${stopWords(stopSettings, setup)}${stopSettings.rule === "fixed" ? "" : ` (${stopPct.toFixed(2)}% away)`}.`,
       `Target ${formatQuote(target)}, ${rr}× the risk.`,
     );
   }

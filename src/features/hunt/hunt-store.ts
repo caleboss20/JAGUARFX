@@ -215,3 +215,7 @@ export const HUNT_MIN_RR_PREF = "jaguar-hunt-min-rr";
 export const HUNT_MIN_LIKELY_PREF = "jaguar-hunt-min-likely";
 /** Check each setup against its bigger timeframe's trend (timeframes.ts); on by default. */
 export const HUNT_TREND_PREF = "jaguar-hunt-trend";
+/** Where Hunt's stop goes (hunt.ts StopSettings): the rule, and the fixed distance. */
+export const HUNT_STOP_RULE_PREF = "jaguar-hunt-stop-rule";
+export const HUNT_STOP_PIPS_PREF = "jaguar-hunt-stop-pips";
+export const HUNT_STOP_PCT_PREF = "jaguar-hunt-stop-pct";

@@ -27,6 +27,8 @@ import {
   whyQuiet,
   quietLine,
   worthLine,
+  stopFor,
+  DEFAULT_STOP,
 } from "./hunt";
 
 /** Candles from a list of closes (small wicks). */
@@ -270,7 +272,7 @@ describe("last time's reward, in R", () => {
     source: "chart" as const,
   });
 
-  it("counts the best move your way, measured against Hunt's stop", () => {
+  it("counts the best move your way, measured against your stop", () => {
     const r = pastReward(
       setupWith([
         bar(4, 100, 103, 99.5, 102),
@@ -278,7 +280,8 @@ describe("last time's reward, in R", () => {
         bar(6, 105, 105, 104, 104),
       ]),
     )!;
-    expect(r).toBeCloseTo(6 / (100 - (98 - 100 * 0.0005)), 1); // about 2.9R
+    // Default stop: just under your candle's low (99), with a tenth of an average candle as room.
+    expect(r).toBeCloseTo(6 / (100 - (99 - 1 / 6)), 1); // about 5.1R
   });
 
   it("stops counting once the stop would have been hit", () => {
@@ -290,7 +293,7 @@ describe("last time's reward, in R", () => {
         bar(6, 98, 110, 98, 109),
       ]),
     );
-    expect(r).toBeCloseTo(1 / (100 - (98 - 100 * 0.0005)), 1);
+    expect(r).toBeCloseTo(1 / (100 - (99 - 1 / 6)), 1);
   });
 
   it("a candle that touches both the stop and a high counts as the stop (the careful reading)", () => {
@@ -427,5 +430,72 @@ describe("big moves are measured in full", () => {
     const r = pastReward({ bars, at: 2, direction: "long", source: "chart", interval: "1m" })!;
     expect(r).toBeGreaterThanOrEqual(12);
     expect(worthAlert({}, r, 12)).toBe(true);
+  });
+});
+
+describe("where the stop goes (your Hunt setting)", () => {
+  const bar = (l: number, h: number, c = (l + h) / 2) => ({ t: 0, o: c, h, l, c });
+  // Ten candles: the swing low is 90; the last three (the sweep) bottom at 95; each 2 wide.
+  const recent = [
+    bar(90, 92),
+    ...Array.from({ length: 6 }, () => bar(97, 99)),
+    bar(95, 97),
+    bar(96, 98),
+    bar(97, 99, 99),
+  ];
+  const room = 0.1 * 2; // a tenth of an average candle
+  const base = { direction: "long" as const, recent, entry: 99 };
+
+  it("beyond the sweep wick: the low of the sweep candles", () => {
+    expect(stopFor({ ...base, trigger: "sweep-low" })).toBeCloseTo(95 - room);
+    expect(DEFAULT_STOP.rule).toBe("wick");
+  });
+
+  it("beyond your candle when it isn't a sweep", () => {
+    expect(stopFor({ ...base, trigger: "shape" })).toBeCloseTo(97 - room);
+  });
+
+  it("beyond the last swing low", () => {
+    expect(stopFor({ ...base, settings: { ...DEFAULT_STOP, rule: "swing" } })).toBeCloseTo(
+      90 - room,
+    );
+  });
+
+  it("a fixed distance: pips on forex, % on crypto", () => {
+    const fixed = { rule: "fixed" as const, pips: 15, pct: 0.5 };
+    expect(stopFor({ ...base, entry: 1.1, symbol: "EUR_USD", settings: fixed })).toBeCloseTo(
+      1.1 - 0.0015,
+      6,
+    );
+    expect(stopFor({ ...base, entry: 100, symbol: "BTCUSDT", settings: fixed })).toBeCloseTo(99.5);
+    expect(
+      stopFor({ direction: "short", recent, entry: 100, symbol: "BTCUSDT", settings: fixed }),
+    ).toBeCloseTo(100.5);
+  });
+
+  it("always on the losing side of the entry", () => {
+    expect(stopFor({ ...base, entry: 94, trigger: "sweep-low" })).toBeLessThan(94);
+  });
+});
+
+describe("the spread counts against you", () => {
+  it("a market with a spread reads a little less R than one without", () => {
+    const bar = (t: number, c: number) => ({ t, o: c, h: c + 0.001, l: c - 0.001, c });
+    const bars = [
+      bar(0, 1.1),
+      bar(1, 1.1),
+      bar(2, 1.1),
+      ...Array.from({ length: 12 }, (_, i) => bar(3 + i, 1.1 + (i + 1) * 0.0004)),
+    ];
+    const plain = pastReward({ bars, at: 2, direction: "long", source: "chart", interval: "1m" })!;
+    const eur = pastReward({
+      bars,
+      at: 2,
+      direction: "long",
+      source: "chart",
+      interval: "1m",
+      symbol: "EUR_USD",
+    })!;
+    expect(eur).toBeLessThan(plain);
   });
 });
