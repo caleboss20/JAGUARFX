@@ -14,6 +14,9 @@ import {
   undoDrawings,
   visibleOn,
   type Drawing,
+  intervalsFor,
+  choiceOf,
+  timeframesLabel,
 } from "./drawings-store";
 
 const line = (id: string): Drawing => ({
@@ -145,5 +148,36 @@ describe("placeCopy", () => {
     const c = placeCopy(d, { time: 5, price: 200 }) as Drawing & { sl: number; tp: number };
     expect(c.sl).toBe(180);
     expect(c.tp).toBe(240);
+  });
+});
+
+describe("which timeframes a drawing shows on", () => {
+  it("all, this one and higher, or only this one", () => {
+    expect(intervalsFor("all", "4h")).toBeUndefined();
+    expect(intervalsFor("only", "4h")).toEqual(["4h"]);
+    const up = intervalsFor("higher", "4h")!;
+    expect(up[0]).toBe("4h");
+    expect(up).toContain("1d");
+    expect(up).not.toContain("1h");
+  });
+
+  it("reads a drawing's list back as a choice", () => {
+    expect(choiceOf(undefined, "4h")).toBe("all");
+    expect(choiceOf(intervalsFor("higher", "4h"), "4h")).toBe("higher");
+    expect(choiceOf(["4h"], "4h")).toBe("only");
+    expect(choiceOf(["1m", "1d"], "4h")).toBeNull();
+  });
+
+  it("labels it shortly", () => {
+    expect(timeframesLabel(undefined)).toBe("All");
+    expect(timeframesLabel(["4h"])).toBe("4h only");
+    expect(timeframesLabel(intervalsFor("higher", "4h"))).toBe("4h+");
+    expect(timeframesLabel(["1m", "1d"])).toBe("Custom");
+  });
+
+  it("a 4h line set to 4h and higher stays off the 1m chart", () => {
+    const line = { intervals: intervalsFor("higher", "4h") };
+    expect(visibleOn(line, "1m")).toBe(false);
+    expect(visibleOn(line, "1d")).toBe(true);
   });
 });

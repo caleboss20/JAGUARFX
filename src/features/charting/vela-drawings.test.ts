@@ -75,3 +75,38 @@ describe("saving what Vela draws", () => {
 it("knows the tool behind a drawing only Vela has", () => {
   expect(toolOf(mergeDocs([], [doc("1", "gartley", 5)], false, HELD)[0])).toBe("vela:gartley");
 });
+
+describe("Vela's drawings and timeframes", () => {
+  it("a drawing set to 4h and higher is hidden on 1m, shown on 4h", () => {
+    const [d] = mergeDocs([], [doc("1", "trendline", 2)], false, HELD);
+    const fourUp = { ...d, intervals: ["4h", "6h", "12h", "1d"] };
+    expect(toDocs([fourUp], false, "1m")[0].visible).toBe(false);
+    expect(toDocs([fourUp], false, "4h")[0].visible).toBe(true);
+  });
+
+  it("saving keeps your timeframe choice (it used to be dropped)", () => {
+    const [d] = mergeDocs([], [doc("1", "trendline", 2)], false, HELD);
+    const fourUp = { ...d, intervals: ["4h", "1d"] } as Drawing;
+    const [after] = mergeDocs([fourUp], [doc("1", "trendline", 2)], false, HELD, {
+      interval: "4h",
+    });
+    expect(after.intervals).toEqual(["4h", "1d"]);
+  });
+
+  it("hidden by timeframe isn't saved as hidden by you", () => {
+    const [d] = mergeDocs([], [doc("1", "trendline", 2)], false, HELD);
+    const fourUp = { ...d, intervals: ["4h"] } as Drawing;
+    // On 1m Vela reports it invisible because of the timeframe.
+    const shown = toDocs([fourUp], false, "1m");
+    const [after] = mergeDocs([fourUp], shown, false, HELD, { interval: "1m" });
+    expect(after.hidden).toBeUndefined();
+  });
+
+  it("a new drawing gets your 'new drawings show on' timeframes", () => {
+    const [d] = mergeDocs([], [doc("1", "trendline", 2)], false, HELD, {
+      interval: "15m",
+      newIntervals: ["15m", "30m"],
+    });
+    expect(d.intervals).toEqual(["15m", "30m"]);
+  });
+});

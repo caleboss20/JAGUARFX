@@ -45,6 +45,10 @@ import {
   type DrawingPoint,
   type DrawingType,
   type DrawingStyle,
+  intervalsFor,
+  NEW_DRAWING_TIMEFRAMES_PREF,
+  TIMEFRAME_CHOICES,
+  type TimeframeChoice,
 } from "../drawings-store";
 import {
   arrowMarkerPoints,
@@ -329,6 +333,17 @@ export type BoxLevels = {
   stopLoss: number;
   takeProfit: number;
 };
+
+/** Your "new drawings show on" choice, read when a drawing is added. */
+function newDrawingChoice(): TimeframeChoice {
+  try {
+    // Saved as plain text by useLocalPref.
+    const v = localStorage.getItem(NEW_DRAWING_TIMEFRAMES_PREF) ?? "all";
+    return (TIMEFRAME_CHOICES as readonly string[]).includes(v) ? (v as TimeframeChoice) : "all";
+  } catch {
+    return "all";
+  }
+}
 
 export function DrawingLayer({
   getApis,
@@ -676,6 +691,11 @@ export function DrawingLayer({
 
   function add(d: Drawing) {
     if (STYLEABLE.has(d.type)) d = { ...lastStyle(), ...d };
+    // Your "new drawings show on" setting (drawings-store intervalsFor).
+    if (!d.intervals) {
+      const show = intervalsFor(newDrawingChoice(), interval);
+      if (show) d = { ...d, intervals: show };
+    }
     if (ZONE_TYPES.has(d.type) && !d.color) {
       const saved = zoneColors()[d.type];
       if (saved) d = { ...d, color: saved };

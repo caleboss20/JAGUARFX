@@ -109,6 +109,10 @@ import {
   placeCopy,
   newDrawingId,
   type Drawing,
+  intervalsFor,
+  NEW_DRAWING_TIMEFRAMES_PREF,
+  TIMEFRAME_CHOICES,
+  type TimeframeChoice,
 } from "../drawings-store";
 import { useLocalPref } from "../use-local-pref";
 import { confirmAction } from "./confirm-dialog";
@@ -475,6 +479,16 @@ function Chart({
 
   // ---- Vela's drawing tools: our icons pick them up, our list keeps what they draw ----
   const [savedDrawings] = useDrawings(symbol);
+  const [newDrawings] = useLocalPref<string>(NEW_DRAWING_TIMEFRAMES_PREF, "all");
+  // Read by Vela's change listener without re-registering it.
+  const intervalRef = useRef(interval);
+  const newDrawingsRef = useRef<TimeframeChoice>("all");
+  useEffect(() => {
+    intervalRef.current = interval;
+    newDrawingsRef.current = (TIMEFRAME_CHOICES as readonly string[]).includes(newDrawings)
+      ? (newDrawings as TimeframeChoice)
+      : "all";
+  }, [interval, newDrawings]);
   const velaTool = velaToolFor(drawTool);
   /** What Vela is showing, so a change it made itself isn't sent back to it. */
   const velaShown = useRef("");
@@ -482,20 +496,24 @@ function Chart({
   useEffect(() => {
     const tools = velaRef.current?.drawings;
     if (!tools) return;
-    const docs = toDocs(savedDrawings, drawHidden);
+    const docs = toDocs(savedDrawings, drawHidden, interval);
     const key = symbol + JSON.stringify(docs);
     velaSymbol.current = symbol;
     if (velaShown.current === key) return;
     velaShown.current = key;
     tools.show(docs);
     if (docs.some((d) => d.id === selectedRef.current)) tools.select(selectedRef.current);
-  }, [savedDrawings, drawHidden, symbol, chartGen]);
+  }, [savedDrawings, drawHidden, symbol, interval, chartGen]);
   useEffect(() => {
     velaRef.current?.drawings.listen({
       changed: (docs, held) => {
         const market = velaSymbol.current;
-        const list = mergeDocs(getDrawings(market), docs, drawHidden, held);
-        velaShown.current = market + JSON.stringify(toDocs(list, drawHidden));
+        const tf = intervalRef.current;
+        const list = mergeDocs(getDrawings(market), docs, drawHidden, held, {
+          interval: tf,
+          newIntervals: intervalsFor(newDrawingsRef.current, tf),
+        });
+        velaShown.current = market + JSON.stringify(toDocs(list, drawHidden, tf));
         saveDrawings(market, list);
       },
       disarmed: () => setDrawTool("cursor"),

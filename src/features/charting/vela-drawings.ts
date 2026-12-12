@@ -12,7 +12,12 @@
  * so those stay with our own drawing layer.
  */
 import type { DrawTool } from "@/features/trade/components/drawing-layer";
-import type { Drawing, DrawingPoint, VelaDrawing } from "@/features/trade/drawings-store";
+import {
+  visibleOn,
+  type Drawing,
+  type DrawingPoint,
+  type VelaDrawing,
+} from "@/features/trade/drawings-store";
 
 /** A tool only Vela has, e.g. "vela:gartley". */
 export type VelaOnlyTool = `vela:${string}`;
@@ -101,15 +106,19 @@ export type VelaDoc = {
   visible: boolean;
 } & Record<string, unknown>;
 
-/** A saved entry -> Vela's record. Hidden and locked are ours to keep: the object tree sets them. */
-export function toDocs(list: Drawing[], allHidden: boolean): VelaDoc[] {
+/**
+ * A saved entry -> Vela's record. Hidden, locked and the timeframes it shows
+ * on are ours to keep: the object tree and the settings set them. `interval`
+ * is the chart's timeframe (a drawing set to other timeframes is hidden).
+ */
+export function toDocs(list: Drawing[], allHidden: boolean, interval?: string): VelaDoc[] {
   return list
     .filter((d): d is VelaDrawing => d.type === "vela" && Array.isArray(d.doc?.anchors))
     .map((d) => ({
       ...d.doc,
       id: d.id,
       locked: !!d.locked,
-      visible: !d.hidden && !allHidden,
+      visible: visibleOn(d, interval) && !allHidden,
     }));
 }
 
@@ -129,10 +138,20 @@ export function mergeDocs(
   docs: VelaDoc[],
   allHidden: boolean,
   held: ReadonlySet<string>,
+  opts: {
+    /** The chart's timeframe. */
+    interval?: string;
+    /** Timeframes a NEW drawing shows on (your "new drawings" setting). */
+    newIntervals?: string[];
+  } = {},
 ): Drawing[] {
   const fresh = new Map(docs.map((d) => [d.id, d]));
   const entry = (doc: VelaDoc, before?: Drawing): VelaDrawing => {
-    const hidden = allHidden ? before?.hidden : !doc.visible;
+    // Vela shows a drawing set to other timeframes as invisible: that isn't
+    // you hiding it, so its own hidden flag stays as it was.
+    const offHere = before && !visibleOn({ intervals: before.intervals }, opts.interval);
+    const hidden = allHidden || offHere ? before?.hidden : !doc.visible;
+    const intervals = before ? before.intervals : opts.newIntervals;
     const label = typeof doc.text?.value === "string" ? doc.text.value.trim() : "";
     const color = doc.style?.lineColor;
     return {
@@ -144,6 +163,7 @@ export function mergeDocs(
       ...(label ? { label } : {}),
       ...(hidden ? { hidden: true } : {}),
       ...(doc.locked ? { locked: true } : {}),
+      ...(intervals ? { intervals } : {}),
     };
   };
   const out: Drawing[] = [];

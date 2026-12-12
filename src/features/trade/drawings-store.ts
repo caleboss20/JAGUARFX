@@ -10,6 +10,7 @@
  * Read with useDrawings(symbol) (useSyncExternalStore: server render and
  * hydration see an empty list, the saved list applies right after).
  */
+import { TRADE_INTERVALS } from "@/features/market/symbols";
 import { prefChanged } from "./use-local-pref";
 import { drewSomething, MAPPED_KEY, mappedToday, markMapped, readMapped } from "./structure-map";
 import { parseStored } from "@/lib/stored";
@@ -42,6 +43,58 @@ export function visibleOn(d: { hidden?: boolean; intervals?: string[] }, interva
   if (d.hidden) return false;
   return !d.intervals || !interval || d.intervals.includes(interval);
 }
+
+/**
+ * Which timeframes a drawing shows on, as a choice:
+ *   "all"     every timeframe (missing `intervals`)
+ *   "higher"  the timeframe it was drawn on and every longer one, so a 4h
+ *             trend line stays off the 1m chart where it would look huge
+ *   "only"    just the timeframe it was drawn on
+ */
+export type TimeframeChoice = "all" | "higher" | "only";
+export const TIMEFRAME_CHOICES: readonly TimeframeChoice[] = ["all", "higher", "only"];
+
+/** The `intervals` list for a choice, from the timeframe the drawing belongs to. */
+export function intervalsFor(
+  choice: TimeframeChoice,
+  drawnOn: string | undefined,
+): string[] | undefined {
+  const all = TRADE_INTERVALS.map((i) => i.value as string);
+  const at = drawnOn ? all.indexOf(drawnOn) : -1;
+  if (choice === "all" || at < 0) return undefined;
+  return choice === "only" ? [drawnOn!] : all.slice(at);
+}
+
+/** Which choice a drawing's `intervals` match on this chart's timeframe (null: a custom list). */
+export function choiceOf(
+  intervals: string[] | undefined,
+  interval: string | undefined,
+): TimeframeChoice | null {
+  if (!intervals) return "all";
+  for (const c of ["higher", "only"] as const) {
+    const want = intervalsFor(c, interval);
+    if (want && want.length === intervals.length && want.every((v) => intervals.includes(v)))
+      return c;
+  }
+  return null;
+}
+
+/** Short label for a drawing's timeframes: "All", "4h+", "4h only", or "Custom". */
+export function timeframesLabel(intervals: string[] | undefined): string {
+  if (!intervals) return "All";
+  const all = TRADE_INTERVALS.map((i) => i.value as string);
+  const label = (v: string) => TRADE_INTERVALS.find((i) => i.value === v)?.label ?? v;
+  const sorted = all.filter((v) => intervals.includes(v));
+  if (!sorted.length) return "None";
+  if (sorted.length === 1) return `${label(sorted[0])} only`;
+  const from = all.indexOf(sorted[0]);
+  if (sorted.every((v, i) => v === all[from + i]) && from + sorted.length === all.length)
+    return `${label(sorted[0])}+`;
+  return "Custom";
+}
+
+/** Where new drawings show (a preference); "all" until you choose otherwise. */
+export const NEW_DRAWING_TIMEFRAMES_PREF = "jaguar-new-drawing-timeframes";
 
 export type Drawing =
   /** Two-point lines: trend, ray (extends past b), extended (both ways), info line, trend angle. */

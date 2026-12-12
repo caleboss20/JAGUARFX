@@ -2,10 +2,24 @@
 /**
  * Object tree: everything drawn on this market's chart, newest first (the one
  * on top of the others). Click a row to select it on the chart; the buttons
- * on each row hide / show, lock / unlock or delete just that drawing.
+ * on each row hide / show, lock / unlock or delete just that drawing, and its
+ * timeframe button picks where it shows (all timeframes, this one and higher,
+ * or only this one), so a 4h trend line can stay off the 1m chart. The footer
+ * sets where NEW drawings show.
  */
 import { Eye, EyeOff, Lock, Trash2, Unlock, X } from "lucide-react";
-import { useDrawings, type Drawing, visibleOn } from "../drawings-store";
+import {
+  choiceOf,
+  intervalsFor,
+  NEW_DRAWING_TIMEFRAMES_PREF,
+  timeframesLabel,
+  useDrawings,
+  visibleOn,
+  type Drawing,
+  type TimeframeChoice,
+} from "../drawings-store";
+import { useLocalPref } from "../use-local-pref";
+import { intervalSpec } from "@/features/market/symbols";
 import { toolOfDrawing } from "./drawing-toolbar";
 import { cn } from "@/lib/utils";
 
@@ -39,12 +53,20 @@ export function ObjectTree({
   const rows = [...drawings].reverse();
   const patch = (id: string, change: Partial<Drawing>) =>
     setDrawings(drawings.map((d) => (d.id === id ? ({ ...d, ...change } as Drawing) : d)));
+  const [newChoice, setNewChoice] = useLocalPref<string>(NEW_DRAWING_TIMEFRAMES_PREF, "all");
+  const here = intervalSpec(interval ?? "")?.label ?? interval ?? "this timeframe";
+  /** All -> this one and higher -> only this one -> all, from this chart's timeframe. */
+  const nextTimeframes = (d: Drawing) => {
+    const now = choiceOf(d.intervals, interval);
+    const next: TimeframeChoice = now === "all" ? "higher" : now === "higher" ? "only" : "all";
+    patch(d.id, { intervals: intervalsFor(next, interval) } as Partial<Drawing>);
+  };
 
   return (
     <div
       role="dialog"
       aria-label="Object tree"
-      className="border-border bg-surface absolute top-2 right-[4.5rem] z-30 flex max-h-[calc(100%-1rem)] w-72 flex-col rounded-xl border shadow-xl"
+      className="border-border bg-surface absolute top-2 right-[4.5rem] z-30 flex max-h-[calc(100%-1rem)] w-80 flex-col rounded-xl border shadow-xl"
     >
       <div className="border-border/70 flex items-center gap-2 border-b px-3 py-2.5">
         <p className="text-[13px] font-semibold">Object tree</p>
@@ -100,6 +122,20 @@ export function ObjectTree({
                       {detail && <span className="text-muted"> · {detail}</span>}
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => nextTimeframes(d)}
+                    title={`Shows on: ${timeframesLabel(d.intervals)}. Click to change (all, ${here} and higher, only ${here}).`}
+                    aria-label={`Timeframes: ${timeframesLabel(d.intervals)}. Change`}
+                    className={cn(
+                      "tabular h-6 shrink-0 rounded-md border px-1.5 text-[10.5px] font-medium",
+                      d.intervals
+                        ? "border-brand/50 text-brand-ink"
+                        : "border-border text-muted hover:text-foreground",
+                    )}
+                  >
+                    {timeframesLabel(d.intervals)}
+                  </button>
                   <RowButton
                     label={d.hidden ? "Show" : "Hide"}
                     on={!!d.hidden}
@@ -129,6 +165,18 @@ export function ObjectTree({
           })}
         </ul>
       )}
+      <label className="border-border/70 flex items-center gap-2 border-t px-3 py-2 text-[12px]">
+        <span className="min-w-0 flex-1">New drawings show on</span>
+        <select
+          value={newChoice}
+          onChange={(e) => setNewChoice(e.target.value)}
+          className="border-border bg-surface h-7 rounded-md border px-1.5 text-[12px]"
+        >
+          <option value="all">All timeframes</option>
+          <option value="higher">This one and higher</option>
+          <option value="only">Only this one</option>
+        </select>
+      </label>
     </div>
   );
 }
