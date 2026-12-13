@@ -11,8 +11,10 @@
  *     in light mode), a slight blur keeps the jaguar a mood, not a picture,
  *     and the clip fades into the page at the bottom
  *   - the loop fades out and back in instead of jumping (LOOP_FADE_S)
- *   - the 7.7 MB file only loads on screens 768px or wider, for people who
- *     haven't asked for reduced motion; everyone else sees the plain background
+ *   - the plain text hero is the default; the 7.7 MB clip is only tried on
+ *     screens 768px or wider, without reduced motion, data saver or a 2G/3G
+ *     link (videoWelcome), only shows once it really plays, and is stopped if
+ *     it hasn't started within START_TIMEOUT_MS
  *   - muted, no controls, hidden from screen readers (it's decoration)
  */
 import { useEffect, useRef } from "react";
@@ -26,6 +28,24 @@ const VIDEO_FROM = "(min-width: 768px)";
  * the opacity transition on the <video> (duration-1000).
  */
 const LOOP_FADE_S = 1;
+/** Not playing after this long (a slow network): give up and keep the plain hero. */
+const START_TIMEOUT_MS = 6000;
+
+/**
+ * Whether this device should try the video at all. The plain text hero is
+ * the default; the clip is an extra for wide screens on a decent connection.
+ */
+function videoWelcome(): boolean {
+  if (!window.matchMedia(VIDEO_FROM).matches) return false;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  // Network Information API (Chrome, Edge, Android): data saver or a slow link.
+  const net = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection;
+  if (net?.saveData) return false;
+  if (net?.effectiveType && /(^|-)(2g|3g)$/.test(net.effectiveType)) return false;
+  return true;
+}
 
 export function HeroVideo() {
   const ref = useRef<HTMLVideoElement>(null);
@@ -35,11 +55,20 @@ export function HeroVideo() {
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
-    const wide = window.matchMedia(VIDEO_FROM).matches;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!wide || still) return;
+    if (!videoWelcome()) return;
     video.src = VIDEO_SRC;
     video.play().catch(() => {}); // muted, so browsers allow it
+
+    // It stays invisible until it really plays (onPlaying), so a failed or slow
+    // video never shows: the plain hero stays. A slow one is stopped, to save data.
+    let started = false;
+    const markStarted = () => (started = true);
+    const giveUp = window.setTimeout(() => {
+      if (started) return;
+      video.removeAttribute("src");
+      video.load(); // cancels the download
+    }, START_TIMEOUT_MS);
+    video.addEventListener("playing", markStarted);
 
     // Smooth loop: fade out near the end, restart, fade in.
     const nearEnd = () => {
@@ -55,6 +84,8 @@ export function HeroVideo() {
     video.addEventListener("timeupdate", nearEnd);
     video.addEventListener("ended", restart);
     return () => {
+      window.clearTimeout(giveUp);
+      video.removeEventListener("playing", markStarted);
       video.removeEventListener("timeupdate", nearEnd);
       video.removeEventListener("ended", restart);
     };

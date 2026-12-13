@@ -79,4 +79,4 @@ Pexels licence (commercial use, no credit required), stored in the project
 at `public/home/video/jaguar-hero.mp4` (filmed upright, 1080×1920, 7.7 MB, cropped to the face and chest band) so the homepage
 doesn't depend on Pexels. A dark overlay keeps the headline readable. It
 only loads on screens 768px or wider, and not for people who asked for
-reduced motion; they see the plain background.
+reduced motion, data saver or a slow (2G/3G) connection; they see the plain text hero. The clip only shows once it really plays, and is stopped if it hasn't started within 6 seconds.
