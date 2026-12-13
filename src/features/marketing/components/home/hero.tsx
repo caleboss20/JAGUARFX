@@ -27,10 +27,6 @@ export function Hero() {
   return (
     <section className="relative isolate overflow-hidden pt-28 md:pt-36">
       <Container className="text-center">
-        {/* What Jaguar is, in three words, before the headline (no pill or box: plain text). */}
-        <p className="text-muted mt-10 text-[13px] font-semibold tracking-[0.18em] uppercase md:mt-16">
-          Charting · Analytics · Paper trading
-        </p>
         <HeroTitle />
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
           Jaguar is a charting, analytics and paper-trading platform with risk management built in.
