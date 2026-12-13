@@ -50,6 +50,9 @@ the close moves, the high and low stretch, and when the minute ends a new
 candle starts. On a slow connection the last saved candles show at once
 (`saved-candles.ts`) with a note. Your drawings are saved per market as time
 and price, never as screen positions, so they stay put when you zoom.
+Prices on the chart (the price scale and the order and stop tags) use the
+same format as the rest of the app, with thousands commas: 47,300.00. The
+session names at the bottom start clear of the Vela logo and never overlap.
 
 ## The simulated broker (paper engine)
 

@@ -3,7 +3,7 @@
  * lines, and the entry, exit and news markers on candles. Painted in the same
  * frame as the candles, so nothing lags behind when you scroll.
  */
-import { priceDecimals } from "@/lib/format";
+import { formatQuote, priceDecimals } from "@/lib/format";
 import type { Marker } from "./chart-api";
 import type { ChartFrame } from "./frame-layer";
 
@@ -154,7 +154,7 @@ export function paintOverlay(
     const ink = inkOn(fill, c);
     g.font = `500 10px ${c.font}`;
     g.textAlign = "left";
-    const price = l.price.toFixed(priceDecimals(l.price));
+    const price = formatQuote(l.price, priceDecimals(l.price));
     g.fillStyle = fill;
     g.fillRect(right, ty - TAG_H / 2, size.w - right, TAG_H);
     g.fillStyle = ink;

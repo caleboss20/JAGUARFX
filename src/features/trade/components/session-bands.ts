@@ -19,6 +19,12 @@ const GAP_PX = 2;
 const BOTTOM_PX = 4;
 /** A session's name is written only where its block is at least this wide (CSS px). */
 const LABEL_MIN_PX = 46;
+/**
+ * Names start at least this far from the chart's left edge (CSS px): the Vela
+ * logo sits in that corner (its licence needs it visible), and a session that
+ * began off screen would otherwise have its name cut in half ("ondon").
+ */
+const LOGO_CLEAR_PX = 48;
 /** Longest timeframe that shows sessions. */
 const MAX_BAR_MS = 3_600_000;
 
@@ -26,6 +32,27 @@ const MAX_BAR_MS = 3_600_000;
 export function sessionsAt(ms: number): SessionName[] {
   const h = new Date(ms).getUTCHours();
   return SESSIONS.filter((s) => h >= SESSION_HOURS[s][0] && h < SESSION_HOURS[s][1]);
+}
+
+/** Space between two session names on the same row (CSS px). */
+const LABEL_GAP_PX = 8;
+
+/**
+ * Where a session's name goes (CSS px), or null if its visible block can't
+ * hold it. Names share one row, so `taken` lists the [left, right] spans of
+ * names already written: a name moves right past them rather than overlap
+ * (London and New York both start at the left edge when both began off screen).
+ */
+export function sessionLabelX(
+  blockStart: number,
+  blockEnd: number,
+  width = 0,
+  taken: readonly (readonly [number, number])[] = [],
+): number | null {
+  let x = Math.max(blockStart, LOGO_CLEAR_PX) + 2;
+  for (const [left, right] of [...taken].sort((a, b) => a[0] - b[0]))
+    if (x < right + LABEL_GAP_PX && x + width > left - LABEL_GAP_PX) x = right + LABEL_GAP_PX;
+  return blockEnd - x >= Math.max(LABEL_MIN_PX, width) ? x : null;
 }
 
 export type SessionColors = Record<SessionName, string> & { text: string };
@@ -68,6 +95,7 @@ export class SessionBands {
     g.save();
     g.font = `500 ${9 * ratio}px ui-sans-serif, system-ui, sans-serif`;
     g.textBaseline = "bottom";
+    const taken: [number, number][] = [];
     SESSIONS.forEach((session, lane) => {
       let blockStart: number | null = null;
       const y = laneTop(lane);
@@ -84,9 +112,12 @@ export class SessionBands {
         }
         if (!open && blockStart !== null) {
           const end = (ts.logicalToCoordinate(i - 1) ?? blockStart) + spacing / 2;
-          if (end - blockStart >= LABEL_MIN_PX) {
+          const width = g.measureText(session).width / ratio;
+          const labelX = sessionLabelX(blockStart, end, width, taken);
+          if (labelX !== null) {
+            taken.push([labelX, labelX + width]);
             g.fillStyle = colors.text;
-            g.fillText(session, (blockStart + 2) * ratio, laneTop(0) - 2 * ratio);
+            g.fillText(session, labelX * ratio, laneTop(0) - 2 * ratio);
           }
           blockStart = null;
         }

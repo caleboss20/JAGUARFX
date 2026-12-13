@@ -42,8 +42,8 @@ export function OrderBookPanel({
   if (!hasBook)
     return (
       <Note>
-        No order book for {market?.displayName ?? "this market"}: our free forex prices don&apos;t
-        include one, and Jaguar never makes one up. Open a crypto market to see it.
+        No order book for {market?.displayName ?? "this market"}: only crypto has one on our free
+        price feeds, and Jaguar never makes one up. Open a crypto market to see it.
       </Note>
     );
   if (!book) return <Note>Connecting to the order book...</Note>;

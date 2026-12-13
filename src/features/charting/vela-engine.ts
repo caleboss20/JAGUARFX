@@ -10,6 +10,7 @@
  *   given   the page hands them over (setBars, addBar): backtests, Hunt and the
  *           journal, where the chart may only know what had happened by then
  */
+import { formatQuote } from "@/lib/format";
 import type { IndicatorHandle, Vela, VelaOptions } from "@luxalgo/vela";
 import { fetchKlines } from "@/features/market/candles-client";
 import type { VelaBar } from "./bars";
@@ -166,6 +167,12 @@ export async function createVelaEngine(
     drawings: false,
     theme: theme(),
     animations: { intro: false },
+    // Prices with thousands commas (47,300.00), like the order panel and like
+    // TradingView. Percent and indexed scales keep Vela's own wording.
+    formatters: {
+      price: (value, ctx) =>
+        ctx.mode === "price" ? formatQuote(value, ctx.decimals) : ctx.fallback(),
+    },
     // Browsers allow only a few graphics-card canvases at once.
     ...(small ? { nativeBackend: "canvas2d" as const } : {}),
   };
