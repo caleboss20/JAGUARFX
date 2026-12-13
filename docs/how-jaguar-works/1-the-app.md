@@ -72,3 +72,11 @@ platform with risk management built in**. The hero reads "Chart it. Test it.
 Trade it, with your risk managed.", and a plain four-part section under it
 (`home/what-jaguar-is.tsx`) explains charting, analytics, paper trading and
 risk management. The homepage's title and search description say the same.
+
+The hero plays a slow, muted jaguar clip in the background
+(`home/hero-video.tsx`): "Jaguar sleeping" from Pexels, free under the
+Pexels licence (commercial use, no credit required), stored in the project
+at `public/home/video/jaguar-hero.mp4` (960×540, 6 MB) so the homepage
+doesn't depend on Pexels. A dark overlay keeps the headline readable. It
+only loads on screens 768px or wider, and not for people who asked for
+reduced motion; they see the plain background.

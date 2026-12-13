@@ -1,5 +1,6 @@
 /**
- * Homepage hero: one big centered headline on a plain background, the pitch,
+ * Homepage hero: one big centered headline over a slow jaguar clip
+ * (hero-video.tsx), the pitch,
  * two buttons, then a REAL screenshot of the Trade screen and a strip of plain
  * facts.
  *
@@ -11,6 +12,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/layout/container";
 import { CountUp } from "./count-up";
 import { HeroTitle } from "./hero-title";
+import { HeroVideo } from "./hero-video";
 import { Screenshot } from "./parts";
 import { ScrollTilt } from "./scroll-tilt";
 
@@ -26,6 +28,7 @@ const FACTS = [
 export function Hero() {
   return (
     <section className="relative isolate overflow-hidden pt-28 md:pt-36">
+      <HeroVideo />
       <Container className="text-center">
         <HeroTitle />
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
