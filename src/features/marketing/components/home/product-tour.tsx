@@ -120,7 +120,7 @@ export function ProductTour() {
   return (
     <section id="platform" className="scroll-mt-24 py-28 md:py-40">
       <Container>
-        <SectionHeading intro="Everything a trader uses every day, in one place. These are real screens, not drawings.">
+        <SectionHeading intro="Everything a trader uses every day, in one place.">
           <span className="dim">Explore</span> the platform
         </SectionHeading>
 
