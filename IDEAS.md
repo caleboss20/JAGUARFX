@@ -742,7 +742,7 @@ All optional, as always.
 10. **Share a setup** (the founder, 13 Dec 2026). For now: the camera button saves the chart as a picture to send. A share link (others open your chart and drawings) needs server storage and privacy rules, so it waits for the Safety step (OWASP check, content security policy) before anything with sharing.
 11. **The + beside the price** (the founder, 13 Dec 2026, like TradingView). **BUILT 13 Dec 2026:** alert, buy or sell limit or stop (gets it ready, never sends), horizontal line.
 12. **Resizable notes list** (the founder, 13 Dec 2026). **BUILT 13 Dec 2026:** drag the edge to resize; drag it narrow to hide it.
-13. **From the TradingView plans comparison** (docs/TRADINGVIEW_PLANS_COMPARISON.md): indicator alerts, range bars or Renko, candle data export. Not built.
+13. **From the TradingView plans comparison** (docs/TRADINGVIEW_PLANS_COMPARISON.md): indicator alerts, range bars or Renko, auto patterns: not built. Candle data export: **BUILT 13 Dec 2026** (right-click the chart > Download candles).
 14. **Homepage positioning** (the founder, 13 Dec 2026). **BUILT 13 Dec 2026:** charting, analytics and paper trading with risk management built in.
 
 ### 11h. AI

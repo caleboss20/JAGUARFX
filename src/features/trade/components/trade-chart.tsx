@@ -147,6 +147,9 @@ import {
   type TradeInterval,
 } from "@/features/market/symbols";
 import { orderForLevel } from "@/features/market/order-book";
+import { saveFile } from "@/lib/export/download";
+import { toCsv } from "@/lib/export/csv";
+import { candlesFileName, candlesTable } from "../candles-export";
 
 /** Most candles on screen after zooming out with the button. */
 const MOST_VISIBLE = 500;
@@ -1139,6 +1142,12 @@ function Chart({
         return setTreeOpen(true);
       case "picture":
         return void screenshot();
+      case "candles-csv":
+        return saveFile(
+          candlesFileName(displayName, interval),
+          "text/csv",
+          toCsv(candlesTable(getChartBars(), displayName, interval)),
+        );
       case "strategy-bad":
         return void addToStrategy(true);
       case "fullscreen":

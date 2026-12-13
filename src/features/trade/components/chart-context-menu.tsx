@@ -40,6 +40,7 @@ export type ChartMenuAction =
   | "reset"
   | "tree"
   | "picture"
+  | "candles-csv"
   | "strategy-bad"
   | "avoid-long"
   | "avoid-short"
@@ -259,6 +260,13 @@ export function ChartContextMenu({
           }}
         />
         <Item icon={<Camera />} label="Save chart as picture" onClick={run("picture")} />
+        {/* New rows use words only, no icon (the founder's rule, 13 Dec 2026). */}
+        <Item
+          icon={null}
+          label="Download candles (CSV)"
+          hint="Every candle on this chart, for Excel or Sheets"
+          onClick={run("candles-csv")}
+        />
         <Item
           icon={<Maximize2 />}
           label={fullscreen ? "Exit full screen" : "Full screen"}

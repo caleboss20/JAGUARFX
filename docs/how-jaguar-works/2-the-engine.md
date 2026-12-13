@@ -294,6 +294,14 @@ one fills the order panel (`readyOrderAt` in `trade-workspace.tsx`) and
 With no live price the order rows don't show, and in Analysis mode and
 backtests there are none.
 
+## Download the candles (13 Dec 2026)
+
+Right-click the chart > **Download candles (CSV)** saves every candle loaded
+on the chart (time in UTC, open, high, low, close) for Excel or Sheets
+(`trade/candles-export.ts`, tested). It goes through our CSV writer, which
+guards against formula injection, and the file name keeps only letters and
+digits.
+
 ## Notes: resize the list (13 Dec 2026)
 
 Drag the edge between the notes list and the open note to make either one
