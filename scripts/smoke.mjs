@@ -574,6 +574,26 @@ await check("the notes list can be resized, and folds away when dragged narrow",
     : "dragging it narrow didn't fold it away";
 });
 
+await check(
+  "16 charts: one toolbar on top (like TradingView) and the same market on all",
+  async () => {
+    // A saved 16 (from before the cap) opens as 8.
+    await fresh({ "jaguar-chart-layout": 16 });
+    await go("/trade");
+    if (!(await until(CHART, 20000))) return "the chart didn't load";
+    await sleep(3000);
+    const bar = `document.querySelector('[aria-label="Toolbar for the selected chart"]')`;
+    if (!(await js(`return (${bar})?.childElementCount > 0`))) return "no toolbar across the top";
+    const toolbars = await js(
+      `return document.querySelectorAll('[aria-label="Chart layout"]').length`,
+    );
+    if (toolbars !== 1)
+      return `${toolbars} toolbars on the page (want one, for the selected chart)`;
+    const legends = await js(`return document.body.innerText.split("BTC/USD").length - 1`);
+    return legends >= 8 ? "" : `only ${legends} charts show BTC/USD (the same market on all)`;
+  },
+);
+
 await check("text can be written on top of a supply zone", async () => {
   const t = Date.now() / 1000;
   await fresh({

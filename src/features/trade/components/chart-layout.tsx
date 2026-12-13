@@ -1,7 +1,9 @@
 "use client";
 /**
  * Several charts in one window (TradingView's paid "multi-chart layouts",
- * up to 16 on its top plan; free on Jaguar). 1 to 16 charts; each pane keeps
+ * up to 16 on its top plan; free on Jaguar). 1 to 8 charts for now (the
+ * founder, 13 Dec 2026: 8 fit a laptop well; more come back once every
+ * layout is polished). Each pane keeps
  * its own market and timeframe. Click a pane to make it the active one: the
  * market list, the order panel and the drawing tools follow the active pane.
  *
@@ -14,9 +16,12 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /** The layouts on offer, by number of charts. */
-export const CHART_COUNTS = [1, 2, 3, 4, 5, 6, 8, 9, 12, 16] as const;
+export const CHART_COUNTS = [1, 2, 3, 4, 5, 6, 8] as const;
 export type ChartCount = (typeof CHART_COUNTS)[number];
-/** The most charts a layout can hold (and the panes Jaguar remembers). */
+/**
+ * The panes Jaguar remembers. Kept at 16 although layouts stop at 8 for now,
+ * so a market set on a 9th to 16th pane isn't forgotten when bigger layouts return.
+ */
 export const MAX_CHARTS = 16;
 /** Layouts with more charts than this draw the small charts the light way. */
 export const LIGHT_FROM = 4;
@@ -36,9 +41,6 @@ const LAYOUTS: Record<ChartCount, { label: string; grid: string; firstSpan: stri
   5: { label: "1 big + 4 small", grid: "grid-cols-3 grid-rows-2", firstSpan: "row-span-2" },
   6: { label: "6 (3 × 2)", grid: "grid-cols-3 grid-rows-2", firstSpan: "" },
   8: { label: "8 (4 × 2)", grid: "grid-cols-4 grid-rows-2", firstSpan: "" },
-  9: { label: "9 (3 × 3)", grid: "grid-cols-3 grid-rows-3", firstSpan: "" },
-  12: { label: "12 (4 × 3)", grid: "grid-cols-4 grid-rows-3", firstSpan: "" },
-  16: { label: "16 (4 × 4)", grid: "grid-cols-4 grid-rows-4", firstSpan: "" },
 };
 
 export function layoutGrid(n: ChartCount) {
@@ -69,9 +71,14 @@ function Diagram({ n, active }: { n: ChartCount; active: boolean }) {
 export function LayoutMenu({
   count,
   onChange,
+  syncSymbol,
+  onSyncSymbolChange,
 }: {
   count: ChartCount;
   onChange: (n: ChartCount) => void;
+  /** Every chart shows the selected chart's market (TradingView's "sync symbol"). */
+  syncSymbol: boolean;
+  onSyncSymbolChange: (on: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -139,6 +146,21 @@ export function LayoutMenu({
               </button>
             ))}
           </div>
+          <label className="border-border mt-2 flex items-start gap-2 border-t px-1 pt-2 text-[12px]">
+            <input
+              type="checkbox"
+              checked={syncSymbol}
+              onChange={(e) => onSyncSymbolChange(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Same market on every chart
+              <span className="text-muted block text-[10.5px] leading-snug">
+                Pick a market on one chart and all follow; each keeps its own timeframe. Off: each
+                chart has its own market.
+              </span>
+            </span>
+          </label>
         </div>
       )}
     </div>

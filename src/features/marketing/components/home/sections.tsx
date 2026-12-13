@@ -47,7 +47,7 @@ const FOR_WHO = [
   {
     art: "target",
     title: "You've traded for years and only want to analyse",
-    text: "Switch to Analysis mode: no balance or order panel, just the chart. Up to 16 charts at once, 105 indicators and the full set of drawing tools.",
+    text: "Switch to Analysis mode: no balance or order panel, just the chart. Up to 8 charts at once, 105 indicators and the full set of drawing tools.",
   },
 ] as const;
 

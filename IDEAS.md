@@ -744,6 +744,9 @@ All optional, as always.
 12. **Resizable notes list** (the founder, 13 Dec 2026). **BUILT 13 Dec 2026:** drag the edge to resize; drag it narrow to hide it.
 13. **From the TradingView plans comparison** (docs/TRADINGVIEW_PLANS_COMPARISON.md): indicator alerts, range bars or Renko, auto patterns: not built. Candle data export: **BUILT 13 Dec 2026** (right-click the chart > Download candles).
 14. **Homepage positioning** (the founder, 13 Dec 2026). **BUILT 13 Dec 2026:** charting, analytics and paper trading with risk management built in.
+15. **Multi-chart layouts, refine later** (the founder, 13 Dec 2026). Done so far: one toolbar on top like TradingView, notes once, same market on every chart. Left: polish every layout (2 to 16) on a laptop screen, sync timeframe and crosshair options, how each layout feels in use.
+16. **Charts per screen capped at 8** (the founder, 13 Dec 2026), to polish the layouts first; 9, 12 and 16 come back later.
+17. **TradingView Premium pro tools, later:** volume footprint, time price opportunity, tick charts, more alerts and history.
 
 ### 11h. AI
 

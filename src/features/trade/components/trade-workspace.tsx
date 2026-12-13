@@ -192,13 +192,18 @@ export function TradeWorkspace({
   const activePane = activePaneRaw < count ? activePaneRaw : 0;
   /** Multi-chart: one full-height drawing tools column, used by the active pane. */
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  /** Multi-chart: the one toolbar across the top, used by the active pane. */
+  const [toolbarSlot, setToolbarSlot] = useState<HTMLDivElement | null>(null);
+  /** Multi-chart: every chart shows the selected chart's market (on unless you turn it off). */
+  const [syncSymbol, setSyncSymbol] = useLocalPref<boolean>("jaguar-chart-sync-symbol", true);
   function activate(j: number) {
     if (j === activePane) return;
     const next = [...panes];
     next[activePane] = { symbol, interval };
     setPanesRaw(JSON.stringify(next));
     setActivePane(j);
-    setSymbol(next[j].symbol);
+    // Same market on every chart: selecting another chart keeps the market.
+    if (!syncSymbol) setSymbol(next[j].symbol);
     setInterval(next[j].interval);
     setPlaceMode(null);
   }
@@ -1142,129 +1147,160 @@ export function TradeWorkspace({
                 </button>
               </div>
             )}
-            <div className="flex h-full">
-              {count > 1 && <div ref={setToolsSlot} className="bg-surface flex shrink-0" />}
-              <div className={cn("bg-border grid h-full min-w-0 flex-1 gap-px", layoutGrid(count))}>
-                {Array.from({ length: count }, (_, i) => {
-                  const isActive = i === activePane;
-                  const pane = panes[i];
-                  const layoutButton = (
-                    <>
-                      {analysis && <WorkModeSwitch />}
-                      {positionsHidden && !analysis && (
-                        <button
-                          type="button"
-                          onClick={() => setPositionsHidden(false)}
-                          title="Show your open positions and orders"
-                          className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium"
-                        >
-                          <ListOrdered className="size-4" />
-                          Trades
-                          {account.positions.length + account.pending.length > 0 && (
-                            <span className="bg-brand/15 text-brand-ink tabular rounded px-1.5 text-[10.5px] font-semibold">
-                              {account.positions.length + account.pending.length}
-                            </span>
-                          )}
-                        </button>
-                      )}
-                      <SavedLayoutsMenu snapshot={layoutSnapshot} onApply={applyLayout} />
-                      <LayoutMenu count={count} onChange={changeLayout} />
-                    </>
-                  );
-                  return (
-                    <div
-                      key={i}
-                      onPointerDownCapture={() => activate(i)}
-                      className={cn(
-                        "relative min-h-0 min-w-0",
-                        paneSpan(count, i),
-                        count > 1 &&
-                          isActive &&
-                          "after:ring-brand after:pointer-events-none after:absolute after:inset-0 after:z-30 after:ring-2 after:ring-inset",
-                      )}
-                    >
-                      {isActive ? (
-                        <TradeChart
-                          symbol={symbol}
-                          displayName={market.displayName}
-                          showLegend={count > 1}
-                          interval={interval}
-                          onIntervalChange={setInterval}
-                          lines={
-                            analysis
-                              ? chartLines.filter((l) => !l.id.startsWith("ticket-"))
-                              : chartLines
-                          }
-                          markers={chartMarkers}
-                          focusRange={focusOnChart}
-                          placeMode={placeMode}
-                          onUseLevels={
-                            analysis
-                              ? async (l) => {
-                                  const ok = await confirmAction({
-                                    title: "Switch to Trade mode to place this order?",
-                                    body: (
-                                      <>
-                                        Analysis mode only shows the chart. In Trade mode the order
-                                        panel opens with this entry, stop and target filled in. You
-                                        still check it and press Place.
-                                      </>
-                                    ),
-                                    confirmLabel: "Switch to Trade mode",
-                                  });
-                                  if (!ok) return;
-                                  setWorkMode("trade");
-                                  applyBoxLevels(l);
-                                }
-                              : applyBoxLevels
-                          }
-                          riskAmount={ticket.riskAmount || undefined}
-                          quote={quote}
-                          onQuickTrade={analysis ? undefined : quickTrade}
-                          onPlaceModeChange={setPlaceMode}
-                          onPlace={analysis ? undefined : placeOnChart}
-                          toolbarExtra={layoutButton}
-                          onAddAlert={(price) => placeOnChart("alert", price)}
-                          onPickLevel={
-                            analysis
-                              ? undefined
-                              : (s, price) => {
-                                  setOrderPanelOpen(true);
-                                  readyOrderAt(s, price);
-                                }
-                          }
-                          dense={count > LIGHT_FROM}
-                          toolbarStart={
-                            analysis && (
-                              <>
-                                <MarketPicker
-                                  variant="header"
-                                  symbol={symbol}
-                                  onChange={setSymbol}
-                                />
-                                <span className="bg-border mx-1 h-5 w-px" aria-hidden />
-                              </>
-                            )
-                          }
-                          toolbarHidden={chartBarHidden && !analysis}
-                          onToolbarHiddenChange={setChartBarHidden}
-                          toolsSlot={count > 1 ? toolsSlot : null}
-                          hours={hourBands}
+            {/* Multi-chart, like TradingView: one toolbar across the top for the
+                selected chart, one drawing tools column, and the charts below
+                with just their legend. */}
+            <div className="flex h-full flex-col">
+              {count > 1 && (
+                <div
+                  ref={setToolbarSlot}
+                  className="bg-surface relative z-40 shrink-0"
+                  aria-label="Toolbar for the selected chart"
+                />
+              )}
+              <div className="flex min-h-0 flex-1">
+                {count > 1 && <div ref={setToolsSlot} className="bg-surface flex shrink-0" />}
+                <div
+                  className={cn("bg-border grid h-full min-w-0 flex-1 gap-px", layoutGrid(count))}
+                >
+                  {Array.from({ length: count }, (_, i) => {
+                    const isActive = i === activePane;
+                    const pane = panes[i];
+                    const layoutButton = (
+                      <>
+                        {analysis && <WorkModeSwitch />}
+                        {positionsHidden && !analysis && (
+                          <button
+                            type="button"
+                            onClick={() => setPositionsHidden(false)}
+                            title="Show your open positions and orders"
+                            className="text-muted hover:text-foreground hover:bg-foreground/5 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium"
+                          >
+                            <ListOrdered className="size-4" />
+                            Trades
+                            {account.positions.length + account.pending.length > 0 && (
+                              <span className="bg-brand/15 text-brand-ink tabular rounded px-1.5 text-[10.5px] font-semibold">
+                                {account.positions.length + account.pending.length}
+                              </span>
+                            )}
+                          </button>
+                        )}
+                        <SavedLayoutsMenu snapshot={layoutSnapshot} onApply={applyLayout} />
+                        <LayoutMenu
+                          count={count}
+                          onChange={changeLayout}
+                          syncSymbol={syncSymbol}
+                          onSyncSymbolChange={setSyncSymbol}
                         />
-                      ) : (
-                        <TradeChart
-                          compact
-                          light={count > LIGHT_FROM}
-                          dense={count > LIGHT_FROM}
-                          symbol={pane.symbol}
-                          displayName={marketInfo(pane.symbol)?.displayName ?? pane.symbol}
-                          interval={pane.interval}
-                          onIntervalChange={(v) => setPaneInterval(i, v)}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+                      </>
+                    );
+                    return (
+                      <div
+                        key={i}
+                        onPointerDownCapture={() => activate(i)}
+                        className={cn(
+                          "relative min-h-0 min-w-0",
+                          paneSpan(count, i),
+                          // The other charts clip to their pane, so nothing spills over a
+                          // neighbour; the selected one sits on top and doesn't clip, because
+                          // its toolbar's menus open past its edges.
+                          isActive ? "z-20" : "overflow-hidden",
+                          count > 1 &&
+                            isActive &&
+                            "after:ring-brand after:pointer-events-none after:absolute after:inset-0 after:z-30 after:ring-2 after:ring-inset",
+                        )}
+                      >
+                        {isActive ? (
+                          <TradeChart
+                            symbol={symbol}
+                            displayName={market.displayName}
+                            showLegend={count > 1}
+                            interval={interval}
+                            onIntervalChange={setInterval}
+                            lines={
+                              analysis
+                                ? chartLines.filter((l) => !l.id.startsWith("ticket-"))
+                                : chartLines
+                            }
+                            markers={chartMarkers}
+                            focusRange={focusOnChart}
+                            placeMode={placeMode}
+                            onUseLevels={
+                              analysis
+                                ? async (l) => {
+                                    const ok = await confirmAction({
+                                      title: "Switch to Trade mode to place this order?",
+                                      body: (
+                                        <>
+                                          Analysis mode only shows the chart. In Trade mode the
+                                          order panel opens with this entry, stop and target filled
+                                          in. You still check it and press Place.
+                                        </>
+                                      ),
+                                      confirmLabel: "Switch to Trade mode",
+                                    });
+                                    if (!ok) return;
+                                    setWorkMode("trade");
+                                    applyBoxLevels(l);
+                                  }
+                                : applyBoxLevels
+                            }
+                            riskAmount={ticket.riskAmount || undefined}
+                            quote={quote}
+                            onQuickTrade={analysis ? undefined : quickTrade}
+                            onPlaceModeChange={setPlaceMode}
+                            onPlace={analysis ? undefined : placeOnChart}
+                            toolbarExtra={layoutButton}
+                            onAddAlert={(price) => placeOnChart("alert", price)}
+                            onPickLevel={
+                              analysis
+                                ? undefined
+                                : (s, price) => {
+                                    setOrderPanelOpen(true);
+                                    readyOrderAt(s, price);
+                                  }
+                            }
+                            dense={count > LIGHT_FROM}
+                            toolbarStart={
+                              analysis && (
+                                <>
+                                  <MarketPicker
+                                    variant="header"
+                                    symbol={symbol}
+                                    onChange={setSymbol}
+                                  />
+                                  <span className="bg-border mx-1 h-5 w-px" aria-hidden />
+                                </>
+                              )
+                            }
+                            toolbarHidden={chartBarHidden && !analysis}
+                            onToolbarHiddenChange={setChartBarHidden}
+                            toolsSlot={count > 1 ? toolsSlot : null}
+                            toolbarSlot={count > 1 ? toolbarSlot : null}
+                            hours={hourBands}
+                          />
+                        ) : (
+                          <TradeChart
+                            compact
+                            light={count > LIGHT_FROM}
+                            dense={count > LIGHT_FROM}
+                            // Only the selected chart has a toolbar (in the bar on top, like
+                            // TradingView), so the others keep their room for candles. Click a
+                            // chart to select it.
+                            toolbarHidden
+                            symbol={syncSymbol ? symbol : pane.symbol}
+                            displayName={
+                              marketInfo(syncSymbol ? symbol : pane.symbol)?.displayName ??
+                              pane.symbol
+                            }
+                            interval={pane.interval}
+                            onIntervalChange={(v) => setPaneInterval(i, v)}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </section>

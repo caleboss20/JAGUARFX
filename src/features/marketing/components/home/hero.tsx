@@ -19,7 +19,7 @@ import { ScrollTilt } from "./scroll-tilt";
 const FACTS = [
   { from: 10000, to: 0, prefix: "$", text: "Of your real money at risk while you practise" },
   { to: 15, text: "Markets with live prices: crypto, forex and gold" },
-  { to: 16, text: "Live charts on one screen, free" },
+  { to: 8, text: "Live charts on one screen, free" },
   { to: 100, suffix: "%", text: "Of your orders sized from the risk you set" },
 ] as const;
 

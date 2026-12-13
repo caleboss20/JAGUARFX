@@ -19,7 +19,14 @@ const CANDLES = [
   { y: 12, h: 24, wick: 38 },
 ];
 
-export function ChartLoader({ name }: { name: string }) {
+export function ChartLoader({
+  name,
+  quiet = false,
+}: {
+  name: string;
+  /** A small chart in a layout: no slow-connection line (the selected chart says it once). */
+  quiet?: boolean;
+}) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -55,7 +62,7 @@ export function ChartLoader({ name }: { name: string }) {
       <p
         className={cn(
           "text-muted h-4 text-[11.5px] transition-opacity duration-500",
-          seconds >= 6 ? "opacity-100" : "opacity-0",
+          seconds >= 6 && !quiet ? "opacity-100" : "opacity-0",
         )}
       >
         Slow connection. Your chart is on the way.

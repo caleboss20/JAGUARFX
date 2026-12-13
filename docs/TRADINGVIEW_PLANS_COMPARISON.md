@@ -9,17 +9,17 @@ Jaguar is free; everything it has is for everyone.
 
 ## Charts
 
-| TradingView                                   | Plans                 | Jaguar                                                                             |
-| --------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| Charts per tab (2 / 4 / 8 / 16)               | Essential to Ultimate | **Have:** up to 16 charts per screen, like Ultimate                                |
-| Saved chart layouts                           | 5 to unlimited        | **Have:** saved layouts                                                            |
-| Unlimited drawings                            | Essential and up      | **Have:** no limit                                                                 |
-| Custom intervals (7m, 45m...)                 | Essential and up      | **Have:** custom timeframes                                                        |
-| Second intervals                              | Plus and up           | **Part:** 1-second candles for crypto (Binance has them); forex starts at 1 minute |
-| Tick-based intervals                          | Premium and up        | **No**                                                                             |
-| Bar replay                                    | Essential and up      | **Have:** replay and two backtesters (by hand, and rules over history)             |
-| Range bars, price-based charts, spread charts | Essential and up      | **No:** candles, hollow, Heikin Ashi, bars, line, area and the whiteboard          |
-| Chart data export                             | Essential and up      | **Part:** your trades and journal to Excel, CSV, Word and PDF, and a chart picture |
+| TradingView                                   | Plans                 | Jaguar                                                                                                    |
+| --------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| Charts per tab (2 / 4 / 8 / 16)               | Essential to Ultimate | **Have:** up to 8 charts per screen, like Premium (capped at 8 on 13 Dec 2026 while layouts are polished) |
+| Saved chart layouts                           | 5 to unlimited        | **Have:** saved layouts                                                                                   |
+| Unlimited drawings                            | Essential and up      | **Have:** no limit                                                                                        |
+| Custom intervals (7m, 45m...)                 | Essential and up      | **Have:** custom timeframes                                                                               |
+| Second intervals                              | Plus and up           | **Part:** 1-second candles for crypto (Binance has them); forex starts at 1 minute                        |
+| Tick-based intervals                          | Premium and up        | **No**                                                                                                    |
+| Bar replay                                    | Essential and up      | **Have:** replay and two backtesters (by hand, and rules over history)                                    |
+| Range bars, price-based charts, spread charts | Essential and up      | **No:** candles, hollow, Heikin Ashi, bars, line, area and the whiteboard                                 |
+| Chart data export                             | Essential and up      | **Part:** your trades and journal to Excel, CSV, Word and PDF, and a chart picture                        |
 
 ## Technical analysis
 

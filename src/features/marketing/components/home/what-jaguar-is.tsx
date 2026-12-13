@@ -15,7 +15,7 @@ const PARTS = [
   {
     name: "Charting",
     title: "Charts you'd pay for elsewhere",
-    text: "Up to 16 live charts on one screen, custom timeframes down to 1 second for crypto, the indicators traders use, every drawing tool, and bar replay. Free.",
+    text: "Up to 8 live charts on one screen, custom timeframes down to 1 second for crypto, the indicators traders use, every drawing tool, and bar replay. Free.",
   },
   {
     name: "Analytics",

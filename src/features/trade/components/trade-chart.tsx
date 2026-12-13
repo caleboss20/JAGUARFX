@@ -239,6 +239,8 @@ type ChartProps = {
   onToolbarHiddenChange?: (hidden: boolean) => void;
   /** Multi-chart: render the drawing tools column here (full height, left of all charts). */
   toolsSlot?: HTMLElement | null;
+  /** Multi-chart: render the toolbar here (the full-width bar above all charts). */
+  toolbarSlot?: HTMLElement | null;
   /** Shown first in the top bar (Analysis mode: the market box, since the page bar is gone). */
   toolbarStart?: React.ReactNode;
   /**
@@ -319,6 +321,7 @@ function Chart({
   toolbarHidden = false,
   onToolbarHiddenChange,
   toolsSlot,
+  toolbarSlot,
   toolbarStart,
   light = false,
   dense = false,
@@ -1546,186 +1549,191 @@ function Chart({
       {/* ---- Toolbar (EdgeFlo / TradingView style) ----
            left: quick timeframes (active = solid chip) + "more" menu
            right: zoom out / in, reset, screenshot, fullscreen */}
-      <div
-        className={cn(
-          "border-border @container relative shrink-0 border-b px-2",
-          toolbarHidden && "hidden",
-        )}
-      >
-        {/* On a narrow chart (a split layout) the tools go on lines of their own. */}
-        <div className="flex min-h-10 items-center gap-1 @max-[40rem]:flex-wrap @max-[40rem]:gap-y-0 @max-[40rem]:py-1">
-          {toolbarStart}
-          <TimeframePicker
-            interval={interval}
-            onChange={(v) => {
-              learnShortcut("interval");
-              onIntervalChange(v);
-            }}
-            forex={isForex(symbol)}
-            allowCustom={!backtestMode}
-          />
-
-          {onPlace && (
-            <>
-              <span className="bg-border mx-1.5 h-4 w-px @max-[26rem]:hidden" aria-hidden />
-              {/* Place on chart: pick a level, then click the chart at the price you want */}
-              <div
-                role="group"
-                aria-label="Place on chart"
-                className="flex items-center gap-0.5 @max-[26rem]:hidden"
-              >
-                {PLACE_TOOLS.map((t) => (
-                  <button
-                    key={t.kind}
-                    type="button"
-                    aria-pressed={placeMode === t.kind}
-                    onClick={() => onPlaceModeChange?.(placeMode === t.kind ? null : t.kind)}
-                    title={t.hint}
-                    className={cn(
-                      "h-7 rounded-md border px-2 text-[10.5px] font-semibold transition-colors",
-                      placeMode === t.kind
-                        ? t.active
-                        : "border-border text-muted hover:text-foreground hover:bg-foreground/5",
-                    )}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </>
+      {/* Multi-chart: the selected chart's toolbar goes in the one bar across
+          the top of the layout (toolbarSlot), like TradingView. */}
+      {portalTo(
+        toolbarSlot,
+        <div
+          className={cn(
+            "border-border @container relative shrink-0 border-b px-2",
+            toolbarHidden && "hidden",
           )}
+        >
+          {/* On a narrow chart (a split layout) the tools go on lines of their own. */}
+          <div className="flex min-h-10 items-center gap-1 @max-[40rem]:flex-wrap @max-[40rem]:gap-y-0 @max-[40rem]:py-1">
+            {toolbarStart}
+            <TimeframePicker
+              interval={interval}
+              onChange={(v) => {
+                learnShortcut("interval");
+                onIntervalChange(v);
+              }}
+              forex={isForex(symbol)}
+              allowCustom={!backtestMode}
+            />
 
-          <div className="ml-auto flex shrink-0 items-center gap-0.5 @max-[40rem]:shrink @max-[40rem]:flex-wrap @max-[40rem]:justify-end">
-            {!compact && !backtestMode && (
+            {onPlace && (
               <>
-                <ToolButton
-                  label={
-                    replay
-                      ? "Exit bar replay (back to the live chart)"
-                      : "Bar replay: cut the chart at a past candle and replay what came next"
-                  }
-                  onClick={() => (replay ? exitReplay() : startReplay())}
-                  active={replay !== null}
+                <span className="bg-border mx-1.5 h-4 w-px @max-[26rem]:hidden" aria-hidden />
+                {/* Place on chart: pick a level, then click the chart at the price you want */}
+                <div
+                  role="group"
+                  aria-label="Place on chart"
+                  className="flex items-center gap-0.5 @max-[26rem]:hidden"
                 >
-                  <Rewind className="size-4" />
-                </ToolButton>
-                {/* Undo / redo always show; on a narrow chart the object tree hides
-                  (it's also in the right-click menu: "Everything on this chart"). */}
-                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
-                <ToolButton
-                  label="Undo (Ctrl+Z)"
-                  onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
-                  disabled={!history.canUndo}
-                >
-                  <Undo2 className="size-4" />
-                </ToolButton>
-                <ToolButton
-                  label="Redo (Ctrl+Y)"
-                  onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
-                  disabled={!history.canRedo}
-                >
-                  <Redo2 className="size-4" />
-                </ToolButton>
-                <span className="contents @max-[76rem]:hidden">
-                  <ToolButton
-                    label="Object tree: everything you've drawn, to show, hide, lock or delete"
-                    onClick={() => setTreeOpen((o) => !o)}
-                    active={treeOpen}
-                  >
-                    <ListTree className="size-4" />
-                  </ToolButton>
-                </span>
-                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                  {PLACE_TOOLS.map((t) => (
+                    <button
+                      key={t.kind}
+                      type="button"
+                      aria-pressed={placeMode === t.kind}
+                      onClick={() => onPlaceModeChange?.(placeMode === t.kind ? null : t.kind)}
+                      title={t.hint}
+                      className={cn(
+                        "h-7 rounded-md border px-2 text-[10.5px] font-semibold transition-colors",
+                        placeMode === t.kind
+                          ? t.active
+                          : "border-border text-muted hover:text-foreground hover:bg-foreground/5",
+                      )}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
               </>
             )}
-            {toolbarExtra}
-            {!compact && !backtestMode && status === "ready" && !replay && (
-              <HuntEye symbol={symbol} interval={interval} getBars={getChartBars} />
-            )}
-            <IndicatorsMenu
-              openSignal={indicatorsSignal}
-              value={indicators}
-              onChange={setIndicators}
-              vela={{
-                list: velaStudies,
-                onChange: setVelaStudies,
-                onSettings: (id) => velaRef.current?.openIndicator(id),
-              }}
-            />
-            <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
-            {!compact && (
-              <ToolButton
-                label={
-                  board
-                    ? `Back to the candles (${BOARD_SHORTCUT})`
-                    : `Board: hide the candles to draw your model (${BOARD_SHORTCUT})`
-                }
-                onClick={() => {
-                  learnShortcut("board");
-                  toggleBoardMode();
+
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 @max-[40rem]:shrink @max-[40rem]:flex-wrap @max-[40rem]:justify-end">
+              {!compact && !backtestMode && (
+                <>
+                  <ToolButton
+                    label={
+                      replay
+                        ? "Exit bar replay (back to the live chart)"
+                        : "Bar replay: cut the chart at a past candle and replay what came next"
+                    }
+                    onClick={() => (replay ? exitReplay() : startReplay())}
+                    active={replay !== null}
+                  >
+                    <Rewind className="size-4" />
+                  </ToolButton>
+                  {/* Undo / redo always show; on a narrow chart the object tree hides
+                  (it's also in the right-click menu: "Everything on this chart"). */}
+                  <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                  <ToolButton
+                    label="Undo (Ctrl+Z)"
+                    onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
+                    disabled={!history.canUndo}
+                  >
+                    <Undo2 className="size-4" />
+                  </ToolButton>
+                  <ToolButton
+                    label="Redo (Ctrl+Y)"
+                    onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
+                    disabled={!history.canRedo}
+                  >
+                    <Redo2 className="size-4" />
+                  </ToolButton>
+                  <span className="contents @max-[76rem]:hidden">
+                    <ToolButton
+                      label="Object tree: everything you've drawn, to show, hide, lock or delete"
+                      onClick={() => setTreeOpen((o) => !o)}
+                      active={treeOpen}
+                    >
+                      <ListTree className="size-4" />
+                    </ToolButton>
+                  </span>
+                  <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                </>
+              )}
+              {toolbarExtra}
+              {!compact && !backtestMode && status === "ready" && !replay && (
+                <HuntEye symbol={symbol} interval={interval} getBars={getChartBars} />
+              )}
+              <IndicatorsMenu
+                openSignal={indicatorsSignal}
+                value={indicators}
+                onChange={setIndicators}
+                vela={{
+                  list: velaStudies,
+                  onChange: setVelaStudies,
+                  onSettings: (id) => velaRef.current?.openIndicator(id),
                 }}
-                active={board}
-              >
-                <Presentation className="size-4" />
-              </ToolButton>
-            )}
-            {!compact && board && <BoardToPlanMenu takePicture={takePicture} />}
-            {!compact && (
-              <WatermarkMenu
-                symbol={symbol}
-                market={displayName}
-                marketName={marketInfo(symbol)?.name}
               />
-            )}
-            <CandleStyleMenu
-              style={candleStyle}
-              onChange={setCandleStyle}
-              showVolume={showVolume}
-              onShowVolumeChange={setShowVolume}
-              showHours={hours ? showHours : undefined}
-              onShowHoursChange={setShowHours}
-              showSessions={showSessions}
-              onShowSessionsChange={setShowSessions}
-              background={chartBackground}
-              onBackgroundChange={setChartBackground}
-            />
-            <span className="contents @max-[68rem]:hidden">
-              <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+              <ChartTypeMenu type={chartType as ChartType} onChange={setChartType} />
+              {!compact && (
+                <ToolButton
+                  label={
+                    board
+                      ? `Back to the candles (${BOARD_SHORTCUT})`
+                      : `Board: hide the candles to draw your model (${BOARD_SHORTCUT})`
+                  }
+                  onClick={() => {
+                    learnShortcut("board");
+                    toggleBoardMode();
+                  }}
+                  active={board}
+                >
+                  <Presentation className="size-4" />
+                </ToolButton>
+              )}
+              {!compact && board && <BoardToPlanMenu takePicture={takePicture} />}
+              {!compact && (
+                <WatermarkMenu
+                  symbol={symbol}
+                  market={displayName}
+                  marketName={marketInfo(symbol)?.name}
+                />
+              )}
+              <CandleStyleMenu
+                style={candleStyle}
+                onChange={setCandleStyle}
+                showVolume={showVolume}
+                onShowVolumeChange={setShowVolume}
+                showHours={hours ? showHours : undefined}
+                onShowHoursChange={setShowHours}
+                showSessions={showSessions}
+                onShowSessionsChange={setShowSessions}
+                background={chartBackground}
+                onBackgroundChange={setChartBackground}
+              />
+              <span className="contents @max-[68rem]:hidden">
+                <span className="bg-border mx-1 h-4 w-px" aria-hidden />
+                <ToolButton
+                  label="Save chart image (Alt+S copies it instead)"
+                  onClick={() => {
+                    learnShortcut("picture");
+                    void screenshot();
+                  }}
+                >
+                  <Camera className="size-4" />
+                </ToolButton>
+              </span>
+              {!compact && (
+                <ToolButton label="Keyboard shortcuts (Ctrl+/)" onClick={() => setHelpOpen(true)}>
+                  <Keyboard className="size-4" />
+                </ToolButton>
+              )}
               <ToolButton
-                label="Save chart image (Alt+S copies it instead)"
+                label={`${fullscreen ? "Exit fullscreen" : "Fullscreen"} (Alt+Enter)`}
                 onClick={() => {
-                  learnShortcut("picture");
-                  void screenshot();
+                  learnShortcut("fullscreen");
+                  toggleFullscreen();
                 }}
               >
-                <Camera className="size-4" />
+                {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
               </ToolButton>
-            </span>
-            {!compact && (
-              <ToolButton label="Keyboard shortcuts (Ctrl+/)" onClick={() => setHelpOpen(true)}>
-                <Keyboard className="size-4" />
-              </ToolButton>
-            )}
-            <ToolButton
-              label={`${fullscreen ? "Exit fullscreen" : "Fullscreen"} (Alt+Enter)`}
-              onClick={() => {
-                learnShortcut("fullscreen");
-                toggleFullscreen();
-              }}
-            >
-              {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
-            </ToolButton>
-            {onToolbarHiddenChange && (
-              <ToolButton
-                label="Hide this bar (timeframes move up beside the market name)"
-                onClick={() => onToolbarHiddenChange(true)}
-              >
-                <ChevronUp className="size-4" />
-              </ToolButton>
-            )}
+              {onToolbarHiddenChange && (
+                <ToolButton
+                  label="Hide this bar (timeframes move up beside the market name)"
+                  onClick={() => onToolbarHiddenChange(true)}
+                >
+                  <ChevronUp className="size-4" />
+                </ToolButton>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
+        </div>,
+      )}
 
       {/* ---- Drawing tools column + chart canvas ---- */}
       <div className="flex min-h-0 flex-1">
@@ -2080,7 +2088,8 @@ function Chart({
           )}
 
           {/* Saved candles on screen: say so quietly while fresh ones arrive. */}
-          {status === "ready" && !backtestMode && savedCandles && (
+          {/* Small charts in a layout don't repeat it: the selected chart says it once. */}
+          {status === "ready" && !backtestMode && !compact && savedCandles && (
             <div
               role="status"
               className="border-border bg-surface/95 text-muted absolute bottom-9 left-1/2 z-[6] flex w-max max-w-[90%] -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px]"
@@ -2114,7 +2123,7 @@ function Chart({
               className="bg-surface text-muted absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-[12px]"
             >
               {status === "loading" ? (
-                <ChartLoader name={displayName} />
+                <ChartLoader name={displayName} quiet={compact} />
               ) : (
                 <>
                   <span className="max-w-sm">
@@ -2852,7 +2861,7 @@ function ChartClock({
   );
 }
 
-/** Render `node` into `slot` when given (multi-chart tools column), else in place. */
+/** Render `node` into `slot` when given (multi-chart tools column or top bar), else in place. */
 function portalTo(slot: HTMLElement | null | undefined, node: React.ReactNode) {
   return slot ? createPortal(node, slot) : node;
 }

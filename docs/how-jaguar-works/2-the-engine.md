@@ -294,6 +294,18 @@ one fills the order panel (`readyOrderAt` in `trade-workspace.tsx`) and
 With no live price the order rows don't show, and in Analysis mode and
 backtests there are none.
 
+## Several charts at once, like TradingView (13 Dec 2026)
+
+With 2 to 8 charts on screen (capped at 8 on 13 Dec 2026 while the layouts are polished; a saved bigger layout opens as 8), the selected chart's toolbar sits in **one bar
+across the top** of the layout (`toolbarSlot` in `trade-workspace.tsx`, the
+same way the drawing tools column works); the other charts show only their
+legend (market, timeframe, price), so they keep their room for candles.
+Click a chart to select it. Connection notes ("Catching up", "Showing saved
+candles", "Slow connection") show only on the selected chart. **Same market
+on every chart** (in the layout menu, on by default): pick a market on one
+chart and all follow, each keeping its own timeframe; turn it off to give
+each chart its own market.
+
 ## Download the candles (13 Dec 2026)
 
 Right-click the chart > **Download candles (CSV)** saves every candle loaded
