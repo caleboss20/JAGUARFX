@@ -29,7 +29,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toolOf, type ChartTool, type VelaOnlyTool } from "@/features/charting/vela-drawings";
-import { shortcutLabel } from "../chart-shortcuts";
+import { KEEP_DRAWING_SHORTCUT, shortcutLabel } from "../chart-shortcuts";
 import type { Drawing } from "../drawings-store";
 
 type IconType =
@@ -911,8 +911,8 @@ export function DrawingToolbar({
         <ToolButton
           label={
             keepDrawing
-              ? "Keep drawing on: the tool stays on after each drawing (Esc to stop)"
-              : "Keep drawing: draw several lines in a row without picking the tool again"
+              ? `Keep drawing on: the tool stays on after each drawing (Esc to stop, ${KEEP_DRAWING_SHORTCUT} to switch off)`
+              : `Keep drawing (${KEEP_DRAWING_SHORTCUT}): draw several lines in a row without picking the tool again`
           }
           active={keepDrawing}
           onClick={() => onKeepDrawingChange(!keepDrawing)}

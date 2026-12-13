@@ -75,6 +75,13 @@ export function shortcutLabel(tool: string): string {
   return s ? toolKeys(s) : "";
 }
 
+/**
+ * Alt+K: keep drawing on or off. While on, a tool stays picked after each
+ * drawing, so you can mark level after level; Esc puts it down. Jaguar's own
+ * key (TradingView's "Stay in drawing mode" has none by default).
+ */
+export const KEEP_DRAWING_SHORTCUT = "Alt+K";
+
 /** Alt+B: the whiteboard on or off (hide the candles to draw your model). Jaguar's own. */
 export const BOARD_SHORTCUT = "Alt+B";
 export function isBoardKey(e: Omit<KeyPress, "key">): boolean {
@@ -88,6 +95,7 @@ export function isBoardKey(e: Omit<KeyPress, "key">): boolean {
 export type ChartCommand =
   | { type: "tool"; tool: DrawTool }
   | { type: "board" }
+  | { type: "keepDrawing" }
   | { type: "reset" }
   | { type: "invert" }
   | { type: "log" }
@@ -115,6 +123,7 @@ const ALT_COMMANDS: Record<string, ChartCommand> = {
   KeyS: { type: "snapshot" },
   KeyG: { type: "goToDate" },
   KeyB: { type: "board" },
+  KeyK: { type: "keepDrawing" },
 };
 
 /**
@@ -245,6 +254,11 @@ export const STARTER_SHORTCUTS: ShortcutRow[] = [
   { keys: "Alt+H", action: "Horizontal line: mark support and resistance" },
   { keys: "Alt+T", action: "Trend line" },
   { keys: "Esc", action: "Put the tool down" },
+  {
+    keys: KEEP_DRAWING_SHORTCUT,
+    action: "Keep drawing: the tool stays on for the next line",
+    jaguar: true,
+  },
   { keys: "Delete", action: "Remove the selected drawing" },
   { keys: "Ctrl+Z", action: "Undo" },
   { keys: "15 then Enter", action: "15-minute chart (any number works)" },
@@ -283,6 +297,11 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: "Ctrl+Alt+H", action: "Hide or show all drawings" },
       { keys: "← → ↑ ↓", action: "Move the selected drawing" },
       { keys: "Delete", action: "Remove the selected drawing" },
+      {
+        keys: KEEP_DRAWING_SHORTCUT,
+        action: "Keep drawing on or off: the tool stays on after each drawing",
+        jaguar: true,
+      },
       { keys: "Enter", action: "Finish a path" },
       { keys: "Esc", action: "Put the tool down" },
     ],

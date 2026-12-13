@@ -1387,6 +1387,17 @@ function Chart({
         return setDrawTool(c.tool);
       case "board":
         return toggleBoardMode();
+      case "keepDrawing": {
+        const on = !keepDrawing;
+        setKeepDrawing(on);
+        return notify({
+          tone: "neutral",
+          title: on ? "Keep drawing on" : "Keep drawing off",
+          detail: on
+            ? "The tool stays on after each drawing. Esc puts it down."
+            : "Each tool goes back to the pointer after one drawing.",
+        });
+      }
       case "reset":
         return resetView();
       case "log":

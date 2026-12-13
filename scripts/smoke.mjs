@@ -592,6 +592,37 @@ await check(
   },
 );
 
+await check("Alt+K keeps the tool on: two horizontal lines in a row", async () => {
+  await fresh();
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(1000);
+  await click(700, 300); // focus the page (no box focused)
+  const altKey = async (key, code, vk) => {
+    for (const type of ["keyDown", "keyUp"])
+      await send("Input.dispatchKeyEvent", {
+        type,
+        modifiers: 1,
+        key,
+        code,
+        windowsVirtualKeyCode: vk,
+      });
+    await sleep(300);
+  };
+  await altKey("k", "KeyK", 75);
+  await altKey("h", "KeyH", 72);
+  await click(700, 400);
+  await sleep(500);
+  await click(700, 520); // no tool picked again: keep drawing holds it
+  await sleep(600);
+  const list = (await get("jaguar-drawings-BTCUSDT")) ?? [];
+  const lines = list.filter(
+    (d) => d.type === "hline" || (d.type === "vela" && d.doc?.type === "hline"),
+  );
+  const kept = await js(`return localStorage["jaguar-draw-keep"]`);
+  return lines.length >= 2 ? "" : `${lines.length} line(s) drawn, keep drawing saved as ${kept}`;
+});
+
 await check("Alt+H picks the horizontal line tool, like TradingView", async () => {
   await fresh();
   await go("/trade");

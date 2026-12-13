@@ -192,7 +192,14 @@ command (`chartCommandForKey`, `workspaceCommandForKey`,
 `layoutCommandForKey`, `watchlistStep`), and the same tables build the list
 behind **Ctrl+/** (`components/shortcut-windows.tsx`), so the list can never
 show a key that doesn't work. A few extras are Jaguar's own and marked
-"Jaguar" there (Alt+B board, Alt+J, Alt+Z, Alt+M, Alt+Shift+P).
+"Jaguar" there (Alt+B board, Alt+K keep drawing, Alt+J, Alt+Z, Alt+M,
+Alt+Shift+P).
+
+- **Keep drawing (Alt+K, or the pen button in the drawing toolbar):** the tool
+  stays picked after each drawing, so you can mark level after level; Esc puts
+  it down. Saved under `jaguar-draw-keep`; Vela's tools get it as
+  `drawings.set({ keep })` and Jaguar's own tools as `keepTool` in
+  `drawing-layer.tsx`. A short note says whether it's on or off.
 
 - **Who listens:** the active chart only (`components/use-chart-keys.ts`; the
   small panes of a multi-chart layout don't), plus the Trade screen for the

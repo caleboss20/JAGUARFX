@@ -55,6 +55,10 @@ describe("drawing tool keys (TradingView's)", () => {
     expect(isBoardKey(key("KeyB", { shiftKey: true }))).toBe(false);
     expect(chartCommandForKey(key("KeyB"))).toEqual({ type: "board" });
   });
+  it("Alt+K keeps the drawing tool on (not Ctrl+K, which searches markets)", () => {
+    expect(chartCommandForKey(key("KeyK"))).toEqual({ type: "keepDrawing" });
+    expect(chartCommandForKey(key("KeyK", { altKey: false, ctrlKey: true }))).toBeNull();
+  });
 });
 
 describe("chart keys", () => {
