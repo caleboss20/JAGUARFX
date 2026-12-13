@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { Switch } from "@/features/plan/components/plan-page";
 import { DEFAULT_LEVERAGE, LEVERAGE_OPTIONS } from "@/features/trade/paper-account";
 import { HYPE_PREF } from "@/features/dashboard/hype";
-import { useLocalPref } from "@/features/trade/use-local-pref";
+import { prefChanged, useLocalPref } from "@/features/trade/use-local-pref";
 import { FEELING_CHECK_PREF } from "@/features/journal/components/feeling-check";
 import { WIN_CARD_PREF } from "@/features/trade/components/win-card";
 import {
@@ -57,6 +57,8 @@ import { BackupCard } from "@/features/backup/components/backup-card";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
 const TIP_KEYS = ["jaguar-journal-r-explained"];
+/** How long "Done, tips are back" shows before the button is ready again. */
+const TIPS_DONE_MS = 2500;
 const SESSION_TIP_KEYS = ["jaguar-routine-dismissed"];
 
 export function SettingsPage() {
@@ -81,12 +83,18 @@ export function SettingsPage() {
 
   function bringTipsBack() {
     try {
-      TIP_KEYS.forEach((k) => localStorage.removeItem(k));
+      TIP_KEYS.forEach((k) => {
+        localStorage.removeItem(k);
+        prefChanged(k); // a tip already on screen elsewhere comes back at once
+      });
       SESSION_TIP_KEYS.forEach((k) => sessionStorage.removeItem(k));
     } catch {
       /* storage blocked: nothing was hidden anyway */
     }
+    // A one-time action, not a switch: say "Done" for a moment, then the
+    // button is ready again (it looked stuck when it stayed greyed out).
     setTipsBack(true);
+    window.setTimeout(() => setTipsBack(false), TIPS_DONE_MS);
   }
 
   return (
@@ -290,12 +298,11 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={bringTipsBack}
-            disabled={tipsBack}
             className="border-border hover:bg-foreground/[0.04] flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12px] font-medium disabled:opacity-70"
           >
             {tipsBack ? (
               <>
-                <Check className="size-3.5" /> Done
+                <Check className="size-3.5" /> Done, tips are back
               </>
             ) : (
               "Show again"
