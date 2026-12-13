@@ -1,14 +1,15 @@
 "use client";
 /**
  * The jaguar behind the homepage headline: a slow, muted, looping clip
- * ("Jaguar sleeping" by Pexels, free under the Pexels licence, no credit
+ * ("Majestic Jaguar Resting in Lush Jungle Habitat" by Pexels: awake and
+ * looking at you; filmed upright, so it is cropped to the face (object-position), free under the Pexels licence, no credit
  * required; kept in public/home/video so we don't depend on their servers).
  * It fits "Wait like a jaguar": calm, patient.
  *
  * Calm and light by design:
  *   - a dark overlay keeps the headline readable, and the clip fades into
  *     the page at the bottom
- *   - the 6 MB file only loads on screens 768px or wider, for people who
+ *   - the 7.7 MB file only loads on screens 768px or wider, for people who
  *     haven't asked for reduced motion; everyone else sees the plain background
  *   - muted, no controls, hidden from screen readers (it's decoration)
  */
@@ -42,7 +43,7 @@ export function HeroVideo() {
         playsInline
         preload="none"
         onPlaying={(e) => e.currentTarget.classList.add("hero-video-in")}
-        className="h-full w-full object-cover opacity-0 [&.hero-video-in]:opacity-100"
+        className="h-full w-full object-cover object-[50%_38%] opacity-0 [&.hero-video-in]:opacity-100"
       />
       {/* Keeps the headline readable over the clip, and fades it into the page. */}
       <div className="bg-background/75 absolute inset-0" />

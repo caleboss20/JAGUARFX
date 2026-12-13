@@ -74,9 +74,9 @@ Trade it, with your risk managed.", and a plain four-part section under it
 risk management. The homepage's title and search description say the same.
 
 The hero plays a slow, muted jaguar clip in the background
-(`home/hero-video.tsx`): "Jaguar sleeping" from Pexels, free under the
+(`home/hero-video.tsx`): "Majestic Jaguar Resting in Lush Jungle Habitat" from Pexels (awake, looking at you; the sleeping clip used first sent the wrong message), free under the
 Pexels licence (commercial use, no credit required), stored in the project
-at `public/home/video/jaguar-hero.mp4` (960×540, 6 MB) so the homepage
+at `public/home/video/jaguar-hero.mp4` (filmed upright, 1080×1920, 7.7 MB, cropped to the face and chest band) so the homepage
 doesn't depend on Pexels. A dark overlay keeps the headline readable. It
 only loads on screens 768px or wider, and not for people who asked for
 reduced motion; they see the plain background.
