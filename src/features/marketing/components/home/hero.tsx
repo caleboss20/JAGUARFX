@@ -19,19 +19,23 @@ import { ScrollTilt } from "./scroll-tilt";
 const FACTS = [
   { from: 10000, to: 0, prefix: "$", text: "Of your real money at risk while you practise" },
   { to: 15, text: "Markets with live prices: crypto, forex and gold" },
-  { to: 24, suffix: "/7", text: "Crypto prices that never stop, like the real market" },
-  { to: 100, suffix: "%", text: "Of your trades journaled for you, charts included" },
+  { to: 16, text: "Live charts on one screen, free" },
+  { to: 100, suffix: "%", text: "Of your orders sized from the risk you set" },
 ] as const;
 
 export function Hero() {
   return (
     <section className="relative isolate overflow-hidden pt-28 md:pt-36">
       <Container className="text-center">
+        {/* What Jaguar is, in three words, before the headline (no pill or box: plain text). */}
+        <p className="text-muted mt-10 text-[13px] font-semibold tracking-[0.18em] uppercase md:mt-16">
+          Charting · Analytics · Paper trading
+        </p>
         <HeroTitle />
         <p className="text-muted mx-auto mt-7 max-w-2xl text-[17px] leading-relaxed text-pretty md:text-xl">
-          Jaguar is where you get better at trading. Practise on live prices with virtual money,
-          learn from every trade, and build the discipline real money demands. Here only to read
-          charts? Analysis mode gives you just the chart.
+          Jaguar is a charting, analytics and paper-trading platform with risk management built in.
+          Read the market on pro charts, see what works in your own numbers, and trade live prices
+          with virtual money, every order sized from what you&apos;re willing to lose.
         </p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
           <ButtonLink href="/trade" className="h-13 rounded-xl px-7 text-base font-semibold">

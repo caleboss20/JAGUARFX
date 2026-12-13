@@ -1,5 +1,6 @@
 /**
- * Homepage ("/").
+ * Homepage ("/"). Jaguar presents itself as a charting, analytics and
+ * paper-trading platform with risk management built in (the founder, 13 Dec 2026).
  *
  * Pages stay thin: they only arrange sections. Each section lives in
  * src/features/marketing/components/home so it can be built on its own.
@@ -22,6 +23,15 @@ import { Hero } from "@/features/marketing/components/home/hero";
 import { LiveNewsSection } from "@/features/marketing/components/home/live-news";
 import { ProductTour } from "@/features/marketing/components/home/product-tour";
 import { WhyJaguar } from "@/features/marketing/components/home/why-jaguar";
+import { WhatJaguarIs } from "@/features/marketing/components/home/what-jaguar-is";
+import type { Metadata } from "next";
+
+// How Jaguar presents itself to search engines and link previews (the founder, 13 Dec 2026).
+export const metadata: Metadata = {
+  title: { absolute: "Jaguar | Charting, analytics and paper trading with risk management" },
+  description:
+    "Free pro charts, trading analytics and live paper trading on crypto, forex and gold, with risk management built into every order. Practise before you risk real money.",
+};
 import {
   Faq,
   FinalCta,
@@ -39,6 +49,7 @@ export default function HomePage() {
         <LiveQuotesSeed />
       </Suspense>
       <Hero />
+      <WhatJaguarIs />
       <ForWho />
       <ProductTour />
       <HuntShowcase />

@@ -37,12 +37,12 @@ function Words({ text, start, className }: { text: string; start: number; classN
 
 export function HeroTitle() {
   return (
-    <h1 className="mx-auto mt-10 max-w-5xl text-[clamp(2.9rem,8.4vw,6.6rem)] leading-[1] font-semibold tracking-[-0.035em] text-balance md:mt-16">
-      <span className="sr-only">Become the trader you know you can be.</span>
+    <h1 className="mx-auto mt-5 max-w-5xl text-[clamp(2.6rem,7.4vw,5.9rem)] leading-[1] font-semibold tracking-[-0.035em] text-balance md:mt-6">
+      <span className="sr-only">Chart it. Test it. Trade it, with your risk managed.</span>
       <span aria-hidden>
-        <Words text="Become the trader" start={0.1} />
+        <Words text="Chart it. Test it. Trade it," start={0.1} />
         <br />
-        <Words text="you know you can be." start={0.45} className="dim" />
+        <Words text="with your risk managed." start={0.5} className="dim" />
       </span>
     </h1>
   );

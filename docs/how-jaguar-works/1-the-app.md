@@ -64,3 +64,11 @@ an honest record. Celebrations stay calm and factual.
 a market each day, draw your key levels on its chart. You choose **Lock
 orders** (the order buttons wait until you've drawn) or **Just warn me** (a
 reminder in the order panel, and you decide).
+
+## How Jaguar presents itself (13 Dec 2026)
+
+The homepage says what Jaguar is: a **charting, analytics and paper-trading
+platform with risk management built in**. The hero reads "Chart it. Test it.
+Trade it, with your risk managed.", and a plain four-part section under it
+(`home/what-jaguar-is.tsx`) explains charting, analytics, paper trading and
+risk management. The homepage's title and search description say the same.

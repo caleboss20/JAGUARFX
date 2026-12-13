@@ -12,8 +12,6 @@ import {
   LineChart,
   ShieldHalf,
   BadgeCheck,
-  Sprout,
-  Trophy,
   Check,
   Droplets,
   Plus,
