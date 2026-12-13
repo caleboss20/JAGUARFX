@@ -107,19 +107,6 @@
 }
 
 /* Slides a doubled list left by one copy (half its width): a seamless loop. */
-/* The homepage jaguar clip fades in once it starts, instead of popping in. */
-@keyframes hero-video-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.hero-video-in {
-  animation: hero-video-in 1.2s ease-out both;
-}
-
 @keyframes marquee {
   to {
     transform: translateX(-50%);
