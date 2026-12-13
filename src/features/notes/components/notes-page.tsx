@@ -3,7 +3,8 @@
  * Notes (/notes): your trading notebook.
  *
  *   ┌ left:  search, + New note, Pinned, All notes (newest first).
- *   │        Can be folded away for a wide page (remembered).
+ *   │        Can be folded away for a wide page, or resized by dragging
+ *   │        its edge (list-width.ts; both remembered).
  *   └ right: the open note (title + text, saves as you type), or the
  *            templates to start from when nothing is open.
  *
@@ -40,6 +41,14 @@ import { usePaperAccount } from "@/features/trade/paper-engine";
 import { ConfirmHost, confirmAction } from "@/features/trade/components/confirm-dialog";
 import { useNow } from "@/features/plan/use-now";
 import { useLocalPref } from "@/features/trade/use-local-pref";
+import {
+  LIST_WIDTH_DEFAULT,
+  LIST_WIDTH_MAX,
+  LIST_WIDTH_MIN,
+  LIST_WIDTH_STEP,
+  dragListWidth,
+  readListWidth,
+} from "../list-width";
 import { downloadPdf, downloadText, downloadWord } from "../note-export";
 import { fromTemplate, NOTE_TEMPLATES } from "../note-templates";
 import {
@@ -74,6 +83,11 @@ export function NotesPage() {
   const folders = [...new Set(notes.map((n) => n.folder).filter((f): f is string => !!f))].sort();
   // Fold the list away for a wide page to write and draw on.
   const [listHidden, setListHidden] = useLocalPref<boolean>("jaguar-notes-list-hidden", false);
+  const [savedListWidth, setListWidth] = useLocalPref<number>(
+    "jaguar-notes-list-width",
+    LIST_WIDTH_DEFAULT,
+  );
+  const listWidth = readListWidth(savedListWidth);
   const listToggle = (
     <Tool
       label={listHidden ? "Show your notes list" : "Hide the notes list (wider page)"}
@@ -107,14 +121,18 @@ export function NotesPage() {
   }
 
   return (
-    <div className={cn("grid gap-4", !listHidden && "lg:grid-cols-[260px_minmax(0,1fr)]")}>
+    <div
+      className={cn("grid gap-4", !listHidden && "lg:grid-cols-[var(--list-w)_minmax(0,1fr)]")}
+      style={{ "--list-w": `${listWidth}px` } as React.CSSProperties}
+    >
       {/* ---- List ---- */}
       <aside
         className={cn(
-          "border-border bg-surface h-fit rounded-xl border p-2 lg:sticky lg:top-6",
+          "border-border bg-surface relative h-fit rounded-xl border p-2 lg:sticky lg:top-6",
           listHidden && "hidden",
         )}
       >
+        <ListEdge width={listWidth} onWidth={setListWidth} onFold={() => setListHidden(true)} />
         <label className="bg-foreground/[0.04] flex h-8 items-center gap-2 rounded-md px-2.5">
           <Search className="text-muted size-3.5" />
           <input
@@ -653,6 +671,63 @@ function ColorTags({ note }: { note: Note }) {
           style={{ background: NOTE_COLORS[c] }}
         />
       ))}
+    </div>
+  );
+}
+
+/**
+ * The list's right edge: drag it to resize the list (and so the note), or
+ * use the arrow keys on it. Dragged very narrow, the list folds away; the
+ * button in the note's toolbar brings it back. Double-click: back to normal.
+ */
+function ListEdge({
+  width,
+  onWidth,
+  onFold,
+}: {
+  width: number;
+  onWidth: (width: number) => void;
+  onFold: () => void;
+}) {
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = width;
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const next = dragListWidth(startWidth, ev.clientX - startX);
+      if (!next.fold) onWidth(next.width);
+    };
+    const up = (ev: PointerEvent) => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      if (dragListWidth(startWidth, ev.clientX - startX).fold) onFold();
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize the notes list"
+      aria-valuenow={width}
+      aria-valuemin={LIST_WIDTH_MIN}
+      aria-valuemax={LIST_WIDTH_MAX}
+      tabIndex={0}
+      title="Drag to resize the list (drag it right off to hide it). Double-click for the normal width."
+      onPointerDown={startDrag}
+      onDoubleClick={() => onWidth(LIST_WIDTH_DEFAULT)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") onWidth(readListWidth(width - LIST_WIDTH_STEP));
+        else if (e.key === "ArrowRight") onWidth(readListWidth(width + LIST_WIDTH_STEP));
+        else return;
+        e.preventDefault();
+      }}
+      className="group absolute inset-y-2 -right-[11px] z-10 hidden w-[9px] cursor-col-resize touch-none justify-center outline-none lg:flex"
+    >
+      <span className="bg-border group-hover:bg-brand group-focus-visible:bg-brand h-full w-px transition-colors" />
     </div>
   );
 }

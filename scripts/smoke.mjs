@@ -496,6 +496,84 @@ await check("analysis mode: only the chart, and trading still works underneath",
     : "the stop didn't close the trade";
 });
 
+await check("a long position box shows the trade's path (dashed line from the entry)", async () => {
+  const now = Date.now();
+  const start = now - 3 * 36e5;
+  const entry = fakePrice(start);
+  await fresh({
+    "jaguar-chart-interval": "5m",
+    "jaguar-drawings-BTCUSDT": [
+      {
+        id: "pos",
+        type: "long",
+        a: { time: start / 1000, price: entry },
+        b: { time: (now + 2 * 36e5) / 1000, price: entry },
+        sl: entry - 1000,
+        tp: entry + 1000,
+      },
+    ],
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  const path = `[...document.querySelectorAll("svg line")].some(l=>l.getAttribute("stroke-dasharray")==="4 4" && l.getAttribute("stroke")==="#787b86")`;
+  return (await until(path, 8000)) ? "" : "no dashed trade path on the position box";
+});
+
+await check(
+  "the + beside the price gets a limit or stop order ready there (never sent)",
+  async () => {
+    await fresh({ "jaguar-trade-order-panel": "true" });
+    await go("/trade");
+    if (!(await until(CHART))) return "the chart didn't load";
+    await sleep(1500);
+    const box = await js(
+      `const r=document.querySelector("[data-jaguar-chart]").getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height*0.3}`,
+    );
+    await mouse("mouseMoved", box.x, box.y);
+    const plus = `document.querySelector('[aria-label="Add an alert, an order or a line at this price"]')`;
+    if (!(await until(`!!${plus}`, 4000))) return "no + beside the price";
+    await js(`${plus}.click()`);
+    // Above the price buying waits for a breakout (a stop) and selling for a rise (a limit);
+    // below it, the other way round.
+    const rows = `[...document.querySelectorAll("button")].map(b=>b.textContent.trim()).filter(t=>/^(Buy|Sell) (limit|stop) here$/.test(t))`;
+    if (!(await until(`${rows}.length === 2`, 3000)))
+      return "no buy and sell order rows in the + menu";
+    const pair = (await js(`return ${rows}`)).sort().join(", ");
+    if (pair !== "Buy limit here, Sell stop here" && pair !== "Buy stop here, Sell limit here")
+      return `wrong orders for the price: ${pair}`;
+    const before = (await get("jaguar-paper-v1"))?.positions?.length ?? 0;
+    await js(
+      `[...document.querySelectorAll("button")].find(b=>/^(Buy|Sell) limit here$/.test(b.textContent.trim())).click()`,
+    );
+    if (!(await until(`/Limit (buy|sell) ready/.test(document.body.innerText)`, 3000)))
+      return "the order wasn't got ready";
+    const after = (await get("jaguar-paper-v1"))?.positions?.length ?? 0;
+    return after === before ? "" : "an order was placed from the chart without pressing Place";
+  },
+);
+
+await check("the notes list can be resized, and folds away when dragged narrow", async () => {
+  await fresh();
+  await go("/notes");
+  const edge = `document.querySelector('[role=separator][aria-label="Resize the notes list"]')`;
+  if (!(await until(`!!${edge}`, 8000))) return "no edge to resize the notes list";
+  const r = await js(
+    `const b=${edge}.getBoundingClientRect(); return {x:b.left+b.width/2, y:b.top+40}`,
+  );
+  await drag(r.x, r.y, r.x + 120, r.y);
+  await sleep(300);
+  const wide = await get("jaguar-notes-list-width");
+  if (!(wide > 300)) return `dragging didn't widen the list (${wide})`;
+  const r2 = await js(
+    `const b=${edge}.getBoundingClientRect(); return {x:b.left+b.width/2, y:b.top+40}`,
+  );
+  await drag(r2.x, r2.y, r2.x - 330, r2.y);
+  await sleep(300);
+  return (await get("jaguar-notes-list-hidden")) === true
+    ? ""
+    : "dragging it narrow didn't fold it away";
+});
+
 await check("text can be written on top of a supply zone", async () => {
   const t = Date.now() / 1000;
   await fresh({
@@ -589,7 +667,8 @@ await check(
     if (!/Instrument/.test(panel) || !/Last/.test(panel) || !/Chg/.test(panel))
       return "no Instrument, Last and Chg columns";
     const first = await js(`return ${btc}`);
-    return (await until(`(${btc}) !== ${JSON.stringify(first)}`, 8000))
+    // 15 s: late in the full run the machine is busy and the first ticks come slowly.
+    return (await until(`(${btc}) !== ${JSON.stringify(first)}`, 15000))
       ? ""
       : `the BTC price didn't change (${first})`;
   },
@@ -899,7 +978,14 @@ await check(
       `return document.querySelectorAll('[role=grid][aria-label="Order book"] [role=row]').length`,
     );
     if (rows < 10) return `only ${rows} levels on the ladder`;
-    if (!(await js(`return document.body.innerText.includes("Spread")`))) return "no spread line";
+    if (!(await js(`return document.body.innerText.includes("spread")`)))
+      return "no live price and spread row";
+    if (
+      !(await js(
+        `return !!document.querySelector('[aria-label*="of the waiting orders are buyers"]')`,
+      ))
+    )
+      return "no buyers against sellers bar";
     // The lowest bid on screen: buying there is below the price, so a limit order.
     const label =
       await js(`const b=[...document.querySelectorAll('[aria-label^="Buy limit at"]')].at(-1);

@@ -9,8 +9,9 @@
  * (a limit or a stop, order-book.ts `orderForLevel`); it is never sent from
  * here. The feed (depth-store.ts) only runs while this tab is on screen.
  * Crypto only: forex has no order book on our free feeds, and we say so
- * rather than invent one. Colours stay neutral (green and red are for profit
- * and loss); the side tells buyers from sellers.
+ * rather than invent one. Green and red are for profit and loss, so buyers
+ * are shown in the brand amber and sellers in grey: their bars, and the
+ * balance bar at the top. The middle row is the live price with the spread.
  */
 import { InfoTip } from "@/components/ui/info-tip";
 import { useOrderBook } from "@/features/market/depth-store";
@@ -52,6 +53,8 @@ export function OrderBookPanel({
   const buyers = Math.round(buyShare(book) * 100);
   const spread = book.asks[0].price - book.bids[0].price;
   const firstBid = rows.findIndex((r) => r.side === "bid");
+  // Halfway between the best buyer and the best seller: the price right now.
+  const mid = (book.asks[0].price + book.bids[0].price) / 2;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -69,7 +72,27 @@ export function OrderBookPanel({
             </p>
           </InfoTip>
         </span>
-        <span className="tabular">{buyers}% buyers</span>
+      </div>
+
+      {/* Buyers against sellers, by how much waits on each side */}
+      <div className="px-3 pb-2">
+        <div
+          className="bg-foreground/[0.12] flex h-1.5 overflow-hidden rounded-full"
+          role="img"
+          aria-label={`${buyers}% of the waiting orders are buyers, ${100 - buyers}% sellers`}
+        >
+          <span className="bg-brand h-full" style={{ width: `${buyers}%` }} />
+        </div>
+        <div className="tabular mt-1 flex justify-between text-[10.5px]">
+          <span>
+            <span className="text-brand-ink font-semibold">{buyers}%</span>{" "}
+            <span className="text-muted">buyers</span>
+          </span>
+          <span>
+            <span className="text-muted">sellers</span>{" "}
+            <span className="font-semibold">{100 - buyers}%</span>
+          </span>
+        </div>
       </div>
 
       <div className="text-muted border-border grid grid-cols-[1fr_auto_1fr] border-y px-3 py-1 text-[10px] font-medium">
@@ -86,11 +109,19 @@ export function OrderBookPanel({
         {rows.map((r, i) => (
           <div key={`${r.side}${r.price}`}>
             {i === firstBid && (
-              <div className="text-muted bg-foreground/[0.03] tabular py-1 text-center text-[10px]">
-                Spread {formatQuote(spread, priceDecimals(book.bids[0].price))}
+              <div className="border-border bg-foreground/[0.03] tabular flex items-baseline justify-center gap-2 border-y py-1.5">
+                <span className="text-[13px] font-semibold">{formatQuote(mid)}</span>
+                <span className="text-muted text-[10px]">
+                  spread {formatQuote(spread, priceDecimals(book.bids[0].price))}
+                </span>
               </div>
             )}
-            <LadderLine row={r} quote={quote} onPick={onPick} />
+            <LadderLine
+              row={r}
+              best={i === firstBid || i === firstBid - 1}
+              quote={quote}
+              onPick={onPick}
+            />
           </div>
         ))}
       </div>
@@ -104,10 +135,13 @@ export function OrderBookPanel({
 
 function LadderLine({
   row,
+  best,
   quote,
   onPick,
 }: {
   row: LadderRow;
+  /** The best buyer or best seller, right next to the price. */
+  best: boolean;
   quote: BookTicker | undefined;
   onPick: (side: "buy" | "sell", price: number) => void;
 }) {
@@ -135,7 +169,7 @@ function LadderLine({
       >
         {row.side === "bid" && (
           <>
-            <Bar share={row.share} from="left" />
+            <Bar share={row.share} from="left" side="bid" />
             {size}
           </>
         )}
@@ -143,7 +177,7 @@ function LadderLine({
       <span
         className={cn(
           "tabular grid min-w-20 place-items-center px-1",
-          row.big ? "text-foreground font-semibold" : "text-foreground/80",
+          row.big || best ? "text-foreground font-semibold" : "text-foreground/80",
         )}
       >
         {price}
@@ -155,7 +189,7 @@ function LadderLine({
       >
         {row.side === "ask" && (
           <>
-            <Bar share={row.share} from="right" />
+            <Bar share={row.share} from="right" side="ask" />
             {size}
           </>
         )}
@@ -165,12 +199,21 @@ function LadderLine({
 }
 
 /** How much waits at a level against the largest on screen. */
-function Bar({ share, from }: { share: number; from: "left" | "right" }) {
+function Bar({
+  share,
+  from,
+  side,
+}: {
+  share: number;
+  from: "left" | "right";
+  side: "bid" | "ask";
+}) {
   return (
     <span
       aria-hidden
       className={cn(
-        "bg-foreground/[0.08] absolute inset-y-0.5",
+        "absolute inset-y-0.5 rounded-[2px]",
+        side === "bid" ? "bg-brand/25" : "bg-foreground/[0.14]",
         from === "left" ? "left-0" : "right-0",
       )}
       style={{ width: `${Math.max(2, share * 100)}%` }}

@@ -256,12 +256,58 @@ partial-depth stream (`<symbol>@depth20@100ms`), a whole snapshot every
   tab is on screen, redraws at most four times a second, reopens a dropped
   connection, and forgets the book when the tab closes, so an old book never
   shows as live.
-- `trade/components/order-book-panel.tsx` draws it. Clicking a level fills
+- `trade/components/order-book-panel.tsx` draws it. Green and red are kept
+  for profit and loss, so buyers are amber and sellers grey: their bars, and
+  a bar at the top showing how much waits on each side (13 Dec 2026). The
+  row between them is the live price (halfway between the best buyer and
+  seller) with the spread. Clicking a level fills
   the form (side, limit or stop, entry, a starting stop and target) and
   switches back to the Order tab: nothing is sent until you place it.
 - Crypto only. Our free forex feeds have no order book, so a forex market
   says so; Jaguar never invents one. In practice your own orders don't join
   the real queue, and the tab says that too.
+
+## The position tool replays the trade (added 13 Dec 2026)
+
+The long / short box on the chart (TradingView's position tool) now shows
+what happened, like TradingView: `trade/position-outcome.ts` (pure, tested)
+walks the candles inside the box. The trade starts on the first candle that
+touches the entry price; then the stop or the target, whichever comes first
+(if one candle touched both, the stop counts, because we can't see inside a
+candle). `drawing-layer.tsx` draws a grey dashed line from the entry to where
+the trade ended, a darker band in the result's colour while it ran, and
+fades the rest of the box once the stop or target was hit. If price never
+came back to the entry, there's no line and the tag says "Entry not
+reached". It all updates as you drag the box. Candles past the box's right
+edge don't count.
+
+## The + beside the price (13 Dec 2026)
+
+Move the mouse over the chart and a small + follows it beside the price
+scale (`CrosshairPlus` in `chart-extras.tsx`), like TradingView. Its menu:
+add an alert there, get a buy or sell order ready there, or draw a
+horizontal line. Which order it offers comes from `orderForLevel`, the same
+rule as the DOM: below the price, buying waits for a dip (a limit) and
+selling for a break down (a stop); above it, the other way round. Picking
+one fills the order panel (`readyOrderAt` in `trade-workspace.tsx`) and
+**never sends anything**: you check the stop and target and press Place.
+With no live price the order rows don't show, and in Analysis mode and
+backtests there are none.
+
+## Notes: resize the list (13 Dec 2026)
+
+Drag the edge between the notes list and the open note to make either one
+wider (`notes/list-width.ts`, 200 to 520 px, remembered). Drag it narrow
+enough and the list folds away so the note fills the page; the button in
+the note's toolbar brings it back. Double-click the edge for the normal
+width; the arrow keys work on it too.
+
+## Background text: a second line (added 13 Dec 2026)
+
+The text on the chart background (`chart-extras.tsx`, per market) can have
+a smaller second line under it, like TradingView's "Bitcoin / U.S. Dollar"
+under "BTCUSD, 4h". The **Name** button fills it with the market's full
+name. Both lines are capped at 40 characters and checked when read back.
 
 ## Plan step pictures (added 12 Dec 2026)
 

@@ -244,6 +244,8 @@ export function BackToPlace(apis: Apis) {
 
 export type WatermarkLook = {
   text: string;
+  /** An optional smaller second line under the text (TradingView shows the market's full name there). */
+  subtitle: string;
   /** Font size in px. */
   size: number;
   /** 0-100: how visible. */
@@ -258,14 +260,27 @@ export const WATERMARK_PREF = "jaguar-chart-watermark";
  * stays on Bitcoin. (Before 12 Dec 2026 one text showed on every market.)
  */
 export const watermarkKey = (symbol: string) => `${WATERMARK_PREF}:${symbol}`;
-const NO_WATERMARK: WatermarkLook = { text: "", size: 72, opacity: 12, blur: 0, bold: true };
+const NO_WATERMARK: WatermarkLook = {
+  text: "",
+  subtitle: "",
+  size: 72,
+  opacity: 12,
+  blur: 0,
+  bold: true,
+};
+/** The longest text you can set on each line (it has to fit behind the candles). */
+const WATERMARK_MAX_CHARS = 40;
+/** The second line's size as a share of the first, and the gap between them. */
+const SUBTITLE_SCALE = 0.42;
+const LINE_GAP = 0.18;
 
 export function readWatermark(raw: string): WatermarkLook {
   const v = parseStored<Partial<WatermarkLook>>(raw, {});
   const num = (n: unknown, lo: number, hi: number, or: number) =>
     typeof n === "number" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or;
   return {
-    text: typeof v.text === "string" ? v.text.slice(0, 40) : "",
+    text: typeof v.text === "string" ? v.text.slice(0, WATERMARK_MAX_CHARS) : "",
+    subtitle: typeof v.subtitle === "string" ? v.subtitle.slice(0, WATERMARK_MAX_CHARS) : "",
     size: num(v.size, 16, 200, NO_WATERMARK.size),
     opacity: num(v.opacity, 3, 60, NO_WATERMARK.opacity),
     blur: num(v.blur, 0, 12, 0),
@@ -286,22 +301,32 @@ export function useWatermark(apis: Apis, look: WatermarkLook, color: string) {
     if (!candles || !chart) return;
     const draw: BackdropDraw = (g, ratio) => {
       const l = lookRef.current;
-      if (!l.text.trim()) return;
+      const sub = l.subtitle.trim();
+      if (!l.text.trim() && !sub) return;
       const ts = chart.timeScale();
       g.save();
       g.globalAlpha = l.opacity / 100;
       g.fillStyle = color;
       if (l.blur) g.filter = `blur(${l.blur * ratio}px)`;
-      g.font = `${l.bold ? 700 : 400} ${l.size * ratio}px ui-sans-serif, system-ui, sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText(
-        l.text,
-        (ts.width() / 2) * ratio,
-        // ts.height() is the time axis under the prices: centre on what is above it.
-        (g.canvas.height - ts.height() * ratio) / 2,
-        ts.width() * ratio * 0.9,
-      );
+      const x = (ts.width() / 2) * ratio;
+      const maxWidth = ts.width() * ratio * 0.9;
+      // ts.height() is the time axis under the prices: centre on what is above it.
+      const middle = (g.canvas.height - ts.height() * ratio) / 2;
+      const big = l.text.trim() ? l.size * ratio : 0;
+      const small = sub ? l.size * SUBTITLE_SCALE * ratio : 0;
+      const gap = big && small ? l.size * LINE_GAP * ratio : 0;
+      // The two lines together sit in the middle.
+      const top = middle - (big + gap + small) / 2;
+      if (big) {
+        g.font = `${l.bold ? 700 : 400} ${big}px ui-sans-serif, system-ui, sans-serif`;
+        g.fillText(l.text, x, top + big / 2, maxWidth);
+      }
+      if (small) {
+        g.font = `${l.bold ? 600 : 400} ${small}px ui-sans-serif, system-ui, sans-serif`;
+        g.fillText(sub, x, top + big + gap + small / 2, maxWidth);
+      }
       g.restore();
     };
     redraw.current = candles.drawBehind(draw);
@@ -312,7 +337,16 @@ export function useWatermark(apis: Apis, look: WatermarkLook, color: string) {
 }
 
 /** The toolbar button and its settings. */
-export function WatermarkMenu({ symbol, market }: { symbol: string; market: string }) {
+export function WatermarkMenu({
+  symbol,
+  market,
+  marketName,
+}: {
+  symbol: string;
+  market: string;
+  /** The market's full name ("Bitcoin / U.S. Dollar"), offered for the second line. */
+  marketName?: string;
+}) {
   const [raw, setRaw] = useLocalPref<string>(watermarkKey(symbol), "");
   const look = readWatermark(raw);
   const set = (patch: Partial<WatermarkLook>) => setRaw(JSON.stringify({ ...look, ...patch }));
@@ -347,7 +381,7 @@ export function WatermarkMenu({ symbol, market }: { symbol: string; market: stri
         title="Text on the chart background for this market: its name or anything, faded behind the candles"
         className={cn(
           "grid size-7 place-items-center rounded-md transition-colors",
-          open || look.text
+          open || look.text || look.subtitle
             ? "text-foreground bg-foreground/5"
             : "text-muted hover:text-foreground hover:bg-foreground/5",
         )}
@@ -361,7 +395,7 @@ export function WatermarkMenu({ symbol, market }: { symbol: string; market: stri
           <div className="flex gap-1.5">
             <input
               value={look.text}
-              onChange={(e) => set({ text: e.target.value.slice(0, 40) })}
+              onChange={(e) => set({ text: e.target.value.slice(0, WATERMARK_MAX_CHARS) })}
               placeholder="e.g. BTC/USD or my plan"
               aria-label="Background text"
               className="border-border bg-surface focus:border-brand h-8 min-w-0 flex-1 rounded-md border px-2 text-[12.5px] outline-none"
@@ -373,6 +407,25 @@ export function WatermarkMenu({ symbol, market }: { symbol: string; market: stri
             >
               Market
             </button>
+          </div>
+          <div className="flex gap-1.5">
+            <input
+              value={look.subtitle}
+              onChange={(e) => set({ subtitle: e.target.value.slice(0, WATERMARK_MAX_CHARS) })}
+              placeholder="Second line (optional)"
+              aria-label="Background text, second line"
+              className="border-border bg-surface focus:border-brand h-8 min-w-0 flex-1 rounded-md border px-2 text-[12.5px] outline-none"
+            />
+            {marketName && (
+              <button
+                type="button"
+                onClick={() => set({ subtitle: marketName })}
+                title={`Use "${marketName}"`}
+                className="border-border hover:bg-foreground/5 h-8 shrink-0 rounded-md border px-2 text-[11.5px]"
+              >
+                Name
+              </button>
+            )}
           </div>
           {slider("Size", "size", 16, 200)}
           {slider("Visible", "opacity", 3, 60)}
@@ -386,10 +439,10 @@ export function WatermarkMenu({ symbol, market }: { symbol: string; market: stri
               />
               Bold
             </label>
-            {look.text && (
+            {(look.text || look.subtitle) && (
               <button
                 type="button"
-                onClick={() => set({ text: "" })}
+                onClick={() => set({ text: "", subtitle: "" })}
                 className="text-muted hover:text-foreground text-[11.5px] underline-offset-2 hover:underline"
               >
                 Remove
@@ -412,6 +465,8 @@ export function CrosshairPlus({
   format,
   onAlert,
   onLine,
+  orderAt,
+  onOrder,
 }: {
   apis: Apis;
   /** The chart's box: the + follows the mouse inside it. */
@@ -420,6 +475,14 @@ export function CrosshairPlus({
   /** Missing in analysis mode and backtests (no alerts there). */
   onAlert?: (price: number) => void;
   onLine: (price: number) => void;
+  /**
+   * Which order buying or selling at a price would be (a limit or a stop,
+   * order-book.ts `orderForLevel`), or null with no live price. Missing where
+   * orders can't be placed (analysis mode, backtests).
+   */
+  orderAt?: (side: "buy" | "sell", price: number) => "limit" | "stop" | null;
+  /** Gets that order ready in the order panel. Never sends it: you check it and place it. */
+  onOrder?: (side: "buy" | "sell", price: number) => void;
 }) {
   const [y, setY] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ y: number; price: number } | null>(null);
@@ -476,8 +539,8 @@ export function CrosshairPlus({
           holding.current = true;
           setMenu({ y: at, price });
         }}
-        aria-label="Add an alert or a line at this price"
-        title="Add an alert or a horizontal line at this price"
+        aria-label="Add an alert, an order or a line at this price"
+        title="Add an alert, get an order ready, or draw a horizontal line at this price"
         className="border-border bg-surface text-muted hover:text-foreground hover:border-foreground/40 absolute z-[8] grid size-[18px] -translate-y-1/2 place-items-center rounded-full border shadow-sm"
         style={{ top: at, right }}
       >
@@ -503,6 +566,29 @@ export function CrosshairPlus({
               <BellPlus className="size-4" /> Add an alert here
             </button>
           )}
+          {onOrder &&
+            orderAt &&
+            (["buy", "sell"] as const).map((side) => {
+              const kind = orderAt(side, menu.price);
+              if (!kind) return null;
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => {
+                    onOrder(side, menu.price);
+                    holding.current = false;
+                    setMenu(null);
+                  }}
+                  title="Fills the order panel. Nothing is sent until you check it and press Place."
+                  className="hover:bg-foreground/5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left"
+                >
+                  {/* Words only, no icon (the founder's rule for new features); the gap keeps the rows lined up. */}
+                  <span aria-hidden className="size-4 shrink-0" />
+                  {side === "buy" ? "Buy" : "Sell"} {kind} here
+                </button>
+              );
+            })}
           <button
             type="button"
             onClick={() => {

@@ -70,6 +70,7 @@ import {
   toPoints,
   type LineStyle,
 } from "../drawing-geometry";
+import { outcomeMove, positionOutcome, type PositionOutcome } from "../position-outcome";
 
 /** "measure" is the temporary ruler (not saved), the others are saved drawings. */
 export type DrawTool = "cursor" | "eraser" | "measure" | Exclude<DrawingType, "vela">;
@@ -313,6 +314,18 @@ const TV_PROFIT = "#089981";
 const TV_LOSS = "#f23645";
 const TV_PROFIT_FILL = "rgba(8, 153, 129, 0.2)";
 const TV_LOSS_FILL = "rgba(242, 54, 69, 0.2)";
+/** TradingView's grey for the position tool's dashed trade path. */
+const TV_TRADE_PATH = "#787b86";
+/** How much of a position box is covered after its stop or target was hit (the trade is over). */
+const POSITION_DONE_FADE = 0.55;
+/** The position tag's words for each outcome (position-outcome.ts). */
+const OUTCOME_WORDS: Record<PositionOutcome["status"], string> = {
+  waiting: "Entry not reached",
+  open: "Open PnL",
+  target: "Closed at target",
+  stop: "Closed at stop",
+  ended: "Closed at box end",
+};
 
 type Apis = {
   chart: ChartApi;
@@ -1945,22 +1958,30 @@ export function DrawingLayer({
 
             if (d.type === "long" || d.type === "short") {
               // TradingView position tool: soft teal target zone, soft pink stop
-              // zone, a darker band from entry to the live price, and (while
-              // hovered / selected) Target, Stop and Open PnL tags with real sizing.
+              // zone, and the trade replayed over the candles (position-outcome.ts):
+              // a dashed line from where price reached the entry to where the
+              // trade ended, a darker band while it ran, and the zones faded after
+              // a stop or target was hit. It all moves as you drag the box. While
+              // hovered / selected: Target, Stop and result tags with real sizing.
               const yTp = series.priceToCoordinate(d.tp);
               const ySl = series.priceToCoordinate(d.sl);
               if (yTp === null || ySl === null) return null;
               const ay: number = a.y; // narrowed for the helpers below
               const x1 = Math.min(a.x, b.x);
               const w = Math.max(4, Math.abs(b.x - a.x));
-              const long = d.type === "long";
               const entry = d.a.price;
               const tpDist = Math.abs(d.tp - entry);
               const slDist = Math.abs(entry - d.sl);
               const qty = slDist > 0 ? riskAmount / slDist : 0;
-              const live = n ? bars[n - 1].close : entry;
-              const openPnl = qty * (live - entry) * (long ? 1 : -1);
-              const yLive = series.priceToCoordinate(live);
+              const outcome = positionOutcome(d, bars);
+              const traded = outcome.status !== "waiting";
+              const xEntry = traded ? timeToX(outcome.entryTime) : null;
+              const xExit = traded ? timeToX(outcome.exitTime) : null;
+              const yExit = traded ? series.priceToCoordinate(outcome.exitPrice) : null;
+              const pathShown = xEntry !== null && xExit !== null && yExit !== null;
+              const hitLevel = outcome.status === "target" || outcome.status === "stop";
+              const result = traded ? qty * outcomeMove(d, outcome.exitPrice) : 0;
+              const x2 = x1 + w;
               const rr = slDist > 0 ? tpDist / slDist : 0;
               const showTags = selected || hovered === d.id;
               const tpAbove = yTp < ay;
@@ -2017,16 +2038,42 @@ export function DrawingLayer({
                 <g key={d.id}>
                   {zone(yTp, TV_PROFIT_FILL)}
                   {zone(ySl, TV_LOSS_FILL)}
-                  {/* live band: entry -> current price, in the colour of the open result */}
-                  {yLive !== null && (
-                    <rect
-                      x={x1}
-                      y={Math.min(ay, yLive)}
-                      width={w}
-                      height={Math.abs(yLive - ay)}
-                      fill={openPnl >= 0 ? TV_PROFIT_FILL : TV_LOSS_FILL}
-                      style={{ pointerEvents: "none" }}
-                    />
+                  {pathShown && (
+                    <>
+                      {/* while the trade ran: entry -> where it ended, in the result's colour */}
+                      <rect
+                        x={Math.min(xEntry, xExit)}
+                        y={Math.min(ay, yExit)}
+                        width={Math.max(1, Math.abs(xExit - xEntry))}
+                        height={Math.abs(yExit - ay)}
+                        fill={result >= 0 ? TV_PROFIT_FILL : TV_LOSS_FILL}
+                        style={{ pointerEvents: "none" }}
+                      />
+                      {/* after a stop or target was hit, the rest of the box is over */}
+                      {hitLevel && xExit < x2 && (
+                        <rect
+                          x={xExit}
+                          y={Math.min(yTp, ySl)}
+                          width={x2 - xExit}
+                          height={Math.abs(ySl - yTp)}
+                          style={{
+                            fill: "var(--color-background)",
+                            fillOpacity: POSITION_DONE_FADE,
+                            pointerEvents: "none",
+                          }}
+                        />
+                      )}
+                      <line
+                        x1={xEntry}
+                        y1={ay}
+                        x2={xExit}
+                        y2={yExit}
+                        stroke={TV_TRADE_PATH}
+                        strokeWidth={1}
+                        strokeDasharray="4 4"
+                        style={{ pointerEvents: "none" }}
+                      />
+                    </>
                   )}
                   {showTags && (
                     <>
@@ -2037,8 +2084,8 @@ export function DrawingLayer({
                         `Stop ${at(d.sl)}: ${money(slDist)}${pipsText(slDist)} (${((slDist / entry) * 100).toFixed(3)}%), Amount: ${money(qty * slDist)}`,
                       ])}
                       {/* Just inside the profit zone, past the entry line (like TradingView). */}
-                      {tag(ay + (tpAbove ? -24 : 24), openPnl >= 0 ? TV_PROFIT : TV_LOSS, [
-                        `Entry ${at(entry)} · Open PnL: ${money(openPnl)}, Qty: ${Number(qty.toPrecision(3))}`,
+                      {tag(ay + (tpAbove ? -24 : 24), result >= 0 ? TV_PROFIT : TV_LOSS, [
+                        `Entry ${at(entry)} · ${OUTCOME_WORDS[outcome.status]}${traded ? `: ${money(result)}` : ""}, Qty: ${Number(qty.toPrecision(3))}`,
                         `Risk/reward ratio: ${rr.toFixed(2)}`,
                       ])}
                     </>

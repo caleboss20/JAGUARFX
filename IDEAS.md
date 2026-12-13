@@ -738,6 +738,11 @@ All optional, as always.
 6. **Written reports by AI:** weekly, monthly and yearly. A paid feature at EdgeFlo, free here for now. (Each one costs money in AI use: see 11h)
 7. **Backup and restore** (suggested 13 Dec 2026, against losing data). **BUILT 13 Dec 2026:** Settings > Backup downloads all your data as one file; restore checks the file, never deletes, and undoes itself if the browser is full.
 8. **Your first three steps** for a new account (suggested 13 Dec 2026, for beginners with no starting point). **BUILT 13 Dec 2026:** on the Dashboard; plan, practice trade with a stop, review; ticks itself off; no icons.
+9. **Position tool replays the trade** (the founder, 13 Dec 2026, like TradingView). **BUILT 13 Dec 2026:** dashed path from the entry, darker band while it ran, faded after the stop or target; a second line of background text; a clearer DOM.
+10. **Share a setup** (the founder, 13 Dec 2026). For now: the camera button saves the chart as a picture to send. A share link (others open your chart and drawings) needs server storage and privacy rules, so it waits for the Safety step (OWASP check, content security policy) before anything with sharing.
+11. **The + beside the price** (the founder, 13 Dec 2026, like TradingView). **BUILT 13 Dec 2026:** alert, buy or sell limit or stop (gets it ready, never sends), horizontal line.
+12. **Resizable notes list** (the founder, 13 Dec 2026). **BUILT 13 Dec 2026:** drag the edge to resize; drag it narrow to hide it.
+13. **From the TradingView plans comparison** (docs/TRADINGVIEW_PLANS_COMPARISON.md): indicator alerts, range bars or Renko, candle data export. Not built.
 
 ### 11h. AI
 

@@ -139,12 +139,14 @@ import { useNow } from "@/features/plan/use-now";
 import {
   forexOpen,
   isForex,
+  marketInfo,
   TRADE_INTERVALS,
   bucketStart,
   intervalSpec,
   normalizeInterval,
   type TradeInterval,
 } from "@/features/market/symbols";
+import { orderForLevel } from "@/features/market/order-book";
 
 /** Most candles on screen after zooming out with the button. */
 const MOST_VISIBLE = 500;
@@ -248,6 +250,8 @@ type ChartProps = {
    * `onPlace` so alerts still work in Analysis mode, where the order tools are hidden.
    */
   onAddAlert?: (price: number) => void;
+  /** The + beside the price: get a limit or stop order ready there (never sent from the chart). */
+  onPickLevel?: (side: "buy" | "sell", price: number) => void;
 };
 
 /** The chart, in a guard: if it breaks, the order panel and the trades carry on. */
@@ -316,6 +320,7 @@ function Chart({
   light = false,
   dense = false,
   onAddAlert,
+  onPickLevel,
   backtest,
   hours,
 }: ChartProps) {
@@ -1656,7 +1661,13 @@ function Chart({
               </ToolButton>
             )}
             {!compact && board && <BoardToPlanMenu takePicture={takePicture} />}
-            {!compact && <WatermarkMenu symbol={symbol} market={displayName} />}
+            {!compact && (
+              <WatermarkMenu
+                symbol={symbol}
+                market={displayName}
+                marketName={marketInfo(symbol)?.name}
+              />
+            )}
             <CandleStyleMenu
               style={candleStyle}
               onChange={setCandleStyle}
@@ -1763,6 +1774,8 @@ function Chart({
                   format={formatQuote}
                   onAlert={backtestMode ? undefined : onAddAlert}
                   onLine={addHorizontalLine}
+                  onOrder={backtestMode ? undefined : onPickLevel}
+                  orderAt={(side, price) => (quote ? orderForLevel(side, price, quote) : null)}
                 />
               )}
             </>

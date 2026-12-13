@@ -690,16 +690,12 @@ export function TradeWorkspace({
   }
 
   /**
-   * A level clicked onto the chart. An entry away from the market becomes a
-   * pending order: below the market a buy is a LIMIT (buy the dip), above it a
-   * STOP (buy the breakout); mirrored for sells.
-   */
-  /**
-   * A level clicked in the order book (DOM tab): a limit or stop order there
+   * A level picked in the order book (DOM tab) or from the chart's + beside the
+   * price: a limit or stop order there
    * (orderForLevel), with a starting stop and target to adjust. Like every
    * shortcut to an order, nothing is sent until you place it.
    */
-  function pickBookLevel(s: Side, price: number) {
+  function readyOrderAt(s: Side, price: number) {
     if (!quote) return;
     const kind = orderForLevel(s, price, quote);
     const d = defaultLevels(s, price);
@@ -719,6 +715,11 @@ export function TradeWorkspace({
     });
   }
 
+  /**
+   * A level clicked onto the chart. An entry away from the market becomes a
+   * pending order: below the market a buy is a LIMIT (buy the dip), above it a
+   * STOP (buy the breakout); mirrored for sells.
+   */
   function placeOnChart(kind: PlaceKind, price: number) {
     if (kind === "alert") {
       addPriceAlert(symbol, price, livePrice() || price);
@@ -1224,6 +1225,14 @@ export function TradeWorkspace({
                           onPlace={analysis ? undefined : placeOnChart}
                           toolbarExtra={layoutButton}
                           onAddAlert={(price) => placeOnChart("alert", price)}
+                          onPickLevel={
+                            analysis
+                              ? undefined
+                              : (s, price) => {
+                                  setOrderPanelOpen(true);
+                                  readyOrderAt(s, price);
+                                }
+                          }
                           dense={count > LIGHT_FROM}
                           toolbarStart={
                             analysis && (
@@ -1342,7 +1351,7 @@ export function TradeWorkspace({
               dailyLossLimit={limits.lossLimit}
               locked={locked}
               onPlace={place}
-              onPickLevel={pickBookLevel}
+              onPickLevel={readyOrderAt}
               balance={account.balance}
               leverage={leverage}
               onLeverageChange={setLeverage}
