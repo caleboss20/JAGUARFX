@@ -71,7 +71,7 @@ Write every line as if a new teammate reads it in 20, 50 or 100 years. Jaguar is
 
 The founder's rule, after Charlie Munger: don't only ask what makes Jaguar succeed. Ask what would make it fail for sure, then make each of those impossible. Before shipping a feature, list its ways to fail and check them. Known ways to fail, and what guards each:
 
-- **A trader loses data** (trades, journal, notes, drawings). Saved data is read through `src/lib/stored.ts`, so a damaged or odd value becomes empty, never a crash. Drawings or indicators the chart can't read are kept, never dropped (`mergeDocs`, `setIndicators`). Never delete user data to "fix" a bug.
+- **A trader loses data** (trades, journal, notes, drawings). Saved data is read through `src/lib/stored.ts`, so a damaged or odd value becomes empty, never a crash. Drawings or indicators the chart can't read are kept, never dropped (`mergeDocs`, `setIndicators`). Settings > Backup downloads everything as one file and restores it without deleting anything (`features/backup`). Never delete user data to "fix" a bug.
 - **A page goes blank.** `app/(platform)/error.tsx` catches a broken page; `ChartGuard` keeps a broken chart from taking the order panel and trades with it.
 - **A supplier disappears or ships a breaking version.** Vela is installed from our own copy in `vendor/vela`; `vela-contract.test.ts` lists everything Jaguar needs from it. Upgrade only as `vendor/vela/README.md` says. Prices come through our own adapters, so a provider can be swapped.
 - **No connection.** The chart shows saved candles with a note; stops and targets still fire from the engine without the chart.

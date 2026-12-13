@@ -736,6 +736,8 @@ All optional, as always.
 4. **Notes:** more templates (partly: 5 exist), and flyers or posters people can add.
 5. **Review rhythm:** record daily, review weekly, reflect monthly, refine your edge quarterly, review goals yearly, with a template for each. **BUILT 12 Dec 2026** (daily, weekly, monthly, quarterly and yearly templates filled in with your numbers; the Dashboard card shows which is due and starts it)
 6. **Written reports by AI:** weekly, monthly and yearly. A paid feature at EdgeFlo, free here for now. (Each one costs money in AI use: see 11h)
+7. **Backup and restore** (suggested 13 Dec 2026, against losing data). **BUILT 13 Dec 2026:** Settings > Backup downloads all your data as one file; restore checks the file, never deletes, and undoes itself if the browser is full.
+8. **Your first three steps** for a new account (suggested 13 Dec 2026, for beginners with no starting point). **BUILT 13 Dec 2026:** on the Dashboard; plan, practice trade with a stop, review; ticks itself off; no icons.
 
 ### 11h. AI
 

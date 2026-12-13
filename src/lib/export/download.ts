@@ -22,7 +22,8 @@ export const EXPORT_FORMATS: { id: ExportFormat; label: string; hint: string }[]
 export const safeFileName = (s: string) =>
   s.replace(/[\\/:*?"<>|]+/g, "").trim() || "jaguar-export";
 
-function save(name: string, type: string, data: BlobPart) {
+/** Hand a file to the browser to download. */
+export function saveFile(name: string, type: string, data: BlobPart) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");
   a.href = url;
@@ -55,19 +56,19 @@ th{background:#f4f4f4}tr{page-break-inside:avoid}</style></head><body><h1>${esc(
 export function exportDoc(doc: ExportDoc, format: ExportFormat, fileBase: string) {
   const base = safeFileName(fileBase);
   if (format === "xlsx")
-    save(
+    saveFile(
       `${base}.xlsx`,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       toXlsx(doc),
     );
   else if (format === "docx")
-    save(
+    saveFile(
       `${base}.docx`,
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       toDocx(doc),
     );
   else if (format === "csv")
-    save(
+    saveFile(
       `${base}.csv`,
       "text/csv;charset=utf-8",
       toCsv(doc.tables[0] ?? { title: "", header: [], rows: [] }),

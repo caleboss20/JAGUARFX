@@ -39,6 +39,15 @@ so a trade note like `=HYPERLINK(...)` could run when someone opens the file
 and its CSV files put an apostrophe before such text. Word and PDF exports
 escape every value.
 
+## A backup file is outside data
+
+A file someone restores could come from anywhere, so it is checked before
+anything is written (`backup/backup.ts`): Jaguar's format and version, a size
+cap, and only Jaguar's own item names (letters, digits, `-_:.`). Device items,
+other accounts' saved data and anything unknown are left out. A restore never
+deletes, and it undoes itself if the browser runs out of space. The file holds
+your trading data, never your password or sign-in.
+
 ## Rate limits
 
 Our public routes count requests per address and refuse floods with "too

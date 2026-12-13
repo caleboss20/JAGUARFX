@@ -9,6 +9,7 @@
  *   Risk            a pointer to your guardrails in Strategy
  *   Help & tips     bring back the beginner explainers you closed
  *   Your data       where it lives
+ *   Backup          download all your data as one file, and restore it
  *   Check my record the server referee checks your trades (features/security)
  */
 import { NEWS_LOCK_CHOICES, NEWS_LOCK_MIN_PREF, NEWS_LOCK_PREF } from "@/features/news/news-lock";
@@ -52,6 +53,7 @@ import { LevelCard } from "./level-card";
 import { setFocus, useFocus } from "@/features/challenge/focus";
 import { ProfileCard } from "./profile-card";
 import { RecordCheck } from "@/features/security/components/record-check";
+import { BackupCard } from "@/features/backup/components/backup-card";
 
 /** Explainers a beginner may have closed; clearing these shows them again. */
 const TIP_KEYS = ["jaguar-journal-r-explained"];
@@ -308,6 +310,10 @@ export function SettingsPage() {
           your account, so they follow you to another device when you sign in. Only you can read
           them.
         </p>
+      </Card>
+
+      <Card title="Backup">
+        <BackupCard />
       </Card>
 
       <Card title="Check my record">

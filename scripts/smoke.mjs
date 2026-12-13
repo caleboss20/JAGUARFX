@@ -381,26 +381,29 @@ await check("stop loss can be dragged on the chart", async () => {
   if (!(await until(CHART))) return "the chart didn't load";
   await sleep(1500);
   const before = (await get("jaguar-paper-v1")).positions[0].stopLoss;
-  // Find the line: the pointer turns into a resize arrow over it.
-  for (let y = 120; y < 860; y += 3) {
-    await mouse("mouseMoved", 700, y);
-    const over = await js(
-      `return [...document.querySelectorAll("[data-jaguar-chart] *, [data-jaguar-chart]")].some(e=>e.style?.cursor==="ns-resize")`,
-    );
-    if (!over) continue;
-    await drag(700, y, 700, y - 40);
-    const now = (await get("jaguar-paper-v1")).positions[0]?.stopLoss;
-    if (now === undefined) {
-      const t = (await get("jaguar-paper-v1")).closed?.[0];
-      return `the trade closed while moving its stop (${t?.reason}: stop ${before} to ${t?.stopLoss}, closed at ${t?.exit}, made-up price ${fakePrice(Date.now()).toFixed(2)})`;
+  // Find the line: the pointer turns into a resize arrow over it. The chart may
+  // still be settling its price scale right after loading (the line then sits
+  // somewhere else for a moment), so the scan runs up to three times.
+  for (let pass = 0; pass < 3; pass++, await sleep(1000))
+    for (let y = 120; y < 860; y += 3) {
+      await mouse("mouseMoved", 700, y);
+      const over = await js(
+        `return [...document.querySelectorAll("[data-jaguar-chart] *, [data-jaguar-chart]")].some(e=>e.style?.cursor==="ns-resize")`,
+      );
+      if (!over) continue;
+      await drag(700, y, 700, y - 40);
+      const now = (await get("jaguar-paper-v1")).positions[0]?.stopLoss;
+      if (now === undefined) {
+        const t = (await get("jaguar-paper-v1")).closed?.[0];
+        return `the trade closed while moving its stop (${t?.reason}: stop ${before} to ${t?.stopLoss}, closed at ${t?.exit}, made-up price ${fakePrice(Date.now()).toFixed(2)})`;
+      }
+      // Another line (the target, or the order ticket's draft stop): try the next one.
+      if (now === before) {
+        y += 12;
+        continue;
+      }
+      return now > before ? "" : `moved the wrong way: ${before} to ${now}`;
     }
-    // Another line (the target, or the order ticket's draft stop): try the next one.
-    if (now === before) {
-      y += 12;
-      continue;
-    }
-    return now > before ? "" : `moved the wrong way: ${before} to ${now}`;
-  }
   return "nothing moved it";
 });
 
@@ -591,6 +594,94 @@ await check(
       : `the BTC price didn't change (${first})`;
   },
 );
+
+await check("a new account sees its first three steps, and they tick themselves off", async () => {
+  await fresh();
+  await go("/dashboard");
+  if (!(await until(`document.body.innerText.includes("Your first three steps")`, 8000)))
+    return "no first-steps card on a new account";
+  if (!(await js(`return document.body.innerText.includes("0 of 3 done")`))) return "not 0 of 3";
+  // A practice trade with a stop: step 2 ticks itself off.
+  await fresh({ "jaguar-paper-v1": account([position()]) });
+  await go("/dashboard");
+  if (!(await until(`document.body.innerText.includes("1 of 3 done")`, 8000)))
+    return "a trade with a stop didn't tick off step 2";
+  // All three done: the card goes away for good.
+  await fresh({
+    "jaguar-paper-v1": account([position()]),
+    "jaguar-plans-v1": {
+      plans: [{ id: "p", name: "Mine", criteria: [], risk: {} }],
+      activeId: "p",
+    },
+    "jaguar-journal-reviews-v1": {
+      t1: { followedPlan: true, reasons: [], mistakes: [], note: "" },
+    },
+  });
+  await go("/dashboard");
+  await sleep(2500);
+  if (await js(`return document.body.innerText.includes("Your first three steps")`))
+    return "the card still shows with all three done";
+  return (await js(`return localStorage["jaguar-first-steps"]`)) === "done"
+    ? ""
+    : "all done wasn't remembered";
+});
+
+await check("backup: download all your data, restore it, refuse a wrong file", async () => {
+  await fresh({ "jaguar-paper-v1": { ...account([]), balance: 12345 } });
+  await go("/settings");
+  if (
+    !(await until(
+      `[...document.querySelectorAll("button")].some(b=>b.textContent==="Download backup")`,
+      8000,
+    ))
+  )
+    return "no Download backup button";
+  // Catch the file instead of saving it, and read it back.
+  const file =
+    await js(`let blob; const real=URL.createObjectURL; URL.createObjectURL=(b)=>{blob=b; return real(b)};
+    [...document.querySelectorAll("button")].find(b=>b.textContent==="Download backup").click();
+    URL.createObjectURL=real; return blob ? await blob.text() : null`);
+  const backup = JSON.parse(file ?? "null");
+  if (backup?.format !== "jaguar-backup") return "the download isn't a Jaguar backup";
+  if (!String(backup.data["jaguar-paper-v1"]).includes("12345"))
+    return "the backup is missing the account";
+  if ("jaguar-theme" in backup.data) return "the backup holds device settings";
+  // Change the balance, then restore the file through the real file picker.
+  await js(
+    `const a=JSON.parse(localStorage["jaguar-paper-v1"]); a.balance=1; localStorage["jaguar-paper-v1"]=JSON.stringify(a)`,
+  );
+  const pick = async (path) => {
+    const { root } = await send("DOM.getDocument", {});
+    const { nodeId } = await send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: 'input[aria-label="Choose a Jaguar backup file"]',
+    });
+    await send("DOM.setFileInputFiles", { nodeId, files: [path] });
+    await sleep(500);
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jaguar-smoke-"));
+  const wrong = path.join(dir, "wrong.json");
+  fs.writeFileSync(wrong, JSON.stringify({ format: "something-else", data: {} }));
+  await pick(wrong);
+  if (!(await js(`return document.body.innerText.includes("isn't a Jaguar backup")`)))
+    return "a wrong file wasn't refused";
+  const good = path.join(dir, "backup.json");
+  fs.writeFileSync(good, file);
+  await pick(good);
+  if (
+    !(await until(
+      `[...document.querySelectorAll("button")].some(b=>b.textContent==="Restore")`,
+      4000,
+    ))
+  )
+    return "no Restore confirmation";
+  await js(`[...document.querySelectorAll("button")].find(b=>b.textContent==="Restore").click()`);
+  await sleep(3000); // restores, then reloads the page
+  const after = await get("jaguar-paper-v1");
+  return after?.balance === 12345
+    ? ""
+    : `the restore didn't bring the balance back (${after?.balance})`;
+});
 
 await check("Alt+K keeps the tool on: two horizontal lines in a row", async () => {
   await fresh();

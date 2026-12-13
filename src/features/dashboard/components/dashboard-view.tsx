@@ -15,6 +15,7 @@
  */
 import { GoalsCard } from "@/features/goals/goals-card";
 import { ReviewRhythmCard } from "@/features/notes/components/review-rhythm-card";
+import { FirstStepsCard } from "./first-steps-card";
 import { executionGap, type ExecutionGap } from "@/features/mirror/adjustments";
 import type { MirrorTrade } from "@/features/mirror/mirror";
 import { TimeSpentCard } from "./time-spent-card";
@@ -210,6 +211,9 @@ export function DashboardView() {
           tradeTimes={account.closed.map((t) => t.openedAt)}
         />
       )}
+
+      {/* A new account's first three steps (goes away once they're done) */}
+      <FirstStepsCard />
 
       {/* Your money, big and clear; the period buttons drive everything below */}
       <AccountHero

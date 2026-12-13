@@ -282,6 +282,28 @@ days you traded) or later. The templates in `notes/note-templates.ts` fill in
 the period's numbers from the journal. The Dashboard card
 (`notes/components/review-rhythm-card.tsx`) starts the note and opens it.
 
+## Backup and restore (added 13 Dec 2026)
+
+Settings > Backup (`features/backup`). **Download backup** writes every item
+that is your data (`isDataKey`, the same items cloud save copies; not the
+device's theme or the sync's own bookkeeping) into one JSON file,
+`jaguar-backup-YYYY-MM-DD.json`. **Restore from a file** checks the file first
+(`readBackup`): Jaguar's format and version, at most 20 MB and 2,000 items,
+and only Jaguar's own item names; anything else in the file is left out. It
+then says what will change and asks. The restore (`restoreBackup`) writes the
+backup's items and **never deletes**: items the backup doesn't have stay. If
+the browser runs out of space halfway, every item written is put back as it
+was. Then cloud save sends the restored items up and the page reloads, so
+every device gets them.
+
+## First three steps (added 13 Dec 2026)
+
+`dashboard/first-steps.ts` decides, from what you actually did, whether each
+step is done: a plan exists; a trade placed here (not imported) has a stop;
+a review has a real answer. The card (`first-steps-card.tsx`) uses step
+numbers and words, no icons. When all three are done it saves
+`jaguar-first-steps = "done"` and never shows again; Hide saves "hidden".
+
 ## Downloads: Excel, CSV, Word, PDF (added 12 Dec 2026)
 
 Journal and Reports have a **Download** menu (`components/ui/export-menu.tsx`).
