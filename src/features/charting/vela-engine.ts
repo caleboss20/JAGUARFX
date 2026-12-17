@@ -56,6 +56,7 @@ import {
 import type { VelaDoc } from "./vela-drawings";
 import { changedInputs, type VelaStudy } from "./vela-indicators";
 import { jaguarTheme } from "./vela-theme";
+import { isDarkColor } from "./chart-palette";
 
 export type VelaDrawingTools = {
   /** Show exactly these drawings. */
@@ -116,16 +117,6 @@ export type VelaEngine = {
 const ERASER = "eraser";
 
 let nextId = 1;
-
-/** Is a "#rrggbb" colour dark (so lines and text on it should be light)? */
-function isDarkColor(hex: string): boolean {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return false;
-  const n = parseInt(m[1], 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  // Perceived brightness (ITU-R BT.601), 0-255.
-  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
-}
 
 export async function createVelaEngine(
   el: HTMLElement,

@@ -21,7 +21,7 @@ import type {
   StudySeries,
   VolumeSeries,
 } from "@/features/charting/chart-api";
-import { readPalette, withAlpha } from "@/features/charting/chart-palette";
+import { onBackground, readPalette, withAlpha } from "@/features/charting/chart-palette";
 import {
   adx,
   atr,
@@ -92,6 +92,7 @@ export function useChartStudies({
   chartGen,
   chartType,
   candleStyle,
+  background,
   indicators,
 }: {
   chartRef: RefObject<ChartApi | null>;
@@ -101,6 +102,8 @@ export function useChartStudies({
   chartGen: number;
   chartType: ChartType;
   candleStyle: string;
+  /** A background you chose for the chart (null = Jaguar's own): candles take their ink from it. */
+  background: string | null;
   indicators: Indicator[];
 }) {
   const key = JSON.stringify(indicators);
@@ -123,7 +126,7 @@ export function useChartStudies({
     const build = () => {
       for (const s of studies) s.series.remove();
       studies = [];
-      const p = readPalette(el);
+      const p = onBackground(readPalette(el), background);
       candles.setColors(candleLook(chartType, candleStyle, p));
       const closes = (bars: Bar[]) => bars.map((b) => b.close);
 
@@ -386,5 +389,15 @@ export function useChartStudies({
       // eslint-disable-next-line react-hooks/exhaustive-deps -- we want the live value: is this chart still on the page?
       if (chartRef.current === chart) for (const s of studies) s.series.remove();
     };
-  }, [chartRef, candlesRef, volumeRef, containerRef, chartGen, chartType, candleStyle, key]);
+  }, [
+    chartRef,
+    candlesRef,
+    volumeRef,
+    containerRef,
+    chartGen,
+    chartType,
+    candleStyle,
+    background,
+    key,
+  ]);
 }

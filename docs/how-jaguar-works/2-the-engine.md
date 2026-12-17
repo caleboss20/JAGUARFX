@@ -256,6 +256,10 @@ Alt+Shift+P).
   data. The keys themselves never count, so you're only told about keys you
   don't use yet.
 
+## Black and white candles, like a mentor's TradingView (17 Dec 2026)
+
+The candle menu offers green & red, ash & black, and white & black (hollow rising candles, solid falling ones), plus a choice of chart background. The black and white candles used to take their colours from the app's light or dark theme, so in dark mode on a white chart they came out light grey on white. Now, when you choose a background, they take their ink from it: pure black on a light chart, like TradingView, and white on a dark one (`onBackground` in `charting/chart-palette.ts`, tested). With Jaguar's own background they still follow light and dark. Tip for the classic printed look: White & black candles on the White background.
+
 ## The order book, or DOM (added 12 Dec 2026)
 
 For day traders: the **DOM** tab beside **Order** in the order panel, like

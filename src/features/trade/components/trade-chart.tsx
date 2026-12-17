@@ -34,7 +34,7 @@ import type {
   PriceLine,
   VolumeSeries,
 } from "@/features/charting/chart-api";
-import { readPalette, TP_BLUE, withAlpha } from "@/features/charting/chart-palette";
+import { onBackground, readPalette, TP_BLUE, withAlpha } from "@/features/charting/chart-palette";
 import {
   BackToPlace,
   CrosshairPlus,
@@ -638,16 +638,24 @@ function Chart({
     };
   }, [backtestMode, reloadKey, light]);
 
+  // ---- The chart's background (candle-style menu) ----
+  const [chartBackground, setChartBackground] = useLocalPref<string>(
+    CHART_BACKGROUND_PREF,
+    "jaguar",
+  );
+  /** The background's colour, or null for Jaguar's own: black and white candles take their ink from it. */
+  const chosenBackground = backgroundColor(chartBackground);
+
   // ---- Volume colours follow the candle style ----
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const p = readPalette(el);
+    const p = onBackground(readPalette(el), chosenBackground);
     velaRef.current?.setVolumeColors(
       withAlpha(volumeBase(candleStyle, p, true), 0.35),
       withAlpha(volumeBase(candleStyle, p, false), 0.35),
     );
-  }, [candleStyle, chartGen]);
+  }, [candleStyle, chosenBackground, chartGen]);
 
   // Chart type + indicators (they also set the candles' own colours).
   useChartStudies({
@@ -658,6 +666,7 @@ function Chart({
     chartGen,
     chartType: chartType as ChartType,
     candleStyle,
+    background: chosenBackground,
     indicators,
   });
 
@@ -1240,11 +1249,7 @@ function Chart({
     [],
   );
 
-  // ---- The chart's background (candle-style menu) ----
-  const [chartBackground, setChartBackground] = useLocalPref<string>(
-    CHART_BACKGROUND_PREF,
-    "jaguar",
-  );
+  // ---- The chart's background (candle-style menu; declared above, with the candle colours) ----
   useEffect(() => {
     velaRef.current?.setBackground(backgroundColor(chartBackground));
   }, [chartBackground, chartGen]);
