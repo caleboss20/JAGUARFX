@@ -1091,11 +1091,11 @@ export function TradeWorkspace({
       {!analysis && (challenge ? <ChallengeStrip /> : <RoutineBanner />)}
 
       {/* Each part is its own card (chart, positions, panels), with a small gap on a
-          soft grey backdrop, like EdgeFlo: the panels no longer press against the
+          soft grey backdrop (8px), like EdgeFlo: the panels no longer press against the
           chart, and the screen reads as separate pieces instead of one clump. */}
-      <div className="bg-surface-raised relative flex min-h-0 flex-1 gap-1.5 p-1.5">
+      <div className="bg-surface-raised relative flex min-h-0 flex-1 gap-2 p-2">
         {/* ---- Chart + positions ---- */}
-        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-1.5">
+        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-2">
           {preview && preview === side && orderType === "market" && (
             <div className="border-border bg-surface absolute top-[50px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
               <span
@@ -1357,7 +1357,7 @@ export function TradeWorkspace({
         {planOpen && (
           <aside
             aria-label="Side panel"
-            className={`bg-surface w-[284px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-1.5 max-lg:right-[58px] max-lg:z-40 max-lg:shadow-2xl ${PANEL_CARD}`}
+            className={`bg-surface w-[284px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-2 max-lg:right-[56px] max-lg:z-40 max-lg:shadow-2xl ${PANEL_CARD}`}
           >
             <TradeSidePanel
               symbol={symbol}
@@ -1373,7 +1373,7 @@ export function TradeWorkspace({
         {orderPanelOpen && !analysis && (
           <aside
             aria-label="Order panel"
-            className={`bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-1.5 max-lg:right-[58px] max-lg:z-40 max-lg:shadow-2xl ${PANEL_CARD}`}
+            className={`bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-2 max-lg:right-[56px] max-lg:z-40 max-lg:shadow-2xl ${PANEL_CARD}`}
           >
             <OrderPanel
               symbol={symbol}

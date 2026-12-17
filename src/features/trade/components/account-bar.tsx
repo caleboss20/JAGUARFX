@@ -59,7 +59,7 @@ export function AccountBar({
 
   const [hide] = useHideMoney();
   return (
-    <header className="border-border bg-surface relative z-30 flex h-11 shrink-0 items-center gap-3 border-b px-3 lg:gap-6 lg:px-4">
+    <header className="bg-surface-raised relative z-30 flex h-12 shrink-0 items-center gap-3 px-3 lg:gap-6 lg:px-4">
       {/* Market (and the timeframe, when the chart toolbar is folded) keep their size;
           the money figures take what is left and never slide under them. */}
       <div className="flex shrink-0 items-center gap-2">

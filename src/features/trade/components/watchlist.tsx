@@ -143,12 +143,10 @@ function WatchRow({
         onClick={onPick}
         aria-current={active || undefined}
         title={`${market.name}: open on the chart`}
-        className="flex h-9 min-w-0 flex-1 items-center gap-2 text-left"
+        className="flex h-10 min-w-0 flex-1 items-center gap-2.5 text-left"
       >
         <CoinBadge symbol={market.symbol} className="size-[18px] shrink-0 text-[8px]" />
-        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold tracking-tight">
-          {name}
-        </span>
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{name}</span>
         <WatchPrice symbol={market.symbol} />
       </button>
       <button
@@ -176,8 +174,9 @@ function WatchRow({
 }
 
 /**
- * Last price and today's change. The price is coloured by the day's change
- * (up or down), like a broker's watchlist; forex shows its pipette smaller.
+ * Last price and today's change. Only the change is coloured: a calm column of
+ * plain prices reads faster than a wall of green and red (EdgeFlo, TradingView).
+ * Forex shows its pipette smaller.
  */
 function WatchPrice({ symbol }: { symbol: string }) {
   const tick = useLiveTick(symbol);
@@ -192,13 +191,7 @@ function WatchPrice({ symbol }: { symbol: string }) {
   const { main, pipette } = splitQuote(formatQuote(tick.price), isForex(symbol));
   return (
     <>
-      <span
-        className={cn(
-          LAST_COL,
-          "tabular shrink-0 text-right text-[12px] font-medium",
-          up ? "text-profit" : "text-loss",
-        )}
-      >
+      <span className={cn(LAST_COL, "tabular text-foreground shrink-0 text-right text-[12px]")}>
         {main}
         {pipette && <sup className="ml-px text-[8.5px]">{pipette}</sup>}
       </span>
