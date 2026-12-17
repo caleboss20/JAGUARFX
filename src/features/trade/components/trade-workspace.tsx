@@ -1055,7 +1055,7 @@ export function TradeWorkspace({
   }
 
   return (
-    <div className="bg-background flex h-dvh flex-col">
+    <div className="bg-backdrop flex h-dvh flex-col">
       {/* Says which mode you just switched to (work-mode.tsx). */}
       <ModeNotice />
       {/* The browser tab: market, live price, day change. */}
@@ -1093,7 +1093,7 @@ export function TradeWorkspace({
       {/* Each part is its own card (chart, positions, panels), with a small gap on a
           soft grey backdrop (8px), like EdgeFlo: the panels no longer press against the
           chart, and the screen reads as separate pieces instead of one clump. */}
-      <div className="bg-surface-raised relative flex min-h-0 flex-1 gap-2 p-2">
+      <div className="bg-backdrop relative flex min-h-0 flex-1 gap-2 p-2">
         {/* ---- Chart + positions ---- */}
         <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-2">
           {preview && preview === side && orderType === "market" && (

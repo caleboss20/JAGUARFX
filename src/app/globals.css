@@ -24,6 +24,9 @@
   --color-surface: #ffffff; /* cards, panels */
   --color-surface-raised: #f2f3f5; /* hover states, inputs, segmented controls */
   --color-border: #e0e3eb; /* 1px dividers and outlines (TradingView's divider grey) */
+  /* Behind the Trade screen's cards: always a step darker than the cards, so
+     the gaps between them read as space (light grey here, near-black in dark). */
+  --color-backdrop: #f2f3f5;
   /* The PAGE background. Unlike --color-background it is NOT overridden inside
      a `.theme-dark` island, so a dark island (the hero) can fade into the page. */
   --color-page: #ffffff;
@@ -90,6 +93,7 @@
   --color-surface: #121214;
   --color-surface-raised: #1a1a1d;
   --color-border: #232327;
+  --color-backdrop: #070708;
   --color-foreground: #ededed;
   --color-muted: #8a8a93;
   --color-brand-ink: #ffa31a;
