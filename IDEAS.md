@@ -749,6 +749,7 @@ All optional, as always.
 17. **TradingView Premium pro tools, later:** volume footprint, time price opportunity, tick charts, more alerts and history.
 18. **Trigger.dev for long background jobs, later** (the founder asked, 17 Dec 2026). Not needed now: the minute watcher is short and runs on Supabase pg_cron for free. Look again for AI reports, server backtests or alerts at large scale. Clerk was also considered and declined: sign-in stays on Supabase, which row-level security, cloud sync and the server watcher depend on.
 19. **Mentors and their students (the founder, 17 Dec 2026).** Next big feature, after the core build list is finished: trust, safety, the cross-device test, the discipline features and indicator alerts.
+20. **US stocks (NVDA, AAPL, TSLA), later** (the founder signed up to Alpaca, 17 Dec 2026). Alpaca's docs: the free Trading API plan is for individual traders or a personal app; a business serving its own users uses the Broker API (paid plans, or ask their sales team). The free plan is also IEX only (about 2% of trades in their own AAPL example), 30 live symbols and 200 history calls a minute, shared by every Jaguar user. Before building: ask Alpaca (or another provider) in writing for a licence to show prices to Jaguar's users, then add it behind our own adapter with the key on the server only (`ALPACA_KEY`, `ALPACA_SECRET` in .env.local and Vercel, never `NEXT_PUBLIC_`). Stocks also need market hours, opening gaps and splits in the engine.
 
 ### 11h. AI
 
