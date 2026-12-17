@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  partsRNote,
   excursions,
   formatDuration,
   plannedRR,
@@ -189,5 +190,34 @@ describe("profit handed back is called out", () => {
     expect(giveBack.text).toContain(
       "Price went +4.2R your way and you kept +0.1R: you gave back 4.1R",
     );
+  });
+});
+
+describe("partsRNote", () => {
+  // The founder's BTC trade (17 Dec 2026): 1:1.95 planned, parts taken early, 1.46R made.
+  const trade = {
+    side: "buy" as const,
+    entry: 45_517.67,
+    exit: 46_194.7,
+    stopLoss: 45_054.47,
+    takeProfit: 46_419.76,
+    size: 0.20554,
+    pnl: 139.16,
+    openedAt: 0,
+    closedAt: 1,
+    reason: "take-profit" as const,
+    parts: [{ done: true }],
+  };
+
+  it("explains why a trade closed in parts made less than planned", () => {
+    expect(partsRNote(trade)).toBe(
+      "1.95R was the plan if all of it reached the target. Part of it closed earlier, at a smaller profit, so the whole trade made 1.46R.",
+    );
+  });
+
+  it("says nothing for a trade with no parts closed, or no target", () => {
+    expect(partsRNote({ ...trade, parts: undefined })).toBeNull();
+    expect(partsRNote({ ...trade, parts: [{ done: false }] })).toBeNull();
+    expect(partsRNote({ ...trade, takeProfit: undefined })).toBeNull();
   });
 });

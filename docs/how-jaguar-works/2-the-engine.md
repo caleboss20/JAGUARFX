@@ -136,6 +136,8 @@ risk taken) appears after 10 decided trades. `parts-vs-full-client.ts` loads
 the candles from entry to 3 days after the close (the finest size that fits
 one request, through `toBar`) and caches settled results.
 
+**Why R can be less than planned (17 Dec 2026).** A trade review showed "Target hit", 1 : 1.95 planned, and +1.46R, which confused the founder. All three are right: part of the trade closed earlier at a smaller profit, so the average exit was below the target. "Target hit" says how the last part ended; the R counts every part. When a trade closed in parts and its R differs from the plan, the review now says so in one plain line under the numbers (`partsRNote` in `journal/trade-story.ts`, tested with that trade).
+
 ## The price guard (added 12 Dec 2026)
 
 Before any live price reaches the engine (where stops, targets and limits

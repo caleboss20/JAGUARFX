@@ -51,6 +51,7 @@ import {
 import {
   excursions,
   formatDuration,
+  partsRNote,
   plannedRR,
   resultR,
   sessionAt,
@@ -152,6 +153,7 @@ function TradeReviewBody({
   const buy = trade.side === "buy";
   const r = resultR(trade);
   const rr = plannedRR(trade);
+  const rNote = partsRNote(trade);
   const ex = story ? excursions(trade, story.candles, story.barMs) : null;
 
   return (
@@ -224,6 +226,7 @@ function TradeReviewBody({
             >
               {rr ? `1 : ${rr.toFixed(2)}` : "No target"}
             </Row>
+            {rNote && <p className="text-muted -mt-0.5 mb-1 text-[11px] leading-snug">{rNote}</p>}
             <Row label="How it ended">
               {trade.reason === "take-profit"
                 ? "Target hit"

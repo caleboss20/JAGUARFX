@@ -70,6 +70,24 @@ export function plannedRR(t: StoryTrade): number | undefined {
   return Math.abs(t.takeProfit - t.entry) / risk;
 }
 
+/**
+ * Why a trade closed in parts made less (or more) R than planned, in plain
+ * words, for the review's numbers: "Target hit" says how the last part ended,
+ * while the R counts every part. Null when there's nothing to explain.
+ */
+export function partsRNote(t: StoryTrade): string | null {
+  if (!(t.parts ?? []).some((p) => p.done)) return null;
+  const rr = plannedRR(t);
+  if (rr === undefined) return null;
+  const r = resultR(t);
+  // Rounded as shown on screen: equal numbers need no explanation.
+  if (r.toFixed(2) === rr.toFixed(2)) return null;
+  const planned = `${rr.toFixed(2)}R was the plan if all of it reached the target.`;
+  return r < rr
+    ? `${planned} Part of it closed earlier, at a smaller profit, so the whole trade made ${r.toFixed(2)}R.`
+    : `${planned} Part of it closed beyond the target, so the whole trade made ${r.toFixed(2)}R.`;
+}
+
 export type Excursions = {
   /** Furthest price went in your favour while the trade was open, in R (>= 0). */
   bestR: number;
