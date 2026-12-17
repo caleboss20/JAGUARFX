@@ -36,7 +36,7 @@ never forces.
 
 ### The Trade screen's layout (17 Dec 2026)
 
-The chart, the positions below it, the watchlist panel, the order panel and the icon strip are each their own card: a thin border and rounded corners, with a 6px gap on a soft grey backdrop, like EdgeFlo. Before, only a hairline separated them, so the panels pressed against the chart and the screen felt clumped. (`PANEL_CARD` in `trade-workspace.tsx`.)
+The chart, the positions below it, the watchlist panel, the order panel and the icon strip are each their own card: a thin border and rounded corners, with a 6px gap on a soft grey backdrop, like EdgeFlo. Before, only a hairline separated them, so the panels pressed against the chart and the screen felt clumped. The watchlist panel and the order panel sit beside the chart on screens 1024px wide or more (the watchlist used to float over the chart below 1280px, which covered the candles on zoomed-in laptops); below 1024px they float over the chart's right side. (`PANEL_CARD` in `trade-workspace.tsx`.)
 
 ## Accounts and levels
 

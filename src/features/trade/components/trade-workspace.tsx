@@ -1351,11 +1351,13 @@ export function TradeWorkspace({
         </div>
 
         {/* ---- Your whole plan, readable while you look at the chart ---- */}
-        {/* Watchlist, alerts and your plan, in tabs (trade-side-panel.tsx). */}
+        {/* Watchlist, alerts and your plan, in tabs (trade-side-panel.tsx). A card beside
+            the chart, with the same gap as the order panel, down to 1024px; below that it
+            floats over the chart's right side (as the order panel does). */}
         {planOpen && (
           <aside
             aria-label="Side panel"
-            className={`bg-surface w-[284px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-1.5 max-xl:right-[58px] max-xl:z-40 max-xl:shadow-2xl ${PANEL_CARD}`}
+            className={`bg-surface w-[284px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-1.5 max-lg:right-[58px] max-lg:z-40 max-lg:shadow-2xl ${PANEL_CARD}`}
           >
             <TradeSidePanel
               symbol={symbol}
