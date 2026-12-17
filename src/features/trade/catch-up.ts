@@ -9,6 +9,8 @@
  *
  *   - a pending order fills on the candle where price reached it (at its
  *     price; at the candle's open if price opened beyond it);
+ *   - a limit order's stop counts on the candle that filled it too: price
+ *     passes the entry before it can reach a stop beyond it;
  *   - an open trade's stop or target closes it on the candle where price
  *     touched it, at that level and that time. Stop first when one candle
  *     touches both (we can't see inside a candle: the cautious choice). A
@@ -149,6 +151,22 @@ export function missedEvents(
       if (price !== null) {
         events.push({ kind: "fill", id: o.id, at: c.time, price });
         waiting.splice(i, 1);
+        if (o.type === "limit") {
+          // A limit fills on the way towards its stop (a buy limit as price falls), so
+          // price passed the entry before it could reach the stop: if this candle went
+          // on to the stop, the trade was stopped out here, not on a later candle.
+          const sameCandle = stopOnFillCandle(o, c, quote);
+          if (sameCandle !== null) {
+            events.push({
+              kind: "exit",
+              id: o.id,
+              at: c.time,
+              price: sameCandle,
+              reason: "stop-loss",
+            });
+            continue;
+          }
+        }
         // Its stop and target count from the next candle on.
         open.push({
           id: o.id,
@@ -164,4 +182,21 @@ export function missedEvents(
     }
   }
   return events.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Where a limit order's stop closed it on the candle that filled it, or null
+ * if that candle never reached the stop. Fills at the stop, or at the open
+ * when the candle already opened past it (a gap: never better than reality).
+ */
+function stopOnFillCandle(
+  o: { side: "buy" | "sell"; stopLoss: number },
+  c: MidCandle,
+  quote: (mid: number, at: number) => Quote,
+): number | null {
+  const buy = o.side === "buy";
+  const atOpen = exitFill({ side: o.side, stopLoss: o.stopLoss }, quote(c.open, c.time));
+  if (atOpen) return atOpen.price;
+  const worst = quote(buy ? c.low : c.high, c.time);
+  return exitFill({ side: o.side, stopLoss: o.stopLoss }, worst) ? o.stopLoss : null;
 }

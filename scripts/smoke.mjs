@@ -534,13 +534,17 @@ await check(
     if (!(await until(`!!${plus}`, 4000))) return "no + beside the price";
     await js(`${plus}.click()`);
     // Above the price buying waits for a breakout (a stop) and selling for a rise (a limit);
-    // below it, the other way round.
+    // below it, the other way round; inside the spread both are limits (orderForLevel).
     const rows = `[...document.querySelectorAll("button")].map(b=>b.textContent.trim()).filter(t=>/^(Buy|Sell) (limit|stop) here$/.test(t))`;
     if (!(await until(`${rows}.length === 2`, 3000)))
       return "no buy and sell order rows in the + menu";
     const pair = (await js(`return ${rows}`)).sort().join(", ");
-    if (pair !== "Buy limit here, Sell stop here" && pair !== "Buy stop here, Sell limit here")
-      return `wrong orders for the price: ${pair}`;
+    const fair = [
+      "Buy limit here, Sell stop here",
+      "Buy stop here, Sell limit here",
+      "Buy limit here, Sell limit here",
+    ];
+    if (!fair.includes(pair)) return `wrong orders for the price: ${pair}`;
     const before = (await get("jaguar-paper-v1"))?.positions?.length ?? 0;
     await js(
       `[...document.querySelectorAll("button")].find(b=>/^(Buy|Sell) limit here$/.test(b.textContent.trim())).click()`,

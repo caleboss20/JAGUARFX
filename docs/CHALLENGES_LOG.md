@@ -194,6 +194,11 @@ and trust is gone.
 
 ---
 
+### Trade maths audit (17 Dec 2026)
+
+- **Problem:** while Jaguar wasn't watching, a limit order filled on a candle that also hit its stop stayed open to the next candle, and could survive a bounce it shouldn't have. **Cause:** the replay counted a new trade's stop only from the next candle. **Fix:** price passes the entry before a stop beyond it, so the stop now counts on the fill candle. **Guard:** `catch-up-fill-candle.test.ts`.
+- **Problem:** with the tab closed, the server filled waiting orders after your daily loss limit (lock mode) was reached. **Cause:** the server sees only the account, not the plan or your time zone. **Fix:** the app saves today's locking limits and your day's bounds into the account (`fill-hold.ts`); the server holds the fill. **Guard:** `fill-hold.test.ts` runs the real server watcher.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

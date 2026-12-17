@@ -78,6 +78,15 @@ function that checks the secret), fetches the candles since they were last
 checked, replays them through the same rules, and saves the result. It also
 runs Hunt for users who aren't online and sends phone alerts.
 
+## The trade maths audit (17 Dec 2026)
+
+Every fill, stop, target and part was checked again across the three copies of the trade rules (live in the app, catch-up after the tab was away, the server's minute watcher). Two of them share one module, `catch-up.ts`, so a fix there covers both. Two real problems were found and fixed:
+
+- **A limit order filled and stopped on the same candle.** While Jaguar wasn't watching, a buy limit could fill on a candle that then fell through its stop, and the trade stayed open until the next candle (and survived if price bounced back). Price has to pass the entry before it reaches a stop beyond it, so now the stop counts on the fill candle too (at the stop, or at the open if the candle opened past it). Tested in `catch-up-fill-candle.test.ts`.
+- **Guardrail locks while the tab is closed.** With "lock" chosen, reaching today's loss limit, trade cap or a locked profit target holds waiting orders in the app, but the server filled them anyway: it can't see your plan or your time zone. Now each save writes today's locking limits and the bounds of your day into the account (`dayGuard`, `fill-hold.ts`), and the server holds the order at the moment it would fill. A loss the server itself books counts too. Orders are held, never cancelled. Tested in `fill-hold.test.ts`, including the real server watcher.
+
+Checked and correct: limits fill at your price or better, stops at the market (slipping on a gap, never better), targets at the target price, stop checked first when one candle touches both, news and rollover spreads in all three places, parts and the breakeven move after the first part (only ever tighter).
+
 ## Hunt and phone alerts
 
 Hunt compares the live chart with your saved setups. A match alerts you on

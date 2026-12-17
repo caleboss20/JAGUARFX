@@ -12,6 +12,7 @@
  * trade without a stop can't take the account below zero while you're away.
  */
 import { catchParts, missedEvents, type MidCandle } from "./catch-up";
+import { fillsHeld } from "./fill-hold";
 import { bankPart } from "./take-part";
 import { FEE_RATE_PER_SIDE, positionPnl, riskAtStopUsd, STOP_OUT_LEVEL } from "./order-math";
 import { findStopOut } from "./stop-out-replay";
@@ -118,6 +119,8 @@ export function watchMarket(
       if (e.kind === "fill") {
         const o = state.pending.find((x) => x.id === e.id);
         if (!o) return;
+        // Your guardrails lock trading today (loss limit, trade cap): the order waits, as in the app.
+        if (fillsHeld(state, e.at)) return;
         const fee = stateFee(state, o.symbol, o.size, e.price);
         const pos: Position = {
           id: o.id,

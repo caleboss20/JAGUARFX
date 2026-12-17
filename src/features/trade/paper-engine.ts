@@ -27,6 +27,7 @@ import { catchParts } from "./catch-up";
 import { asList, asRecord } from "@/lib/stored";
 import { newsLockEvent, newsLockMessage, readNewsLock } from "@/features/news/news-lock";
 import { missedEvents, type MidCandle } from "./catch-up";
+import { dayGuardFor, type DayGuard } from "./fill-hold";
 import { watchAccount, watchFrom } from "./server-watch";
 import { partHit } from "./split-targets";
 import { useSyncExternalStore } from "react";
@@ -204,6 +205,12 @@ export type PaperState = {
    * a failure it finds comes back to the account list when the app loads.
    */
   challenge?: ChallengeInfo;
+  /**
+   * Today's locking guardrails and the bounds of your day, so the server's
+   * minute watcher holds waiting orders as the app does (fill-hold.ts).
+   * Written on every save; absent when nothing locks.
+   */
+  dayGuard?: DayGuard;
 };
 
 /** Something worth telling the trader about (shown as a toast). */
@@ -281,6 +288,7 @@ function load(): PaperState {
 }
 
 function commit(next: PaperState) {
+  next = withDayGuard(next);
   const prev = state;
   state = next;
   try {
@@ -293,6 +301,20 @@ function commit(next: PaperState) {
   trackWildLine(prev, next);
   noticeProfitTarget(prev, next);
   trackChallenge(next);
+}
+
+/**
+ * Saves today's locking limits into the account for the server (fill-hold.ts).
+ * Challenges follow the firm's rules, which the server applies itself.
+ */
+function withDayGuard(s: PaperState): PaperState {
+  const guard = activeAccountInfo()?.challenge
+    ? undefined
+    : dayGuardFor(dailyLimits(s.startingBalance), Date.now());
+  if (JSON.stringify(guard) === JSON.stringify(s.dayGuard)) return s;
+  const next = { ...s, dayGuard: guard };
+  if (!guard) delete next.dayGuard; // nothing locks: don't save an empty field
+  return next;
 }
 
 /** Tell you once, the moment today's closed profit reaches your plan's target. */
