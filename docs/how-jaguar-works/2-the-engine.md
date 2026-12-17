@@ -21,6 +21,13 @@ code, `src/app` only holds thin page and route files.
    each of those keys to Supabase's `user_data` table, one row per key. On
    another device it pulls them back. When a newer copy arrives, the page
    reloads to show it.
+   With two devices open at once, both can change the same item before either
+   sees the other's change. Before an item goes up, its cloud copy is checked
+   (17 Dec 2026): if another device changed it since the last sync, that
+   version is kept as a copy (`jaguar-sync-conflict:<key>`, synced and in the
+   backup file) instead of being overwritten; for a trading account the cloud
+   wins and this device's version is the one kept. Hands-on test on two
+   devices: `docs/CROSS_DEVICE_TEST.md`.
 3. **Each account has its own copy** (`data-owner.ts`), so two people on one
    computer don't see each other's trades.
 4. **Damaged data never crashes a page.** Everything saved is read through

@@ -199,6 +199,10 @@ and trust is gone.
 - **Problem:** while Jaguar wasn't watching, a limit order filled on a candle that also hit its stop stayed open to the next candle, and could survive a bounce it shouldn't have. **Cause:** the replay counted a new trade's stop only from the next candle. **Fix:** price passes the entry before a stop beyond it, so the stop now counts on the fill candle. **Guard:** `catch-up-fill-candle.test.ts`.
 - **Problem:** with the tab closed, the server filled waiting orders after your daily loss limit (lock mode) was reached. **Cause:** the server sees only the account, not the plan or your time zone. **Fix:** the app saves today's locking limits and your day's bounds into the account (`fill-hold.ts`); the server holds the fill. **Guard:** `fill-hold.test.ts` runs the real server watcher.
 
+### Two devices open at once (17 Dec 2026)
+
+- **Problem:** with Jaguar open on two devices, an edit on one (a note, a journal review, a plan) could be silently overwritten by an edit on the other, and then lost on both. **Cause:** a device only pulls when opened or shown again, and its push sent its whole item without checking whether the cloud copy had changed elsewhere. **Fix:** each push first reads the cloud copy; if another device changed it, that version is kept as a copy (`jaguar-sync-conflict:<key>`) rather than lost, and a trading account waits and pulls instead (the cloud wins there). **Guard:** `pushDecision` tests in `cloud-sync.test.ts`, and the hands-on checklist `docs/CROSS_DEVICE_TEST.md`. **Still open:** the two versions aren't merged; one wins and the other is set aside. A merge per item (notes, reviews) can come later.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

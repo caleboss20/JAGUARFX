@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerprint, pullDecision, syncable } from "./cloud-sync";
+import { CONFLICT_PREFIX, fingerprint, pullDecision, pushDecision, syncable } from "./cloud-sync";
 
 describe("cloud save: what a pull does", () => {
   it("brings in a change made elsewhere (another device or the watcher)", () => {
@@ -28,5 +28,30 @@ describe("cloud save: what a pull does", () => {
     expect(syncable("jaguar-theme")).toBe(false);
     expect(syncable("jaguar-sync-base")).toBe(false);
     expect(syncable("sb-abc-auth-token")).toBe(false);
+  });
+});
+
+describe("cloud save: what a push does", () => {
+  const base = fingerprint("v1");
+
+  it("sends a change when nobody else changed the cloud copy", () => {
+    expect(pushDecision("v2", "v1", base, "jaguar-notes")).toBe("push");
+    expect(pushDecision("v2", null, base, "jaguar-notes")).toBe("push");
+  });
+
+  it("keeps the other device's version as a copy when both changed it", () => {
+    expect(pushDecision("v2-here", "v2-there", base, "jaguar-notes")).toBe("keep-copy");
+  });
+
+  it("never overwrites a trading account changed elsewhere: it waits and pulls", () => {
+    expect(pushDecision("v2-here", "v2-server", base, "jaguar-paper-v1")).toBe("wait");
+  });
+
+  it("lets the first sync on a new device go through the pull first", () => {
+    expect(pushDecision("mine", "theirs", undefined, "jaguar-notes")).toBe("push");
+  });
+
+  it("doesn't copy the copies", () => {
+    expect(pushDecision("a", "b", base, CONFLICT_PREFIX + "jaguar-notes")).toBe("push");
   });
 });

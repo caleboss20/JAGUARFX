@@ -15,6 +15,11 @@
  * a trading account: there the cloud wins, because the server watcher may
  * have closed a trade at its stop or target.
  *
+ * Before an item goes up, its cloud copy is checked: if another device changed
+ * it since this browser last synced (two devices open at once), that version
+ * is never silently overwritten. It is kept as a copy (CONFLICT_PREFIX), and
+ * for a trading account the push waits and the cloud's version comes in.
+ *
  * Push and pull take turns (one queue). Running together, they overwrote each
  * other's fingerprints, and a pull then took this browser's own copy from a
  * few seconds ago for news from elsewhere: it wrote it back over what you had
@@ -31,6 +36,12 @@ const BASE_KEY = "jaguar-sync-base"; // fingerprints of what was last synced
 const PULLED_KEY = "jaguar-sync-pulled"; // newest cloud change already pulled
 const RELOADED_KEY = "jaguar-sync-reloaded"; // (sessionStorage) avoid reload loops
 const NOT_SYNCED = new Set([BASE_KEY, PULLED_KEY]);
+/**
+ * The other device's version of an item, kept when both changed it at once
+ * (one copy per item, the latest). A Jaguar key, so it is synced and goes
+ * into the backup file: two devices' work is never lost, only set aside.
+ */
+export const CONFLICT_PREFIX = "jaguar-sync-conflict:";
 export const HEARTBEAT_KEY = "jaguar-heartbeat";
 
 const PUSH_MS = 4000;
@@ -85,6 +96,38 @@ export function pullDecision(
   const changedHere = local !== null && baseFp !== undefined && fingerprint(local) !== baseFp;
   if (changedHere && !isAccountKey(key)) return "keep";
   return "take";
+}
+
+/**
+ * What a push should do with one changed item, given its cloud copy now. Pure (tested).
+ *   "push"       nobody else changed it since the last sync: send this browser's value
+ *   "keep-copy"  another device changed it too: keep theirs as a copy, then send ours
+ *   "wait"       a trading account changed elsewhere (the watcher, another device):
+ *                don't overwrite it; keep ours as a copy and pull theirs in
+ */
+export function pushDecision(
+  local: string,
+  cloud: string | null,
+  baseFp: string | undefined,
+  key = "",
+): "push" | "keep-copy" | "wait" {
+  if (cloud === null || cloud === local) return "push";
+  // Never seen here before (first sync on this device): the pull decides first.
+  if (baseFp === undefined || fingerprint(cloud) === baseFp) return "push";
+  if (key.startsWith(CONFLICT_PREFIX)) return "push"; // copies don't get copies
+  return isAccountKey(key) ? "wait" : "keep-copy";
+}
+
+/** Set aside one version of an item, so it can be found in a backup. */
+function keepCopy(key: string, value: string) {
+  try {
+    localStorage.setItem(
+      CONFLICT_PREFIX + key,
+      JSON.stringify({ savedAt: new Date().toISOString(), value }),
+    );
+  } catch {
+    // No room: the push still waits or goes, as decided; nothing else is touched.
+  }
 }
 
 /** One at a time: push and pull never run together (see the top of this file). */
@@ -190,14 +233,32 @@ async function pushTurn() {
   if (!sb || !running || owner() !== running) return;
   const base = readBase();
   const seen = new Set<string>();
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
+  let pullAfter = false;
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i) ?? "");
+  for (const key of keys) {
     if (!key || !syncable(key)) continue;
     seen.add(key);
     const value = localStorage.getItem(key);
     if (value === null) continue;
     const fp = fingerprint(value);
     if (base[key] === fp) continue;
+    // Changed here: check nobody else changed the cloud copy since our last sync.
+    if (base[key] !== undefined) {
+      const { data: row, error: readError } = await sb
+        .from("user_data")
+        .select("value")
+        .eq("key", key)
+        .maybeSingle();
+      if (readError) continue; // can't check: try again next time, never overwrite blind
+      const cloud = (row as { value: string } | null)?.value ?? null;
+      const decision = pushDecision(value, cloud, base[key], key);
+      if (decision !== "push") keepCopy(key, decision === "wait" ? value : cloud!);
+      if (decision === "wait") {
+        pullAfter = true;
+        continue;
+      }
+    }
     const { error } = await sb.from("user_data").upsert({ key, value });
     if (!error) base[key] = fp;
   }
@@ -208,6 +269,8 @@ async function pushTurn() {
     if (!error) delete base[key];
   }
   writeBase(base);
+  // A trading account changed elsewhere: bring that version in (the cloud wins there).
+  if (pullAfter) void pullNow();
 }
 
 async function heartbeat() {
