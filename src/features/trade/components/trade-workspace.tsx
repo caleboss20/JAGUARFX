@@ -140,6 +140,9 @@ const toField = (n: number) => n.toFixed(priceDecimals(n));
 const parse = (s: string) =>
   s.trim() === "" || !Number.isFinite(Number(s)) ? undefined : Number(s);
 
+/** Each part of the workspace is a card: a thin border and soft corners (see the layout below). */
+const PANEL_CARD = "border-border rounded-lg border";
+
 export function TradeWorkspace({
   initialSymbol,
   huntMatchId,
@@ -1087,11 +1090,12 @@ export function TradeWorkspace({
       )}
       {!analysis && (challenge ? <ChallengeStrip /> : <RoutineBanner />)}
 
-      {/* Edge to edge: only a hairline separates the chart from the panels, so the
-          chart gets every pixel the panels don't need. */}
-      <div className="bg-border relative flex min-h-0 flex-1 gap-px">
+      {/* Each part is its own card (chart, positions, panels), with a small gap on a
+          soft grey backdrop, like EdgeFlo: the panels no longer press against the
+          chart, and the screen reads as separate pieces instead of one clump. */}
+      <div className="bg-surface-raised relative flex min-h-0 flex-1 gap-1.5 p-1.5">
         {/* ---- Chart + positions ---- */}
-        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-px">
+        <div ref={columnRef} className="relative flex min-w-0 flex-1 flex-col gap-1.5">
           {preview && preview === side && orderType === "market" && (
             <div className="border-border bg-surface absolute top-[50px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border py-1 pr-1 pl-3 text-[12px] shadow-lg">
               <span
@@ -1122,7 +1126,7 @@ export function TradeWorkspace({
           <section
             aria-label="Chart"
             className={cn(
-              "bg-surface relative min-h-0 flex-1",
+              `bg-surface relative min-h-0 flex-1 overflow-hidden ${PANEL_CARD}`,
               positionsMax && positionsOpen && !positionsHidden && "hidden",
             )}
           >
@@ -1308,7 +1312,7 @@ export function TradeWorkspace({
             <section
               aria-label="Positions"
               className={cn(
-                "bg-surface shrink-0 overflow-hidden",
+                `bg-surface shrink-0 overflow-hidden ${PANEL_CARD}`,
                 positionsMax && positionsOpen && "min-h-0 flex-1",
               )}
               style={
@@ -1351,7 +1355,7 @@ export function TradeWorkspace({
         {planOpen && (
           <aside
             aria-label="Side panel"
-            className="bg-surface w-[284px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-0 max-xl:right-[52px] max-xl:z-40 max-xl:shadow-2xl"
+            className={`bg-surface w-[284px] shrink-0 overflow-hidden max-xl:absolute max-xl:inset-y-1.5 max-xl:right-[58px] max-xl:z-40 max-xl:shadow-2xl ${PANEL_CARD}`}
           >
             <TradeSidePanel
               symbol={symbol}
@@ -1367,7 +1371,7 @@ export function TradeWorkspace({
         {orderPanelOpen && !analysis && (
           <aside
             aria-label="Order panel"
-            className="bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-0 max-lg:right-[52px] max-lg:z-40 max-lg:shadow-2xl"
+            className={`bg-surface w-[280px] shrink-0 overflow-hidden max-lg:absolute max-lg:inset-y-1.5 max-lg:right-[58px] max-lg:z-40 max-lg:shadow-2xl ${PANEL_CARD}`}
           >
             <OrderPanel
               symbol={symbol}

@@ -66,7 +66,7 @@ export function SideRail({
         onClick={() => setHidden(false)}
         aria-label="Show the watchlist, alerts and plan icons"
         title="Show the watchlist, alerts and plan icons"
-        className="border-border bg-surface text-muted hover:text-foreground hover:bg-foreground/5 flex w-3.5 shrink-0 items-center justify-center border-l transition-colors"
+        className="border-border bg-surface text-muted hover:text-foreground hover:bg-foreground/5 flex w-3.5 shrink-0 items-center justify-center rounded-lg border transition-colors"
       >
         <ChevronLeft className="size-3" aria-hidden />
       </button>
@@ -74,7 +74,7 @@ export function SideRail({
   return (
     <nav
       aria-label="Watchlist, alerts and plan"
-      className="border-border bg-surface flex w-10 shrink-0 flex-col items-center gap-1 border-l py-2"
+      className="border-border bg-surface flex w-10 shrink-0 flex-col items-center gap-1 rounded-lg border py-2"
     >
       {TABS.map(({ id, label, Icon }) => {
         const active = open && tab === id;
