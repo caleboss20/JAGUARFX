@@ -240,6 +240,10 @@ and trust is gone.
 
 - **Problem:** found by the founder: Analysis mode hid the order panel, but an open trade's stop and target could still be dragged on the chart, so studying could change a real trade. **Fix:** Analysis mode shows those lines locked (`analysis-lines.ts`); price alerts stay movable. **Guard:** `analysis-lines.test.ts`, and a smoke check that looks for any line it can grab.
 
+### The stop-dragging test failed at some hours of the day (18 Dec 2026)
+
+- **Problem:** the smoke test "stop loss can be dragged" passed in the morning and failed later, with no change to the chart. **Cause:** the test's made-up price is a slow wave; near its bottom, the test's stop sat just below the visible chart, so there was nothing to grab. The new Analysis mode check had the same weakness and could pass without looking at anything. **Fix and guard:** both now put the stop on the side with room (`tradeWithVisibleStop` in `scripts/smoke.mjs`). The app itself was fine.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

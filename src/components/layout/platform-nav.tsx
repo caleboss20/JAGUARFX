@@ -8,12 +8,14 @@
  * Client Components because they read the current URL to highlight the active item.
  * Both read from the same `platformNav` config, so they can never get out of sync.
  */
-import { ChevronRight, FlaskConical, Landmark, Sparkles } from "lucide-react";
+import { ChevronRight, FlaskConical, Landmark, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { extrasNav, platformNav, realNav } from "@/config/site";
 import { cn } from "@/lib/utils";
+import { CLASSES_READY } from "@/features/classes/class-rules";
+import { useClasses } from "@/features/classes/use-classes";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
 import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
 
@@ -36,17 +38,31 @@ function useIsActive() {
   return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * Class: under Extras until you have one, then in the main list below
+ * Challenges, so it takes no room from people who don't teach.
+ */
+const CLASS_ITEM = { label: "Class", href: "/class", icon: Users };
+function useNavWithClass() {
+  const { classes } = useClasses();
+  if (!CLASSES_READY) return { main: platformNav, extras: extrasNav };
+  if (classes.length === 0) return { main: platformNav, extras: [CLASS_ITEM, ...extrasNav] };
+  const main = platformNav.flatMap((x) => (x.href === "/challenges" ? [x, CLASS_ITEM] : [x]));
+  return { main, extras: extrasNav };
+}
+
 export function SidebarNav() {
+  const { main, extras } = useNavWithClass();
   const isActive = useIsActive();
   const toReview = useTradesToReview();
-  const onExtra = extrasNav.some((x) => isActive(x.href));
+  const onExtra = extras.some((x) => isActive(x.href));
   // Folded by default; open while you're on one of its pages, or once you open it.
   const [extrasOpen, setExtrasOpen] = useState<boolean | null>(null);
   const extrasShown = extrasOpen ?? onExtra;
 
   return (
     <nav className="flex flex-col gap-1">
-      {platformNav.map(({ label, href, icon: Icon }) => {
+      {main.map(({ label, href, icon: Icon }) => {
         const active = isActive(href);
         return (
           <Link
@@ -100,7 +116,7 @@ export function SidebarNav() {
       </button>
       {extrasShown && (
         <div className="border-border sidebar-collapsed:ml-0 sidebar-collapsed:border-0 sidebar-collapsed:pl-0 ml-[17px] flex flex-col gap-1 border-l pl-2">
-          {extrasNav.map(({ label, href, icon: Icon }) => {
+          {extras.map(({ label, href, icon: Icon }) => {
             const active = isActive(href);
             return (
               <Link

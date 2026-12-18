@@ -411,6 +411,17 @@ days you traded) or later. The templates in `notes/note-templates.ts` fill in
 the period's numbers from the journal. The Dashboard card
 (`notes/components/review-rhythm-card.tsx`) starts the note and opens it.
 
+## Classes (added 18 Dec 2026)
+
+`features/classes/class-rules.ts` holds the rules. A trade belongs to an
+assignment if it closed between the moment it was set and the end of its last
+day. It breaks a limit if it risked more than allowed or was on another market
+(those don't count towards the number of trades). Any broken limit puts the
+student at the top of the list. The mentor's classes are saved under
+`jaguar-classes`; a damaged save reads as empty. `CLASSES_READY` keeps the page,
+the menu line and the Dashboard card off the live site until students can join,
+which needs database tables with their own privacy rules.
+
 ## Backup and restore (added 13 Dec 2026)
 
 Settings > Backup (`features/backup`). **Download backup** writes every item

@@ -48,6 +48,10 @@ Most traders don't fail a prop-firm challenge because their strategy is bad: the
 
 It shows as a dashed "Your stop" tile on the Trade screen's challenge strip (dashed, so it never reads as one of the firm's rules), and as a card on the challenge page with how much of each stop is used and how far the firm's own limit still is. The firm's rules still apply on top, unchanged.
 
+### Class, for mentors (18 Dec 2026, not on the live site yet)
+
+A new mentor first gets a welcome page: what a class does for them, three example students, how it works in six steps (three to set up, three to follow every student), and what they can and can't see. Then they create a class (a name, any starting balance, and a risk limit per trade if they want one; nothing is filled in for them) and set assignments: the market, how many trades, the risk limit and the last day. The class page leads with how many students need the mentor, then lists the students, the ones who broke a limit first. Picking a student shows each trade and the limit it broke. An example class, always labelled as made up, shows what a full one looks like. Mentors get in from a card on the Dashboard, or from Class in the menu: under Extras until they have a class, then below Challenges. The welcome photo and the example students' faces are stock photos, listed in `docs/design-refs/photo-credits.md`. The picture on an empty class, a jaguar's big paw prints with a cub's small ones following, stands for mentor and student (`paw-trail.tsx`). Students can't join yet, so it stays hidden on the live site.
+
 ### Analysis mode can't touch your trades (18 Dec 2026)
 
 In Analysis mode your open trades' stops and targets still show on the chart, but they're locked, so a slip of the mouse while you study can't change a trade. They still work: price reaching one closes the trade. Switch to Trade mode to move them. Price alerts can still be moved.

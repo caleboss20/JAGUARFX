@@ -361,21 +361,36 @@ await check("damaged saved data: every page still opens", async () => {
   return bad.join("\n      ");
 });
 
-await check("stop loss can be dragged on the chart", async () => {
+/**
+ * An open trade whose stop is on the visible part of the chart. The made-up
+ * price is a slow wave around 46,800: near its bottom a stop below the price is
+ * off the screen (and near its top, one above), so the stop goes on the side
+ * towards the middle. `tighter` is the way to drag it: 1 is down, -1 is up.
+ */
+function tradeWithVisibleStop() {
   // Around the made-up price right now, so the stop isn't already hit when the page opens.
   const live = fakePrice(Date.now());
+  const long = live > 46800;
+  const stop = long ? live - 150 : live + 150;
+  return {
+    tighter: long ? -1 : 1,
+    trade: position({
+      side: long ? "buy" : "sell",
+      entry: live,
+      stopLoss: stop,
+      initialStopLoss: stop,
+      takeProfit: long ? live + 900 : live - 900,
+      // Opened just now: an hour-old trade is replayed over the last hour on load
+      // (catch-up), and the made-up price can swing past this stop in an hour.
+      openedAt: Date.now() - 5000,
+    }),
+  };
+}
+
+await check("stop loss can be dragged on the chart", async () => {
+  const { trade, tighter } = tradeWithVisibleStop();
   await fresh({
-    "jaguar-paper-v1": account([
-      position({
-        entry: live,
-        stopLoss: live - 150,
-        initialStopLoss: live - 150,
-        takeProfit: live + 900,
-        // Opened just now: an hour-old trade is replayed over the last hour on load
-        // (catch-up), and the made-up price can swing past this stop in an hour.
-        openedAt: Date.now() - 5000,
-      }),
-    ]),
+    "jaguar-paper-v1": account([trade]),
   });
   await go("/trade");
   if (!(await until(CHART))) return "the chart didn't load";
@@ -391,7 +406,7 @@ await check("stop loss can be dragged on the chart", async () => {
         `return [...document.querySelectorAll("[data-jaguar-chart] *, [data-jaguar-chart]")].some(e=>e.style?.cursor==="ns-resize")`,
       );
       if (!over) continue;
-      await drag(700, y, 700, y - 40);
+      await drag(700, y, 700, y + 40 * tighter);
       const now = (await get("jaguar-paper-v1")).positions[0]?.stopLoss;
       if (now === undefined) {
         const t = (await get("jaguar-paper-v1")).closed?.[0];
@@ -402,7 +417,7 @@ await check("stop loss can be dragged on the chart", async () => {
         y += 12;
         continue;
       }
-      return now > before ? "" : `moved the wrong way: ${before} to ${now}`;
+      return now < before === (tighter === 1) ? "" : `moved the wrong way: ${before} to ${now}`;
     }
   return "nothing moved it";
 });
@@ -497,18 +512,10 @@ await check("analysis mode: only the chart, and trading still works underneath",
 });
 
 await check("analysis mode: a trade's stop and target can't be dragged", async () => {
-  const live = fakePrice(Date.now());
+  const { trade } = tradeWithVisibleStop();
   await fresh({
     "jaguar-work-mode": "analysis",
-    "jaguar-paper-v1": account([
-      position({
-        entry: live,
-        stopLoss: live - 150,
-        initialStopLoss: live - 150,
-        takeProfit: live + 900,
-        openedAt: Date.now() - 5000,
-      }),
-    ]),
+    "jaguar-paper-v1": account([trade]),
   });
   await go("/trade");
   if (!(await until(CHART))) return "the chart didn't load";

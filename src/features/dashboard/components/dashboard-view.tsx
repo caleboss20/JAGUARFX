@@ -13,6 +13,7 @@
  * Everything is read from the same stores the Trade screen, Strategy and
  * Journal write to, so it updates as you trade.
  */
+import { ClassCard } from "@/features/classes/components/class-card";
 import { GoalsCard } from "@/features/goals/goals-card";
 import { ReviewRhythmCard } from "@/features/notes/components/review-rhythm-card";
 import { FirstStepsCard } from "./first-steps-card";
@@ -262,6 +263,9 @@ export function DashboardView() {
 
       {/* Prop-firm practice: live tries, how close to the target, room before a limit */}
       <ChallengesCard />
+
+      {/* For mentors: create a class, or open the one you have */}
+      <ClassCard />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
         <StreakCard account={account} discipline={discipline} />
