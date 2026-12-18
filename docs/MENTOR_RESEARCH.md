@@ -73,3 +73,27 @@ reference per student, so matching is quick; a lesson link only current students
 leverage, targets, stop) linked to what students then did; a lesson brief before each class; a mentor's public
 record of setups posted before the move. Holding or moving money needs a licensed payment company and the
 founder's decision. This mentor also teaches NVDA, which Jaguar doesn't have (stock prices need a licence).
+
+## Who already does part of this (read 18 Dec 2026)
+
+From a few pages of each product. "Not mentioned" is not proof that it's missing: try each one before telling
+an investor it lacks something.
+
+| Product | Does well | Not mentioned on the pages read |
+|---|---|---|
+| TradeZella, Tradervue, TraderInsight | Mentor sees real trades and comments | Assignments, class rules, practice account |
+| AlgoBars | Closest rival: branded app for academies; forex and crypto, paper trading, replay, risk controls; $3 per active student a month | Assignments, comments on a trade, mentor-set class rules |
+| HowTheMarketWorks, StockTrak | Classes, lessons and quizzes set by the teacher, custom rules, required trade notes, reports | Comments on one trade, the same past chart for all. StockTrak's prices are 15 minutes late |
+| ETNA | Paper trading with progress, badges and leaderboards; leads to live broker accounts | Forex, crypto, assignments |
+| FX Replay | Candle replay, AI feedback | Not checked: nothing found about classes |
+| Skool ($9 + 10%, or $99 + 2.9% a month) | Community, courses, live calls | Mobile money, trade tracking |
+| Whop (2.7% + $0.30 a card payment) | Selling access | Mobile money, trade tracking. Reviews mention payouts on hold |
+| Selar | Adds and removes paying Telegram members by itself | Trade tracking. Fees and MoMo: its pricing page didn't load |
+
+**So "nobody does this" is not true.** No product read joins four things: payment and access, class work with the
+mentor's own rules, recorded practice on live and past charts, and feedback on a single trade.
+
+More sources: https://algobars.com/educators, https://algobars.com/white-label-trading-academy,
+https://www.howthemarketworks.com/classroom/, https://www.stocktrak.com/stock-market-simulations/,
+https://www.etnasoft.com/trading-educators/, https://www.skool.com/pricing, https://whop.com/pricing,
+https://selar.com/blog/?p=7651, https://skoolprep.com/skool-vs-whop
