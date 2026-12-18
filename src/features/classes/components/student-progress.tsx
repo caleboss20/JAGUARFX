@@ -13,11 +13,11 @@ import {
   needsMentor,
   STANDING_TEXT,
   type Assignment,
-  type CheckedTrade,
   type Progress,
   type Standing,
   type Student,
 } from "../class-rules";
+import type { JudgedTrade } from "../performance";
 import { breakDetail, resultR } from "../trade-rules";
 import { Replies } from "./replies";
 import { resultColour, rText, shortDay } from "./words";
@@ -237,7 +237,7 @@ function StudentDetail({
         </p>
       ) : (
         <>
-          <TradeList key={p.student.id} trades={p.trades} task={task} />
+          <TradeList key={p.student.id} trades={p.trades.map((trade) => ({ trade, task }))} />
           <p className="mt-4 flex items-baseline justify-between text-[13.5px] font-semibold">
             Total <Result pct={sum(p.trades.map((t) => t.resultPct))} r={totalR} />
           </p>
@@ -263,14 +263,14 @@ const TRADES_SHOWN = 10;
 const TRADES_MORE = 50;
 
 /** Each trade with its result and any rule it broke, the latest first: the same for the mentor and the student. */
-export function TradeList({ trades, task }: { trades: CheckedTrade[]; task: Assignment }) {
+export function TradeList({ trades }: { trades: JudgedTrade[] }) {
   const [shown, setShown] = useState(TRADES_SHOWN);
-  const latest = [...trades].sort((x, y) => y.closedAt - x.closedAt);
+  const latest = [...trades].sort((x, y) => y.trade.closedAt - x.trade.closedAt);
   return (
     <>
       <ul className="divide-border border-border mt-5 divide-y border-y">
-        {latest.slice(0, shown).map((t) => (
-          <li key={t.id} className="flex items-start justify-between gap-3 py-3">
+        {latest.slice(0, shown).map(({ trade: t, task }) => (
+          <li key={`${task.id} ${t.id}`} className="flex items-start justify-between gap-3 py-3">
             <div className="min-w-0">
               <p className="text-[13.5px] font-medium">
                 {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)}

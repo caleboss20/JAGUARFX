@@ -2,11 +2,13 @@
 /**
  * Students over time: do they keep the rules more often, and does it pay? The
  * mentor narrows it by class, student, strategy and period, and every number
- * on the page follows.
+ * on the page follows. With one student picked, their own story comes after the
+ * figures (student-focus.tsx).
  */
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { deviceTimeZone } from "../class-time";
+import type { Student } from "../class-rules";
 import type { ClassGroup } from "../mentor-dashboard";
 import {
   performanceOf,
@@ -18,6 +20,7 @@ import {
 import { Figures, FLAT_CARD } from "./figures";
 import { Select } from "./form-field";
 import { ResultLine } from "./result-line";
+import { StudentFocus, StudentPlaces } from "./student-focus";
 import { Face } from "./student-progress";
 import { TradeBars } from "./trade-bars";
 import { rText, resultColour } from "./words";
@@ -79,9 +82,13 @@ export function PerformancePage({
           >
             {who?.name ?? "Student progress"}
           </h1>
-          <p className="text-muted mt-1 text-[14px]">
-            Every assignment trade, judged by the rules it was made under.
-          </p>
+          {who ? (
+            <StudentPlaces groups={shown} studentId={who.id} now={now} />
+          ) : (
+            <p className="text-muted mt-1 text-[14px]">
+              Every assignment trade, judged by the rules it was made under.
+            </p>
+          )}
         </div>
       </header>
 
@@ -146,7 +153,7 @@ export function PerformancePage({
             : "No assignment trades match these choices."}
         </p>
       ) : (
-        <Results p={p} onPick={onPick} />
+        <Results p={p} who={who} onPick={onPick} />
       )}
     </div>
   );
@@ -156,9 +163,12 @@ const percent = (part: number, whole: number) => `${Math.round((part / whole) * 
 
 function Results({
   p,
+  who,
   onPick,
 }: {
   p: Performance;
+  /** The student picked, if one is. */
+  who?: Student;
   onPick: (classId?: string, studentId?: string) => void;
 }) {
   const { all } = p;
@@ -204,32 +214,35 @@ function Results({
           ),
         }))}
       />
-      <StatsTable
-        title="By student"
-        first="Student"
-        withChange
-        rows={p.students.map((s) => ({
-          ...s,
-          key: `${s.cls.id} ${s.student.id}`,
-          head: (
-            <button
-              type="button"
-              onClick={() => onPick(s.cls.id, s.student.id)}
-              className="group flex items-center gap-3 text-left"
-            >
-              <Face student={s.student} />
-              <span>
-                <span dir="auto" className="block font-semibold group-hover:underline">
-                  {s.student.name}
+      {who && <StudentFocus key={who.id} trades={p.trades} name={who.name.split(" ")[0]} />}
+      {!who && (
+        <StatsTable
+          title="By student"
+          first="Student"
+          withChange
+          rows={p.students.map((s) => ({
+            ...s,
+            key: `${s.cls.id} ${s.student.id}`,
+            head: (
+              <button
+                type="button"
+                onClick={() => onPick(s.cls.id, s.student.id)}
+                className="group flex items-center gap-3 text-left"
+              >
+                <Face student={s.student} />
+                <span>
+                  <span dir="auto" className="block font-semibold group-hover:underline">
+                    {s.student.name}
+                  </span>
+                  <span dir="auto" className="text-muted block text-[12.5px]">
+                    {s.cls.name}
+                  </span>
                 </span>
-                <span dir="auto" className="text-muted block text-[12.5px]">
-                  {s.cls.name}
-                </span>
-              </span>
-            </button>
-          ),
-        }))}
-      />
+              </button>
+            ),
+          }))}
+        />
+      )}
     </>
   );
 }

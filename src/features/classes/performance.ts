@@ -6,10 +6,17 @@
  * Only trades made for an assignment are here: those have rules to be judged
  * by. Each is judged by the rules it was made under, not by today's.
  */
-import { progressOf, type CheckedTrade, type MentorClass, type Student } from "./class-rules";
+import {
+  progressOf,
+  type Assignment,
+  type CheckedTrade,
+  type MentorClass,
+  type Student,
+} from "./class-rules";
 import { dateIn } from "./class-time";
 import { levelAt, standingMove, type LevelAt } from "./levels";
 import type { ClassGroup } from "./mentor-dashboard";
+import { TRADES_TO_COMPARE } from "./student-focus";
 import { resultR } from "./trade-rules";
 
 export type Filter = {
@@ -41,21 +48,24 @@ export type Period = {
 /** Is a student keeping the rules more often than before? */
 export type Change = "better" | "steady" | "slipping" | "tooFew";
 
+/** A trade with the assignment whose rules judged it. */
+export type JudgedTrade = { trade: CheckedTrade; task: Assignment };
+
 export type Performance = {
   all: Stats;
+  /** Every trade behind the numbers, oldest first. */
+  trades: JudgedTrade[];
   by: "week" | "month";
   periods: Period[];
   strategies: ({ name: string } & Stats)[];
   students: ({ student: Student; cls: MentorClass; change: Change } & Stats)[];
 };
 
-type Judged = { student: Student; cls: MentorClass; trade: CheckedTrade };
+type Judged = JudgedTrade & { student: Student; cls: MentorClass };
 
 const DAY = 86_400_000;
 /** More weekly bars than this get too thin to read. */
 const MOST_WEEKS = 16;
-/** Fewer trades than this say more about luck than about the student. */
-const TRADES_TO_COMPARE = 10;
 /** A smaller move than this, in percentage points, counts as steady. */
 const REAL_CHANGE = 10;
 
@@ -96,6 +106,7 @@ function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
         student,
         cls,
         trade,
+        task,
       }));
     });
   });
@@ -195,6 +206,7 @@ export function performanceOf(
   const names = [...new Set(judged.map((j) => strategyOf(j.trade)))];
   return {
     all: statsOf(judged),
+    trades: judged,
     ...periodsOf(judged, now, zone),
     strategies: names
       .map((name) => ({ name, ...statsOf(judged.filter((j) => strategyOf(j.trade) === name)) }))

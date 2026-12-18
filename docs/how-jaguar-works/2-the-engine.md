@@ -464,6 +464,9 @@ rule puts the student at the top of the list.
 number for later; a rule switched on with an empty box is asked about, never
 treated as "no limit".
 
+**One student up close** (`student-focus.ts`) compares the first and later half of their trades,
+the average result with every rule kept and with one broken (at least five of each), and counts each mistake.
+
 **The dashboard** (`mentor-dashboard.ts`) adds up every class, each against its
 current assignment. Its days follow the mentor's own clock, because it's about
 their week; whether a trade broke a rule still follows the class's clock.

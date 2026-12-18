@@ -170,7 +170,7 @@ function Overview({
         <section className={cn(SOFT_CARD, "p-6")}>
           <h2 className="text-[15px] font-semibold">Each trade, checked against the rules</h2>
           <div {...WARNING}>
-            <TradeList trades={trades} task={open.task} />
+            <TradeList trades={trades.map((trade) => ({ trade, task: open.task }))} />
           </div>
         </section>
       )}

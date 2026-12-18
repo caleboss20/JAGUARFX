@@ -50,6 +50,7 @@ import { MyLevels } from "./my-levels";
 import { PaneButton } from "./pane-button";
 import { PerformancePage } from "./performance-page";
 import { LookSettings } from "./look-settings";
+import { MentorMenu } from "./mentor-menu";
 import { MentorWelcome } from "./mentor-welcome";
 import { StudentsPage } from "./students-page";
 import { StudentHome, type StudentTab } from "./student-home";
@@ -113,6 +114,7 @@ export function ClassPage() {
   if (place.at === "library")
     return (
       <div className="space-y-6">
+        <MentorMenu at="library" />
         <ClassTrail back={[{ label: "Mentor dashboard", href: DASHBOARD }]} here="Library" />
         <LibraryPage library={library} classes={classes} onRemove={remove} />
       </div>
@@ -162,6 +164,7 @@ export function ClassPage() {
   if (place.at === "students")
     return (
       <div className="space-y-6">
+        <MentorMenu at="students" example={example} />
         <ClassTrail back={[top]} here="Students" />
         <StudentsPage
           groups={groups}
@@ -176,6 +179,7 @@ export function ClassPage() {
   if (place.at === "progress")
     return (
       <div className="space-y-6">
+        <MentorMenu at="progress" example={example} />
         <ClassTrail
           back={[
             top,
@@ -205,6 +209,7 @@ export function ClassPage() {
   if (!open || place.at === "dashboard" || place.at === "teach")
     return (
       <div className="space-y-6">
+        <MentorMenu at="dashboard" example={example} />
         {!example && <JoinedClasses joined={learning.joined} />}
         <AllClasses groups={groups} now={now} example={example} />
       </div>
@@ -215,6 +220,7 @@ export function ClassPage() {
   if (place.at === "settings")
     return (
       <div className="space-y-5">
+        <MentorMenu at="dashboard" />
         <ClassTrail back={[top, { label: cls.name, href: classHref }]} here="Settings" />
         <ClassSettings
           key={cls.id}
@@ -293,6 +299,7 @@ export function ClassPage() {
       };
   return (
     <div className="space-y-6">
+      <MentorMenu at="dashboard" example={example} />
       <ClassTrail
         back={[top]}
         here={cls.name}

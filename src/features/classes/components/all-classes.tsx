@@ -59,25 +59,6 @@ export function AllClasses({
           >
             {example ? "Close example" : "See an example"}
           </ButtonLink>
-          <ButtonLink
-            href={addressOf({ at: "students", example })}
-            variant="secondary"
-            className="h-10"
-          >
-            Students
-          </ButtonLink>
-          <ButtonLink
-            href={addressOf({ at: "progress", example })}
-            variant="secondary"
-            className="h-10"
-          >
-            Student progress
-          </ButtonLink>
-          {!example && (
-            <ButtonLink href={addressOf({ at: "library" })} variant="secondary" className="h-10">
-              Library
-            </ButtonLink>
-          )}
           {!example && (
             <ButtonLink href={addressOf({ at: "new" })} className="h-10 px-5 font-semibold">
               New class
