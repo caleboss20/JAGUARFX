@@ -1,4 +1,5 @@
 "use client";
+import { ComebackNote } from "@/features/comeback/components/comeback-note";
 import { secondOpinion } from "@/features/mirror/hours";
 /**
  * The order panel (right column of the Trade workspace), modelled on EdgeFlo.
@@ -654,6 +655,13 @@ export function OrderPanel({
               </p>
             )}
             {!locked && riskSet !== false && !challenge && <PlanPlaceHint />}
+            {/* The comeback plan's risk, while it runs (after a blown account). */}
+            {!locked && riskSet !== false && (
+              <ComebackNote
+                riskPercent={parseLevel(fields.riskPercent)}
+                onRiskPercent={(pct) => onFieldsChange({ riskPercent: String(pct) })}
+              />
+            )}
             {/* Sizing up right after a loss: in challenges too, where one such trade ends it. */}
             {!locked && riskSet !== false && ticket.ok && (
               <SizeUpNote

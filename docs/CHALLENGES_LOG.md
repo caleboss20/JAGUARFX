@@ -220,6 +220,10 @@ and trust is gone.
 
 - **Problem:** a security pass found the server's minute watcher believed the market names and dates in saved accounts, which anyone can edit in their own browser. One account could list hundreds of made-up markets (our server would flood Binance until Binance blocked it, so nobody's stops would fire with the tab closed), date a trade 1970 (switching everyone's shared candles for that market from minutes to hours), or hold thousands of fake trades to slow the run. **Cause:** the watcher was written for honest data, and fetched each market once for all accounts from the earliest moment anyone asked for. **Fix:** `trade/watch-fetch-plan.ts`: only Jaguar's own markets are fetched; one fetch per market and candle size, so each account gets candles for its own gap; accounts over 500 open trades and orders are skipped and alert the founder; timeouts on the watcher's and the newsletter's outside calls. **Guard:** 7 tests, including 500 fake markets and a 1970 trade beside an honest one.
 
+### The comeback plan named one trade twice (18 Dec 2026)
+
+- **Problem:** testing the comeback plan in the browser, a trade with no stop loss was named as "no stop", again as "one huge loss", and counted as "sizing up after a loss". **Cause:** without a stop, a trade's risk is worked out against a stop at zero, so it looks enormous next to the trade before it. **Fix:** trades without a stop are left out of the sizing-up check (their risk has no limit to compare), and the huge-loss cause skips a trade already named for having no stop. **Guard:** a test with a no-stop trade between two normal ones expects exactly one cause.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

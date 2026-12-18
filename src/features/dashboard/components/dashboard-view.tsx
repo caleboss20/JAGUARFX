@@ -54,6 +54,8 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AccountHero } from "./account-hero";
+import { ConsistencyCard } from "./consistency-card";
+import { ComebackCard } from "@/features/comeback/components/comeback-card";
 import { balanceCurve, keyFigures, periodStart, PERIODS, type Period } from "../dashboard-stats";
 import { attention, patterns, ruleStreak, scoreTrend } from "../insights";
 import { disciplineRun } from "../readiness";
@@ -216,6 +218,9 @@ export function DashboardView() {
       {/* A new account's first three steps (goes away once they're done) */}
       <FirstStepsCard />
 
+      {/* After a blown account or failed challenge: a calm way back (comeback.ts) */}
+      <ComebackCard now={now} />
+
       {/* Your money, big and clear; the period buttons drive everything below */}
       <AccountHero
         balance={account.balance}
@@ -359,7 +364,10 @@ export function DashboardView() {
       <div className="grid gap-4 lg:grid-cols-[1fr_minmax(300px,380px)]">
         <SideCard trades={inPeriod} />
         {/* All trades, not the period: the same numbers as Mirror's hours. */}
-        <BestHoursCard trades={account.closed} />
+        <div className="flex flex-col gap-4">
+          <BestHoursCard trades={account.closed} />
+          <ConsistencyCard trades={account.closed} startingBalance={account.startingBalance} />
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
