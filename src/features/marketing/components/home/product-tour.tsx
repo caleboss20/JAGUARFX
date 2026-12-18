@@ -50,7 +50,7 @@ const TABS = [
     title: "Auto backtest",
     text: "Describe a strategy with simple rules, no code. Jaguar tests it on years of real candles in seconds, fees included, and shows you the full report.",
     src: "/home/app/autotest.webp",
-    alt: "The automatic backtester: a Supertrend strategy on gold with its results, balance curve and key figures",
+    alt: "The automatic backtester: a Supertrend strategy on Bitcoin with its results, balance curve and key figures",
   },
   {
     icon: Eye,

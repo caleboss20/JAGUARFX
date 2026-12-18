@@ -83,7 +83,7 @@ reminder in the order panel, and you decide).
 
 The homepage says what Jaguar is: a **charting, analytics and paper-trading
 platform with risk management built in**. The hero reads "Chart it. Analyse it.
-Trade it, with your risk managed." ("Analyse" replaced "Test", 18 Dec 2026), and every number on the page was checked against the app the same day (the market count is now read from the app's own list), and a plain four-part section under it
+Trade it, with your risk managed." ("Analyse" replaced "Test", 18 Dec 2026), and every number on the page was checked against the app the same day (the market count is now read from the app's own list; the product tour's auto-backtest picture was re-taken on Bitcoin, since gold is off), and a plain four-part section under it
 (`home/what-jaguar-is.tsx`) explains charting, analytics, paper trading and
 risk management. The homepage's title and search description say the same.
 
