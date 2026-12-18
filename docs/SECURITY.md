@@ -99,6 +99,8 @@ database (`20261218150000_class_joining.sql`), checked by `supabase/check_class_
 checks in `features/classes` must be repeated by the database. The whole plan is
 in `docs/CLASS_JOINING_PLAN.md`:
 
+- Adding a student by hand: written and checked, not applied (`docs/CLASS_ADD_BY_HAND_PLAN.md`). It needs
+  "Confirm email" on in Supabase, or someone could take a place with an email that isn't theirs.
 - Assignments, trades and photos: in the database since 18 Dec 2026 (`docs/CLASS_TRADES_PLAN.md`,
   152 checks in `supabase/check_class_trades.mjs`).
 - A mentor can read a student's class trades only, never their own accounts,

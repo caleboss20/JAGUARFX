@@ -1,0 +1,139 @@
+"use client";
+/**
+ * Tells a student's classes about the trades they made for them, from whichever
+ * page is open. What still has to be told is worked out from the accounts
+ * themselves (trade-report.ts), so it catches up by itself after a lost
+ * connection. Draws nothing.
+ */
+import { useEffect } from "react";
+import { useAccount } from "@/features/auth/auth-store";
+import { riskAtStopUsd } from "@/features/trade/order-math";
+import { classAccounts, notify, onEngineEvent } from "@/features/trade/paper-engine";
+import { tellClosed, tellOpened } from "../../shared/server/class-server";
+import {
+  afterAnswer,
+  isClosed,
+  keepKnown,
+  readSent,
+  refusalText,
+  reportsFor,
+  type Report,
+  type Sent,
+} from "../trade-report";
+
+/** Kept on this device only (DEVICE_KEYS): another device may send again, which does no harm. */
+const SENT_KEY = "jaguar-class-sent";
+/** A trade the server closed, or one that waited for a connection, goes within this long. */
+const EVERY_MS = 10_000;
+/** The engine tells about a trade just before it saves it. */
+const AFTER_SAVE_MS = 500;
+
+const iso = (t: number) => new Date(t).toISOString();
+
+/** Says it once: "refused" is saved, so the trade isn't tried again. */
+function refused(answer: unknown): "refused" {
+  notify({
+    tone: "neutral",
+    title: "A trade wasn't sent to your class",
+    detail: refusalText(answer),
+  });
+  return "refused";
+}
+
+/** Sends one trade as far as it got. Gives back how far, or null to try again later. */
+async function send({ trade, account, tellOpen }: Report): Promise<Sent[string] | null> {
+  const tag = trade.forClass;
+  if (!tag) return null;
+  if (tellOpen) {
+    // In money, at the stop it opened with. NaN while a needed exchange rate is missing: wait.
+    const risk = (isClosed(trade) ? trade.riskUsd : undefined) ?? riskAtStopUsd(trade);
+    if (!Number.isFinite(risk) || trade.balanceAtOpen === undefined) return null;
+    const answer = await tellOpened({
+      task: tag.taskId,
+      account,
+      trade: trade.id,
+      market: trade.symbol,
+      way: trade.side,
+      setup: tag.strategy,
+      entry: trade.entry,
+      stop: trade.initialStopLoss ?? trade.stopLoss,
+      target: trade.initialTakeProfit ?? null,
+      risk,
+      balance: trade.balanceAtOpen,
+      opened: iso(trade.openedAt),
+      replies: tag.replies,
+    });
+    const next = afterAnswer(answer);
+    if (next === "refused") return refused(answer);
+    if (next === "later") return null;
+  }
+  if (!isClosed(trade)) return "open";
+  const answer = await tellClosed({
+    account,
+    trade: trade.id,
+    exit_price: trade.exit,
+    result: trade.pnl,
+    closed: iso(trade.closedAt),
+  });
+  const next = afterAnswer(answer);
+  return next === "done" ? "closed" : next === "refused" ? refused(answer) : "open";
+}
+
+/**
+ * What was sent before. No access to storage means nothing is known, and sending again is
+ * harmless.
+ */
+function readAll(): Sent {
+  try {
+    return readSent(localStorage.getItem(SENT_KEY) ?? "");
+  } catch {
+    return {};
+  }
+}
+function saveAll(sent: Sent) {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify(sent));
+  } catch {} // it sends again next time, and the database says "already there"
+}
+
+/** One round at a time, so a slow answer never sends the same trade twice at once. */
+let busy = false;
+
+/**
+ * Sends everything the classes don't know yet, one trade at a time. Each is saved at once,
+ * so a connection lost halfway doesn't start over.
+ */
+async function sendAll() {
+  const accounts = classAccounts();
+  if (busy || accounts.length === 0) return;
+  busy = true;
+  try {
+    let sent = readAll();
+    for (const report of reportsFor(accounts, sent, Date.now())) {
+      const got = await send(report);
+      if (!got) continue;
+      sent = { ...sent, [report.key]: got };
+      saveAll(sent);
+    }
+    saveAll(keepKnown(sent, accounts));
+  } catch {
+    // No connection: everything left is still in the accounts, and goes next time.
+  }
+  busy = false;
+}
+
+/** Mounted once for the whole platform (app/(platform)/layout.tsx). */
+export function TradeReporter() {
+  const signedIn = !!useAccount();
+  useEffect(() => {
+    if (!signedIn) return;
+    void sendAll();
+    const timer = window.setInterval(() => void sendAll(), EVERY_MS);
+    const stop = onEngineEvent(() => void window.setTimeout(() => void sendAll(), AFTER_SAVE_MS));
+    return () => {
+      window.clearInterval(timer);
+      stop();
+    };
+  }, [signedIn]);
+  return null;
+}

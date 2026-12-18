@@ -1,7 +1,7 @@
 # Assignments, trades and photos in a class: the second database change
 
 **Status, 18 Dec 2026: applied** to the real database on the founder's yes
-(`supabase/migrations/20261219090000_class_trades.sql`). The screens are being connected next.
+(`supabase/migrations/20261219090000_class_trades.sql`). The screens are connected (see the end).
 
 ## What it makes possible
 
@@ -117,3 +117,21 @@ A dry run first showed that only this one file would be sent. Afterwards, read f
 1. Apply it to Supabase, then check the permissions there.
 2. Connect the screens: send assignments, trade for the class, read trades, photos.
 3. Try it all with real test accounts. Classes stay hidden on the live site until then.
+
+## The screens, tried with two people (18 Dec 2026)
+
+Played in the browser on the stand-in, which runs the real database files in memory. Not yet on the real
+database with real accounts.
+
+| Step                                                                          | Result                                                                                 |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| The mentor sets an assignment: 2 Bitcoin trades, at most 1% risk, must follow | Sent to the database when the class page opened                                        |
+| The student presses "Trade for this class"                                    | Their class account opens with the class's $2,500, on the right market                 |
+| The student types 2% risk                                                     | Refused: "Your mentor says this must be followed: the limit is 1%"                     |
+| The student writes a web address in an answer                                 | Refused: "Leave web addresses out of your answers."                                    |
+| The student buys with 0.5% risk                                               | Sent as open within 3.5 seconds                                                        |
+| The mentor opens their dashboard                                              | "Efua Owusu, Buy BTC/USD, 0.49% at risk, opened just now", follows the rules           |
+| The student closes it                                                         | Sent as closed within 4 seconds                                                        |
+| The mentor opens the class                                                    | Nobody in a trade; 1 of 2 trades, -0.1R, both answers, "Jaguar is checking this trade" |
+
+Photos, levels set by hand and a lost connection in the middle of sending were not part of this try.

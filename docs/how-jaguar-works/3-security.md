@@ -144,8 +144,11 @@ saved chart is checked candle by candle before it is drawn; a damaged one is lef
 numbers, the student limit, the end date, approval, and a limit on guessing codes.
 The browser's checks only help honest people sooner. A link shows nothing until
 you sign in, opening one never joins anything, and the join page stays out of
-search engines and doesn't pass its address on to other sites. Assignments and
-trades are not shared yet; their checks come with them.
+search engines and doesn't pass its address on to other sites.
+
+**What a mentor sees while a student trades** is the same list as after it: only trades
+made for their class, from the moment they open. A mentor never sees the student's
+own accounts, their balance or their profit in money. The student's page says so.
 
 ## Before any AI feature
 

@@ -33,9 +33,9 @@ const DEVICE_KEYS = new Set([
   // The last helper rates for cross pairs (live-store.ts): a price, not your data.
   "jaguar-fx-last",
   "jaguar-login-fails",
-  // Class links and codes: the cloud only ever gets their hashes (classes/invites.ts).
+  // Class links and codes: the cloud only ever gets their hashes (classes/shared/server/invites.ts).
   "jaguar-class-invites",
-  // Which class trades this device already sent (classes/trade-report.ts). Sending again is harmless.
+  // Which class trades this device already sent (classes/student/trade-report.ts). Sending again is harmless.
   "jaguar-class-sent",
   OWNER_KEY,
 ]);

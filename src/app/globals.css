@@ -43,6 +43,10 @@
   /* ---- Trading semantics: ONLY for profit / loss, never decoration ---- */
   --color-profit: #16a34a;
   --color-loss: #dc2626;
+  /* Soft cards with dark text, the same in both themes (the mentor's welcome page). */
+  --color-tint-violet: #cbbcf0;
+  --color-tint-sky: #cfe6f7;
+  --color-tint-ink: #17151f;
 
   /* ---- Typography (font variables are injected by next/font in layout.tsx) ---- */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;

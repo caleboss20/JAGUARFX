@@ -14,8 +14,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { extrasNav, platformNav, realNav } from "@/config/site";
 import { cn } from "@/lib/utils";
-import { CLASSES_READY } from "@/features/classes/class-rules";
-import { useClasses } from "@/features/classes/use-classes";
+import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
+import { useClasses } from "@/features/classes/mentor/use-classes";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
 import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
 

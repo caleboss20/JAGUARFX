@@ -9,8 +9,8 @@ database. Still to check with real test accounts: the whole path with the confir
 students taking the last place at the same moment. Assignments, trades and photos come in a second file, applied on 18 Dec 2026:
 `docs/CLASS_TRADES_PLAN.md`.
 
-**Before it goes live:** add `https://jaguarfx.vercel.app/join/**` to Supabase (Authentication, URL
-Configuration, Redirect URLs), or the confirmation email can't bring a new student back to the invite.
+**Done by the founder, 18 Dec 2026:** `https://jaguarfx.vercel.app/join/**` is in Supabase (Authentication, URL
+Configuration, Redirect URLs), so the confirmation email can bring a new student back to the invite.
 
 ## Who can see what
 

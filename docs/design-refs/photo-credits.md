@@ -20,3 +20,9 @@ as a real user, a testimonial or a claim about results.
 | `lucas.webp`                                  | https://unsplash.com/photos/YyxoZEP6gCw |
 | `aiko.webp`                                   | https://unsplash.com/photos/mXTsIYsLhQY |
 | `priya.webp`                                  | https://unsplash.com/photos/jWtHN3s-NqA |
+| `welcome-mentor.webp`                         | Unsplash photo 1758519290846            |
+| `welcome-student.webp`                        | Unsplash photo 1758521541537            |
+| `welcome-trader.webp` (the same as `lucas`)   | https://unsplash.com/photos/YyxoZEP6gCw |
+
+The three `welcome-` photos are on the page a mentor sees before making a class.
+Each is labelled by what it stands for ("The mentor"), never with a name or a result.

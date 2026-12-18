@@ -9,8 +9,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CLASSES_READY } from "@/features/classes/class-rules";
-import { JoinPage } from "@/features/classes/components/join-page";
+import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
+import { JoinPage } from "@/features/classes/student/components/join-page";
 
 export const metadata: Metadata = {
   title: "Join a class",

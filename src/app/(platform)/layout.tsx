@@ -17,8 +17,8 @@
  * An account is needed: <AccountGate> sends anyone else to sign up, and brings
  * them back to the page they wanted.
  */
-import { CLASSES_READY } from "@/features/classes/class-rules";
-import { TradeReporter } from "@/features/classes/components/trade-reporter";
+import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
+import { TradeReporter } from "@/features/classes/student/components/trade-reporter";
 import { GoalWatcher } from "@/features/goals/goal-watcher";
 import { TimeTracker } from "@/features/dashboard/components/time-tracker";
 import { SessionReminderWatcher } from "@/features/trade/components/session-reminder-watcher";

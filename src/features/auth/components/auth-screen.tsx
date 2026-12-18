@@ -21,13 +21,14 @@ import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Check, Eye, EyeOff, Info, LogOut, MailCheck, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Info, MailCheck, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { SiteThemeToggle } from "@/components/theme/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { accountsOn, supabase } from "@/lib/supabase";
-import { signOut, useAccount } from "../auth-store";
+import { useAccount } from "../auth-store";
+import { LogOutButton } from "./log-out";
 import {
   afterConfirming,
   EMAIL,
@@ -484,14 +485,10 @@ function AlreadyIn({ name, email, next }: { name: string; email: string; next: s
         Go to Jaguar
         <ArrowRight className="size-4" />
       </ButtonLink>
-      <button
-        type="button"
-        onClick={() => void signOut()}
+      <LogOutButton
         className="text-muted hover:text-foreground mt-5 inline-flex items-center gap-2 text-sm"
-      >
-        <LogOut className="size-4" aria-hidden />
-        Log out
-      </button>
+        iconClass="size-4"
+      />
     </div>
   );
 }

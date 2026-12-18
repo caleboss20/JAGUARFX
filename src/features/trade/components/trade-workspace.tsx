@@ -59,8 +59,8 @@ import {
   watchedSymbols,
   useAccounts,
 } from "../paper-engine";
-import { ClassDesk } from "@/features/classes/components/class-desk";
-import { useClassDesk } from "@/features/classes/use-class-desk";
+import { ClassDesk } from "@/features/classes/student/components/class-desk";
+import { useClassDesk } from "@/features/classes/student/use-class-desk";
 import { useLocalPref } from "../use-local-pref";
 import { isTypingTarget, workspaceCommandForKey, type WorkspaceCommand } from "../chart-shortcuts";
 import { readPins, togglePinned, WATCHLIST_PREF } from "../watchlist";

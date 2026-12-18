@@ -6,8 +6,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageBody } from "@/components/layout/page-header";
-import { CLASSES_READY } from "@/features/classes/class-rules";
-import { ClassPage } from "@/features/classes/components/class-page";
+import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
+import { ClassPage } from "@/features/classes/class-page";
 
 export const metadata: Metadata = { title: "Class" };
 

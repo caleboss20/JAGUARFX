@@ -41,7 +41,8 @@ import { toggleTheme, useIsDark } from "@/components/theme/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { openWildMode } from "@/features/trade/wild";
 import { openApex } from "@/features/trade/apex";
-import { signOut, useAccount } from "@/features/auth/auth-store";
+import { useAccount } from "@/features/auth/auth-store";
+import { LogOutDialog } from "@/features/auth/components/log-out";
 import { useProfile } from "@/features/auth/profile";
 import { Avatar } from "@/features/auth/components/avatar";
 
@@ -173,6 +174,8 @@ const ITEM =
 function AccountMenu({ state }: { state: SidebarState }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  /** The question before logging out. */
+  const leaving = useRef<HTMLDialogElement>(null);
   const dark = useIsDark();
   const collapsed = state === "collapsed";
   const account = useAccount();
@@ -255,7 +258,10 @@ function AccountMenu({ state }: { state: SidebarState }) {
             <button
               type="button"
               role="menuitem"
-              onClick={then(() => void signOut())}
+              onClick={() => {
+                setOpen(false);
+                leaving.current?.showModal();
+              }}
               className={ITEM}
             >
               <LogOut className="size-[15px]" />
@@ -292,6 +298,8 @@ function AccountMenu({ state }: { state: SidebarState }) {
         </span>
         <ChevronsUpDown className="text-muted sidebar-collapsed:hidden size-3.5 shrink-0" />
       </button>
+      {/* Outside the menu, which closes as soon as "Log out" is clicked */}
+      <LogOutDialog ref={leaving} />
     </div>
   );
 }

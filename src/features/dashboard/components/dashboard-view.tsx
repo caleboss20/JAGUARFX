@@ -13,7 +13,7 @@
  * Everything is read from the same stores the Trade screen, Strategy and
  * Journal write to, so it updates as you trade.
  */
-import { ClassCard } from "@/features/classes/components/class-card";
+import { ClassCard } from "@/features/classes/class-card";
 import { GoalsCard } from "@/features/goals/goals-card";
 import { ReviewRhythmCard } from "@/features/notes/components/review-rhythm-card";
 import { FirstStepsCard } from "./first-steps-card";

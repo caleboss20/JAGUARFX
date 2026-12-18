@@ -413,19 +413,24 @@ the period's numbers from the journal. The Dashboard card
 
 ## Classes (added 18 Dec 2026)
 
+**Folders.** `features/classes` has `mentor/` (only the mentor sees it), `student/`
+(only the student) and `shared/` (both use it, so both always agree). The two sides
+never import each other; ESLint refuses it. Tests sit in a `tests/` folder beside what
+they test. `features/classes/README.md` is the map, with how a trade travels.
+
 **Joining.** A class lives in two places. The mentor's own save holds all of it
 and works without a connection. From its first invite the database also keeps a
 copy of the settings (students read them there) and the only list of students.
 
-| File                          | Its one job                                                     |
-| ----------------------------- | --------------------------------------------------------------- |
-| `class-server.ts`             | Every call to the database, with errors turned into plain words |
-| `joining.ts`                  | Reads the answers safely and says them in a sentence (tested)   |
-| `invites.ts`                  | Keeps the link and code on this device only                     |
-| `use-members.ts`              | The mentor's list of students, and sends changed settings up    |
-| `use-look-again.ts`           | Asks again every 20 to 30 seconds while the tab is in view      |
-| `components/join-page.tsx`    | `/join/...`, the student's page, outside the platform's layout  |
-| `components/members-card.tsx` | Let in, Refuse, Remove                                          |
+| File                                 | Its one job                                                     |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `shared/server/class-server.ts`      | Every call to the database, with errors turned into plain words |
+| `joining.ts`                         | Reads the answers safely and says them in a sentence (tested)   |
+| `invites.ts`                         | Keeps the link and code on this device only                     |
+| `use-members.ts`                     | The mentor's list of students, and sends changed settings up    |
+| `use-look-again.ts`                  | Asks again every 20 to 30 seconds while the tab is in view      |
+| `student/components/join-page.tsx`   | `/join/...`, the student's page, outside the platform's layout  |
+| `mentor/components/members-card.tsx` | Let in, Refuse, Remove                                          |
 
 A slow old answer never replaces a newer one, and without a connection the page
 keeps who it had and never says "no students". The rules (who may join, how many
@@ -441,7 +446,7 @@ headline comes from `student-view.ts` (tested), which counts with the same
 `rules-explained.ts` (tested) puts each rule in plain words for students; a test
 keeps it in step with the short version, `rulesText`, so no rule can be missing.
 
-`features/classes/class-rules.ts` says how students are doing. A trade belongs to
+`shared/rules/class-rules.ts` says how students are doing. A trade belongs to
 an assignment if it closed between the moment it was set and the end of its last
 day. A trade on another market never counts towards the number to do. Any broken
 rule puts the student at the top of the list.
@@ -492,7 +497,7 @@ progress over time and levels. Loading stops after 20 seconds with a message.
 
 **Strict rules** (`strict` in `trade-rules.ts`). Each rule can be one the student must
 follow. A trade that breaks such a rule never counts, even when marked trades do
-(`brokeStrict`). When students can trade, the order form refuses it first, and this check
+(`brokeStrict`). The order form refuses it first (`order-check.ts`), and this check
 stays behind it, because a form in a browser can be skipped.
 
 **Checklist** (`questions.ts`) and **levels** (`levels.ts`). An assignment keeps its own
@@ -531,8 +536,23 @@ defaults for settings it never had, and a damaged risk limit leaves the class ou
 rather than lifting the limit. A rule the class never had, or trading hours that
 can't be read, are off. The mentor's classes are saved under
 `jaguar-classes`; a damaged save reads as empty. `CLASSES_READY` keeps the page,
-the menu line and the Dashboard card off the live site until students can join,
-which needs database tables with their own privacy rules.
+the menu line and the Dashboard card off the live site until real people have tried
+it and only verified mentors can teach.
+
+**A trade, from student to mentor.** An order made for a class carries a tag
+(`forClass`): the class, the assignment, the strategy and the answers.
+`trade-reporter.tsx` looks at the student's accounts half a second after anything
+happens there, and every 10 seconds, and sends what the class hasn't been told
+(`trade-report.ts`). Sending twice is harmless. The mentor's page asks for what
+changed every 30 seconds (`use-members.ts`), so a new trade shows within about 40
+seconds. This is asking again, not a live connection (WebSocket): nothing new to
+protect and less that can break. Supabase Realtime could make it instant; that is a
+change to the database and needs the founder's yes.
+
+**Trades running now** (`open-now.ts`, tested). `breaksAtOpening` judges a running
+trade by every rule known when it opens: risk, stop, reward, direction, hours and
+market. The order form uses the same function, so the student and the mentor read the
+same verdict. Rules about a whole day wait until it closes.
 
 ## Backup and restore (added 13 Dec 2026)
 

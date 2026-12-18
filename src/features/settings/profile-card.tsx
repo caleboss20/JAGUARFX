@@ -6,10 +6,10 @@
  */
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, Check, LogOut, Trash2 } from "lucide-react";
+import { Camera, Check, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/features/auth/components/avatar";
-import { signOut } from "@/features/auth/auth-store";
+import { LogOutButton } from "@/features/auth/components/log-out";
 import {
   PICTURE_TYPES,
   removePicture,
@@ -158,14 +158,10 @@ export function ProfileCard() {
         {profile.signedIn ? (
           <>
             <p className="text-muted flex-1">Your name and picture follow you on every device.</p>
-            <button
-              type="button"
-              onClick={() => void signOut()}
+            <LogOutButton
               className="text-muted hover:text-foreground inline-flex items-center gap-1.5"
-            >
-              <LogOut className="size-3.5" aria-hidden />
-              Log out
-            </button>
+              iconClass="size-3.5"
+            />
           </>
         ) : (
           <>
