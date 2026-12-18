@@ -103,7 +103,17 @@ import {
   rollDay,
   type ChallengePreset,
   commissionPerSide,
+  firmDay,
+  resetText,
 } from "@/features/challenge/rules";
+import {
+  latchSafety,
+  safetyHoldsFill,
+  safetyLockText,
+  safetyProblem,
+  safetyStatus,
+  type SafetyStop,
+} from "@/features/challenge/safety-stop";
 
 export type Position = {
   id: string;
@@ -558,6 +568,8 @@ export type ChallengeInfo = {
   /** The account for the next phase, once opened; and the one before. */
   nextId?: string;
   prevId?: string;
+  /** Your own safety stop, tighter than the firm's limits (safety-stop.ts). Optional. */
+  safety?: SafetyStop;
 };
 export type PaperAccountInfo = {
   id: string;
@@ -975,6 +987,16 @@ function trackChallenge(s: PaperState) {
     syncChallengeCopy();
     return;
   }
+  noticeSafetyStop(info.id, c, preset, {
+    equity: r.equity,
+    startingBalance: s.startingBalance,
+    dayBase: day.dayBase ?? s.startingBalance,
+    high: day.high ?? s.startingBalance,
+    dayKey: day.dayKey ?? firmDay(now, preset),
+    firmDailyFloor: check.dailyFloor,
+    firmMaxFloor: check.maxFloor,
+    now,
+  });
   // Checked live up to now (saved once a minute: catch-up replays from here).
   const checkedAt = now - (c.checkedAt ?? 0) > 60_000 ? now : c.checkedAt;
   if (
@@ -985,6 +1007,85 @@ function trackChallenge(s: PaperState) {
   )
     patchAccount(info.id, (x) => ({ ...x, challenge: { ...x.challenge!, ...day, checkedAt } }));
   syncChallengeCopy();
+}
+
+/**
+ * Your own safety stop: the moment equity reaches it, record it (so it holds
+ * for the rest of the firm's day, or until you change a total stop) and say
+ * so once. Open trades stay open with their own stops; lock mode holds new
+ * and waiting orders (challengeLock).
+ */
+function noticeSafetyStop(
+  accountId: string,
+  c: ChallengeInfo,
+  preset: ChallengePreset,
+  x: {
+    equity: number;
+    startingBalance: number;
+    dayBase: number;
+    high: number;
+    dayKey: string;
+    firmDailyFloor: number;
+    firmMaxFloor: number;
+    now: number;
+  },
+) {
+  const safety = c.safety;
+  if (!safety) return;
+  const status = safetyStatus({ ...x, preset }, safety);
+  const latched = latchSafety(safety, status, x.dayKey, x.now);
+  if (latched === safety) return;
+  patchAccount(accountId, (a) => ({ ...a, challenge: { ...a.challenge!, safety: latched } }));
+  syncChallengeCopy();
+  const total = status.reachedNow === "max";
+  const pct = total ? safety.maxPct : safety.dailyPct;
+  const firmRoom = Math.max(0, x.equity - (total ? x.firmMaxFloor : x.firmDailyFloor));
+  const locks = safety.mode === "lock";
+  emit({
+    tone: "neutral",
+    title: `Your ${pct}% ${total ? "total" : "daily"} safety stop is reached`,
+    detail: `Equity is ${money(x.equity)}; ${preset.firmName}'s own limit is still ${money(firmRoom)} away. ${
+      locks
+        ? total
+          ? "New trades wait until you change your stop: take a break and review your trades."
+          : `New trades wait until the firm's day resets (${resetText(preset)}).`
+        : "You chose to be warned only: this is a good moment to stop for today."
+    } Open trades keep their own stops.`,
+    link: { href: `/challenges/${accountId}`, label: "See your challenge" },
+  });
+}
+
+/**
+ * Set or switch off your own safety stop on a challenge account. Saving
+ * starts it fresh (anything reached before is cleared, and checked again at
+ * the next price). Returns why the numbers can't be used, or null when saved.
+ */
+export function setChallengeSafety(
+  accountId: string,
+  safety: Pick<SafetyStop, "dailyPct" | "maxPct" | "mode"> | null,
+): string | null {
+  const info = loadAccounts().list.find((a) => a.id === accountId);
+  const c = info?.challenge;
+  const preset = c && presetById(c.preset);
+  if (!c || !preset) return "This isn't a challenge account.";
+  if (safety) {
+    const problem = safetyProblem(safety, preset);
+    if (problem) return problem;
+    if (safety.dailyPct === undefined && safety.maxPct === undefined)
+      return "Set a daily stop, a total stop, or both.";
+  }
+  patchAccount(accountId, (a) => {
+    const next = { ...a.challenge! };
+    if (safety)
+      next.safety = { dailyPct: safety.dailyPct, maxPct: safety.maxPct, mode: safety.mode };
+    else delete next.safety;
+    return { ...a, challenge: next };
+  });
+  if (accountId === loadAccounts().active) {
+    syncChallengeCopy();
+    trackChallenge(load()); // reached already? say so now, not at the next price
+  }
+  return null;
 }
 
 /** Why a challenge account can't trade right now (null = it can, or not a challenge). */
@@ -998,13 +1099,31 @@ function challengeLock(info: PaperAccountInfo, symbol?: string, now = Date.now()
       ? "This account is closed."
       : "You passed this phase. Open the next one from the challenge panel.";
   const p = presetById(c.preset);
+  // The firm's news rule first: it also blocks closing by hand (challengeCloseBlocked).
+  const news = challengeNewsLock(info, symbol, now);
+  if (news) return news;
+  // Your own safety stop, reached and holding (lock mode): new orders wait.
+  const safety = c.safety;
+  if (safety && safetyHoldsFill(safety, p, now)) {
+    const total = !!(safety.hitMax && safety.maxPct);
+    return safetyLockText(total ? "max" : "daily", (total ? safety.maxPct : safety.dailyPct)!);
+  }
+  return null;
+}
+
+/** The firm's news window for this market, in plain words (null = outside it, or no such rule). */
+function challengeNewsLock(
+  info: PaperAccountInfo,
+  symbol?: string,
+  now = Date.now(),
+): string | null {
+  const c = info.challenge;
+  const p = c && presetById(c.preset);
+  if (!c || !p) return null;
   // FTMO: news is free during the challenge, restricted on the funded account.
-  const mins = p
-    ? c.phase === 0
-      ? (p.newsMinutesFunded ?? p.newsMinutesEachSide)
-      : p.newsMinutesEachSide
-    : 0;
-  if (symbol && p && mins > 0) {
+  const mins =
+    c.phase === 0 ? (p.newsMinutesFunded ?? p.newsMinutesEachSide) : p.newsMinutesEachSide;
+  if (symbol && mins > 0) {
     const times = bigEventsSoon(
       getCalendarEvents(),
       now - mins * 60_000,
@@ -1777,8 +1896,9 @@ export function closePosition(id: string, mid: number) {
 function challengeCloseBlocked(symbol: string): boolean {
   const info = activeAccountInfo();
   if (!info.challenge || info.challenge.failedAt) return false;
-  const why = challengeLock(info, symbol);
-  if (!why || !why.includes("news")) return false;
+  // Only the firm's news rule stops a close; your own safety stop never does.
+  const why = challengeNewsLock(info, symbol);
+  if (!why) return false;
   emit({ tone: "loss", title: "Not closed: news window", detail: why });
   return true;
 }
@@ -2237,7 +2357,10 @@ export async function catchUpMissed(
         via ? withRates(ratesAt(helperPrices, e.at), work) : work();
       if (e.kind === "fill") {
         const o = s.pending.find((x) => x.id === e.id);
-        if (o && !lockReason(s)) s = atMinute(() => fillPendingIn(s, o, e.price, e.at));
+        const c = activeAccountInfo().challenge;
+        // Your safety stop as it stood at that minute (as the server's watcher does).
+        const held = !!c && safetyHoldsFill(c.safety, presetById(c.preset), e.at);
+        if (o && !held && !lockReason(s)) s = atMinute(() => fillPendingIn(s, o, e.price, e.at));
       } else if (e.kind === "part") {
         s = atMinute(() => takePartIn(s, e.id, e.index, e.at));
       } else if (s.positions.some((x) => x.id === e.id)) {

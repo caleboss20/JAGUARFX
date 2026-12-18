@@ -4,7 +4,8 @@
  * Jaguar's own style. Same words and numbers the firm uses (Profit target,
  * Minimum trading days, Max daily loss, Max loss), each with In progress /
  * Passed / Failed, plus the reset clock. Nothing extra: no warnings the real
- * firm wouldn't give.
+ * firm wouldn't give. The one addition is your own safety stop, which you set
+ * yourself (dashed, so it never reads as one of the firm's rules).
  */
 import Link from "next/link";
 import { Check, Clock, FileText, Trophy, X } from "lucide-react";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { openNextPhase } from "@/features/trade/paper-engine";
 import { money, nextReset, type ChallengePreset, type Goal } from "../rules";
 import { useActiveChallenge, useSecond, type ChallengeView } from "../use-challenge";
+import { SafetyStopTile } from "./safety-stop-card";
 
 export function ChallengeStrip() {
   const v = useActiveChallenge();
@@ -36,6 +38,7 @@ export function ChallengeStrip() {
           {v.check.goals.map((g) => (
             <GoalCard key={g.id} g={g} />
           ))}
+          <SafetyStopTile v={v} />
           <ResetClock preset={v.preset} />
         </>
       )}

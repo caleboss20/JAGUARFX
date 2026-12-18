@@ -26,6 +26,7 @@ import {
 import { useAllChallenges, useSecond, type ChallengeView } from "../use-challenge";
 import { StatusTag } from "./challenge-strip";
 import { RulesCards } from "./rules-briefing";
+import { SafetyStopCard } from "./safety-stop-card";
 
 const when = (t: number) =>
   new Date(t).toLocaleString("en-GB", {
@@ -100,6 +101,8 @@ export function ChallengeStatus({ id }: { id: string }) {
           <GoalTile key={g.id} g={g} v={v} />
         ))}
       </section>
+
+      <SafetyStopCard v={v} />
 
       <section className="grid gap-3 lg:grid-cols-3">
         <div className="border-border bg-surface rounded-lg border p-4 lg:col-span-2">

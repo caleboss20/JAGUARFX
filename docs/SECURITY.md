@@ -89,6 +89,9 @@ never reaches the paper engine's prices.
 
 ## Before Jaguar takes payments or adds AI
 
+- The challenge safety stop (18 Dec 2026) adds no new data or route: its
+  numbers are checked twice (the form, then the engine: a number above 0 and
+  below the firm's limit), and the server only reads them to hold an order.
 - S10 (the server as referee for numbers others trust).
 - A licensed price feed (IDEAS.md 11j: Yahoo is unofficial).
 - Any AI feature: the key on the server only, a spending limit, outside text

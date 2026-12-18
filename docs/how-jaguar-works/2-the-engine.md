@@ -94,6 +94,14 @@ Every fill, stop, target and part was checked again across the three copies of t
 
 Checked and correct: limits fill at your price or better, stops at the market (slipping on a gap, never better), targets at the target price, stop checked first when one candle touches both, news and rollover spreads in all three places, parts and the breakeven move after the first part (only ever tighter).
 
+## Your safety stop in a challenge (18 Dec 2026)
+
+A challenge uses only the firm's rules, so your own guardrails are off there. The safety stop (`challenge/safety-stop.ts`) adds one rule you choose yourself: a daily stop and a total stop below the firm's (for example 4% and 8% when the firm fails you at 5% and 10%). It is measured exactly like the firm's rules: the daily stop from the firm's day base, the total stop from the starting balance (or from the highest balance when the firm's max loss trails), always on equity.
+
+- **The moment it's reached** the engine records it on the challenge (`hitDay`, or `hitMax` for the total stop) and says so once. Recorded means it holds: for the rest of the firm's day, or until you change a total stop, so a bounce back can't quietly undo it.
+- **Lock** stops new orders (`challengeLock`) and holds waiting orders in all three copies of the trade rules: live, the catch-up (at the minute each order would have filled) and the server's minute watcher (`safetyHoldsFill`). **Warn** only tells you. Open trades keep their own stops and can always be closed: only the firm's news rule can stop a close.
+- **Saving** (`setChallengeSafety`) checks the numbers again (above 0, below the firm's limit) and starts the stop fresh.
+
 ## Hunt and phone alerts
 
 Hunt compares the live chart with your saved setups. A match alerts you on

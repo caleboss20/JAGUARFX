@@ -13,6 +13,7 @@
  */
 import { catchParts, missedEvents, type MidCandle } from "./catch-up";
 import { fillsHeld } from "./fill-hold";
+import { safetyHoldsFill } from "@/features/challenge/safety-stop";
 import { bankPart } from "./take-part";
 import { FEE_RATE_PER_SIDE, positionPnl, riskAtStopUsd, STOP_OUT_LEVEL } from "./order-math";
 import { findStopOut } from "./stop-out-replay";
@@ -119,8 +120,11 @@ export function watchMarket(
       if (e.kind === "fill") {
         const o = state.pending.find((x) => x.id === e.id);
         if (!o) return;
-        // Your guardrails lock trading today (loss limit, trade cap): the order waits, as in the app.
+        // Your guardrails lock trading today (loss limit, trade cap), or your own safety
+        // stop in a challenge holds: the order waits, as in the app.
         if (fillsHeld(state, e.at)) return;
+        const c = state.challenge;
+        if (c && safetyHoldsFill(c.safety, presetById(c.preset), e.at)) return;
         const fee = stateFee(state, o.symbol, o.size, e.price);
         const pos: Position = {
           id: o.id,

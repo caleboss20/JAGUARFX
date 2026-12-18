@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { startChallenge, switchAccount } from "@/features/trade/paper-engine";
+import { setChallengeSafety, startChallenge, switchAccount } from "@/features/trade/paper-engine";
 import {
   commissionText,
   feeText,
@@ -29,6 +29,7 @@ import { FIRM_BG, FirmCards } from "./firm-cards";
 import { ReadinessPanel } from "./readiness-panel";
 import { RuleChanges } from "./rule-changes";
 import { StatusTag } from "./challenge-strip";
+import { readDraft, SafetyStopFields, suggestedDraft, type SafetyDraft } from "./safety-stop-card";
 
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`);
 
@@ -56,6 +57,9 @@ export function ChallengesPage() {
   const [size, setSize] = useState(10_000);
   const [stage, setStage] = useState<"pick" | "rules" | "check">("pick");
   const [checked, setChecked] = useState(false);
+  /** Your own safety stop for this challenge: on, with Jaguar's suggestion, unless you switch it off. */
+  const [useSafety, setUseSafety] = useState(true);
+  const [safety, setSafety] = useState<SafetyDraft | null>(null);
   const [read, setRead] = useState(false);
   const router = useRouter();
   const preset = PRESETS.find((p) => p.id === presetId)!;
@@ -95,9 +99,16 @@ export function ChallengesPage() {
     document.getElementById("start-challenge")?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const safetyDraft = safety ?? suggestedDraft(preset);
+  const safetyRead = useSafety ? readDraft(safetyDraft, preset) : null;
+  const safetyProblem = safetyRead && "problem" in safetyRead ? safetyRead.problem : null;
+
   const start = () => {
+    if (safetyProblem) return;
     const id = startChallenge(preset.id, size);
-    if (id) router.push("/trade");
+    if (!id) return;
+    if (safetyRead && "stop" in safetyRead) setChallengeSafety(id, safetyRead.stop);
+    router.push("/trade");
   };
 
   const failed = all.filter((v) => v.status === "failed");
@@ -325,6 +336,7 @@ export function ChallengesPage() {
                 setStage("rules");
                 setRead(false);
                 setChecked(false);
+                setSafety(null); // the suggestion follows the challenge you picked
                 window.scrollTo(0, 0);
               }}
               className="bg-brand text-brand-foreground flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold"
@@ -374,6 +386,40 @@ export function ChallengesPage() {
           <div className="mt-6">
             <RulesCheck preset={preset} size={size} onPassed={setChecked} />
           </div>
+          <div className="border-border bg-surface mt-8 rounded-xl border p-5">
+            <h3 className="text-[16px] font-semibold tracking-tight">
+              Your plan: a safety stop before the firm&apos;s
+            </h3>
+            <p className="text-muted mt-1.5 text-[13.5px] leading-6">
+              Challenges are a rules game. Most traders fail by breaking a loss limit on one bad
+              day, not because their strategy is bad. Turn the firm&apos;s rules into your own, a
+              little tighter, and you stop before {preset.firmName} stops you. You can change it any
+              time on the challenge page.
+            </p>
+            <label className="mt-4 flex items-center gap-2.5 text-[14px] font-medium">
+              <input
+                type="checkbox"
+                checked={useSafety}
+                onChange={(e) => setUseSafety(e.target.checked)}
+              />
+              Use my own safety stop
+            </label>
+            {useSafety && (
+              <div className="mt-4">
+                <SafetyStopFields
+                  preset={preset}
+                  size={size}
+                  draft={safetyDraft}
+                  onChange={setSafety}
+                />
+                {safetyProblem && (
+                  <p role="alert" className="text-loss mt-3 text-[13px]">
+                    {safetyProblem}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
           <label className="mt-6 flex items-start gap-2.5 text-[14px] leading-6">
             <input
               type="checkbox"
@@ -394,7 +440,7 @@ export function ChallengesPage() {
             )}
             <button
               type="button"
-              disabled={!checked || !read}
+              disabled={!checked || !read || !!safetyProblem}
               onClick={start}
               className="bg-brand text-brand-foreground flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >

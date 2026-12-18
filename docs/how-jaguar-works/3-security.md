@@ -128,3 +128,10 @@ positive number, not an impossible jump from the last good one (20% crypto,
 5% forex), and a market's first price needs a second one that agrees. A real
 gap is accepted once 3 prices agree. It guards the live feeds, the chart, the
 catch-up and the server watcher. Details: `docs/VELA_AND_INJECTION_AUDIT.md`.
+
+## The challenge safety stop (18 Dec 2026)
+
+No new data, route or permission. The two percentages are checked twice, in
+the form and again in the engine (a number above 0 and below the firm's
+limit), so a hand-edited value can't make the stop looser than the firm. The
+server's minute watcher only reads them to hold an order; it never changes them.

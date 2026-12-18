@@ -38,6 +38,12 @@ never forces.
 
 The chart, the positions below it, the watchlist panel, the order panel and the icon strip are each their own card: a thin border and rounded corners, with a 6px gap on a soft grey backdrop, like EdgeFlo. Before, only a hairline separated them, so the panels pressed against the chart and the screen felt clumped. The watchlist panel and the order panel sit beside the chart on screens 1024px wide or more (the watchlist used to float over the chart below 1280px, which covered the candles on zoomed-in laptops); below 1024px they float over the chart's right side. (`PANEL_CARD` in `trade-workspace.tsx`.) Calmer, with more room (same day): an 8px gap on its own backdrop colour (`--color-backdrop`: light grey, near-black in dark mode, always a step darker than the cards so the gaps read as space; in dark mode the first version had the backdrop lighter than the cards, which made them look sunk in); the top bar stays white with its line (the founder tried it on the grey backdrop and preferred the original); watchlist prices are plain text and only the day's change is green or red; names in a regular weight with taller rows. Note: on a laptop with Windows display scaling at 150% (a common default) everything is drawn 1.5× bigger, so the screen holds about as much as a 1280px-wide one.
 
+### Your safety stop in a challenge (18 Dec 2026)
+
+Most traders don't fail a prop-firm challenge because their strategy is bad: they break a loss limit on one bad day, before their edge has time to work. So when you start a challenge, after the rules check, Jaguar asks for **your plan**: your own daily and total stop, a little tighter than the firm's. It suggests 80% of the firm's limits (4% a day and 8% in total when the firm's are 5% and 10%), and you can change them, switch either off, or turn the whole thing off. You also choose what happens when you reach it: **stop new trades** until the firm's day resets (or until you change the total stop), or **just warn me**.
+
+It shows as a dashed "Your stop" tile on the Trade screen's challenge strip (dashed, so it never reads as one of the firm's rules), and as a card on the challenge page with how much of each stop is used and how far the firm's own limit still is. The firm's rules still apply on top, unchanged.
+
 ## Accounts and levels
 
 - **Main (Cub):** the free practice account. Reset any time.

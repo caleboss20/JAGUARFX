@@ -20,6 +20,8 @@ of date. Security findings have their own register, `docs/SECURITY.md`.
 
 ## Recent examples (12 Dec 2026)
 
+**18 Dec 2026, building the challenge safety stop:** the app knew the firm's news rule blocks closing trades only by finding the word "news" in the lock message. A new lock placed in front of it could have hidden the firm's rule. The news rule is now its own check, and only it can stop a close. Guarded by `safety-stop-engine.test.ts`.
+
 | Problem                                                   | Fix                                                                                                                      | Guard                                                                    |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
 | No overall security review had been done                  | OWASP Top 10 check: page security rules, rate limits, a safer picture route, sandboxed note printing, test tool upgraded | Header and rate-limit tests; a blocked request checked in a real browser |

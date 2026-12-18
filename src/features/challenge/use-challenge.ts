@@ -13,7 +13,8 @@ import {
   type PaperAccountInfo,
   type PaperState,
 } from "@/features/trade/paper-engine";
-import { checkChallenge, presetById, rollDay } from "./rules";
+import { checkChallenge, firmDay, presetById, rollDay } from "./rules";
+import { safetyStatus } from "./safety-stop";
 
 /** Rules check for any challenge account (pure: pass the state and equity in). */
 export function challengeView(info: PaperAccountInfo, s: PaperState, equity: number, now: number) {
@@ -34,6 +35,21 @@ export function challengeView(info: PaperAccountInfo, s: PaperState, equity: num
     openTimes: [...s.positions, ...s.closed].map((t) => t.openedAt),
     closed: s.closed,
   });
+  // Your own safety stop, measured like the firm's rules (only while the account trades).
+  const safety =
+    c.safety && !ended
+      ? safetyStatus(
+          {
+            preset,
+            startingBalance: s.startingBalance,
+            equity,
+            dayBase: day.dayBase ?? s.startingBalance,
+            high: day.high ?? s.startingBalance,
+            dayKey: day.dayKey ?? firmDay(now, preset),
+          },
+          c.safety,
+        )
+      : undefined;
   const status: "active" | "failed" | "passed" | "funded" = c.failedAt
     ? "failed"
     : c.passedAt
@@ -41,7 +57,7 @@ export function challengeView(info: PaperAccountInfo, s: PaperState, equity: num
       : c.phase === 0
         ? "funded"
         : "active";
-  return { info, c, preset, check, equity, state: s, status };
+  return { info, c, preset, check, equity, state: s, status, safety };
 }
 
 export type ChallengeView = NonNullable<ReturnType<typeof challengeView>>;
