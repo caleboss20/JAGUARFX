@@ -14,6 +14,7 @@ import {
   byDayOrder,
   performanceOf,
   type JudgedTrade,
+  type Span,
   strategiesUsed,
   type Change,
   type Performance,
@@ -32,9 +33,11 @@ const PERIODS = [
   { label: "All time", days: null },
   { label: "Last 90 days", days: 90 },
   { label: "Last 30 days", days: 30 },
+  { label: "Last 7 days", days: 7 },
 ];
 /** What a list shows for "no filter": never the name of a real choice. */
 const ALL = "";
+const SPANS: Span[] = ["day", "week", "month"];
 
 const CHANGE: Record<Change, { text: string; className: string }> = {
   better: { text: "Keeps them more often", className: "font-semibold" },
@@ -65,6 +68,8 @@ export function PerformancePage({
 }) {
   const [strategy, setStrategy] = useState(ALL);
   const [days, setDays] = useState<number | null>(null);
+  // Until the mentor picks, whatever suits the length of time.
+  const [by, setBy] = useState<Span>();
   const shown = groups.filter((g) => !classId || g.cls.id === classId);
   const students = [
     ...new Map(shown.flatMap((g) => g.students).map((s) => [s.id, s.name])).entries(),
@@ -74,7 +79,7 @@ export function PerformancePage({
   const picked = strategies.includes(strategy) ? strategy : ALL;
   const p = performanceOf(
     shown,
-    { studentId: studentId ?? null, strategy: picked || null, days },
+    { studentId: studentId ?? null, strategy: picked || null, days, by },
     now,
     deviceTimeZone(),
   );
@@ -101,7 +106,7 @@ export function PerformancePage({
         </div>
       </header>
 
-      <div className="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-4">
+      <div className="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-5">
         <Select
           id="progress-class"
           label="Class"
@@ -150,6 +155,18 @@ export function PerformancePage({
           {PERIODS.map((x) => (
             <option key={x.label} value={String(x.days)}>
               {x.label}
+            </option>
+          ))}
+        </Select>
+        <Select
+          id="progress-by"
+          label="One bar for each"
+          value={p.by}
+          onChange={(e) => setBy(SPANS.find((x) => x === e.target.value))}
+        >
+          {SPANS.map((x) => (
+            <option key={x} value={x}>
+              {x[0].toUpperCase() + x.slice(1)}
             </option>
           ))}
         </Select>
@@ -211,7 +228,7 @@ function Results({
     new Date(from).toLocaleDateString("en-GB", {
       month: "short",
       timeZone: "UTC",
-      ...(p.by === "week" && { day: "numeric" }),
+      ...(p.by !== "month" && { day: "numeric" }),
     });
   const periods = p.periods.map((x) => ({ ...x, key: x.from, label: label(x.from) }));
   return (
@@ -231,6 +248,11 @@ function Results({
       <div className="grid gap-5 @2xl:grid-cols-2">
         <Panel title={`Are they keeping the rules? Trades each ${p.by}`}>
           <TradeBars bars={periods} />
+          {p.hidden > 0 && (
+            <p className="text-muted mt-2 text-[12.5px]">
+              The newest {periods.length} {p.by}s. The totals count every trade.
+            </p>
+          )}
         </Panel>
         <Panel title="Is it paying off? Results added up, in R">
           <ResultLine points={periods} />

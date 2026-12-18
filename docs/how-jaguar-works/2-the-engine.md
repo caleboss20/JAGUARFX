@@ -482,7 +482,8 @@ when it closed, so changing a rule today never rewrites the past. Averages in R
 leave out trades with no stop. A student is getting better or slipping when the
 later half of their trades kept the rules at least 10 percentage points more or
 less often than the earlier half, with at least 10 trades to compare. More than
-16 weeks are shown as months. `example-history.ts` makes the example's past
+16 weeks are shown as months, unless the mentor picks days, weeks or months. A chart holds the newest 31
+days, 26 weeks or 36 months; the running total still counts everything before them. `example-history.ts` makes the example's past
 weeks from a fixed seed, so they are the same on every visit.
 
 **The same chart for everyone** (`chart-task.ts`, `load-moment.ts`). The assignment

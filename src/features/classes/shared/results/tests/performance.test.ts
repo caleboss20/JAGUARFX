@@ -100,6 +100,20 @@ describe("the figures", () => {
       { from: "2026-12-14", clean: 1, broken: 0, runningR: 1 },
     ]);
   });
+  it("show the newest days when the mentor asks for days, and still count every trade", () => {
+    const { by, periods, hidden } = look(g, { by: "day" });
+    expect(by).toBe("day");
+    expect(periods).toHaveLength(31);
+    expect(periods.at(-1)!.from).toBe("2026-12-18");
+    // The first trade was 40 days ago: 41 days with today.
+    expect(hidden).toBe(10);
+    expect(periods.filter((p) => p.clean).length).toBe(2);
+    expect(periods.at(-1)!.runningR).toBe(1);
+    expect(look(g, { by: "month" }).periods.map((p) => p.from)).toEqual([
+      "2026-11-01",
+      "2026-12-01",
+    ]);
+  });
   it("turn to months when there are too many weeks", () => {
     const long = look(group([task(1, 400, 0)], trade(200), trade(1)));
     expect(long.by).toBe("month");

@@ -26,6 +26,8 @@ export type Filter = {
   studentId: string | null;
   strategy: string | null;
   days: number | null;
+  /** One bar for each; left out, weeks, or months when there are many weeks. */
+  by?: Span;
 };
 
 /** The figures shown for any pile of trades: all of them, one strategy, or one student. */
@@ -38,7 +40,10 @@ export type Stats = {
   averageR: number | null;
 };
 
-/** One bar of the charts: a week, or a month when there are many weeks. */
+/** What one bar of the charts covers. */
+export type Span = "day" | "week" | "month";
+
+/** One bar of the charts. */
 export type Period = {
   /** Its first day. */
   from: string;
@@ -59,8 +64,10 @@ export type Performance = {
   all: Stats;
   /** Every trade behind the numbers, oldest first. */
   trades: Judged[];
-  by: "week" | "month";
+  by: Span;
   periods: Period[];
+  /** Earlier bars left out, because more would be too thin to read. Their results still count in runningR. */
+  hidden: number;
   strategies: ({ name: string } & Stats)[];
   students: ({ student: Student; cls: MentorClass; change: Change } & Stats)[];
 };
@@ -69,7 +76,9 @@ export type Performance = {
 export type Judged = JudgedTrade & { student: Student; cls: MentorClass };
 
 const DAY = 86_400_000;
-/** More weekly bars than this get too thin to read. */
+/** The newest bars that fit on one chart. */
+const MOST_BARS: Record<Span, number> = { day: 31, week: 26, month: 36 };
+/** With more weeks than this, months read better. */
 const MOST_WEEKS = 16;
 /** A smaller move than this, in percentage points, counts as steady. */
 const REAL_CHANGE = 10;
@@ -183,15 +192,27 @@ const nextMonth = (first: string) => {
   return isoDate(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
 };
 
-/** Every week or month from the first trade to today, the quiet ones included. */
-function periodsOf(judged: Judged[], now: number, zone: string) {
-  if (judged.length === 0) return { by: "week" as const, periods: [] };
+const daysLater = (days: number) => (from: string) => isoDate(Date.parse(from) + days * DAY);
+/** How each kind of bar finds its first day, and the first day of the one after it. */
+const SPANS: Record<Span, { start: (date: string) => string; next: (from: string) => string }> = {
+  day: { start: (date) => date, next: daysLater(1) },
+  week: { start: mondayOf, next: daysLater(7) },
+  month: { start: firstOfMonth, next: nextMonth },
+};
+
+/** Every day, week or month from the first trade to today, the quiet ones included. */
+function periodsOf(
+  judged: Judged[],
+  now: number,
+  zone: string,
+  wanted?: Span,
+): Pick<Performance, "by" | "periods" | "hidden"> {
+  if (judged.length === 0) return { by: wanted ?? "week", periods: [], hidden: 0 };
   const first = dateIn(judged[0].trade.closedAt, zone);
   const today = dateIn(now, zone);
   const weeks = (Date.parse(mondayOf(today)) - Date.parse(mondayOf(first))) / (7 * DAY) + 1;
-  const by: "week" | "month" = weeks <= MOST_WEEKS ? "week" : "month";
-  const start = by === "week" ? mondayOf : firstOfMonth;
-  const next = by === "week" ? (from: string) => isoDate(Date.parse(from) + 7 * DAY) : nextMonth;
+  const by = wanted ?? (weeks <= MOST_WEEKS ? "week" : "month");
+  const { start, next } = SPANS[by];
 
   // Each trade's date is worked out once: that is the slow part.
   const piles = pilesBy(judged, (j) => start(dateIn(j.trade.closedAt, zone)));
@@ -203,7 +224,8 @@ function periodsOf(judged: Judged[], now: number, zone: string) {
     runningR += sum(inR(mine));
     periods.push({ from, clean, broken: mine.length - clean, runningR });
   }
-  return { by, periods };
+  const newest = periods.slice(-MOST_BARS[by]);
+  return { by, periods: newest, hidden: periods.length - newest.length };
 }
 
 /** `zone` is the mentor's own: it decides which week a trade falls in. */
@@ -229,7 +251,7 @@ export function performanceOf(
   return {
     all: statsOf(judged),
     trades: judged,
-    ...periodsOf(judged, now, zone),
+    ...periodsOf(judged, now, zone, filter.by),
     strategies: names
       .map((name) => ({ name, ...statsOf(judged.filter((j) => strategyOf(j.trade) === name)) }))
       .sort((x, y) => y.trades - x.trades),
