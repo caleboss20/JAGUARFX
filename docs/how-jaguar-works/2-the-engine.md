@@ -413,6 +413,24 @@ the period's numbers from the journal. The Dashboard card
 
 ## Classes (added 18 Dec 2026)
 
+**Joining.** A class lives in two places. The mentor's own save holds all of it
+and works without a connection. From its first invite the database also keeps a
+copy of the settings (students read them there) and the only list of students.
+
+| File                          | Its one job                                                     |
+| ----------------------------- | --------------------------------------------------------------- |
+| `class-server.ts`             | Every call to the database, with errors turned into plain words |
+| `joining.ts`                  | Reads the answers safely and says them in a sentence (tested)   |
+| `invites.ts`                  | Keeps the link and code on this device only                     |
+| `use-members.ts`              | The mentor's list of students, and sends changed settings up    |
+| `use-look-again.ts`           | Asks again every 20 to 30 seconds while the tab is in view      |
+| `components/join-page.tsx`    | `/join/...`, the student's page, outside the platform's layout  |
+| `components/members-card.tsx` | Let in, Refuse, Remove                                          |
+
+A slow old answer never replaces a newer one, and without a connection the page
+keeps who it had and never says "no students". The rules (who may join, how many
+wrong codes, when a class is full) are in the database alone.
+
 `features/classes/class-rules.ts` says how students are doing. A trade belongs to
 an assignment if it closed between the moment it was set and the end of its last
 day. A trade on another market never counts towards the number to do. Any broken

@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { accountsOn, supabase } from "@/lib/supabase";
 import { signOut, useAccount } from "../auth-store";
 import {
+  afterConfirming,
   EMAIL,
   friendlyError,
   lockLeft,
@@ -162,7 +163,7 @@ function Form({ mode }: { mode: Mode }) {
           password,
           options: {
             data: { name: name.trim(), newsletter: news },
-            emailRedirectTo: `${window.location.origin}/dashboard`,
+            emailRedirectTo: `${window.location.origin}${afterConfirming(next)}`,
           },
         });
         if (error) return setFormError(friendlyError(error.message));
@@ -418,13 +419,14 @@ export function StrengthMeter({ level }: { level: 0 | 1 | 2 }) {
 
 /** "Send the link again", with a short wait between sends. */
 function ResendLink({ email }: { email: string }) {
+  const next = useNext();
   const [state, setState] = useState<"idle" | "busy" | "sent" | string>("idle");
   const resend = async () => {
     setState("busy");
     const res = await supabase()?.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      options: { emailRedirectTo: `${window.location.origin}${afterConfirming(next)}` },
     });
     setState(res?.error ? friendlyError(res.error.message) : "sent");
   };

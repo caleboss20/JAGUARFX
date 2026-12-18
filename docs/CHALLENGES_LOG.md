@@ -283,6 +283,10 @@ and trust is gone.
 - **Problem:** answers on a past chart counted in progress and levels, though our own notes said they didn't. **Found** while checking levels against the notes. **Fix and guard:** left out, with a test on the example class.
 - **Problem (the founder):** some mentors want a risk to reward their students have to use, but rules could only mark a trade, and ours was called "smallest reward for the risk", which nobody recognised. **Fix and guard:** it is now "Risk to reward", shown as 1:2, and the mentor chooses for each rule whether it must be followed; tested. **Open:** refusing the order itself, with the student side.
 - **Problem:** a mistake in who can read what is easy to write and hard to see. **Fix and guard:** `supabase/check_class_joining.mjs` plays every person on a throwaway database; with a protection removed on purpose, it fails. **Open:** two people asking at the very same moment.
+- **Problem:** the link and code were part of the saved class, which the cloud copies as it is, so hashing them in the database would have hidden nothing. **Fix and guard:** the database makes them and shows them once; they stay on the mentor's device, and a test checks they never sync.
+- **Problem (found in review):** the confirmation email always opened the dashboard, so a new student would have lost their mentor's link. **Fix and guard:** for a join link it goes back there; everyone else still starts on the dashboard; tested. **Open:** `/join/**` must be added to Supabase's allowed addresses before joining goes live.
+- **Problem (found in review):** without a connection a mentor with students would have read "No students yet". **Fix:** the page says it couldn't reach the class, and never gives a number it doesn't know.
+- **Problem:** joining needs several people signed in, which can't be tried with made-up answers. **Fix:** a stand-in that runs the real database file in memory; the mentor and three students were played through the real screens on it.
 - **Open:** the candles still to come must be held back by the server once students can join (`docs/CLASS_JOINING_PLAN.md`).
 
 ## Open items (could not fix yet, or not fixed yet)

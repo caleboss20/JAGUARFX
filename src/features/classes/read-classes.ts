@@ -73,13 +73,24 @@ function readAssignment(a: unknown, zone: string): Assignment | null {
 
 const isClass = (c: unknown): c is MentorClass =>
   isRecord(c) &&
-  [c.id, c.name, c.code].every(isText) &&
+  [c.id, c.name].every(isText) &&
   [c.startingBalance, c.createdAt].every(isNumber) &&
   hasRiskLimit(c);
 
-function readClass(c: MentorClass, zone: string): MentorClass {
+/**
+ * The settings alone, as students get them from the database; null when they
+ * can't be recognised. It repairs odd values the same way as the mentor's own save,
+ * so both always see the same rules.
+ */
+export const readSettings = (v: unknown, zone: string): ClassDraft | null =>
+  isRecord(v) && isText(v.name) && isNumber(v.startingBalance) && hasRiskLimit(v)
+    ? settingsFrom(v as unknown as ClassDraft, zone)
+    : null;
+
+/** Each setting by itself: an odd one gets its default, and the rest are kept. */
+function settingsFrom(c: ClassDraft, zone: string): ClassDraft {
   const rules = readRules(c, zone);
-  const settings: ClassDraft = {
+  return {
     name: c.name,
     startingBalance: c.startingBalance,
     strategies: asValues(c.strategies).filter(isText).slice(0, LIMITS.strategies.max),
@@ -99,17 +110,19 @@ function readClass(c: MentorClass, zone: string): MentorClass {
         : DEFAULTS.maxStudents,
     inviteDays: INVITE_DAYS.includes(c.inviteDays as never) ? c.inviteDays : DEFAULTS.inviteDays,
   };
+}
+
+/** Classes once held a link and code too. Those never worked, and are dropped here. */
+function readClass(c: MentorClass, zone: string): MentorClass {
+  const settings = settingsFrom(c, zone);
   return {
     ...settings,
     id: c.id,
-    linkToken: isText(c.linkToken) ? c.linkToken : "",
-    code: c.code,
-    codeMadeAt: isNumber(c.codeMadeAt) ? c.codeMadeAt : c.createdAt,
     createdAt: c.createdAt,
     moves: readMoves(c.moves),
     assignments: newestFirst(
       asValues(c.assignments)
-        .map((a) => readAssignment(a, rules.timeZone))
+        .map((a) => readAssignment(a, settings.timeZone))
         .filter((a) => a !== null),
     ),
   };

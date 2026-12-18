@@ -9,7 +9,7 @@
  * the sidebar can be wide, narrow or hidden. Every figure comes from class-rules.ts.
  */
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -24,6 +24,7 @@ import {
 } from "../class-rules";
 import { BREAK_TEXT } from "../trade-rules";
 import { addressOf } from "../class-places";
+import type { Invite } from "../invites";
 import { studentLevels } from "../performance";
 import { currentTask } from "../task-dates";
 import { isInLibrary, type TaskTemplate } from "../task-library";
@@ -50,7 +51,11 @@ export function ClassHome({
   onCancelTask,
   onSaveTask,
   onChangeClass,
+  invite,
+  canInvite = false,
   onNewInvite,
+  joining,
+  studentsKnown = true,
   onMove,
   onUndoMove,
   example = false,
@@ -70,7 +75,13 @@ export function ClassHome({
   onCancelTask?: (taskId: string) => void;
   onSaveTask?: (task: Assignment) => void;
   onChangeClass?: () => void;
-  onNewInvite?: () => void;
+  invite?: Invite;
+  canInvite?: boolean;
+  onNewInvite?: () => Promise<string | null>;
+  /** Who wants to join and who is in, once there has been an invite. */
+  joining?: ReactNode;
+  /** False while we can't tell who is in, so the page never claims there is nobody. */
+  studentsKnown?: boolean;
   example?: boolean;
 } & LevelActions) {
   const from = library.find((t) => t.id === use);
@@ -100,7 +111,9 @@ export function ClassHome({
             {cls.name}
           </h1>
           <p className="text-muted tabular mt-1 text-[14px]">
-            {[studentCount(students.length), lessonLine(cls, now)].filter(Boolean).join(". ")}
+            {[studentsKnown && studentCount(students.length), lessonLine(cls, now)]
+              .filter(Boolean)
+              .join(". ")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -190,10 +203,18 @@ export function ClassHome({
             )}
           </div>
         )}
-        <InviteCard cls={cls} now={now} onNewInvite={onNewInvite} />
+        <InviteCard
+          cls={cls}
+          invite={invite}
+          now={now}
+          canInvite={canInvite}
+          onNewInvite={onNewInvite}
+        />
       </div>
 
-      {students.length === 0 && (
+      {joining}
+
+      {students.length === 0 && studentsKnown && (
         <div className="border-border flex flex-col items-center rounded-2xl border px-6 py-8 text-center">
           <PawTrail className="mb-4 max-w-64" />
           <p className="text-[16px] font-semibold">No students yet</p>

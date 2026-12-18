@@ -78,12 +78,6 @@ export type ClassDraft = {
 } & TradeRules;
 export type MentorClass = ClassDraft & {
   id: string;
-  /** The secret part of the invite link. Empty in classes made before links existed. */
-  linkToken: string;
-  /** What students type after opening the link: they need both to get in. */
-  code: string;
-  /** When the link and code were made: its days count from here. */
-  codeMadeAt: number;
   createdAt: number;
   /** The latest start first. Some may be still to come: see currentTask in task-dates.ts. */
   assignments: Assignment[];
@@ -120,8 +114,8 @@ export const INVITE_DAYS = [7, 30, 90, null] as const;
 
 const DAY = 86_400_000;
 /** The last moment a code works, or null when it never ends. */
-export const inviteEndsAt = (c: Pick<MentorClass, "codeMadeAt" | "inviteDays">) =>
-  c.inviteDays === null ? null : c.codeMadeAt + c.inviteDays * DAY;
+export const inviteEndsAt = (madeAt: number, inviteDays: number | null) =>
+  inviteDays === null ? null : madeAt + inviteDays * DAY;
 
 const wholeWithin = (n: number, range: { min: number; max: number }) =>
   Number.isInteger(n) && within(n, range);
@@ -169,26 +163,6 @@ export function assignmentProblems(d: AssignmentDraft, now: number): Problems<As
   if (d.chart && d.symbol === ANY_MARKET) out.symbol = "Pick a market for the chart.";
   return out;
 }
-
-/** No 0/O, 1/I/L: a code is read out loud and typed on a phone. */
-const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const CODE_LENGTH = 8;
-
-/** "K7QM-4TXW", from random bytes (one byte per letter). */
-export function makeCode(bytes: Uint8Array): string {
-  const letters = Array.from(
-    bytes.slice(0, CODE_LENGTH),
-    (b) => CODE_LETTERS[b % CODE_LETTERS.length],
-  ).join("");
-  return `${letters.slice(0, CODE_LENGTH / 2)}-${letters.slice(CODE_LENGTH / 2)}`;
-}
-
-/** 16 random bytes have more forms than anyone could ever try. */
-export const LINK_BYTES = 16;
-
-/** The link's secret as 32 letters and digits that are safe in a web address. */
-export const makeLinkToken = (bytes: Uint8Array): string =>
-  Array.from(bytes.slice(0, LINK_BYTES), (b) => b.toString(16).padStart(2, "0")).join("");
 
 // ---------------------------------------------------------------- checking --
 

@@ -8,6 +8,7 @@ import type { ClassDraft } from "./class-rules";
 import { dateIn, momentIn } from "./class-time";
 import { exampleAnswers, exampleChartTask } from "./example-chart";
 import { PAST_WEEKS, pastAssignments, pastTrades, type Story } from "./example-history";
+import type { Invite } from "./invites";
 import { SUGGESTED_LEVELS, type Level } from "./levels";
 import type { ClassGroup } from "./mentor-dashboard";
 import { SESSIONS, type StudentTrade, type TradeRules } from "./trade-rules";
@@ -249,6 +250,13 @@ const EXAMPLES: Example[] = [
   },
 ];
 
+/** For the example's invite card. It leads nowhere. */
+export const exampleInvite = (madeAt: number): Invite => ({
+  link: "x7Kq2mVt9RbE4nWc",
+  code: "JAGR-2026",
+  madeAt,
+});
+
 export const exampleClasses = (now: number): ClassGroup[] => EXAMPLES.map((e) => build(e, now));
 
 /** The last four days forex was open, before today: a made-up trade on a Sunday would look wrong. */
@@ -274,9 +282,6 @@ function build(e: Example, now: number): ClassGroup {
       ...e.draft,
       ...e.rules,
       id: e.id,
-      linkToken: "x7Kq2mVt9RbE4nWc",
-      code: "JAGR-2026",
-      codeMadeAt: start,
       createdAt: start - (PAST_WEEKS * 7 + 1) * DAY,
       // One student's call with the mentor went well.
       moves: e.people === LONDON ? [{ studentId: "Ama Serwaa", to: null, at: start }] : [],

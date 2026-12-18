@@ -104,8 +104,10 @@ in `docs/CLASS_JOINING_PLAN.md`:
 - Joining goes through one server function that checks the link, the code, the end
   date, the student limit and approval together. Both are stored only as hashes,
   the code's with a secret key kept outside the tables.
-- The link and code must stop being part of the saved class first: cloud save
-  copies that as it is, which would defeat the hashes.
+- The link and code are no longer part of the saved class, because cloud save copies
+  that as it is, which would defeat the hashes. They stay on the mentor's device
+  (`jaguar-class-invites`, in `DEVICE_KEYS`); a test checks they never sync.
+- The join page has `noindex` and `no-referrer`, because its address is half the invite.
 - Guessing is limited per account and per address (a code has 31^8 forms, about
   850 billion).
 - Class name, mentor name and description: length, hidden characters and web

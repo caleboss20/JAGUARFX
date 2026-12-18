@@ -37,11 +37,11 @@ describe("saved classes", () => {
       countBroken: true,
       approveStudents: true,
       inviteDays: 30,
-      codeMadeAt: 7,
-      linkToken: "",
       strategies: [],
       side: null,
     });
+    // Its code was made in the browser and never worked, so it goes.
+    expect(c).not.toHaveProperty("code");
     expect(c.assignments).toHaveLength(1);
     expect(c.assignments[0]).toMatchObject({ maxDailyLossPct: null, timeZone: ZONE });
   });

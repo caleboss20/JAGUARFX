@@ -103,3 +103,13 @@ export function friendlyError(message: string | undefined): string {
 export function safeNext(next: string | null): string {
   return next && /^\/(?![/\\])/.test(next) && !/[\u0000-\u001f]/.test(next) ? next : "/dashboard";
 }
+
+/**
+ * Where the link in the confirmation email leads. A student goes back to their
+ * mentor's invite, which they may not find again; everyone else starts on the
+ * Dashboard. Supabase only follows addresses on its own allowed list (Redirect
+ * URLs in its dashboard) and opens the homepage for any other, so a new place
+ * here must be allowed there too.
+ */
+export const afterConfirming = (next: string): string =>
+  next.startsWith("/join/") ? next : "/dashboard";

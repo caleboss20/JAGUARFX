@@ -30,6 +30,8 @@ const DEVICE_KEYS = new Set([
   // The last helper rates for cross pairs (live-store.ts): a price, not your data.
   "jaguar-fx-last",
   "jaguar-login-fails",
+  // Class links and codes: the cloud only ever gets their hashes (classes/invites.ts).
+  "jaguar-class-invites",
   OWNER_KEY,
 ]);
 

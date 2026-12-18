@@ -13,26 +13,40 @@ import { emptyForm, FORM_KEY, formOf, readForm } from "../class-form";
 import { addressOf, placeOf } from "../class-places";
 import type { AssignmentDraft, ClassDraft, MentorClass } from "../class-rules";
 import { deviceTimeZone } from "../class-time";
-import { exampleClasses } from "../example-class";
+import { newInvite, saveClass, wordsOf } from "../class-server";
+import { exampleClasses, exampleInvite } from "../example-class";
+import { useInvites } from "../invites";
 import { undoMove as withoutLast, type LevelMove } from "../levels";
 import type { ClassGroup } from "../mentor-dashboard";
 import { useClasses } from "../use-classes";
 import { useLibrary } from "../use-library";
+import { useMembers } from "../use-members";
 import { AllClasses } from "./all-classes";
 import { ClassEditor } from "./class-editor";
 import { ClassHome } from "./class-home";
 import { ClassTrail } from "./class-trail";
 import { CopyClass } from "./copy-class";
+import { JoinByLink } from "./join-by-link";
+import { JoinedClasses } from "./joined-classes";
 import { LibraryPage } from "./library-page";
+import { MembersCard } from "./members-card";
 import { PerformancePage } from "./performance-page";
 import { MentorWelcome } from "./mentor-welcome";
 
 const DASHBOARD = addressOf({ at: "dashboard", example: false });
 const EXAMPLE = addressOf({ at: "dashboard", example: true });
 
+/** For the example class, where moves are tried out and never saved. */
+const moveNow = (studentId: string, to: string | null): LevelMove => ({
+  studentId,
+  to,
+  at: Date.now(),
+});
+
 export function ClassPage() {
-  const { classes, create, update, renewInvite, assign, cancelTask, copy, moveStudent, undoMove } =
-    useClasses();
+  const { classes, create, update, assign, cancelTask, copy, moveStudent, undoMove } = useClasses();
+  const { invites, keepInvite } = useInvites();
+  const { members, openIds, problem, isKnown, signedIn, look } = useMembers(classes);
   const { library, isFull, keep, remove } = useLibrary();
   const router = useRouter();
   const place = placeOf(new URLSearchParams(useSearchParams()));
@@ -49,8 +63,17 @@ export function ClassPage() {
         : null,
     [now, tried],
   );
-  // Nobody can join a class yet, so a mentor's own classes have no students.
-  const own = useMemo(() => classes.map((cls): ClassGroup => ({ cls, students: [] })), [classes]);
+  const own = useMemo(
+    () =>
+      classes.map((cls): ClassGroup => ({
+        cls,
+        // Their trades for the class come with the student side.
+        students: members
+          .filter((m) => m.classId === cls.id && m.status === "in")
+          .map(({ id, name }) => ({ id, name, trades: [] })),
+      })),
+    [classes, members],
+  );
 
   if (!samples) return null; // the saved classes and the clock arrive right after the first paint
 
@@ -77,12 +100,16 @@ export function ClassPage() {
   const groups = example ? samples : own;
   if (groups.length === 0)
     return (
-      <MentorWelcome
-        sample={samples[0]}
-        now={now}
-        onStart={() => router.push(addressOf({ at: "new" }))}
-        onExample={() => router.push(EXAMPLE)}
-      />
+      <>
+        <JoinedClasses />
+        <JoinByLink />
+        <MentorWelcome
+          sample={samples[0]}
+          now={now}
+          onStart={() => router.push(addressOf({ at: "new" }))}
+          onExample={() => router.push(EXAMPLE)}
+        />
+      </>
     );
 
   const open = "classId" in place ? groups.find((g) => g.cls.id === place.classId) : undefined;
@@ -119,6 +146,12 @@ export function ClassPage() {
   if (!open || place.at === "dashboard")
     return (
       <div className="space-y-6">
+        {!example && (
+          <div>
+            <JoinedClasses />
+            <JoinByLink />
+          </div>
+        )}
         <AllClasses groups={groups} now={now} example={example} />
       </div>
     );
@@ -149,6 +182,20 @@ export function ClassPage() {
       </div>
     );
 
+  /**
+   * The class goes to the database with its first invite, not before: one that is
+   * never shared stays the mentor's own. Saved first, because an invite needs a class.
+   */
+  const makeInvite = async () => {
+    try {
+      await saveClass(cls);
+      keepInvite(cls.id, await newInvite(cls.id));
+      await look();
+      return null;
+    } catch (e) {
+      return wordsOf(e);
+    }
+  };
   const changes = {
     onAssign: (drafts: AssignmentDraft[]) => {
       assign(cls.id, drafts);
@@ -159,13 +206,31 @@ export function ClassPage() {
     onSaveTask: isFull ? undefined : keep,
     library,
     onChangeClass: () => router.push(addressOf({ at: "settings", classId: cls.id })),
-    onNewInvite: () => renewInvite(cls.id),
+    onNewInvite: makeInvite,
+    canInvite: signedIn,
+    invite: invites[cls.id],
+    // A mentor who isn't signed in has no students anywhere.
+    studentsKnown: isKnown || !signedIn,
+    joining: openIds.has(cls.id) ? (
+      <MembersCard
+        classId={cls.id}
+        members={members.filter((m) => m.classId === cls.id)}
+        problem={problem}
+        onChanged={look}
+      />
+    ) : (
+      problem && (
+        <p role="alert" className="text-brand-ink text-[13.5px] font-medium">
+          {problem}
+        </p>
+      )
+    ),
   };
   const tryMoves = (moves: LevelMove[]) => setTried({ ...tried, [cls.id]: moves });
   const levelActions = example
     ? {
         onMove: (studentId: string, to: string | null) =>
-          tryMoves([...cls.moves, { studentId, to, at: Date.now() }]),
+          tryMoves([...cls.moves, moveNow(studentId, to)]),
         onUndoMove: (studentId: string) => tryMoves(withoutLast(cls.moves, studentId)),
       }
     : {
@@ -192,7 +257,7 @@ export function ClassPage() {
         now={now}
         example={example}
         {...levelActions}
-        {...(example ? {} : changes)}
+        {...(example ? { invite: exampleInvite(cls.createdAt) } : changes)}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 /**
- * The class as a student will see it before joining, taking shape while the
- * mentor types. Parts that aren't filled in well yet say so calmly or stay out.
+ * The class as a student sees it before joining (join-page.tsx). In the mentor's
+ * form it takes shape while they type. Parts that aren't filled in well yet say so calmly or stay out.
  */
 import { marketName, type ClassDraft } from "../class-rules";
 import { lessonText } from "../class-time";
@@ -13,17 +13,16 @@ const MARKETS_NAMED = 4;
 export function ClassPreview({
   draft: d,
   problems,
+  title = "What students see before they join",
 }: {
   draft: ClassDraft;
   problems: Problems<ClassDraft>;
+  title?: string;
 }) {
   const rules = Object.keys(ruleProblems(d)).length > 0 ? ["Not finished yet"] : rulesText(d);
   return (
-    <aside
-      aria-label="What students see"
-      className="bg-surface-raised rounded-2xl p-6 @3xl:sticky @3xl:top-6"
-    >
-      <p className="text-muted text-[12.5px]">What students see before they join</p>
+    <aside aria-label={title} className="bg-surface-raised rounded-2xl p-6 @3xl:sticky @3xl:top-6">
+      <p className="text-muted text-[12.5px]">{title}</p>
       <p dir="auto" className="mt-3 text-[20px] leading-snug font-semibold break-words">
         {d.name || "Your class"}
       </p>

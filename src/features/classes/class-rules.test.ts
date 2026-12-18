@@ -5,8 +5,6 @@ import {
   classMistakes,
   classProblems,
   classProgress,
-  makeCode,
-  makeLinkToken,
   progressOf,
   inviteEndsAt,
   type Assignment,
@@ -173,17 +171,6 @@ describe("forms", () => {
 });
 
 it("ends a code after its days, or never", () => {
-  expect(inviteEndsAt({ codeMadeAt: 5, inviteDays: 7 })).toBe(5 + 7 * 86_400_000);
-  expect(inviteEndsAt({ codeMadeAt: 5, inviteDays: null })).toBeNull();
-});
-
-it("makes codes that are easy to read out", () => {
-  expect(makeCode(new Uint8Array([0, 1, 2, 3, 255, 254, 100, 50]))).toMatch(
-    /^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/,
-  );
-});
-
-it("makes a link from all of its random bytes, with nothing that needs escaping", () => {
-  const token = makeLinkToken(Uint8Array.from({ length: 16 }, (_, i) => i * 17));
-  expect(token).toBe("00112233445566778899aabbccddeeff");
+  expect(inviteEndsAt(5, 7)).toBe(5 + 7 * 86_400_000);
+  expect(inviteEndsAt(5, null)).toBeNull();
 });

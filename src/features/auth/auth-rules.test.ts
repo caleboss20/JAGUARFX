@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError, lockLeft, passwordProblem, passwordStrength, safeNext } from "./auth-rules";
+import {
+  afterConfirming,
+  friendlyError,
+  lockLeft,
+  passwordProblem,
+  passwordStrength,
+  safeNext,
+} from "./auth-rules";
 
 describe("password rules", () => {
   it("asks for 8 characters with a letter and a number", () => {
@@ -50,4 +57,11 @@ describe("safeNext", () => {
     for (const n of [null, "", "//x.com", "/\\x.com", "https://x.com", "javascript:1", "/\t/x.com"])
       expect(safeNext(n)).toBe("/dashboard");
   });
+});
+
+it("brings a student back to their mentor's invite after the confirmation email", () => {
+  expect(afterConfirming("/join/abc")).toBe("/join/abc");
+  // Other pages may not be on Supabase's allowed list yet.
+  for (const next of ["/dashboard", "/trade", "/joined", "/"])
+    expect(afterConfirming(next)).toBe("/dashboard");
 });

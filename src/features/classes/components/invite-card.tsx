@@ -3,12 +3,19 @@
  * How students get in, on the one bright card: Jaguar's own link and a code.
  * They need both, so a link that leaks is not enough by itself. Either one
  * reaching the wrong people is fixed by making both new.
+ *
+ * The card has three states: no invite on this device (a button makes one), an
+ * invite that works, and one that ended or was replaced (crossed out). The link
+ * and code come from this device's own memory (invites.ts), so the card asks the
+ * database whether they still work before anyone sends them out.
  */
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { joinLink } from "../class-places";
+import { lookAt } from "../class-server";
 import { inviteEndsAt, type MentorClass } from "../class-rules";
+import type { Invite } from "../invites";
 import { shortDay, studentCount } from "./words";
 
 const never = () => () => {};
@@ -22,17 +29,47 @@ const useOrigin = () =>
 
 export function InviteCard({
   cls,
+  invite,
   now,
+  canInvite,
   onNewInvite,
 }: {
   cls: MentorClass;
+  /** Missing until it is made, and on every device but the one that made it. */
+  invite?: Invite;
   now: number;
-  /** Left out for the example classes. */
-  onNewInvite?: () => void;
+  /** Students are kept on the server, so inviting them needs an account. */
+  canInvite: boolean;
+  /** Gives back what went wrong, or null. Left out for the example classes. */
+  onNewInvite?: () => Promise<string | null>;
 }) {
-  const link = joinLink(useOrigin(), cls.linkToken);
-  const endsAt = inviteEndsAt(cls);
-  const ended = endsAt !== null && now > endsAt;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const make = async () => {
+    if (!onNewInvite) return;
+    setBusy(true);
+    setProblem(await onNewInvite());
+    setBusy(false);
+  };
+  const link = joinLink(useOrigin(), invite?.link ?? "");
+  const endsAt = invite ? inviteEndsAt(invite.madeAt, cls.inviteDays) : null;
+  // Only the database knows when another device made a newer invite. The dead link itself is
+  // kept, not a yes or no, so a new one on this card starts out fine.
+  const [deadLink, setDeadLink] = useState<string | null>(null);
+  const secret = invite?.link;
+  useEffect(() => {
+    if (!canInvite || !secret) return;
+    let here = true;
+    lookAt(secret).then(
+      (found) => here && !found && setDeadLink(secret),
+      () => {}, // no connection says nothing about the link
+    );
+    return () => {
+      here = false;
+    };
+  }, [canInvite, secret]);
+  const replaced = !!secret && deadLink === secret;
+  const ended = replaced || (endsAt !== null && now > endsAt);
   return (
     <div className="bg-brand text-brand-foreground flex flex-col justify-between gap-6 rounded-2xl p-6">
       <div>
@@ -41,27 +78,32 @@ export function InviteCard({
           Send the link, then give them the code yourself. They need both.
         </p>
       </div>
-      {cls.linkToken && (
+      {invite && (
         <div className="space-y-4">
           <Share name="link" value={link}>
             <span className="block truncate text-[13.5px] font-semibold">
               {link.replace(/^https?:\/\//, "")}
             </span>
           </Share>
-          <Share name="code" value={cls.code}>
+          <Share name="code" value={invite.code}>
             <span
               className={cn(
                 "font-display tabular block text-[26px] leading-none font-bold tracking-tight",
                 ended && "line-through",
               )}
             >
-              {cls.code}
+              {invite.code}
             </span>
           </Share>
         </div>
       )}
       <div>
-        {cls.linkToken && (
+        {invite && replaced && (
+          <p className="text-[13px] leading-snug font-medium">
+            These no longer work: they ended, or you made new ones on another device.
+          </p>
+        )}
+        {invite && !replaced && (
           <p className="tabular text-[13px] leading-snug font-medium">
             {endsAt === null
               ? "Both work until you change them"
@@ -70,14 +112,28 @@ export function InviteCard({
             to {studentCount(cls.maxStudents)}.
           </p>
         )}
+        {onNewInvite && !canInvite && (
+          <p className="text-[13px] leading-snug font-medium">Log in to invite students.</p>
+        )}
         {onNewInvite &&
-          (cls.linkToken ? (
-            <NewInvite onNewInvite={onNewInvite} />
+          canInvite &&
+          (invite ? (
+            <NewInvite onNewInvite={make} />
           ) : (
-            <Button variant="secondary" onClick={onNewInvite}>
-              Make the link and code
-            </Button>
+            <>
+              <Button variant="secondary" disabled={busy} onClick={make}>
+                {busy ? "One moment..." : "Make the link and code"}
+              </Button>
+              <p className="mt-3 text-[13px] leading-snug font-medium">
+                They show only on the device that made them. New ones end any you made before.
+              </p>
+            </>
           ))}
+        {problem && (
+          <p role="alert" className="mt-3 text-[13px] leading-snug font-bold">
+            {problem}
+          </p>
+        )}
       </div>
     </div>
   );

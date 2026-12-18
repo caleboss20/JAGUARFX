@@ -129,17 +129,20 @@ know the mentor, so those are treated as untrusted text:
 Who gets in: the mentor approves each student unless they choose otherwise, a
 class has a most number of students, and an invite ends (30 days unless
 changed) and can be replaced. It has two parts, sent separately: a link with 32
-random letters and digits, and a code. Both come from the browser's secure random
-source. The plan for joining, with both stored only as hashes, is in
-`docs/CLASS_JOINING_PLAN.md`.
+random letters and digits, and a code. The database makes both from its secure
+random source and keeps only hashes, so it can't show them again. They stay on
+the mentor's device: the cloud save and the backup file leave them out. The whole
+plan is in `docs/CLASS_JOINING_PLAN.md`.
 
 Questions, level names and students' written answers are treated the same way. A
 saved chart is checked candle by candle before it is drawn; a damaged one is left out.
 
-**These checks run in the browser, so today they help honest people only.** Before
-students can join, the database must do all of them itself: the text and number
-checks, the student limit, the code's end date, approval, a limit on guessing
-codes, and rules that let a mentor read class trades and nothing else.
+**For joining, the database does all of these checks itself:** the text and
+numbers, the student limit, the end date, approval, and a limit on guessing codes.
+The browser's checks only help honest people sooner. A link shows nothing until
+you sign in, opening one never joins anything, and the join page stays out of
+search engines and doesn't pass its address on to other sites. Assignments and
+trades are not shared yet; their checks come with them.
 
 ## Before any AI feature
 
