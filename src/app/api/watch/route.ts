@@ -8,8 +8,12 @@
  * would have done: stops, targets and pending orders, at the right price and
  * minute. So trades keep working with your laptop off.
  *
+ * Then trade checks (features/security/server-trade-checks.ts): the server's own
+ * record of each trade opening and closing, so a result can be trusted later.
+ *
  * Then Hunt (features/hunt/server-hunt.ts): for people who turned on push
- * alerts, a setup that just played out again is sent to their phone.
+ * alerts, a setup that just played out again is sent to their phone. Then
+ * indicator alerts (features/indicator-alerts/server-indicator-alerts.ts).
  *
  * Only Supabase can call it: the database holds a secret that the two
  * database functions check (watch_fetch / watch_save). Without it, nothing.
@@ -22,9 +26,11 @@ import type { PaperState } from "@/features/trade/paper-engine";
 import { checkFrom, tabIsWatching, watchAccount, watchFrom } from "@/features/trade/server-watch";
 import { withHelpers } from "@/features/trade/cross-rates";
 import { huntOnServer } from "@/features/hunt/server-hunt";
+import { indicatorAlertsOnServer } from "@/features/indicator-alerts/server-indicator-alerts";
 import { getCalendar } from "@/features/news/news-sources";
 import { setSpreadNews } from "@/features/trade/news-spread";
 import { securityEvent } from "@/features/security/security-events";
+import { checkTradesOnServer } from "@/features/security/server-trade-checks";
 import { callerOf } from "@/lib/rate-limit";
 import { toBar } from "@/features/charting/bars";
 import { planWatchFetches, tooBigToWatch, type WatchTier } from "@/features/trade/watch-fetch-plan";
@@ -32,6 +38,8 @@ import { planWatchFetches, tooBigToWatch, type WatchTier } from "@/features/trad
 export const maxDuration = 60;
 
 const MIN = 60_000;
+/** Trade checks start no new work after this long. */
+const CHECKS_BUDGET_MS = 25_000;
 /** Hunt starts no new work after this long (the whole call has maxDuration seconds). */
 const HUNT_BUDGET_MS = 40_000;
 /** Give up on a slow Binance page after this long, so one market can't use up the whole minute. */
@@ -199,9 +207,16 @@ export async function POST(request: Request) {
     if (ok) saved++;
   }
 
+  // Note which trades opened and closed this minute, and check the closed ones
+  // against real prices (before Hunt: how soon a trade is seen is the point).
+  const checks = await checkTradesOnServer(sb, secret, now, now + CHECKS_BUDGET_MS);
+
   // Hunt: alerts on phones for setups that just played out (after trades,
   // which matter more; it never throws).
   const hunt = await huntOnServer(sb, secret, now, now + HUNT_BUDGET_MS);
 
-  return Response.json({ accounts: jobs.length, closed, filled, saved, hunt });
+  // Indicator alerts ("RSI fell below 30"), in what's left of the same budget.
+  const indicators = await indicatorAlertsOnServer(sb, secret, now, now + HUNT_BUDGET_MS);
+
+  return Response.json({ accounts: jobs.length, closed, filled, saved, checks, hunt, indicators });
 }

@@ -9,11 +9,14 @@
  * certificate, rewards) must first pass this referee (docs/SECURITY.md S10).
  *
  * Three checks, each "ok", "wrong" or "unchecked" (never guessed):
- *   1. Prices   every checked trade's entry and exit happened inside the real
- *               market's range for that minute (plus a margin for the spread).
+ *   1. Prices   every checked trade's entry and exits (each part closed early
+ *               too) happened inside the real market's range for that minute
+ *               (plus a margin for the spread).
  *   2. Results  each trade's result is what its entry, exit and size give.
  *   3. Balance  the balance equals the start plus every result, minus the
  *               fees of trades still open.
+ * It can't tell that a trade was added AFTER its move was known (the prices are
+ * real): trade-checks.ts covers that, by noting when the server first saw it.
  * Tested in trade-referee.test.ts.
  */
 import { positionPnl } from "@/features/trade/order-math";
@@ -63,17 +66,46 @@ export function insideMinute(price: number, range: MinuteRange): boolean {
   return price >= range.low * (1 - PRICE_MARGIN) && price <= range.high * (1 + PRICE_MARGIN);
 }
 
+/** One time some of a trade was closed: when, at what price, and how much of it. */
+export type ExitLeg = { at: number; price: number; size: number };
+
+/** More closed parts than this is damaged data (the app offers a handful). */
+const MAX_PARTS = 10;
+
 /**
- * Is the trade's result what its prices and size give? Trades closed in parts
- * and cross pairs (whose dollar value needs a past helper rate) are left
- * unchecked rather than guessed.
+ * Every exit of a trade, the last one at the end, or null when they can't be
+ * read. A trade closed in parts stores only its AVERAGE exit, a price the
+ * market may never have traded at in that minute, so the last leg's own
+ * price is worked back from the average.
+ */
+export function exitLegs(t: ClosedTrade): ExitLeg[] | null {
+  if (t.parts !== undefined && !Array.isArray(t.parts)) return null;
+  const legs = (t.parts ?? []).flatMap((p) =>
+    p?.done ? [{ at: p.done.at, price: p.done.price, size: p.done.size }] : [],
+  );
+  if (!legs.length) return [{ at: t.closedAt, price: t.exit, size: t.size }];
+  if (legs.length > MAX_PARTS) return null;
+  if (legs.some((l) => ![l.at, l.price, l.size].every(Number.isFinite) || l.size <= 0)) return null;
+  const last = t.size - legs.reduce((a, l) => a + l.size, 0);
+  if (!(last > 0)) return null;
+  const price = (t.exit * t.size - legs.reduce((a, l) => a + l.price * l.size, 0)) / last;
+  return [...legs, { at: t.closedAt, price, size: last }];
+}
+
+/**
+ * Is the trade's result what its prices and size give? Cross pairs (whose
+ * dollar value needs a past helper rate) are left unchecked rather than guessed.
  */
 export function checkResult(t: ClosedTrade): { result: CheckResult; note?: string } {
   if (t.imported) return { result: "unchecked", note: "imported from another platform" };
-  if (t.parts?.length) return { result: "unchecked", note: "closed in parts" };
   if (helperOf(t.symbol)) return { result: "unchecked", note: "cross pair" };
   if (!(t.fees >= 0)) return { result: "wrong", note: "negative fees" };
-  const expected = positionPnl(t, t.exit) - t.fees + (t.swap ?? 0);
+  // Overnight fees only ever cost money in Jaguar (paper-account.ts swapPerNight).
+  if (!((t.swap ?? 0) <= 0)) return { result: "wrong", note: "an overnight fee that pays you" };
+  const legs = exitLegs(t);
+  if (!legs) return { result: "unchecked", note: "its parts can't be read" };
+  const gross = legs.reduce((a, l) => a + positionPnl({ ...t, size: l.size }, l.price), 0);
+  const expected = gross - t.fees + (t.swap ?? 0);
   if (!Number.isFinite(expected)) return { result: "unchecked", note: "no rate for this market" };
   return close(t.pnl, expected)
     ? { result: "ok" }
@@ -108,28 +140,35 @@ export function checkBalance(
       };
 }
 
+/** The real prices of a trade's minutes: its entry, then each exit leg in order. */
+export type TradeMinutes = { entry?: MinuteRange; exits: (MinuteRange | undefined)[] };
+
+/** Prices and result of one closed trade. Missing minutes: unchecked, never guessed. */
+export function checkTrade(t: ClosedTrade, m: TradeMinutes | undefined): TradeVerdict {
+  const r = checkResult(t);
+  const legs = exitLegs(t);
+  let prices: CheckResult = "unchecked";
+  let note = r.note;
+  if (legs && m?.entry && m.exits.length === legs.length && m.exits.every(Boolean)) {
+    const ok =
+      insideMinute(t.entry, m.entry) && legs.every((l, i) => insideMinute(l.price, m.exits[i]!));
+    prices = ok ? "ok" : "wrong";
+    if (!ok) note = "the market never traded at this entry or exit in that minute";
+  } else if (!note) note = "no minute prices kept that far back";
+  return { id: t.id, symbol: t.symbol, prices, result: r.result, note };
+}
+
 /**
  * Put the checks together. `minutes` holds the real price range for each
- * trade's entry and exit minute (missing = no prices that old, so unchecked).
+ * trade's entry and exit minutes (missing = no prices that old, so unchecked).
  */
 export function refereeReport(
   s: PaperState,
   trades: ClosedTrade[],
-  minutes: Map<string, { entry?: MinuteRange; exit?: MinuteRange }>,
+  minutes: Map<string, TradeMinutes>,
   openFee: (p: PaperState["positions"][number]) => number,
 ): RefereeReport {
-  const verdicts = trades.map((t): TradeVerdict => {
-    const r = checkResult(t);
-    const m = minutes.get(t.id);
-    let prices: CheckResult = "unchecked";
-    let note = r.note;
-    if (m?.entry && m.exit) {
-      const ok = insideMinute(t.entry, m.entry) && insideMinute(t.exit, m.exit);
-      prices = ok ? "ok" : "wrong";
-      if (!ok) note = "the market never traded at this entry or exit in that minute";
-    } else if (!note) note = "no minute prices kept that far back";
-    return { id: t.id, symbol: t.symbol, prices, result: r.result, note };
-  });
+  const verdicts = trades.map((t) => checkTrade(t, minutes.get(t.id)));
   const b = checkBalance(s, openFee);
   return {
     trades: verdicts,

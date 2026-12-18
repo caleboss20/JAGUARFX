@@ -63,14 +63,17 @@ const NFP_SKIPPED = new Set(["2025-10-03", "2025-11-07"]);
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 
+/** One formatter for every call: making one is slow, and backtests ask for thousands of times. */
+const NEW_YORK_HOUR = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "numeric",
+  hourCycle: "h23",
+});
+
 /** A New York wall-clock time as UTC milliseconds (handles summer time). */
 export function newYorkTime(y: number, m: number, d: number, h: number, min: number): number {
   let guess = Date.UTC(y, m, d, h + 5, min); // New York is UTC-5 in winter
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    hour: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(new Date(guess));
+  const parts = NEW_YORK_HOUR.formatToParts(new Date(guess));
   const nyHour = Number(parts.find((p) => p.type === "hour")?.value ?? h);
   guess -= (nyHour - h) * 3_600_000;
   return guess;
@@ -85,8 +88,29 @@ export function usualJobsDay(y: number, m: number): { y: number; m: number; d: n
   return { y: day.getUTCFullYear(), m: day.getUTCMonth(), d: day.getUTCDate() };
 }
 
+const DAY = 86_400_000;
+/** Events already worked out, by UTC day: the spread asks for every candle of a backtest. */
+const eventsByDay = new Map<number, PastEvent[]>();
+
 /** Every event between two times (ms), oldest first. */
 export function pastEvents(from: number, to: number): PastEvent[] {
+  const firstDay = Math.floor(from / DAY);
+  const lastDay = Math.floor(to / DAY);
+  // A long stretch (the list beside a chart) is worked out in one go.
+  if (lastDay - firstDay > 2) return workOutEvents(from, to);
+  const out: PastEvent[] = [];
+  for (let day = firstDay; day <= lastDay; day++) {
+    let events = eventsByDay.get(day);
+    if (!events) {
+      events = workOutEvents(day * DAY, (day + 1) * DAY - 1);
+      eventsByDay.set(day, events);
+    }
+    for (const e of events) if (e.at >= from && e.at <= to) out.push(e);
+  }
+  return out;
+}
+
+function workOutEvents(from: number, to: number): PastEvent[] {
   const out: PastEvent[] = [];
   for (const day of FOMC) {
     const [y, m, d] = day.split("-").map(Number);

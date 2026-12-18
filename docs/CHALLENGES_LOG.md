@@ -224,6 +224,18 @@ and trust is gone.
 
 - **Problem:** testing the comeback plan in the browser, a trade with no stop loss was named as "no stop", again as "one huge loss", and counted as "sizing up after a loss". **Cause:** without a stop, a trade's risk is worked out against a stop at zero, so it looks enormous next to the trade before it. **Fix:** trades without a stop are left out of the sizing-up check (their risk has no limit to compare), and the huge-loss cause skips a trade already named for having no stop. **Guard:** a test with a no-stop trade between two normal ones expects exactly one cause.
 
+### A trade typed in after the move passed every check (18 Dec 2026)
+
+- **Problem:** the referee could tell a fake price from a real one, but not a trade added an hour later by someone who had already seen the move: those prices are real. **Cause:** it only looked at what the trade says, never at when it appeared. **Fix:** each minute the server writes down the trades it sees open and closed, by its own clock, in a table nobody can write from the app; only trades seen as they happened count as "proven". **Guard:** `trade-checks.test.ts`, and the database functions tried on a throwaway Postgres (an owner can't write, edit or delete a verdict). **Left:** up to 3 minutes of hindsight.
+
+### Honest trades closed in parts could be called wrong (18 Dec 2026)
+
+- **Problem:** the referee could reject an honest trade closed in parts, and accept a made-up overnight fee that added free profit. **Cause:** it compared the trade's average exit, a price the market may never have traded at, with a single minute; and it trusted the fee as saved. **Fix:** each part is checked at its own price and minute, and overnight fees can only cost money. **Guard:** `trade-referee.test.ts`.
+
+### Automatic backtests looked better than real trading (18 Dec 2026)
+
+- **Problem:** the automatic backtest charged commission but no spread, so results came out too good. **Fix:** the spread is charged by default, wider at big news and the rollover, and the report warns when it's switched off. **Found on the way:** with the spread on, the first version took over 6 seconds for a test that now takes a fraction of one, because a time-zone formatter was built again for every candle; one shared formatter, and news days worked out once, fixed it. **Guard:** `auto-engine.test.ts` (no preset ever does better with the spread than without).
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

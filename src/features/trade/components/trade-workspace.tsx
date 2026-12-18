@@ -1073,7 +1073,12 @@ export function TradeWorkspace({
           afterLoss={lossToAskAbout !== undefined}
           symbol={symbol}
           onSymbolChange={setSymbol}
-          priceAlerts={{ symbol, price: mid, onPickOnChart: () => setPlaceMode("alert") }}
+          priceAlerts={{
+            symbol,
+            interval,
+            price: mid,
+            onPickOnChart: () => setPlaceMode("alert"),
+          }}
           extra={
             chartBarHidden && (
               <>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkBalance,
   checkResult,
+  checkTrade,
   insideMinute,
   readAccountForReferee,
   refereeReport,
@@ -54,6 +55,37 @@ describe("the referee", () => {
     );
   });
 
+  it("refuses an overnight fee that pays you", () => {
+    expect(checkResult(trade({ swap: -3, pnl: 95 })).result).toBe("ok");
+    expect(checkResult(trade({ swap: 5_000, pnl: 5_098 })).result).toBe("wrong");
+  });
+
+  it("checks a trade closed in parts at each part's own price, not the average", () => {
+    // Half at 61,000, the rest at 63,000: the average, 62,000, never traded in that minute.
+    const t = trade({
+      exit: 62_000,
+      pnl: 198,
+      parts: [
+        {
+          price: 61_000,
+          share: 0.5,
+          done: { at: 1_700_000_300_000, price: 61_000, size: 0.05, pnl: 49, fee: 1 },
+        },
+      ],
+    });
+    expect(checkResult(t).result).toBe("ok");
+    expect(checkResult({ ...t, pnl: 900 }).result).toBe("wrong");
+    const entry = { low: 59_990, high: 60_010 };
+    const exits = [
+      { low: 60_950, high: 61_050 },
+      { low: 62_950, high: 63_050 },
+    ];
+    expect(checkTrade(t, { entry, exits }).prices).toBe("ok");
+    expect(checkTrade(t, { entry, exits: [exits[0], undefined] }).prices).toBe("unchecked");
+    expect(checkTrade(t, { entry, exits: [exits[1], exits[0]] }).prices).toBe("wrong");
+    expect(checkResult({ ...t, parts: "x" as never }).result).toBe("unchecked");
+  });
+
   it("adds the balance up, and catches a balance edited by hand", () => {
     expect(checkBalance(state([trade()], 10_098), noFee).balance).toBe("ok");
     expect(checkBalance(state([trade()], 50_000), noFee).balance).toBe("wrong");
@@ -82,7 +114,7 @@ describe("the referee", () => {
   it("flags an exit the market never reached", () => {
     const t = trade();
     const minutes = new Map([
-      [t.id, { entry: { low: 59_990, high: 60_010 }, exit: { low: 59_000, high: 59_100 } }],
+      [t.id, { entry: { low: 59_990, high: 60_010 }, exits: [{ low: 59_000, high: 59_100 }] }],
     ]);
     const r = refereeReport(state([t], 10_098), [t], minutes, noFee);
     expect(r.trades[0].prices).toBe("wrong");

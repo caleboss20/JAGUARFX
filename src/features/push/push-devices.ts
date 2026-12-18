@@ -20,6 +20,8 @@
 export const PUSH_DEVICES_KEY = "server:push-devices";
 /** Alerts already sent (setup + candle), so a moment is never sent twice. */
 export const PUSH_SENT_KEY = "server:hunt-sent";
+/** Indicator alerts already sent (alert + candle), the same idea. */
+export const INDICATOR_SENT_KEY = "server:indicator-sent";
 
 /** Devices kept per account (newest first). */
 export const MAX_DEVICES = 5;

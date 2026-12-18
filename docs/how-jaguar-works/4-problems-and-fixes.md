@@ -31,5 +31,7 @@ of date. Security findings have their own register, `docs/SECURITY.md`.
 | Nothing would warn the founder of an attack               | Security events in the logs, push alerts when they pile up                                                               | `security-alerts.test.ts`                                                |
 | A trader could edit their own paper numbers               | The referee checks trades against real prices on the server                                                              | `trade-referee.test.ts`                                                  |
 | Backtests were cheaper than real trading                  | Spread and commission in backtests                                                                                       | `backtest-costs.test.ts`                                                 |
+| A trade could be typed in after seeing the move           | The server records each trade as it opens and closes; only those count as proven                                         | `trade-checks.test.ts`                                                   |
+| The automatic backtest left out the spread                | Same spread as the paper account, on by default                                                                          | `auto-engine.test.ts`                                                    |
 
 For the full list, open `docs/CHALLENGES_LOG.md`.

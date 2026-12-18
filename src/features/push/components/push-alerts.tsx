@@ -1,6 +1,6 @@
 "use client";
 /**
- * "Get Hunt alerts on this phone": turn push alerts on or off for this
+ * "Get alerts on this phone" (Hunt and indicator alerts): turn push alerts on or off for this
  * browser. Shown on the phone screen (desktop-only-notice.tsx) and on the
  * Hunt page for a laptop.
  *
@@ -26,16 +26,16 @@ type Where = "phone" | "laptop";
 
 const WORDS: Record<Where, { title: string; intro: string; on: string; button: string }> = {
   phone: {
-    title: "Hunt alerts on this phone",
+    title: "Alerts on this phone",
     intro:
-      "Get a notification here when one of your Hunt setups plays out again, even with Jaguar closed. Then open Jaguar on your laptop to trade it.",
+      "Get a notification here when one of your Hunt setups plays out again or an indicator alert rings, even with Jaguar closed. Then open Jaguar on your laptop to trade it.",
     on: "Alerts are on for this phone.",
-    button: "Get Hunt alerts on this phone",
+    button: "Get alerts on this phone",
   },
   laptop: {
     title: "Alerts with Jaguar closed",
     intro:
-      "Jaguar's server checks your setups every minute and can alert this computer even with no tab open. For your phone, open Jaguar there and tap Get Hunt alerts.",
+      "Jaguar's server checks your setups and indicator alerts every minute and can alert this computer even with no tab open. For your phone, open Jaguar there and tap Get alerts on this phone.",
     on: "Alerts are on for this computer.",
     button: "Get alerts on this computer",
   },

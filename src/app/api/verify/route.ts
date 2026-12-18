@@ -18,15 +18,15 @@
  */
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { getForexCandles } from "@/features/market/forex-feed";
-import { BINANCE_REST_URL, isForex, marketInfo } from "@/features/market/symbols";
+import { marketInfo } from "@/features/market/symbols";
 import type { ClosedTrade } from "@/features/trade/paper-engine";
 import { stateFee } from "@/features/trade/server-watch";
 import {
   readAccountForReferee,
   refereeReport,
-  type MinuteRange,
+  type TradeMinutes,
 } from "@/features/security/trade-referee";
+import { minutesOf } from "@/features/security/minute-prices";
 import { overLimit, securityEvent } from "@/features/security/security-events";
 import { createRateLimit } from "@/lib/rate-limit";
 
@@ -34,36 +34,8 @@ import { createRateLimit } from "@/lib/rate-limit";
 const allow = createRateLimit(6, 60 * 60_000);
 /** How many of the newest trades get their prices checked. */
 const MAX_TRADES = 20;
-const MIN = 60_000;
 /** Account keys the engine writes (paper-engine.ts keyFor). */
 const ACCOUNT_KEY = /^jaguar-paper-v1(:[A-Za-z0-9_-]{1,64})?$/;
-/** Give up on a slow price provider after this long. */
-const PRICE_TIMEOUT_MS = 8_000;
-
-/** The real high and low of the minute holding `at`, or undefined when no prices are kept that far back. */
-async function minuteRange(symbol: string, at: number): Promise<MinuteRange | undefined> {
-  const start = Math.floor(at / MIN) * MIN;
-  try {
-    const rows: (string | number)[][] = isForex(symbol)
-      ? await getForexCandles(symbol, "1m", { limit: 2, from: start, to: start + MIN })
-      : await fetch(
-          `${BINANCE_REST_URL}/klines?${new URLSearchParams({
-            symbol,
-            interval: "1m",
-            limit: "1",
-            startTime: String(start),
-          })}`,
-          { cache: "no-store", signal: AbortSignal.timeout(PRICE_TIMEOUT_MS) },
-        ).then((r) => (r.ok ? r.json() : []));
-    const row = Array.isArray(rows) ? rows.find((r) => Number(r[0]) === start) : undefined;
-    if (!row) return undefined;
-    const high = Number(row[2]);
-    const low = Number(row[3]);
-    return Number.isFinite(high) && Number.isFinite(low) ? { high, low } : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export async function POST(request: Request) {
   const limited = overLimit(request, allow, "verify", 3600);
@@ -103,16 +75,8 @@ export async function POST(request: Request) {
   const trades: ClosedTrade[] = state.closed
     .filter((t) => !t.imported && marketInfo(t.symbol))
     .slice(0, MAX_TRADES);
-  const minutes = new Map<string, { entry?: MinuteRange; exit?: MinuteRange }>();
-  await Promise.all(
-    trades.map(async (t) => {
-      const [entry, exit] = await Promise.all([
-        minuteRange(t.symbol, t.openedAt),
-        minuteRange(t.symbol, t.closedAt),
-      ]);
-      minutes.set(t.id, { entry, exit });
-    }),
-  );
+  const minutes = new Map<string, TradeMinutes>();
+  await Promise.all(trades.map(async (t) => minutes.set(t.id, await minutesOf(t))));
   const report = refereeReport(state, trades, minutes, (p) =>
     stateFee(state, p.symbol, p.startSize ?? p.size, p.entry),
   );

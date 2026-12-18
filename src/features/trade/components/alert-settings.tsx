@@ -1,6 +1,6 @@
 "use client";
 /**
- * Bell in the top bar: your price alerts (first tab), and what alerts you and how (Sounds). Sound on/off, volume, sound
+ * Bell in the top bar: your price alerts, your indicator alerts, and what alerts you and how (Sounds). Sound on/off, volume, sound
  * style, desktop notifications and a per-event list (entry hit, TP hit, SL
  * hit, ...). Every change is saved at once; "Test" plays the sound.
  */
@@ -26,6 +26,9 @@ import {
   type AlertStyle,
 } from "../alerts";
 import { usePriceAlerts } from "../price-alerts";
+import { isWaiting } from "@/features/indicator-alerts/indicator-alerts";
+import { useIndicatorAlerts } from "@/features/indicator-alerts/use-indicator-alerts";
+import { IndicatorAlertsPanel } from "@/features/indicator-alerts/components/indicator-alerts-panel";
 import { PriceAlertsPanel } from "./price-alerts-menu";
 
 const STYLES: { id: AlertStyle; label: string }[] = [
@@ -37,12 +40,19 @@ const STYLES: { id: AlertStyle; label: string }[] = [
 export function AlertSettingsMenu({
   priceAlerts,
 }: {
-  /** The chart's market and live price, for the Price alerts tab. */
-  priceAlerts?: { symbol: string; price: number | undefined; onPickOnChart: () => void };
+  /** The chart's market, timeframe and live price, for the two alert tabs. */
+  priceAlerts?: {
+    symbol: string;
+    interval: string;
+    price: number | undefined;
+    onPickOnChart: () => void;
+  };
 }) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"price" | "sounds">("price");
-  const waiting = usePriceAlerts().filter((a) => !a.triggeredAt).length;
+  const [tab, setTab] = useState<"price" | "indicators" | "sounds">("price");
+  const waiting =
+    usePriceAlerts().filter((a) => !a.triggeredAt).length +
+    useIndicatorAlerts().filter(isWaiting).length;
   const [s, setS] = useState<AlertSettings | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -101,7 +111,7 @@ export function AlertSettingsMenu({
         {waiting > 0 && (
           <span
             className="bg-brand absolute top-1 right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full px-0.5 text-[9px] leading-none font-bold text-white"
-            aria-label={`${waiting} price alert${waiting === 1 ? "" : "s"} waiting`}
+            aria-label={`${waiting} alert${waiting === 1 ? "" : "s"} waiting`}
           >
             {waiting}
           </span>
@@ -113,7 +123,8 @@ export function AlertSettingsMenu({
             <div role="tablist" className="bg-foreground/[0.05] mb-3 flex rounded-md p-0.5">
               {(
                 [
-                  ["price", "Price alerts"],
+                  ["price", "Price"],
+                  ["indicators", "Indicators"],
                   ["sounds", "Sounds"],
                 ] as const
               ).map(([id, label]) => (
@@ -134,7 +145,18 @@ export function AlertSettingsMenu({
             </div>
           )}
           {priceAlerts && tab === "price" ? (
-            <PriceAlertsPanel {...priceAlerts} onClose={() => setOpen(false)} />
+            <PriceAlertsPanel
+              symbol={priceAlerts.symbol}
+              price={priceAlerts.price}
+              onPickOnChart={priceAlerts.onPickOnChart}
+              onClose={() => setOpen(false)}
+            />
+          ) : priceAlerts && tab === "indicators" ? (
+            <IndicatorAlertsPanel
+              symbol={priceAlerts.symbol}
+              interval={priceAlerts.interval}
+              onClose={() => setOpen(false)}
+            />
           ) : (
             <>
               <p className="font-semibold">Trade alerts</p>

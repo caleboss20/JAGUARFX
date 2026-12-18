@@ -48,6 +48,18 @@ Most traders don't fail a prop-firm challenge because their strategy is bad: the
 
 It shows as a dashed "Your stop" tile on the Trade screen's challenge strip (dashed, so it never reads as one of the firm's rules), and as a card on the challenge page with how much of each stop is used and how far the firm's own limit still is. The firm's rules still apply on top, unchanged.
 
+### Indicator alerts (18 Dec 2026)
+
+The bell in the top bar has three tabs: Price, Indicators and Sounds. Under Indicators you pick something to watch on the chart's market: RSI crossing a level, price crossing an EMA, two EMAs crossing, or MACD crossing its signal line. You choose the timeframe, and whether it rings once or every time. The form explains each one for a beginner. An alert rings when a candle **closes**, because a moving candle can cross a line and come back. The message says what happened and the price; it never says to buy or sell. With phone alerts on, it reaches your phone even with Jaguar closed.
+
+### Automatic backtests with real costs (18 Dec 2026)
+
+The automatic backtest now charges the spread as well as commission (the manual one already did), and can close part of a trade early: how much, at how many times the risk, and whether the stop then moves to the entry. The report shows the spread and the commission separately, and warns when the spread is switched off. Why it matters: in one test on Bitcoin, a strategy that showed +10.7% without the spread showed +2.9% with it and a partial close.
+
+### Checked as you trade (18 Dec 2026)
+
+In Settings, "Checked as you trade" counts your **proven** trades: the ones Jaguar's server saw open and close as they happened, at real prices, with a result that adds up. Nobody can add or change a proven trade afterwards, not even its owner.
+
 ## Accounts and levels
 
 - **Main (Cub):** the free practice account. Reset any time.

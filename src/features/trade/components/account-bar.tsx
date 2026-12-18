@@ -13,7 +13,7 @@
  * tick; each label has a clickable (i) explaining it.
  */
 import { ChevronDown, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { InfoTip } from "@/components/ui/info-tip";
 import { formatMoney } from "@/lib/format";
 import { HIDDEN_MONEY, useHideMoney } from "../hide-money";
@@ -51,8 +51,8 @@ export function AccountBar({
   /** The market on the (active) chart; picked from the top-left symbol box. */
   symbol: string;
   onSymbolChange: (symbol: string) => void;
-  /** For the bell's Price alerts tab: the chart's live price, and "click the chart" mode. */
-  priceAlerts?: { symbol: string; price: number | undefined; onPickOnChart: () => void };
+  /** For the bell's alert tabs: the chart's market, timeframe and live price, and "click the chart" mode. */
+  priceAlerts?: ComponentProps<typeof AlertSettingsMenu>["priceAlerts"];
 }) {
   const account = usePaperAccount();
   const openPnl = useOpenPnl();

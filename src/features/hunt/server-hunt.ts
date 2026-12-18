@@ -19,14 +19,7 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getForexCandles } from "@/features/market/forex-feed";
-import {
-  BINANCE_REST_URL,
-  bucketStart,
-  intervalSpec,
-  isForex,
-  marketInfo,
-} from "@/features/market/symbols";
+import { intervalSpec } from "@/features/market/symbols";
 import { tabIsWatching } from "@/features/trade/server-watch";
 import {
   addSent,
@@ -43,7 +36,6 @@ import { huntPrefsFrom } from "./hunt-prefs";
 import {
   alertWords,
   applyOutcomes,
-  closedBarsFrom,
   HUNT_BARS,
   isSavedMatch,
   isSavedSetup,
@@ -52,10 +44,10 @@ import {
   momentKey,
   parseSavedList,
   scanChart,
-  watchable,
   type HigherTrend,
   type ShadowResult,
 } from "./hunt-scan";
+import { chartAllowed, justClosed, latestBars } from "./server-bars";
 import { higherTimeframe, trendOf } from "./timeframes";
 
 const SETUPS_KEY = "jaguar-hunt-setups";
@@ -63,12 +55,6 @@ const MATCHES_KEY = "jaguar-hunt-matches";
 const ON_KEY = "jaguar-hunt-on";
 const HEARTBEAT_KEY = "jaguar-heartbeat";
 
-/**
- * A chart is looked at when its candle closed this recently. The watcher runs
- * every minute, so a candle is seen once or twice; "one per moment" and the
- * sent list stop a second alert.
- */
-const JUST_CLOSED_MS = 2 * 60_000;
 /** Setups read per person (far more than anyone keeps). */
 const MAX_SETUPS = 300;
 /** Matches read per person (Hunt keeps KEEP_MATCHES; more means damaged data). */
@@ -80,36 +66,6 @@ const MAX_ALERTS_PER_PERSON = 5;
 
 type Row = { user_id: string; key: string; value: string; updated_at: string };
 type Person = { id: string; rows: Map<string, Row> };
-
-/** Latest candles of a chart: Binance for crypto, our forex feed for forex. */
-async function latestBars(symbol: string, interval: string, now: number): Promise<Bar[]> {
-  const spec = intervalSpec(interval);
-  if (!spec) return [];
-  const rows: (string | number)[][] = isForex(symbol)
-    ? await getForexCandles(symbol, spec.api, { limit: HUNT_BARS })
-    : await fetch(
-        `${BINANCE_REST_URL}/klines?${new URLSearchParams({
-          symbol,
-          interval: spec.api,
-          limit: String(HUNT_BARS),
-        })}`,
-        { cache: "no-store", signal: AbortSignal.timeout(8_000) },
-      ).then((r) => {
-        if (!r.ok) throw new Error(`Binance ${r.status}`);
-        return r.json();
-      });
-  return closedBarsFrom(rows, spec.ms, now);
-}
-
-/** Only markets on Jaguar's own list, on timeframes Hunt watches: nothing else is fetched. */
-const chartAllowed = (symbol: string, interval: string) =>
-  !!marketInfo(symbol) && watchable(interval);
-
-/** Did this chart's candle close within the last JUST_CLOSED_MS? */
-function justClosed(interval: string, now: number): boolean {
-  const ms = intervalSpec(interval)?.ms;
-  return !!ms && now - bucketStart(now, ms) < JUST_CLOSED_MS;
-}
 
 export type HuntRunResult = { people: number; charts: number; alerts: number; saved: number };
 
@@ -172,7 +128,7 @@ export async function huntOnServer(
     wanted.map(async (chart) => {
       const [symbol, interval] = chart.split("|");
       try {
-        bars.set(chart, await latestBars(symbol, interval, now));
+        bars.set(chart, await latestBars(symbol, interval, HUNT_BARS, now));
       } catch (e) {
         console.error(`[hunt] candles ${chart}:`, e instanceof Error ? e.message : e);
       }
@@ -190,7 +146,7 @@ export async function huntOnServer(
     let known = trends.get(key);
     if (!known) {
       // A failed read stays unknown: an unknown trend never blocks an alert.
-      known = latestBars(symbol, higher, now)
+      known = latestBars(symbol, higher, HUNT_BARS, now)
         .then((b) => {
           const trend = trendOf(b);
           return trend ? { label: spec.label, trend } : undefined;

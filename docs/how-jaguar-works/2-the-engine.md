@@ -135,6 +135,28 @@ longer keep, cross pairs, imported history) is marked "not checked", never
 guessed. Traders run it from **Settings > Check my record**. Anything others
 will trust later (leaderboards, certificates) must pass it first.
 
+### Seen as it happened (added 18 Dec 2026)
+
+The referee alone has a hole: someone could wait for a move, then type in a trade from an hour ago. Every price would be real. So the server also keeps its own record (`trade-checks.ts`, `server-trade-checks.ts`, table `trade_checks`):
+
+1. Each minute the watcher looks at accounts that changed, and writes down trades it sees **open** for the first time, with the time on the server's own clock.
+2. When a trade closes, it writes that down too.
+3. Two minutes later, once that minute's prices are published, the referee judges the trade and the verdict is kept for good. With no prices after 30 minutes, the verdict is "unchecked", never a guess.
+
+A trade is **proven** when the server saw it open and close within 3 minutes of it happening, nothing about its entry changed, its prices were real and its result adds up. Otherwise it's "late" (real prices, but not seen in time), "unchecked", or "wrong". What this can't prove: up to 3 minutes of hindsight, and a price picked inside a minute's range.
+
+The database picks out only the numbers the check needs, so notes never leave it and the download stays small.
+
+## Indicator alerts (added 18 Dec 2026)
+
+`features/indicator-alerts`: the rules are one pure module (`indicator-alerts.ts`) used by the open tab (`use-indicator-alerts.ts`) and the minute watcher (`server-indicator-alerts.ts`), so both ring on the same candle. An alert rings when the line crosses on the newest closed candle: on one side at the candle before, past it now. Old news never rings (after a weekend, or a candle from before you set the alert).
+
+With a tab open, the tab marks the alert as rung; with none open, the server does. The phone hears it once either way: the server saves "sent" before sending. The numbers can differ a little from the chart's when a long EMA has more history there.
+
+## The automatic backtester's costs (added 18 Dec 2026)
+
+`autotest/auto-engine.ts` uses the manual backtester's costs (`backtest-costs.ts`): candles are mid prices, so a buy enters at the ask and every exit is checked on the bid, wider around big US news and the rollover. With a part to close early, each candle is read cautiously: the stop first, then the part, then the target. If the stop moved to the entry and that same candle closed back past it, the rest counts as closed at the entry.
+
 ## The journal's trade table (added 12 Dec 2026)
 
 `journal/trade-table.ts` holds the table's logic as data: each column says how

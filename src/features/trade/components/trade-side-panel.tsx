@@ -5,7 +5,7 @@
  *   Watchlist   every market, live price and day change; pin the ones you
  *               follow to keep them on top; click one to open it on the chart
  *               (watchlist.tsx)
- *   Alerts      your price alerts, each with a remove button
+ *   Alerts      your price and indicator alerts, each with a remove button
  *   Plan        your active plan, readable while you trade (plan-side-panel.tsx)
  *
  * Opened from the slim strip of icons at the right edge of the Trade page
@@ -20,6 +20,11 @@ import { marketInfo } from "@/features/market/symbols";
 import { PlanSidePanel } from "@/features/plan/components/plan-side-panel";
 import { formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { alertChart, isWaiting, ruleWords } from "@/features/indicator-alerts/indicator-alerts";
+import {
+  removeIndicatorAlert,
+  useIndicatorAlerts,
+} from "@/features/indicator-alerts/use-indicator-alerts";
 import { removePriceAlert, usePriceAlerts } from "../price-alerts";
 import { useLocalPref } from "../use-local-pref";
 import { Watchlist } from "./watchlist";
@@ -175,13 +180,15 @@ export function TradeSidePanel({
 
 function AlertsList({ onPick }: { onPick: (s: string) => void }) {
   const alerts = usePriceAlerts();
-  if (!alerts.length)
+  const indicatorAlerts = useIndicatorAlerts();
+  if (!alerts.length && !indicatorAlerts.length)
     return (
       <div className="p-4 text-[12.5px] leading-relaxed">
-        <p className="font-semibold">No price alerts yet.</p>
+        <p className="font-semibold">No alerts yet.</p>
         <p className="text-muted mt-1">
           Move the mouse over the chart and click the small + beside the price, then &ldquo;Add an
-          alert here&rdquo;. Jaguar tells you when price gets there.
+          alert here&rdquo;. Jaguar tells you when price gets there. For an indicator (RSI falls
+          below 30), use the bell at the top.
         </p>
       </div>
     );
@@ -211,6 +218,32 @@ function AlertsList({ onPick }: { onPick: (s: string) => void }) {
             type="button"
             onClick={() => removePriceAlert(a.id)}
             aria-label={`Remove the alert at ${formatQuote(a.price)}`}
+            title="Remove this alert"
+            className="text-muted hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </li>
+      ))}
+      {indicatorAlerts.map((a) => (
+        <li key={a.id} className="group flex items-center">
+          <button
+            type="button"
+            onClick={() => onPick(a.symbol)}
+            className="hover:bg-foreground/[0.04] flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1.5 text-left"
+          >
+            <CoinBadge symbol={a.symbol} className="size-6 text-[9px]" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12px] font-semibold">{alertChart(a)}</span>
+              <span className="text-muted block truncate text-[10.5px]">
+                {ruleWords(a.rule, !isWaiting(a))}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => removeIndicatorAlert(a.id)}
+            aria-label={`Remove the alert: ${ruleWords(a.rule)}`}
             title="Remove this alert"
             className="text-muted hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           >

@@ -52,6 +52,7 @@ import { NEWS_HEADS_UP_PREF } from "@/features/news/components/news-heads-up";
 import { LevelCard } from "./level-card";
 import { setFocus, useFocus } from "@/features/challenge/focus";
 import { ProfileCard } from "./profile-card";
+import { ProvenTrades } from "@/features/security/components/proven-trades";
 import { RecordCheck } from "@/features/security/components/record-check";
 import { BackupCard } from "@/features/backup/components/backup-card";
 
@@ -324,6 +325,7 @@ export function SettingsPage() {
       </Card>
 
       <Card title="Check my record">
+        <ProvenTrades />
         <RecordCheck />
       </Card>
     </div>

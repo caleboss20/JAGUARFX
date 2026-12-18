@@ -30,10 +30,12 @@ import {
   BLOCKS,
   describe,
   describeShort,
+  partRuleOf,
   PRESETS,
   runStrategy,
   type AutoResult,
   type Condition,
+  type PartRule,
   type Strategy,
 } from "./auto-engine";
 
@@ -84,8 +86,11 @@ async function loadBars(
   return out.slice(-count);
 }
 
-/** A typical cost a side: crypto exchange fee, forex and gold spread (about a pip). */
-const feeFor = (symbol: string) => (symbol === "XAU_USD" ? 0.01 : isForex(symbol) ? 0.005 : 0.05);
+/** A typical commission a side: crypto exchanges charge one; most forex accounts charge only the spread. */
+const CRYPTO_FEE_PCT = 0.05;
+const feeFor = (symbol: string) => (isForex(symbol) ? 0 : CRYPTO_FEE_PCT);
+/** The part rule you get when you switch it on: half at 1R, then a stop that can't lose. */
+const FIRST_PART: PartRule = { sharePct: 50, atR: 1, breakeven: true };
 
 const signed = (n: number) => (n > 0 ? "+" : "") + formatMoney(n);
 const day = (ms: number) =>
@@ -95,6 +100,7 @@ const REASONS: Record<string, string> = {
   stop: "Hit the stop",
   signal: "Opposite signal",
   time: "Time limit / end of data",
+  breakeven: "Back to the entry (stop moved)",
   manual: "Closed",
 };
 
@@ -375,6 +381,23 @@ export function AutoBacktest() {
           />
           Also close on the opposite signal
         </label>
+        <label className="mt-2 flex items-center gap-2 text-[12.5px]">
+          <input
+            type="checkbox"
+            checked={!!s.part}
+            onChange={(e) => set({ part: e.target.checked ? FIRST_PART : undefined })}
+            className="accent-brand"
+          />
+          Close part of the trade early
+        </label>
+        {s.part && (
+          <PartFields
+            part={s.part}
+            works={!!partRuleOf(s)}
+            rr={s.rr}
+            onChange={(part) => set({ part })}
+          />
+        )}
 
         <Divider title="Money" />
         <div className="grid grid-cols-3 gap-1.5">
@@ -391,15 +414,25 @@ export function AutoBacktest() {
             onChange={(v) => set({ riskPct: Math.min(10, Math.max(0.1, v)) })}
           />
           <Num
-            label="Fees % a side"
+            label="Commission %"
             value={s.feePct}
             step={0.005}
             onChange={(v) => set({ feePct: Math.max(0, v) })}
           />
         </div>
+        <label className="mt-2 flex items-center gap-2 text-[12.5px]">
+          <input
+            type="checkbox"
+            checked={!!s.spread}
+            onChange={(e) => set({ spread: e.target.checked })}
+            className="accent-brand"
+          />
+          Charge the spread
+        </label>
         <p className="text-muted mt-1.5 text-[11.5px] leading-relaxed">
-          Costs are paid on entry and exit. Set for the market you picked: crypto exchanges charge
-          about 0.05%, a forex spread of about 1 pip is 0.005%, gold about 0.01%.
+          The spread is the same as on your paper account, and wider around big US news and the 5pm
+          New York rollover. Commission is paid on the way in and on every way out: crypto exchanges
+          charge about 0.05%, most forex accounts charge none.
         </p>
 
         <button
@@ -433,7 +466,7 @@ export function AutoBacktest() {
               </p>
               <p className="mx-auto mt-1 max-w-md">
                 Pick an idea on the left (or build your own), then run it. Jaguar enters at the next
-                candle&apos;s open, never with hindsight, and counts the fees.
+                candle&apos;s open, never with hindsight, and charges the spread and commission.
               </p>
             </div>
           </div>
@@ -484,7 +517,12 @@ function Results({
       pnl: t.pnl,
       openedAt: t.openedAt,
       closedAt: t.closedAt,
-      reason: t.reason === "target" ? "take-profit" : t.reason === "stop" ? "stop-loss" : "manual",
+      reason:
+        t.reason === "target"
+          ? "take-profit"
+          : t.reason === "stop" || t.reason === "breakeven"
+            ? "stop-loss"
+            : "manual",
       riskUsd: t.risk,
       fees: t.fees,
     }));
@@ -509,6 +547,8 @@ function Results({
       ov,
       curve,
       hold,
+      spreadCost: result.trades.reduce((sum, t) => sum + t.spreadCost, 0),
+      parts: result.trades.filter((t) => t.part).length,
       rDist: rDistribution(trades),
       weekday: groupBy(
         trades,
@@ -553,8 +593,20 @@ function Results({
             {ov.net >= 0 ? "made" : "lost"} {formatMoney(Math.abs(ov.net))} ({pct >= 0 ? "+" : ""}
             {pct.toFixed(1)}%)
           </b>
-          , after {formatMoney(Math.abs(ov.costs))} of fees.
+          , after costs: {formatMoney(data.spreadCost)} of spread and{" "}
+          {formatMoney(Math.abs(ov.costs))} of commission.
         </p>
+        {!s.spread && (
+          <p className="text-muted mt-1 text-[12.5px]">
+            The spread is switched off, so a real account would do worse than this.
+          </p>
+        )}
+        {data.parts > 0 && s.part && (
+          <p className="text-muted mt-1 text-[12.5px]">
+            {data.parts} of {ov.trades} trades closed {s.part.sharePct}% early at {s.part.atR}R. Run
+            it again without that to see whether it helps this strategy.
+          </p>
+        )}
         <p className="text-muted mt-1 text-[12.5px]">
           Simply buying and holding {market} over the same time: {data.hold >= 0 ? "+" : ""}
           {data.hold.toFixed(1)}%. Past results never promise future ones: test it again on another
@@ -655,7 +707,10 @@ function Results({
                         <td className="px-3 py-1.5">{t.side === "buy" ? "Buy" : "Sell"}</td>
                         <td className="px-3 py-1.5">{+t.entry.toPrecision(6)}</td>
                         <td className="px-3 py-1.5">{+t.exit.toPrecision(6)}</td>
-                        <td className="text-muted px-3 py-1.5">{REASONS[t.reason]}</td>
+                        <td className="text-muted px-3 py-1.5">
+                          {t.part && "Part closed early, then: "}
+                          {REASONS[t.reason]}
+                        </td>
                         <td className="px-3 py-1.5 text-right">
                           {t.r >= 0 ? "+" : ""}
                           {t.r.toFixed(2)}
@@ -675,6 +730,53 @@ function Results({
             </div>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/** How much to close early, when, and whether the stop then moves to the entry. */
+function PartFields({
+  part,
+  works,
+  rr,
+  onChange,
+}: {
+  part: PartRule;
+  works: boolean;
+  rr: number;
+  onChange: (p: PartRule) => void;
+}) {
+  return (
+    <div className="mt-2 pl-6">
+      <div className="grid grid-cols-2 gap-1.5">
+        <Num
+          label="Close this % of it"
+          value={part.sharePct}
+          step={5}
+          onChange={(v) => onChange({ ...part, sharePct: Math.min(99, Math.max(1, v)) })}
+        />
+        <Num
+          label="When up (× risk)"
+          value={part.atR}
+          step={0.25}
+          onChange={(v) => onChange({ ...part, atR: Math.max(0.1, v) })}
+        />
+      </div>
+      <label className="mt-2 flex items-center gap-2 text-[12.5px]">
+        <input
+          type="checkbox"
+          checked={part.breakeven}
+          onChange={(e) => onChange({ ...part, breakeven: e.target.checked })}
+          className="accent-brand"
+        />
+        Then move the stop to the entry
+      </label>
+      {!works && (
+        <p className="text-muted mt-1.5 text-[11.5px]">
+          Your target is {rr}× the risk, so this part would never close first. Pick a smaller
+          number.
+        </p>
       )}
     </div>
   );

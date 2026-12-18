@@ -104,13 +104,15 @@ Explained in Part 2. In short: the server re-checks trades against real
 market prices, so a record edited by hand is caught before anything others
 trust relies on it.
 
+The server also keeps its own record of every trade it sees open and close (`trade_checks`, 18 Dec 2026), so a trade can't be typed in after the move. You can read your own rows. Nobody can write any from the app: there's no permission to, and the one function that writes answers only to the minute watcher's secret and never changes a verdict.
+
 ## Still open (as of 12 Dec 2026)
 
 - **Supabase dashboard:** password minimum 8 with letters and digits, and
   "Confirm email" once Jaguar's own sign-up email sender works.
-- **The referee covers recent trades:** providers keep minute prices for a
-  limited time, so older trades show "not checked". Before leaderboards,
-  the server should check each trade as it closes and keep the verdict.
+- **The server's trade record** (18 Dec 2026) proves trades from the day it's
+  switched on, not older ones, and leaves up to 3 minutes of hindsight. Cross
+  pairs (GBP/JPY) have their prices checked but not their dollar result.
 - **Cross-user tests while signed in** (two test accounts, Supabase local).
 - **A licensed price feed** before payments.
 
