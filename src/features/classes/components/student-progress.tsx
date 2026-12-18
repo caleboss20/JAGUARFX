@@ -13,6 +13,7 @@ import {
   needsMentor,
   STANDING_TEXT,
   type Assignment,
+  type CheckedTrade,
   type Progress,
   type Standing,
   type Student,
@@ -110,6 +111,15 @@ const PILL: Record<Standing, string> = {
   done: "bg-foreground text-background",
 };
 
+/** "London Session Class" is LS. */
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0] ?? "")
+    .join("")
+    .toUpperCase();
+
 /** A student's picture, or their initials. */
 export function Face({ student, className }: { student: Student; className?: string }) {
   const { name, photo } = student;
@@ -123,12 +133,6 @@ export function Face({ student, className }: { student: Student; className?: str
         className={cn("size-10 shrink-0 rounded-full object-cover", className)}
       />
     );
-  const letters = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .toUpperCase();
   return (
     <span
       aria-hidden
@@ -137,7 +141,7 @@ export function Face({ student, className }: { student: Student; className?: str
         className,
       )}
     >
-      {letters}
+      {initialsOf(name)}
     </span>
   );
 }
@@ -232,28 +236,7 @@ function StudentDetail({
         </p>
       ) : (
         <>
-          <ul className="divide-border border-border mt-5 divide-y border-y">
-            {p.trades.map((t) => (
-              <li key={t.id} className="flex items-start justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-medium">
-                    {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)}
-                  </p>
-                  <p className="text-muted tabular text-[12.5px]">
-                    {shortDay(t.closedAt)},{" "}
-                    {t.riskPct === null ? "risk unknown" : `${t.riskPct}% risked`}
-                  </p>
-                  {t.breaks.map((b) => (
-                    <p key={b} className="text-brand-ink tabular mt-0.5 text-[12.5px] font-medium">
-                      {breakDetail(b, task, marketName(task.symbol))}
-                    </p>
-                  ))}
-                  <Replies questions={task.questions} replies={t.replies} />
-                </div>
-                <Result pct={t.resultPct} r={resultR(t)} />
-              </li>
-            ))}
-          </ul>
+          <TradeList key={p.student.id} trades={p.trades} task={task} />
           <p className="mt-4 flex items-baseline justify-between text-[13.5px] font-semibold">
             Total <Result pct={sum(p.trades.map((t) => t.resultPct))} r={totalR} />
           </p>
@@ -271,6 +254,51 @@ function StudentDetail({
         See {p.student.name.split(" ")[0]} over time
       </Link>
     </section>
+  );
+}
+
+/** Enough to see how it's going; the rest comes in steps, so hundreds of trades stay quick to open. */
+const TRADES_SHOWN = 10;
+const TRADES_MORE = 50;
+
+/** Each trade with its result and any rule it broke, the latest first: the same for the mentor and the student. */
+export function TradeList({ trades, task }: { trades: CheckedTrade[]; task: Assignment }) {
+  const [shown, setShown] = useState(TRADES_SHOWN);
+  const latest = [...trades].sort((x, y) => y.closedAt - x.closedAt);
+  return (
+    <>
+      <ul className="divide-border border-border mt-5 divide-y border-y">
+        {latest.slice(0, shown).map((t) => (
+          <li key={t.id} className="flex items-start justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-medium">
+                {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)}
+              </p>
+              <p className="text-muted tabular text-[12.5px]">
+                {shortDay(t.closedAt)},{" "}
+                {t.riskPct === null ? "risk unknown" : `${t.riskPct}% risked`}
+              </p>
+              {t.breaks.map((b) => (
+                <p key={b} className="text-brand-ink tabular mt-0.5 text-[12.5px] font-medium">
+                  {breakDetail(b, task, marketName(task.symbol))}
+                </p>
+              ))}
+              <Replies questions={task.questions} replies={t.replies} />
+            </div>
+            <Result pct={t.resultPct} r={resultR(t)} />
+          </li>
+        ))}
+      </ul>
+      {trades.length > shown && (
+        <button
+          type="button"
+          onClick={() => setShown(shown + TRADES_MORE)}
+          className="mt-4 text-[13.5px] font-semibold underline underline-offset-2"
+        >
+          Show {Math.min(TRADES_MORE, trades.length - shown)} more of {trades.length}
+        </button>
+      )}
+    </>
   );
 }
 

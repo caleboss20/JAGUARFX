@@ -47,3 +47,9 @@ export const taskLine = (a: Pick<Assignment, "symbol" | "trades" | "chart">) =>
   a.chart
     ? `${marketName(a.symbol)}, one past chart, ${CHART_INTERVALS[a.chart.interval].name.replace(/s$/, "").replace(" ", "-")} candles`
     : `${marketName(a.symbol)}, ${a.trades} ${a.trades === 1 ? "trade" : "trades"}`;
+
+/** "Next lesson Mon 21 Dec, 18:00", on the reader's own clock; null without fixed days. */
+export function lessonWhen({ lessons, timeZone }: MentorClass, now: number): string | null {
+  const at = nextLesson(lessons, timeZone, now);
+  return at === null ? null : `Next lesson ${shortDay(at)}, ${clockTime(at)}`;
+}

@@ -5,7 +5,8 @@
  * link, and it opens the same page as clicking it would (join-page.tsx), so there
  * is one way to join and one place that explains it.
  *
- * It is one quiet line until it's opened, because most people here are mentors.
+ * It is one quiet line until it's opened. With `onClose` it starts open, for a page
+ * that has its own button for it (class-choice.tsx).
  */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,15 +16,15 @@ import { findLink, linkProblem } from "../joining";
 import { FLAT_CARD } from "./figures";
 import { Field } from "./form-field";
 
-export function JoinByLink() {
+export function JoinByLink({ onClose }: { onClose?: () => void }) {
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(!!onClose);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   if (!isOpen)
     return (
-      <p className="text-muted mx-auto mb-6 w-full max-w-5xl text-[14px]">
+      <p className="text-muted text-[14px]">
         Invited by a mentor?{" "}
         <button
           type="button"
@@ -37,7 +38,7 @@ export function JoinByLink() {
   return (
     <form
       noValidate
-      className={cn(FLAT_CARD, "mx-auto mb-6 w-full max-w-5xl p-6")}
+      className={cn(FLAT_CARD, "p-6")}
       onSubmit={(e) => {
         e.preventDefault();
         const link = findLink(text);
@@ -68,7 +69,7 @@ export function JoinByLink() {
           </Button>
           <button
             type="button"
-            onClick={() => setIsOpen(false)}
+            onClick={onClose ?? (() => setIsOpen(false))}
             className="text-[13px] font-medium underline underline-offset-2"
           >
             Close

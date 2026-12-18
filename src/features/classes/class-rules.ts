@@ -102,7 +102,7 @@ export const LIMITS = {
   strategies: { min: 0, max: 8 },
   strategy: { min: 2, max: 30 },
   balance: { min: 100, max: 10_000_000 },
-  trades: { min: 1, max: 100 },
+  trades: { min: 1, max: 500 },
   students: { min: 1, max: 500 },
 } as const;
 
@@ -154,7 +154,8 @@ export type AssignmentDraft = Omit<Assignment, "id" | "createdAt">;
 export function assignmentProblems(d: AssignmentDraft, now: number): Problems<AssignmentDraft> {
   const out: Problems<AssignmentDraft> = ruleProblems(d);
   if (!within(d.title.length, LIMITS.title)) out.title = "Use 2 to 60 letters.";
-  if (!wholeWithin(d.trades, LIMITS.trades)) out.trades = "A whole number, 1 to 100.";
+  if (!wholeWithin(d.trades, LIMITS.trades))
+    out.trades = `A whole number, 1 to ${LIMITS.trades.max}.`;
   if (!(d.startsAt >= now)) out.startsAt = "Pick today or a later day.";
   if (!(d.dueAt > now)) out.dueAt = "Pick a day that hasn't passed.";
   else if (d.dueAt <= d.startsAt) out.dueAt = "Pick a day after it starts.";

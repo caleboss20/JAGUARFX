@@ -1,5 +1,5 @@
 /**
- * Where a mentor can be on the Class page, as web addresses. Each place has its
+ * Where a mentor or a student can be on the Class page, as web addresses. Each place has its
  * own, so the browser's back and forward buttons work and a reload stays put.
  *
  *   /class                         the dashboard (or the welcome page)
@@ -10,6 +10,8 @@
  *   /class?view=library            saved assignments
  *   /class?class=ID&view=settings  that class's settings
  *   /class?view=progress           students over time; &class and &student narrow it
+ *   /class?view=learning           a class they joined; &class=ID picks one, &tab=messages
+ *   /class?view=teach              what a class does for a mentor, before their first one
  *   ...&example=1                  the same places with the made-up classes
  */
 export type Place =
@@ -25,6 +27,8 @@ export type Place =
     }
   | { at: "settings"; classId: string }
   | { at: "library" }
+  | { at: "teach" }
+  | { at: "learning"; classId?: string; tab?: "class" | "messages"; example: boolean }
   | { at: "progress"; classId?: string; student?: string; example: boolean };
 
 const PAGE = "/class";
@@ -35,6 +39,11 @@ export function placeOf(params: URLSearchParams): Place {
   const student = params.get("student") ?? undefined;
   const example = params.get("example") === "1";
   if (view === "library") return { at: "library" };
+  if (view === "teach") return { at: "teach" };
+  if (view === "learning") {
+    const tab = params.get("tab") === "messages" ? "messages" : "class";
+    return { at: "learning", classId: classId ?? undefined, tab, example };
+  }
   if (view === "progress")
     return { at: "progress", classId: classId ?? undefined, student, example };
   if (classId && view === "settings" && !example) return { at: "settings", classId };
@@ -53,6 +62,7 @@ export function addressOf(place: Place): string {
   if (place.at === "class" && place.task) params.set("task", place.task);
   if (place.at === "class" && place.use) params.set("use", place.use);
   if (place.at !== "class" && place.at !== "dashboard") params.set("view", place.at);
+  if (place.at === "learning" && place.tab === "messages") params.set("tab", place.tab);
   if ("example" in place && place.example) params.set("example", "1");
   const query = params.toString();
   return query ? `${PAGE}?${query}` : PAGE;

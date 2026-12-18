@@ -24,6 +24,9 @@ const DEVICE_KEYS = new Set([
   "jaguar-theme",
   "jaguar-sidebar",
   "jaguar-sidebar-before-hide",
+  // Which sides of the student's page are hidden: it suits this screen, not every one.
+  "jaguar-class-list-hidden",
+  "jaguar-class-coming-hidden",
   "jaguar-candle-cache",
   "jaguar-chart-engine",
   "jaguar-fx-rates",

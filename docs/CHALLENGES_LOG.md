@@ -287,6 +287,9 @@ and trust is gone.
 - **Problem (found in review):** the confirmation email always opened the dashboard, so a new student would have lost their mentor's link. **Fix and guard:** for a join link it goes back there; everyone else still starts on the dashboard; tested. **Open:** `/join/**` must be added to Supabase's allowed addresses before joining goes live.
 - **Problem (found in review):** without a connection a mentor with students would have read "No students yet". **Fix:** the page says it couldn't reach the class, and never gives a number it doesn't know.
 - **Problem:** joining needs several people signed in, which can't be tried with made-up answers. **Fix:** a stand-in that runs the real database file in memory; the mentor and three students were played through the real screens on it.
+- **Problem (found by the founder):** a student who opened Class saw the mentor's sales page. **Cause:** the page only knew about mentors. **Fix:** students have their own page, and someone new is asked which they are. **Guard:** the student's count uses the mentor's own check, and a test compares the two for every example student.
+- **Problem (found by the founder):** "Yes, leave" appeared in the same spot as "Leave this class", so a double click could leave a class. **Fix:** the question opens in a window over the page, with "Stay" ready under Enter.
+- **Open (the founder):** anyone can open the mentor side. Before classes go live, only verified mentors may create a class or invite, refused by the database and not only hidden. Students have no link to the mentor side from their page.
 - **Open:** the candles still to come must be held back by the server once students can join (`docs/CLASS_JOINING_PLAN.md`).
 
 ## Open items (could not fix yet, or not fixed yet)

@@ -108,7 +108,8 @@ export function MembersCard({
             <Row key={m.id} member={m}>
               <AskFirst
                 action="Remove"
-                label={`Remove ${m.name}`}
+                title={`Remove ${m.name}?`}
+                text="They won't see the class any more. You can let them back in later."
                 yes="Yes, remove"
                 no="Keep"
                 disabled={busy}

@@ -66,13 +66,15 @@ const strategyOf = (t: CheckedTrade) => t.strategy ?? NO_STRATEGY;
 /** Where each student of a class is on the mentor's path. Empty when there are no levels. */
 export function studentLevels(group: ClassGroup, now: number): Map<string, LevelAt> {
   if (group.cls.levels.length === 0) return new Map();
-  const judged = judgedTrades(group, now).sort((x, y) => x.trade.closedAt - y.trade.closedAt);
+  const judged = byStudent(
+    judgedTrades(group, now).sort((x, y) => x.trade.closedAt - y.trade.closedAt),
+  );
   return new Map(
     group.students.map((s) => [
       s.id,
       levelAt(
         group.cls.levels,
-        judged.filter((j) => j.student === s).map((j) => j.trade),
+        (judged.get(s) ?? []).map((j) => j.trade),
         standingMove(group.cls.levels, group.cls.moves, s.id),
       ),
     ]),
@@ -98,6 +100,19 @@ function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
     });
   });
 }
+
+/** Sorted into piles once: searching every trade again for each student or week took seconds. */
+function pilesBy<Key>(judged: Judged[], keyOf: (j: Judged) => Key): Map<Key, Judged[]> {
+  const piles = new Map<Key, Judged[]>();
+  for (const j of judged) {
+    const key = keyOf(j);
+    const pile = piles.get(key);
+    if (pile) pile.push(j);
+    else piles.set(key, [j]);
+  }
+  return piles;
+}
+const byStudent = (judged: Judged[]) => pilesBy(judged, (j) => j.student);
 
 const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
 const isClean = (j: Judged) => j.trade.breaks.length === 0;
@@ -145,10 +160,12 @@ function periodsOf(judged: Judged[], now: number, zone: string) {
   const start = by === "week" ? mondayOf : firstOfMonth;
   const next = by === "week" ? (from: string) => isoDate(Date.parse(from) + 7 * DAY) : nextMonth;
 
+  // Each trade's date is worked out once: that is the slow part.
+  const piles = pilesBy(judged, (j) => start(dateIn(j.trade.closedAt, zone)));
   const periods: Period[] = [];
   let runningR = 0;
   for (let from = start(first); from <= today; from = next(from)) {
-    const mine = judged.filter((j) => start(dateIn(j.trade.closedAt, zone)) === from);
+    const mine = piles.get(from) ?? [];
     const clean = mine.filter(isClean).length;
     runningR += sum(inR(mine));
     periods.push({ from, clean, broken: mine.length - clean, runningR });
@@ -174,6 +191,7 @@ export function performanceOf(
     )
     .sort((x, y) => x.trade.closedAt - y.trade.closedAt);
 
+  const piles = byStudent(judged);
   const names = [...new Set(judged.map((j) => strategyOf(j.trade)))];
   return {
     all: statsOf(judged),
@@ -184,7 +202,7 @@ export function performanceOf(
     students: groups
       .flatMap(({ cls, students }) =>
         students.map((student) => {
-          const own = judged.filter((j) => j.cls === cls && j.student === student);
+          const own = (piles.get(student) ?? []).filter((j) => j.cls === cls);
           return { student, cls, change: changeOf(own), ...statsOf(own) };
         }),
       )

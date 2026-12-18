@@ -431,6 +431,16 @@ A slow old answer never replaces a newer one, and without a connection the page
 keeps who it had and never says "no students". The rules (who may join, how many
 wrong codes, when a class is full) are in the database alone.
 
+The Class page (`class-page.tsx`) decides whose side to show: a student's page for
+someone who only joined classes, the mentor's for someone who has their own, and a
+question for someone with neither. It waits for the list of joined classes
+(`use-joined.ts`) before choosing, so the wrong page never flashes. The student's
+headline comes from `student-view.ts` (tested), which counts with the same
+`progressOf` as the mentor's page, so both always see the same number.
+
+`rules-explained.ts` (tested) puts each rule in plain words for students; a test
+keeps it in step with the short version, `rulesText`, so no rule can be missing.
+
 `features/classes/class-rules.ts` says how students are doing. A trade belongs to
 an assignment if it closed between the moment it was set and the end of its last
 day. A trade on another market never counts towards the number to do. Any broken
