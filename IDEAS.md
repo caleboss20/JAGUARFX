@@ -655,6 +655,13 @@ Do a deep study of TradingView's drawing tools first: https://www.tradingview.co
 - **Move measurer:** a ruler box you put on one high and low, then drag to another place to estimate the next move. **BUILT** (Measurers > Move measurer).
 - **Distance to take profit:** drag a box to see pips, price distance and the rest. (Partly: quick measure, price range)
 - **Supply and demand zones:** adjustable length and height. (11 Dec 2026: own Zones button; text and other tools now go straight on top of a zone. Length and height: check) **BUILT 11 Dec 2026:** zones are as wide as you draw them, or stretch to the right.
+- **Order block tool (the founder, 18 Dec 2026; not built).** Pick the tool and click one candle. Jaguar checks it and, if it is an order block, draws the zone from that candle's high to its low, wicks included, stretched to the right. The four rules, from the teaching video the founder sent (written here for a bullish one; a bearish one is the mirror):
+  1. **It closes past the candle before.** The clicked candle is the last falling one before the move up, and its close is below the low of the candle before it. A wick below isn't enough: the close decides.
+  2. **It leaves a gap (imbalance).** The low of the second candle after it stays above its high. If the wicks overlap there is no gap, so it isn't an order block.
+  3. **It is fresh (unmitigated).** Price hasn't come back into the zone since. Once it has, the zone is used up.
+  4. **It breaks structure.** The move away from it goes past the last swing high.
+
+  When a rule fails, a short note says which one in plain words ("Its close isn't below the candle before"), and the trader can still draw it: advise, never force. Candles that aren't finished yet can't be judged, so say "wait for the next two candles". Later: the zone fades when price comes back into it; a mentor can use the same check on a student's order block. Build it as pure, tested logic over candles (like the pattern finders), with the zone saved as time and price like every drawing. To settle before building: what counts as the "last swing high" (how many candles on each side), because mentors differ; make it a setting.
 - **Text:** size, colour and style.
 - **Teaching pen:** draw for a live session and wipe it all in one click. (Partly: brush, eraser, remove drawings)
 - Split charts: sync crosshair, symbol and drawings. (Partly: up to 5 charts, no crosshair sync found)
