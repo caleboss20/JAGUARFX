@@ -6,10 +6,11 @@
  */
 import { asValues, parseStored } from "@/lib/stored";
 import { isOffered } from "@/features/market/symbols";
-import { limitFromText, type ClassDraft, type MentorClass } from "./class-rules";
+import type { ClassDraft, MentorClass } from "./class-rules";
 import { cleanText, typedNumber } from "./class-text";
 import { isTimeZone, type Lessons } from "./class-time";
 import { DEFAULTS, readLessons } from "./read-classes";
+import { NO_RULES, readRulesForm, rulesFormOf, rulesOf, type RulesForm } from "./rules-form";
 
 export const FORM_KEY = "jaguar-class-form";
 
@@ -20,9 +21,7 @@ export type ClassForm = {
   language: string;
   markets: string[];
   balance: string;
-  risk: string;
-  tradesPerDay: string;
-  dailyLoss: string;
+  rules: RulesForm;
   timeZone: string;
   lessons: Lessons;
   approveStudents: boolean;
@@ -33,7 +32,7 @@ export type ClassForm = {
 
 const NEVER = "never";
 
-/** Balance and limits start empty on purpose: those are the mentor's to choose. */
+/** Balance and rules start empty on purpose: those are the mentor's to choose. */
 export const emptyForm = (timeZone: string): ClassForm => ({
   name: "",
   mentorName: "",
@@ -41,9 +40,7 @@ export const emptyForm = (timeZone: string): ClassForm => ({
   language: DEFAULTS.language,
   markets: [],
   balance: "",
-  risk: "",
-  tradesPerDay: "",
-  dailyLoss: "",
+  rules: NO_RULES,
   timeZone,
   lessons: readLessons(null),
   approveStudents: DEFAULTS.approveStudents,
@@ -51,7 +48,6 @@ export const emptyForm = (timeZone: string): ClassForm => ({
   inviteDays: String(DEFAULTS.inviteDays),
 });
 
-const textOf = (n: number | null) => (n === null ? "" : String(n));
 export const inviteText = (days: number | null) => (days === null ? NEVER : String(days));
 
 /** A saved class, back in the form to be changed. */
@@ -62,9 +58,7 @@ export const formOf = (c: MentorClass): ClassForm => ({
   language: c.language,
   markets: c.markets,
   balance: String(c.startingBalance),
-  risk: textOf(c.maxRiskPct),
-  tradesPerDay: textOf(c.maxTradesPerDay),
-  dailyLoss: textOf(c.maxDailyLossPct),
+  rules: rulesFormOf(c),
   timeZone: c.timeZone,
   lessons: c.lessons,
   approveStudents: c.approveStudents,
@@ -79,10 +73,7 @@ export const draftOf = (f: ClassForm): ClassDraft => ({
   language: f.language,
   markets: f.markets,
   startingBalance: typedNumber(f.balance),
-  maxRiskPct: limitFromText(f.risk),
-  maxTradesPerDay: limitFromText(f.tradesPerDay),
-  maxDailyLossPct: limitFromText(f.dailyLoss),
-  timeZone: f.timeZone,
+  ...rulesOf(f.rules, f.timeZone),
   lessons: f.lessons,
   approveStudents: f.approveStudents,
   maxStudents: typedNumber(f.maxStudents),
@@ -104,9 +95,7 @@ export function readForm(raw: string, timeZone: string): ClassForm {
       (m): m is string => typeof m === "string" && isOffered(m),
     ),
     balance: text("balance"),
-    risk: text("risk"),
-    tradesPerDay: text("tradesPerDay"),
-    dailyLoss: text("dailyLoss"),
+    rules: readRulesForm(saved.rules),
     timeZone: isTimeZone(saved.timeZone) ? saved.timeZone : timeZone,
     lessons: readLessons(saved.lessons),
     approveStudents: saved.approveStudents !== false,

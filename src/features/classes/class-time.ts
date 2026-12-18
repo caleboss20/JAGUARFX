@@ -82,6 +82,10 @@ function wallClock(t: number, zone: string): number {
 export const dateIn = (t: number, zone: string) =>
   new Date(wallClock(t, zone)).toISOString().slice(0, 10);
 
+/** "18:05": what a zone's clock reads at a moment. */
+export const clockIn = (t: number, zone: string) =>
+  new Date(wallClock(t, zone)).toISOString().slice(11, 16);
+
 /**
  * The moment a zone's clock reads this date and time; NaN if unreadable. The
  * offset is looked up twice because the first guess can land on the other side

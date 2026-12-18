@@ -106,6 +106,9 @@ export function Group({
   return (
     <div
       role="group"
+      // Lets the form take the mentor here: a group can't be "invalid" by itself.
+      data-problem={problem ? true : undefined}
+      tabIndex={problem ? -1 : undefined}
       aria-labelledby={`${id}-label`}
       aria-describedby={hint || problem ? `${id}-note` : undefined}
       className={className}
@@ -116,6 +119,38 @@ export function Group({
       {children}
       <Note id={id} hint={hint} problem={problem} />
     </div>
+  );
+}
+
+/** On or off, with the words beside it read out by a screen reader. */
+export function Switch({
+  on,
+  label,
+  onClick,
+}: {
+  on: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "focus-visible:outline-brand relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
+        on ? "bg-brand" : "bg-foreground/20",
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left]",
+          on ? "left-[22px]" : "left-0.5",
+        )}
+      />
+    </button>
   );
 }
 

@@ -4,17 +4,17 @@
  * or odd setting takes its plain default, so an old class keeps working.
  */
 import { isOffered } from "@/features/market/symbols";
-import { asValues, parseStored } from "@/lib/stored";
+import { asList, asValues, parseStored } from "@/lib/stored";
 import {
   INVITE_DAYS,
   LIMITS,
   type Assignment,
   type ClassDraft,
-  type DayLimits,
   type MentorClass,
 } from "./class-rules";
 import { DAYS_IN_WEEK, isClockTime, isTimeZone, type Lessons } from "./class-time";
 import { isLanguage } from "./languages";
+import { isWindow, type TradeRules, type TradingWindow } from "./trade-rules";
 
 /** What a setting is when the mentor hasn't touched it. The safer choice where safety is involved. */
 export const DEFAULTS = {
@@ -41,7 +41,18 @@ export function readLessons(v: unknown): Lessons {
   };
 }
 
-const readDayLimits = (v: Partial<DayLimits>, zone: string): DayLimits => ({
+function readHours(v: unknown): TradingWindow[] | null {
+  const windows = asList<TradingWindow>(v).filter(isWindow);
+  return windows.length > 0 ? windows : null;
+}
+
+/** Classes saved before a rule existed read it as off. */
+const readRules = (v: Partial<TradeRules>, zone: string): TradeRules => ({
+  maxRiskPct: numberOrNull(v.maxRiskPct),
+  needStop: v.needStop === true,
+  minReward: numberOrNull(v.minReward),
+  hours: readHours(v.hours),
+  countBroken: v.countBroken !== false,
   maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
   maxDailyLossPct: numberOrNull(v.maxDailyLossPct),
   timeZone: isTimeZone(v.timeZone) ? v.timeZone : zone,
@@ -66,12 +77,11 @@ const isClass = (c: unknown): c is MentorClass =>
   hasRiskLimit(c);
 
 function readClass(c: MentorClass, zone: string): MentorClass {
-  const limits = readDayLimits(c, zone);
+  const rules = readRules(c, zone);
   const settings: ClassDraft = {
     name: c.name,
     startingBalance: c.startingBalance,
-    maxRiskPct: c.maxRiskPct,
-    ...limits,
+    ...rules,
     mentorName: isText(c.mentorName) ? c.mentorName : "",
     about: isText(c.about) ? c.about : "",
     language: isLanguage(c.language) ? c.language : DEFAULTS.language,
@@ -93,7 +103,7 @@ function readClass(c: MentorClass, zone: string): MentorClass {
     createdAt: c.createdAt,
     assignments: asValues(c.assignments)
       .filter(isAssignment)
-      .map((a) => ({ ...a, ...readDayLimits(a, limits.timeZone) })),
+      .map((a) => ({ ...a, ...readRules(a, rules.timeZone) })),
   };
 }
 

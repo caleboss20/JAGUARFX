@@ -32,7 +32,7 @@ const SET_UP: Step[] = [
 const FOLLOW: Step[] = [
   {
     title: "Students practise",
-    text: "They trade in Jaguar. Each trade is counted and checked against your limits for you.",
+    text: "They trade in Jaguar. Each trade is counted and checked against your rules for you.",
   },
   {
     title: "Track every trade",
@@ -40,7 +40,7 @@ const FOLLOW: Step[] = [
   },
   {
     title: "Help the right student",
-    text: "Those who broke a limit come first, with the mistake most of the class is making.",
+    text: "Those who broke a rule come first, with the mistake most of the class is making.",
   },
 ];
 

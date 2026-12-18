@@ -413,20 +413,34 @@ the period's numbers from the journal. The Dashboard card
 
 ## Classes (added 18 Dec 2026)
 
-`features/classes/class-rules.ts` holds the rules. A trade belongs to an
-assignment if it closed between the moment it was set and the end of its last
-day. It breaks a limit if it risked more than allowed or was on another market
-(those don't count towards the number of trades). Two more limits count over a
-day: the number of trades, and the loss in percent (wins that day count back). A
-trade belongs to the day it closed. Any broken limit puts the student at the top
-of the list.
+`features/classes/class-rules.ts` says how students are doing. A trade belongs to
+an assignment if it closed between the moment it was set and the end of its last
+day. A trade on another market never counts towards the number to do. Any broken
+rule puts the student at the top of the list.
+
+**The rules for trades** are in `trade-rules.ts`; every one can be off.
+
+- Risk: what the stop it opened with would lose, in % of the balance. A trade
+  with no stop has no known risk, so it doesn't break the risk limit; the stop
+  loss rule catches it. Its result is shown in %, not R.
+- Reward: the target compared with the stop, both as the trade opened. A trade
+  with no target breaks this rule. 0.01 is forgiven, because markets round prices.
+- Hours: judged by when the trade opened. Sessions are kept in their own city's
+  time zone, so they follow its clock changes. Hours can pass midnight.
+- Trades in a day and loss in a day (wins count back): a trade belongs to the day
+  it closed, by the class's clock.
+- `countBroken`: whether a trade that broke a rule still counts.
+
+`rules-form.ts` is the switches and boxes as typed. A rule switched off keeps its
+number for later; a rule switched on with an empty box is asked about, never
+treated as "no limit".
 
 **One clock for everybody** (`class-time.ts`). A class has the mentor's time
 zone. Its midnight ends a trading day and the last day of an assignment, for a
 student in Accra and one in Tokyo alike. Lessons are saved as days and a clock
 time, not as moments, so 18:00 stays 18:00 when the clocks change.
 
-**Limits are copied into each assignment** when it is set. Changing the class
+**Each assignment carries its own rules**, which start as the class's. Changing the class
 later counts from the next one, so a trade that was fine when it was made never
 turns into a mistake.
 
@@ -434,7 +448,8 @@ turns into a mistake.
 different countries write them ("2,500", "0,5"); anything unclear is asked again,
 never guessed. `read-classes.ts` reads saved classes: an older class gets plain
 defaults for settings it never had, and a damaged risk limit leaves the class out
-rather than lifting the limit. The mentor's classes are saved under
+rather than lifting the limit. A rule the class never had, or trading hours that
+can't be read, are off. The mentor's classes are saved under
 `jaguar-classes`; a damaged save reads as empty. `CLASSES_READY` keeps the page,
 the menu line and the Dashboard card off the live site until students can join,
 which needs database tables with their own privacy rules.

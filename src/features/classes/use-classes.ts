@@ -36,8 +36,8 @@ export function useClasses() {
     /** For a link that reached the wrong people: the old code stops, students inside stay. */
     renewCode: (id: string) => change(id, (c) => ({ ...c, ...newCode() })),
     /**
-     * The day limits are copied into the assignment, so changing the class
-     * later never turns a trade that was fine when it was made into a mistake.
+     * An assignment carries its own rules, so changing the class later never
+     * turns a trade that was fine when it was made into a mistake.
      */
     assign: (id: string, d: AssignmentDraft) =>
       change(id, (c) => ({
@@ -46,9 +46,6 @@ export function useClasses() {
           {
             ...d,
             title: cleanText(d.title),
-            maxTradesPerDay: c.maxTradesPerDay,
-            maxDailyLossPct: c.maxDailyLossPct,
-            timeZone: c.timeZone,
             id: crypto.randomUUID(),
             createdAt: Date.now(),
           },

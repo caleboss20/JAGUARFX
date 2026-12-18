@@ -7,16 +7,27 @@ import {
   classProgress,
   makeCode,
   progressOf,
-  limitAdvice,
-  limitFromText,
   inviteEndsAt,
   type Assignment,
   type ClassDraft,
   type Student,
-  type StudentTrade,
 } from "./class-rules";
 
+import type { StudentTrade, TradeRules } from "./trade-rules";
+
+/** Every rule off. */
+const FREE: TradeRules = {
+  maxRiskPct: null,
+  maxDailyLossPct: null,
+  maxTradesPerDay: null,
+  needStop: false,
+  minReward: null,
+  hours: null,
+  countBroken: true,
+  timeZone: "UTC",
+};
 const task: Assignment = {
+  ...FREE,
   id: "a",
   title: "London open",
   symbol: "EUR_USD",
@@ -24,16 +35,15 @@ const task: Assignment = {
   maxRiskPct: 1,
   createdAt: 100,
   dueAt: 200,
-  maxTradesPerDay: null,
-  maxDailyLossPct: null,
-  timeZone: "UTC",
 };
 const trade = (o: Partial<StudentTrade> = {}): StudentTrade => ({
   id: "t",
   symbol: "EUR_USD",
   side: "buy",
   riskPct: 1,
-  resultR: 1,
+  reward: 2,
+  resultPct: 1,
+  openedAt: 140,
   closedAt: 150,
   ...o,
 });
@@ -83,47 +93,15 @@ it("puts the students who need the mentor first, and counts mistakes by student"
   expect(classMistakes(list)).toEqual([{ kind: "risk", students: 2 }]);
 });
 
-describe("limits that count over a day", () => {
-  const HOUR = 3_600_000;
-  const noon = Date.parse("2026-12-18T12:00Z");
-  const week = { ...task, createdAt: noon - 24 * HOUR, dueAt: noon + 96 * HOUR };
-  const breaks = (a: Assignment, ...trades: StudentTrade[]) =>
-    progressOf(student("A", ...trades), a, noon).trades.map((t) => t.breaks);
-  const closed = (hours: number, o: Partial<StudentTrade> = {}) =>
-    trade({ closedAt: noon + hours * HOUR, ...o });
-
-  it("flags only the trades past the day's number, in the order they closed", () => {
-    const a = { ...week, maxTradesPerDay: 2 };
-    expect(breaks(a, closed(2), closed(0), closed(1), closed(24))).toEqual([
-      ["tooMany"],
-      [],
-      [],
-      [],
-    ]);
-  });
-  it("uses the class's midnight", () => {
-    const pair = [closed(10), closed(13)]; // 22:00 and 01:00 in UTC; the same day in New York
-    expect(breaks({ ...week, maxTradesPerDay: 1 }, ...pair)).toEqual([[], []]);
-    expect(breaks({ ...week, maxTradesPerDay: 1, timeZone: "America/New_York" }, ...pair)).toEqual([
-      [],
-      ["tooMany"],
-    ]);
-  });
-  it("allows exactly the daily loss, counts wins back, and flags what goes past it", () => {
-    const a = { ...week, maxDailyLossPct: 0.3 };
-    const loss = { riskPct: 0.1, resultR: -1 };
-    expect(breaks(a, closed(0, loss), closed(1, loss), closed(2, loss))).toEqual([[], [], []]);
-    expect(
-      breaks(a, closed(0, loss), closed(1, loss), closed(2, loss), closed(3, loss))[3],
-    ).toEqual(["dayLoss"]);
-    expect(
-      breaks(a, closed(0, { riskPct: 0.2 }), closed(1, { riskPct: 0.4, resultR: -1 }))[1],
-    ).toEqual([]);
-  });
+it("lets the mentor decide whether a trade that broke a rule counts", () => {
+  const s = student("A", trade(), trade({ riskPct: 5 }), trade());
+  expect(progressOf(s, task, 160).counted).toBe(3);
+  expect(progressOf(s, { ...task, countBroken: false }, 160).counted).toBe(2);
 });
 
 describe("forms", () => {
   const gold: ClassDraft = {
+    ...FREE,
     name: "Gold",
     mentorName: "Ama",
     about: "",
@@ -152,24 +130,17 @@ describe("forms", () => {
       maxRiskPct: 0,
       maxTradesPerDay: 1.5,
       maxDailyLossPct: 101,
+      minReward: 0,
+      hours: [],
       timeZone: "Mars/Base",
       lessons: { days: [0], time: "" },
       maxStudents: 501,
       inviteDays: 9999,
     };
-    // Every setting but the yes-or-no one, which can't be wrong.
-    const checked = Object.keys(bad).filter((key) => key !== "approveStudents");
+    // The yes-or-no settings can't be wrong.
+    const yesNo = ["approveStudents", "needStop", "countBroken"];
+    const checked = Object.keys(bad).filter((key) => !yesNo.includes(key));
     expect(Object.keys(classProblems(bad)).sort()).toEqual(checked.sort());
-  });
-  it("reads an empty limit as no limit, and refuses nonsense", () => {
-    expect(classProblems({ ...gold, maxRiskPct: limitFromText(" ") })).toEqual({});
-    for (const text of ["abc", "0", "101"])
-      expect(classProblems({ ...gold, maxRiskPct: limitFromText(text) }).maxRiskPct).toBeTruthy();
-  });
-  it("advises when one loss passes the daily limit", () => {
-    expect(limitAdvice({ maxRiskPct: 5, maxDailyLossPct: 3 })).toContain("5%");
-    expect(limitAdvice({ maxRiskPct: 3, maxDailyLossPct: 3 })).toBeNull();
-    expect(limitAdvice({ maxRiskPct: null, maxDailyLossPct: 3 })).toBeNull();
   });
   it("refuses an assignment due in the past, or with an unreadable date", () => {
     expect(assignmentProblems(task, 150)).toEqual({});

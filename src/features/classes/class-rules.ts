@@ -1,16 +1,25 @@
 /**
- * Mentor classes: the types and the rules, with no screen and no storage.
+ * Mentor classes: the types and how students are doing, with no screen and no
+ * storage.
  *
  * A mentor has a class; the class has assignments ("5 trades on EUR/USD, 1%
  * risk at most, by Friday"); each student's class trades are checked against
- * the current one. Only what can be read off a trade is judged: its market,
- * its risk, its result and when it closed. Saved classes are read in
- * read-classes.ts; the form a mentor types into is class-form.ts.
+ * the current one. The rules for trades are in trade-rules.ts. Saved classes are
+ * read in read-classes.ts; the form a mentor types into is class-form.ts.
  */
 import { isOffered, marketInfo } from "@/features/market/symbols";
-import { hasLink, typedNumber } from "./class-text";
-import { dateIn, isClockTime, isTimeZone, type Lessons } from "./class-time";
+import { hasLink } from "./class-text";
+import { isClockTime, type Lessons } from "./class-time";
 import { isLanguage } from "./languages";
+import {
+  BREAK_TEXT,
+  ruleBreaks,
+  ruleProblems,
+  type Break,
+  type Problems,
+  type StudentTrade,
+  type TradeRules,
+} from "./trade-rules";
 
 /**
  * Classes show only while developing: students can't join until the database
@@ -21,17 +30,6 @@ export const CLASSES_READY = process.env.NODE_ENV !== "production";
 /** "Any market" in an assignment. */
 export const ANY_MARKET = "any";
 
-/** Most to risk on one trade, in % of the balance; null is the mentor's "no limit". */
-export type RiskLimit = number | null;
-
-/** Limits that count over a day, and whose midnight ends it. null is "no limit". */
-export type DayLimits = {
-  maxTradesPerDay: number | null;
-  /** Most to lose in one day, in % of the balance. */
-  maxDailyLossPct: RiskLimit;
-  timeZone: string;
-};
-
 export type Assignment = {
   id: string;
   title: string;
@@ -39,10 +37,10 @@ export type Assignment = {
   symbol: string;
   /** How many trades finish it. */
   trades: number;
-  maxRiskPct: RiskLimit;
   createdAt: number;
   dueAt: number;
-} & DayLimits;
+  /** Its own rules: they start as the class's, and later changes there don't reach it. */
+} & TradeRules;
 
 /** Everything the mentor decides about a class; all of it can be changed later. */
 export type ClassDraft = {
@@ -55,14 +53,13 @@ export type ClassDraft = {
   /** The markets taught, from symbols.ts; empty means all of them. */
   markets: string[];
   startingBalance: number;
-  maxRiskPct: RiskLimit;
   lessons: Lessons;
   /** The mentor says yes to each student before they are in. */
   approveStudents: boolean;
   maxStudents: number;
   /** How long an invite code works, in days; null is "until I change it". */
   inviteDays: number | null;
-} & DayLimits;
+} & TradeRules;
 export type MentorClass = ClassDraft & {
   id: string;
   /** What students type, or what the invite link carries. */
@@ -72,14 +69,6 @@ export type MentorClass = ClassDraft & {
   createdAt: number;
   /** Newest first: the first one is the current assignment. */
   assignments: Assignment[];
-};
-export type StudentTrade = {
-  id: string;
-  symbol: string;
-  side: "buy" | "sell";
-  riskPct: number;
-  resultR: number;
-  closedAt: number;
 };
 export type Student = {
   id: string;
@@ -95,23 +84,12 @@ export const LIMITS = {
   about: { min: 0, max: 240 },
   title: { min: 2, max: 60 },
   balance: { min: 100, max: 10_000_000 },
-  risk: { min: 0.1, max: 100 },
   trades: { min: 1, max: 100 },
   students: { min: 1, max: 500 },
 } as const;
 
 const within = (n: number, { min, max }: { min: number; max: number }) =>
   Number.isFinite(n) && n >= min && n <= max;
-
-const RISK_PROBLEM = "Between 0.1% and 100%, or empty for no limit.";
-
-/** A limit box as typed: empty means no limit. */
-export const limitFromText = (text: string): number | null =>
-  text.trim() ? typedNumber(text) : null;
-
-/** "up to 1% risk a trade", or "no risk limit". */
-export const riskText = (limit: RiskLimit) =>
-  limit === null ? "no risk limit" : `up to ${limit}% risk a trade`;
 
 /** How long an invite code can work. Shorter is safer: a link that leaks stops by itself. */
 export const INVITE_DAYS = [7, 30, 90, null] as const;
@@ -124,10 +102,8 @@ export const inviteEndsAt = (c: Pick<MentorClass, "codeMadeAt" | "inviteDays">) 
 const wholeWithin = (n: number, range: { min: number; max: number }) =>
   Number.isInteger(n) && within(n, range);
 const NO_LINKS = "Leave web addresses out. Students see this before they know you.";
-export type Problems<T> = Partial<Record<keyof T, string>>;
-
 export function classProblems(d: ClassDraft): Problems<ClassDraft> {
-  const out: Problems<ClassDraft> = {};
+  const out: Problems<ClassDraft> = ruleProblems(d);
   for (const key of ["name", "mentorName"] as const) {
     if (!within(d[key].length, LIMITS.name)) out[key] = "Use 2 to 40 letters.";
     else if (hasLink(d[key])) out[key] = NO_LINKS;
@@ -138,13 +114,6 @@ export function classProblems(d: ClassDraft): Problems<ClassDraft> {
   if (!d.markets.every(isOffered)) out.markets = "Pick from the list.";
   if (!within(d.startingBalance, LIMITS.balance))
     out.startingBalance = "Between $100 and $10,000,000.";
-  for (const key of ["maxRiskPct", "maxDailyLossPct"] as const) {
-    const limit = d[key];
-    if (limit !== null && !within(limit, LIMITS.risk)) out[key] = RISK_PROBLEM;
-  }
-  if (d.maxTradesPerDay !== null && !wholeWithin(d.maxTradesPerDay, LIMITS.trades))
-    out.maxTradesPerDay = "A whole number, 1 to 100, or empty for no limit.";
-  if (!isTimeZone(d.timeZone)) out.timeZone = "Pick a time zone.";
   if (d.lessons.days.length > 0 && !isClockTime(d.lessons.time))
     out.lessons = "Pick the time lessons start.";
   if (!wholeWithin(d.maxStudents, LIMITS.students)) out.maxStudents = "A whole number, 1 to 500.";
@@ -153,21 +122,13 @@ export function classProblems(d: ClassDraft): Problems<ClassDraft> {
   return out;
 }
 
-/** Limits that work against each other. Advice only: the mentor may mean it. */
-export function limitAdvice(d: Pick<ClassDraft, "maxRiskPct" | "maxDailyLossPct">): string | null {
-  if (d.maxRiskPct === null || d.maxDailyLossPct === null || d.maxRiskPct <= d.maxDailyLossPct)
-    return null;
-  return `One full loss at ${d.maxRiskPct}% would already pass the ${d.maxDailyLossPct}% daily limit.`;
-}
-
-/** What the mentor fills in; the day limits are copied from the class when it is set. */
-export type AssignmentDraft = Omit<Assignment, "id" | "createdAt" | keyof DayLimits>;
+/** What the mentor fills in. */
+export type AssignmentDraft = Omit<Assignment, "id" | "createdAt">;
 
 export function assignmentProblems(d: AssignmentDraft, now: number): Problems<AssignmentDraft> {
-  const out: Problems<AssignmentDraft> = {};
+  const out: Problems<AssignmentDraft> = ruleProblems(d);
   if (!within(d.title.length, LIMITS.title)) out.title = "Use 2 to 60 letters.";
   if (!wholeWithin(d.trades, LIMITS.trades)) out.trades = "A whole number, 1 to 100.";
-  if (d.maxRiskPct !== null && !within(d.maxRiskPct, LIMITS.risk)) out.maxRiskPct = RISK_PROBLEM;
   if (!(d.dueAt > now)) out.dueAt = "Pick a day that hasn't passed.";
   return out;
 }
@@ -187,18 +148,11 @@ export function makeCode(bytes: Uint8Array): string {
 
 // ---------------------------------------------------------------- checking --
 
-export type Break = "risk" | "market" | "tooMany" | "dayLoss";
-export const BREAK_TEXT: Record<Break, string> = {
-  risk: "Risked too much",
-  market: "Traded another market",
-  tooMany: "Too many trades in a day",
-  dayLoss: "Lost too much in a day",
-};
 export type CheckedTrade = StudentTrade & { breaks: Break[] };
 
 export type Standing = "look" | "missed" | "idle" | "going" | "done";
 export const STANDING_TEXT: Record<Standing, string> = {
-  look: "Broke a limit",
+  look: "Broke a rule",
   missed: "Ran out of time",
   idle: "Not started",
   going: "In progress",
@@ -217,43 +171,21 @@ export type Progress = {
   standing: Standing;
 };
 
-/** Adding percentages leaves dust such as 2.0000000000000004, which must not break a 2% limit. */
-const DUST = 1e-9;
-
-/**
- * The trades that broke a limit counted over a day, by the class's clock. A
- * trade belongs to the day it closed, when its result is known. Once the day
- * is past a limit, every later trade that day breaks it too.
- */
-function dayBreaks(trades: StudentTrade[], a: DayLimits): Map<StudentTrade, Break[]> {
-  const days = new Map<string, { count: number; resultPct: number }>();
-  const out = new Map<StudentTrade, Break[]>();
-  for (const t of [...trades].sort((x, y) => x.closedAt - y.closedAt)) {
-    const date = dateIn(t.closedAt, a.timeZone);
-    const day = days.get(date) ?? { count: 0, resultPct: 0 };
-    day.count += 1;
-    day.resultPct += t.riskPct * t.resultR;
-    days.set(date, day);
-    const breaks: Break[] = [];
-    if (a.maxTradesPerDay !== null && day.count > a.maxTradesPerDay) breaks.push("tooMany");
-    if (a.maxDailyLossPct !== null && -day.resultPct > a.maxDailyLossPct + DUST)
-      breaks.push("dayLoss");
-    out.set(t, breaks);
-  }
-  return out;
-}
-
 /** One student against one assignment. Trades outside its dates aren't part of it. */
 export function progressOf(student: Student, a: Assignment, now: number): Progress {
   const inTime = student.trades.filter((t) => t.closedAt >= a.createdAt && t.closedAt <= a.dueAt);
-  const byDay = dayBreaks(inTime, a);
-  const trades = inTime.map((t) => {
-    const breaks: Break[] = [];
-    if (a.maxRiskPct !== null && t.riskPct > a.maxRiskPct) breaks.push("risk");
-    if (a.symbol !== ANY_MARKET && t.symbol !== a.symbol) breaks.push("market");
-    return { ...t, breaks: [...breaks, ...byDay.get(t)!] };
-  });
-  const counted = trades.filter((t) => !t.breaks.includes("market")).length;
+  const broken = ruleBreaks(inTime, a);
+  const trades: CheckedTrade[] = inTime.map((t) => ({
+    ...t,
+    breaks: [
+      ...(a.symbol !== ANY_MARKET && t.symbol !== a.symbol ? (["market"] as const) : []),
+      ...broken.get(t)!,
+    ],
+  }));
+  // Another market is another exercise, so it never counts; for the rest the mentor decides.
+  const counted = trades.filter((t) =>
+    a.countBroken ? !t.breaks.includes("market") : t.breaks.length === 0,
+  ).length;
   const standing: Standing = trades.some((t) => t.breaks.length)
     ? "look"
     : counted >= a.trades

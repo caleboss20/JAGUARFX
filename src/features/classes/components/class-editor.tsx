@@ -10,19 +10,14 @@ import { Button } from "@/components/ui/button";
 import { MARKETS } from "@/features/market/symbols";
 import { cn } from "@/lib/utils";
 import { draftOf, inviteText, type ClassForm } from "../class-form";
-import {
-  classProblems,
-  INVITE_DAYS,
-  limitAdvice,
-  LIMITS,
-  type ClassDraft,
-  type Problems,
-} from "../class-rules";
+import { classProblems, INVITE_DAYS, LIMITS, type ClassDraft } from "../class-rules";
 import { allTimeZones, cityOf, WEEKDAYS } from "../class-time";
 import { LANGUAGES } from "../languages";
+import { ruleAdvice, type Problems } from "../trade-rules";
 import { ClassPreview } from "./class-preview";
 import { Field, Group, Pill, Select, TextArea } from "./form-field";
 import { LIFTED_CARD } from "./how-it-works";
+import { RuleSwitches } from "./rule-switches";
 import { inviteLength } from "./words";
 
 /** Quick picks; any other amount can be typed. */
@@ -85,14 +80,17 @@ export function ClassEditor({
             // After the problems are drawn: take the mentor to the first one.
             const formElement = e.currentTarget;
             requestAnimationFrame(() =>
-              formElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+              formElement
+                .querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')
+                ?.focus(),
             );
           }}
           className="@container space-y-5"
         >
           <AboutPart {...part} />
           <MarketsPart {...part} />
-          <LimitsPart {...part} advice={limitAdvice(draft)} />
+          <BalancePart {...part} />
+          <RulesPart {...part} advice={ruleAdvice(draft)} />
           <LessonsPart {...part} />
           <JoiningPart {...part} />
           <div className="flex flex-wrap items-center gap-4">
@@ -208,10 +206,10 @@ function MarketsPart({ form, set, problems }: PartProps) {
   );
 }
 
-function LimitsPart({ form, set, problems, advice }: PartProps & { advice: string | null }) {
+function BalancePart({ form, set, problems }: PartProps) {
   const balance = draftOf(form).startingBalance;
   return (
-    <Part title="Balance and limits" text="You choose them all. An empty limit means no limit.">
+    <Part title="Balance" text="What each student starts with. Any amount you want.">
       <Field
         id="class-balance"
         label="Starting balance ($)"
@@ -229,34 +227,26 @@ function LimitsPart({ form, set, problems, advice }: PartProps & { advice: strin
           </Pill>
         ))}
       </div>
-      <Field
-        id="class-risk"
-        label="Most to risk per trade (%)"
-        inputMode="decimal"
-        placeholder="No limit"
-        value={form.risk}
-        onChange={(e) => set({ risk: e.target.value })}
-        problem={problems.maxRiskPct}
-      />
-      <Field
-        id="class-day-loss"
-        label="Most to lose in a day (%)"
-        inputMode="decimal"
-        placeholder="No limit"
-        hint={advice ?? undefined}
-        value={form.dailyLoss}
-        onChange={(e) => set({ dailyLoss: e.target.value })}
-        problem={problems.maxDailyLossPct}
-      />
-      <Field
-        id="class-day-trades"
-        label="Most trades in a day"
-        inputMode="numeric"
-        placeholder="No limit"
-        value={form.tradesPerDay}
-        onChange={(e) => set({ tradesPerDay: e.target.value })}
-        problem={problems.maxTradesPerDay}
-      />
+    </Part>
+  );
+}
+
+function RulesPart({ form, set, problems, advice }: PartProps & { advice: string[] }) {
+  return (
+    <Part
+      title="Trade rules"
+      text="Switch on the ones you want and set your own numbers. They mark a trade; they never stop it."
+    >
+      <div className={WIDE}>
+        <RuleSwitches
+          idPrefix="class"
+          rules={form.rules}
+          onChange={(rules) => set({ rules })}
+          timeZone={form.timeZone}
+          problems={problems}
+          advice={advice}
+        />
+      </div>
     </Part>
   );
 }

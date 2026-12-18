@@ -40,7 +40,7 @@ export function MentorWelcome({
             See who follows.
           </h1>
           <p className="text-muted mt-4 max-w-md text-[15.5px] leading-relaxed">
-            You teach the strategy. Jaguar shows you who practised it, who broke your limits and who
+            You teach the strategy. Jaguar shows you who practised it, who broke your rules and who
             hasn&apos;t started, so you don&apos;t have to ask for screenshots.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
@@ -71,7 +71,7 @@ export function MentorWelcome({
             Know who needs you before the next lesson
           </h2>
           <p className="text-muted mt-3 max-w-sm text-[14.5px] leading-relaxed">
-            Students who broke a limit come first. Open one to see every trade, what they risked and
+            Students who broke a rule come first. Open one to see every trade, what they risked and
             how it ended.
           </p>
         </div>

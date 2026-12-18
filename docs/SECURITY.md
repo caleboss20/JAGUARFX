@@ -105,6 +105,9 @@ checks in `features/classes` must be repeated by the database:
   850 billion).
 - Class name, mentor name and description: length, hidden characters and web
   addresses checked again on the server.
+- The trade rules are judged from trades the server recorded: when each opened and
+  closed, and the stop and target it opened with. A student's browser must not be
+  able to send those numbers, or a trade could be made to look clean.
 - Tests with two accounts: a stranger, a student who was refused, and a student
   who left can read nothing.
 

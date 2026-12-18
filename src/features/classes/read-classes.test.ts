@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classProblems } from "./class-rules";
 import { draftOf, emptyForm, formOf, readForm } from "./class-form";
 import { readClasses } from "./read-classes";
+import { NO_RULES, rulesOf } from "./rules-form";
 
 const ZONE = "Africa/Accra";
 /** A class as it was saved before lessons, day limits and invite settings existed. */
@@ -31,6 +32,9 @@ describe("saved classes", () => {
       startingBalance: 2500,
       timeZone: ZONE,
       maxTradesPerDay: null,
+      needStop: false,
+      hours: null,
+      countBroken: true,
       approveStudents: true,
       inviteDays: 30,
       codeMadeAt: 7,
@@ -48,6 +52,8 @@ describe("saved classes", () => {
       inviteDays: 4000,
       language: "__proto__",
       timeZone: "Mars/Base",
+      hours: [{ from: "1", to: "2", zone: 5 }, null],
+      minReward: "2",
     });
     expect(c).toMatchObject({
       markets: ["EUR_USD"],
@@ -57,6 +63,8 @@ describe("saved classes", () => {
       inviteDays: 30,
       language: "en",
       timeZone: ZONE,
+      hours: null,
+      minReward: null,
     });
   });
   it("leaves out a class whose limit is damaged, rather than lifting the limit", () => {
@@ -65,11 +73,29 @@ describe("saved classes", () => {
 });
 
 describe("the form", () => {
-  const filled = { ...emptyForm(ZONE), name: " Gold ", mentorName: "Ama", balance: "2,500" };
+  const filled = {
+    ...emptyForm(ZONE),
+    name: " Gold ",
+    mentorName: "Ama",
+    balance: "2,500",
+    rules: {
+      ...NO_RULES,
+      risk: { on: true, value: "0,5" },
+      stop: true,
+      hours: { on: true, sessions: ["london" as const], own: true, from: "22:00", to: "02:00" },
+      countBroken: false,
+    },
+  };
   it("becomes a class that passes the checks, and comes back unchanged", () => {
     const draft = draftOf(filled);
     expect(classProblems(draft)).toEqual({});
-    expect(draft).toMatchObject({ name: "Gold", startingBalance: 2500, maxRiskPct: null });
+    expect(draft).toMatchObject({
+      name: "Gold",
+      startingBalance: 2500,
+      maxRiskPct: 0.5,
+      needStop: true,
+    });
+    expect(draft.hours).toHaveLength(2);
     const [saved] = read({ ...old, ...draft });
     expect(draftOf(formOf(saved))).toEqual(draft);
   });
@@ -84,5 +110,10 @@ describe("the form", () => {
     expect(readForm(JSON.stringify(filled), ZONE)).toEqual(filled);
     for (const raw of ["", "{", "null", "5", "[]", '{"name":5,"markets":"x","lessons":7}'])
       expect(readForm(raw, ZONE)).toEqual(emptyForm(ZONE));
+  });
+  it("keeps a switched-off rule's value but doesn't apply it, and asks for an empty one", () => {
+    const rules = { ...NO_RULES, risk: { on: false, value: "1" }, reward: { on: true, value: "" } };
+    expect(rulesOf(rules, ZONE)).toMatchObject({ maxRiskPct: null, minReward: NaN });
+    expect(classProblems(draftOf({ ...filled, rules })).minReward).toBeTruthy();
   });
 });

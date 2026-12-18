@@ -79,7 +79,7 @@ export function ClassPage() {
     return (
       <ClassEditor
         title="Class settings"
-        intro="New limits count from your next assignment. The current one keeps its own."
+        intro="New rules count from your next assignment. The current one keeps its own."
         action="Save changes"
         form={changing}
         onChange={setChanging}

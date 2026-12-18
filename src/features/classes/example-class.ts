@@ -4,10 +4,23 @@
  * stock photos (docs/design-refs/photo-credits.md), one file per first name. The numbers
  * go through the same rules as a real class.
  */
-import type { MentorClass, Student, StudentTrade } from "./class-rules";
+import type { MentorClass, Student } from "./class-rules";
+import { dateIn, momentIn } from "./class-time";
+import { SESSIONS, type StudentTrade, type TradeRules } from "./trade-rules";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+
+const RULES: TradeRules = {
+  maxRiskPct: 1,
+  needStop: true,
+  minReward: null,
+  maxTradesPerDay: 3,
+  maxDailyLossPct: null,
+  hours: [SESSIONS.london.window],
+  countBroken: true,
+  timeZone: "Africa/Accra",
+};
 
 /** [market, side, risk %, result in R] */
 type Row = [string, "buy" | "sell", number, number];
@@ -66,7 +79,15 @@ const PEOPLE: [string, Row[]][] = [
 ];
 
 export function exampleClass(now: number): { cls: MentorClass; students: Student[] } {
-  const start = now - 4 * DAY;
+  // Midnight, so the trades below open inside the London session whatever time it is now.
+  const start = momentIn(dateIn(now - 4 * DAY, "UTC"), "00:00", "UTC");
+  /** Two trades a day, at 09:00 and 11:00 in London, starting on the first day. */
+  const openedAt = (i: number) =>
+    momentIn(
+      dateIn(start + Math.floor(i / 2) * DAY, "UTC"),
+      i % 2 === 0 ? "09:00" : "11:00",
+      "Europe/London",
+    );
   return {
     cls: {
       id: "example",
@@ -76,10 +97,7 @@ export function exampleClass(now: number): { cls: MentorClass; students: Student
       language: "en",
       markets: ["EUR_USD", "GBP_USD"],
       startingBalance: 2_500,
-      maxRiskPct: 1,
-      maxTradesPerDay: 3,
-      maxDailyLossPct: null,
-      timeZone: "Africa/Accra",
+      ...RULES,
       lessons: { days: [0, 2, 4], time: "18:00" },
       approveStudents: true,
       maxStudents: 30,
@@ -93,10 +111,7 @@ export function exampleClass(now: number): { cls: MentorClass; students: Student
           title: "Five clean trades at the London open",
           symbol: "EUR_USD",
           trades: 5,
-          maxRiskPct: 1,
-          maxTradesPerDay: 3,
-          maxDailyLossPct: null,
-          timeZone: "Africa/Accra",
+          ...RULES,
           createdAt: start,
           dueAt: now + 2 * DAY,
         },
@@ -111,8 +126,10 @@ export function exampleClass(now: number): { cls: MentorClass; students: Student
         symbol,
         side,
         riskPct,
-        resultR,
-        closedAt: start + (i + 1) * 17 * HOUR,
+        reward: 2,
+        resultPct: riskPct * resultR,
+        openedAt: openedAt(i),
+        closedAt: openedAt(i) + HOUR,
       })),
     })),
   };

@@ -8,16 +8,15 @@ import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import {
-  BREAK_TEXT,
   marketName,
   needsMentor,
   STANDING_TEXT,
   type Assignment,
-  type Break,
   type Progress,
   type Standing,
   type Student,
 } from "../class-rules";
+import { breakDetail, resultR } from "../trade-rules";
 import { shortDay } from "./words";
 
 type Show = "all" | "needs" | "done";
@@ -174,7 +173,10 @@ function StudentRow({
 
 /** One student's trades in this assignment, each with the limit it broke, if any. */
 function StudentDetail({ progress: p, task }: { progress: Progress; task: Assignment }) {
-  const total = p.trades.reduce((s, t) => s + t.resultR, 0);
+  const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
+  const inR = p.trades.map(resultR).filter((r) => r !== null);
+  // A trade with no stop has no R, and a total that leaves it out would mislead: use % then.
+  const totalR = inR.length === p.trades.length ? sum(inR) : null;
   return (
     <section
       aria-label={p.student.name}
@@ -203,26 +205,26 @@ function StudentDetail({ progress: p, task }: { progress: Progress; task: Assign
                     {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)}
                   </p>
                   <p className="text-muted tabular text-[12.5px]">
-                    {shortDay(t.closedAt)}, {t.riskPct}% risked
+                    {shortDay(t.closedAt)},{" "}
+                    {t.riskPct === null ? "risk unknown" : `${t.riskPct}% risked`}
                   </p>
                   {t.breaks.map((b) => (
                     <p key={b} className="text-brand-ink tabular mt-0.5 text-[12.5px] font-medium">
-                      {BREAK_TEXT[b]}
-                      {b === "market" ? ": this one is for " : ": the limit is "}
-                      {limitOf(b, task)}
+                      {breakDetail(b, task, marketName(task.symbol))}
                     </p>
                   ))}
                 </div>
-                <Result r={t.resultR} />
+                <Result pct={t.resultPct} r={resultR(t)} />
               </li>
             ))}
           </ul>
           <p className="mt-4 flex items-baseline justify-between text-[13.5px] font-semibold">
-            Total <Result r={total} />
+            Total <Result pct={sum(p.trades.map((t) => t.resultPct))} r={totalR} />
           </p>
           <p className="text-muted mt-2 text-[12px] leading-relaxed">
-            R is the result compared with what was risked. +2R means they made twice what they
-            risked.
+            {totalR === null
+              ? "The total is in % of the balance, because a trade without a stop loss can't be measured in R."
+              : "R is the result compared with what was risked. +2R means they made twice what they risked."}
           </p>
         </>
       )}
@@ -230,30 +232,17 @@ function StudentDetail({ progress: p, task }: { progress: Progress; task: Assign
   );
 }
 
-/** The limit behind each kind of mistake, so the student's trade can be explained. */
-function limitOf(b: Break, task: Assignment): string {
-  switch (b) {
-    case "risk":
-      return `${task.maxRiskPct}%`;
-    case "dayLoss":
-      return `${task.maxDailyLossPct}%`;
-    case "tooMany":
-      return String(task.maxTradesPerDay);
-    case "market":
-      return marketName(task.symbol);
-  }
-}
-
-function Result({ r }: { r: number }) {
+/** In R when the risk is known, otherwise in % of the balance. */
+function Result({ r, pct }: { r: number | null; pct: number }) {
   return (
     <span
       className={cn(
         "tabular shrink-0 text-[14px] font-semibold",
-        r > 0 ? "text-profit" : r < 0 ? "text-loss" : "text-muted",
+        pct > 0 ? "text-profit" : pct < 0 ? "text-loss" : "text-muted",
       )}
     >
-      {r > 0 ? "+" : ""}
-      {r.toFixed(1)}R
+      {pct > 0 ? "+" : ""}
+      {r === null ? `${pct.toFixed(1)}%` : `${r.toFixed(1)}R`}
     </span>
   );
 }

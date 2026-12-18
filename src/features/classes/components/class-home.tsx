@@ -9,14 +9,13 @@
  * the sidebar can be wide, narrow or hidden. Every figure comes from class-rules.ts.
  */
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
-  BREAK_TEXT,
   classMistakes,
   classProgress,
   marketName,
   needsMentor,
-  riskText,
   type Assignment,
   type AssignmentDraft,
   type MentorClass,
@@ -24,11 +23,12 @@ import {
   type Student,
 } from "../class-rules";
 import { cityOf, deviceTimeZone, nextLesson } from "../class-time";
+import { BREAK_TEXT, rulesText } from "../trade-rules";
 import { AssignmentForm } from "./assignment-form";
 import { InviteCard } from "./invite-card";
 import { PawTrail } from "./paw-trail";
 import { StudentProgress } from "./student-progress";
-import { clockTime, dayLimitText, shortDay, studentCount } from "./words";
+import { clockTime, shortDay, studentCount } from "./words";
 
 export function ClassHome({
   cls,
@@ -78,10 +78,17 @@ export function ClassHome({
         </div>
       </header>
 
-      <div className="grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]">
+      <div
+        className={cn(
+          "grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]",
+          // The assignment form can be long; the invite card shouldn't stretch beside it.
+          setting && "items-start",
+        )}
+      >
         {setting && onAssign ? (
           <AssignmentForm
             cls={cls}
+            now={now}
             onCancel={() => setSetting(false)}
             onSave={(d) => {
               onAssign(d);
@@ -114,7 +121,7 @@ export function ClassHome({
           <PawTrail className="mb-4 max-w-64" />
           <p className="text-[16px] font-semibold">No students yet</p>
           <p className="text-muted mx-auto mt-1 max-w-sm text-[13.5px] leading-relaxed">
-            When students join, you&apos;ll see each one here: how far they are, and which limits
+            When students join, you&apos;ll see each one here: how far they are, and which rules
             they broke.
           </p>
         </div>
@@ -155,8 +162,10 @@ function TaskCard({
         <div>
           <p className="text-[14px] font-semibold">{task.title}</p>
           <p className="text-muted tabular mt-0.5 text-[13px]">
-            {marketName(task.symbol)}, {task.trades} {task.trades === 1 ? "trade" : "trades"},{" "}
-            {[riskText(task.maxRiskPct), ...dayLimitText(task)].join(", ")}
+            {marketName(task.symbol)}, {task.trades} {task.trades === 1 ? "trade" : "trades"}
+          </p>
+          <p className="text-muted tabular mt-0.5 max-w-md text-[13px] leading-relaxed first-letter:uppercase">
+            {rulesText(task).join(", ")}
           </p>
         </div>
         <span className="border-border bg-surface tabular rounded-full border px-3 py-1 text-[12.5px] font-medium">
@@ -190,7 +199,7 @@ function TaskCard({
             <p className="text-muted mt-2.5 leading-snug">
               {worst
                 ? `Most common mistake: ${BREAK_TEXT[worst.kind].toLowerCase()} (${studentCount(worst.students)})`
-                : "No limits broken so far"}
+                : "No rules broken so far"}
             </p>
           </div>
         </div>

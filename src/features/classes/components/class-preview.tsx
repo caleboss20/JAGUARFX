@@ -2,10 +2,10 @@
  * The class as a student will see it before joining, taking shape while the
  * mentor types. Parts that aren't filled in well yet say so calmly or stay out.
  */
-import { marketName, riskText, type ClassDraft, type Problems } from "../class-rules";
+import { marketName, type ClassDraft } from "../class-rules";
 import { lessonText } from "../class-time";
 import { languageName } from "../languages";
-import { dayLimitText } from "./words";
+import { ruleProblems, rulesText, type Problems } from "../trade-rules";
 
 /** More markets than this are counted, not listed. */
 const MARKETS_NAMED = 4;
@@ -17,7 +17,7 @@ export function ClassPreview({
   draft: ClassDraft;
   problems: Problems<ClassDraft>;
 }) {
-  const limitsWrong = problems.maxRiskPct || problems.maxDailyLossPct || problems.maxTradesPerDay;
+  const rules = Object.keys(ruleProblems(d)).length > 0 ? ["Not finished yet"] : rulesText(d);
   return (
     <aside
       aria-label="What students see"
@@ -42,14 +42,7 @@ export function ClassPreview({
 
       <dl className="border-border mt-5 space-y-3 border-t pt-5 text-[13px]">
         <Row name="Markets" value={marketsText(d.markets)} />
-        <Row
-          name="Limits"
-          value={
-            limitsWrong
-              ? "Check your limits"
-              : [riskText(d.maxRiskPct), ...dayLimitText(d)].join(", ")
-          }
-        />
+        <Row name="Rules" value={rules.length > 0 ? rules : "No rules"} />
         <Row
           name="Lessons"
           value={(!problems.lessons && lessonText(d.lessons, d.timeZone)) || "No fixed days"}
@@ -69,11 +62,17 @@ export function ClassPreview({
   );
 }
 
-function Row({ name, value }: { name: string; value: string }) {
+function Row({ name, value }: { name: string; value: string | string[] }) {
   return (
     <div className="grid grid-cols-[76px_1fr] gap-2">
       <dt className="text-muted">{name}</dt>
-      <dd className="tabular font-medium first-letter:uppercase">{value}</dd>
+      <dd className="tabular space-y-1 font-medium">
+        {[value].flat().map((line) => (
+          <p key={line} className="first-letter:uppercase">
+            {line}
+          </p>
+        ))}
+      </dd>
     </div>
   );
 }

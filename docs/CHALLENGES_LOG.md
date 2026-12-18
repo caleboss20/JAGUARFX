@@ -250,6 +250,13 @@ and trust is gone.
 - **Problem:** "2,500" is how many people write 2500, and the form called it wrong. **Fix and guard:** `typedNumber` reads the common ways to write a number and refuses unclear ones; tested.
 - **Problem (found by a test before it shipped):** the shared reader for saved lists keeps only records, so a class's markets and lesson days would have vanished on reload. **Fix and guard:** `asValues` in `src/lib/stored.ts` for lists of plain values; tests save a class and read it back.
 
+### Rules every mentor can shape (18 Dec 2026)
+
+- **Problem:** mentors teach differently, so fixed rules would fit nobody. **Fix:** every trade rule has its own switch and number, and each assignment can differ from the class.
+- **Problem:** a trade with no stop loss has no known risk, so it slipped past the risk limit unseen. **Fix and guard:** a separate stop loss rule, and a note in the form when a risk limit is on without it; tested.
+- **Problem:** "the London session" moves by an hour for a class in Accra when British clocks change. **Fix and guard:** sessions are kept in their own city's time; a test checks summer and winter.
+- **Problem:** a rule switched on with an empty box could have been saved as "no limit". **Fix and guard:** the form asks for a number; tested.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |
