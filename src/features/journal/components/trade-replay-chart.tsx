@@ -117,7 +117,6 @@ function Chart({
   compact = false,
   whose = "your",
   timeframe,
-  fill = false,
 }: {
   /** Keep the same object between renders: a new one draws its lines again. */
   trade: ReplayTrade;
@@ -130,10 +129,8 @@ function Chart({
   compact?: boolean;
   /** "their" when a mentor looks at a student's trade. */
   whose?: "your" | "their";
-  /** One picked by hand, instead of the view's own. This makes the chart large. */
+  /** One picked by hand, instead of the view's own. The chart is then large: it takes the height of the box it is in. */
   timeframe?: TimeframeId;
-  /** Takes the height of the box it is in, instead of its own. */
-  fill?: boolean;
 }) {
   const running = trade.closedAt === null;
   /** When the page opened: a running trade's timeframe stays put while you look at it. */
@@ -438,17 +435,11 @@ function Chart({
   }
 
   return (
-    <div className={cn("flex flex-col", fill && "h-full")}>
+    <div className={cn("flex flex-col", large && "h-full")}>
       <div
         className={cn(
           "border-border relative overflow-hidden rounded-lg border",
-          fill
-            ? "min-h-0 flex-1"
-            : compact
-              ? "h-[220px]"
-              : large
-                ? "h-[max(420px,64vh)]"
-                : "h-[340px]",
+          large ? "min-h-0 flex-1" : compact ? "h-[220px]" : "h-[340px]",
         )}
       >
         <div ref={containerRef} className="absolute inset-0" />

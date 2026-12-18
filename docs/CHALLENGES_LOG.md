@@ -320,6 +320,7 @@ and trust is gone.
 - **Problem (the founder: "it looks raw, we are missing a lot of things a mentor must know"):** the first version had a small chart with three views and a list of numbers divided by lines. **Fix:** a large chart with every timeframe, full screen, the risk and target shaded, each rule beside what the student did, best and worst point, session, time held, the trade before it, and tables with no lines. All of it from data Jaguar already kept.
 - **Problem (the founder: "I don't even understand: Slipping"):** a one-word label for a trend needed explaining. **Fix:** "Keeps them more often", "About the same", "Breaks them more often", with a line saying what is compared.
 - **Test results:** 1,295 tests in 161 files and 32 of 32 failure checks (smoke108), 18 Dec 2026.
+- **Problem (the founder: "you have to scroll, it's a lot of friction"):** the chart sat inside a page, under menus. **Fix:** a trade opens on a screen of its own, laid out like the trading screen.
 - **Limit:** the best and worst point can't be known for a trade shorter than one whole candle, or with no stop. The page says "Not known".
 - **Checked with two people in the browser:** the student bought Bitcoin at 45,620.57; the mentor's page moved from +0.01R to +0.07R in 12 seconds, and turned into the finished trade 20 seconds after the close was sent.
 

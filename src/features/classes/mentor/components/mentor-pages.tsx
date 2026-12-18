@@ -192,37 +192,31 @@ export function MentorPages({
   const classHref = addressOf({ at: "class", classId: cls.id, example });
   if (place.at === "trade") {
     const found = oneTrade(open, place.student, place.trade, now);
-    const studentHref = addressOf({
-      at: "class",
-      classId: cls.id,
-      student: place.student,
-      example,
-    });
+    // It has a screen of its own, without the mentor's menu: the chart gets the room.
+    if (found)
+      return (
+        <TradePage
+          found={found}
+          now={now}
+          example={example}
+          hrefOf={(trade) => addressOf({ ...place, trade })}
+          backHref={addressOf({
+            at: "class",
+            classId: cls.id,
+            student: place.student,
+            example,
+          })}
+        />
+      );
     return (
       <div className="space-y-6">
         <MentorMenu at="dashboard" example={example} />
-        <ClassTrail
-          back={[
-            top,
-            { label: cls.name, href: classHref },
-            ...(found ? [{ label: found.student.name, href: studentHref }] : []),
-          ]}
-          here="Trade"
-        />
-        {found ? (
-          <TradePage
-            found={found}
-            now={now}
-            example={example}
-            hrefOf={(trade) => addressOf({ ...place, trade })}
-          />
-        ) : (
-          <p className="text-muted py-16 text-center text-[14px]">
-            {example || isKnown
-              ? "This trade isn't in the class. The student may have left, or the link is old."
-              : "Loading the trade…"}
-          </p>
-        )}
+        <ClassTrail back={[top, { label: cls.name, href: classHref }]} here="Trade" />
+        <p className="text-muted py-16 text-center text-[14px]">
+          {example || isKnown
+            ? "This trade isn't in the class. The student may have left, or the link is old."
+            : "Loading the trade…"}
+        </p>
       </div>
     );
   }
