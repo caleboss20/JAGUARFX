@@ -1,5 +1,3 @@
--- NOT APPLIED YET: waiting for the founder's yes.
---
 -- Assignments, trades and photos in a class (docs/CLASS_TRADES_PLAN.md).
 -- Comes after 20261218150000_class_joining.sql and 20261218130000_trade_checks.sql.
 -- Checked by supabase/check_class_trades.mjs.

@@ -1,7 +1,7 @@
 # Assignments, trades and photos in a class: the second database change
 
-**Status, 18 Dec 2026: written and tested, NOT applied.** It waits for the founder's yes. Nothing in
-the real database has changed. The file is `supabase/migrations/20261219090000_class_trades.sql`.
+**Status, 18 Dec 2026: applied** to the real database on the founder's yes
+(`supabase/migrations/20261219090000_class_trades.sql`). The screens are being connected next.
 
 ## What it makes possible
 
@@ -93,7 +93,16 @@ These were on the founder's laptop with the database in memory. Over the interne
 takes a round trip, so the app must keep what it read and ask only for what changed since; the function is made for that
 (`since`, `after_id`). A class holds 500 students at most, so 1,000 means two classes.
 
-**Not checked yet:** the real database, and two people acting at the very same moment.
+### On the real database, right after applying it
+
+A dry run first showed that only this one file would be sent. Afterwards, read from the database itself:
+
+- People who aren't signed in can call none of the 17 class functions, and read or write none of the 7 class tables.
+- Signed-in people can call the 17, and none of the 13 helpers behind them. They can write to no table directly.
+- Row-level security is on for all 7 tables, and the `private` part of the database is closed to the app.
+- The four new columns are there. No class existed yet, so no data was changed.
+
+**Not checked yet:** real accounts, and two people acting at the very same moment.
 
 ## Not in this change
 

@@ -118,8 +118,8 @@ The server also keeps its own record of every trade it sees open and close (`tra
 
 ## Classes: what strangers can read and who gets in (18 Dec 2026)
 
-The next database change (assignments, trades, photos) is explained in
-`docs/CLASS_TRADES_PLAN.md`. It is written and tested, and not applied yet.
+The second database change (assignments, trades, photos) is explained in
+`docs/CLASS_TRADES_PLAN.md`. It was applied on 18 Dec 2026.
 
 Students read a class's name, the mentor's name and the description before they
 know the mentor, so those are treated as untrusted text:
