@@ -14,7 +14,7 @@ import { FlaskConical, Mail } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { habits, strengths, type MirrorReview, type MirrorTrade } from "../mirror";
-import { bestWorst, hourLabel, hourStats } from "../hours";
+import { bestWorst, hourRange, hourStats } from "../hours";
 
 const DAY = 86_400_000;
 const EXP_KEY = "jaguar-experiment";
@@ -79,7 +79,7 @@ function Hours({ trades, now }: { trades: MirrorTrade[]; now: number }) {
           {stats.map((s) => (
             <div
               key={s.hour}
-              title={`${hourLabel(s.hour)}: ${s.trades} trades, ${s.wins} won, ${formatMoney(s.pnl)}`}
+              title={`${hourRange(s.hour)}: ${s.trades} trades, ${s.wins} won, ${formatMoney(s.pnl)}`}
               className={cn(
                 "flex h-14 flex-col items-center justify-end rounded-md border",
                 s.hour === hourNow ? "border-brand" : "border-transparent",
@@ -104,13 +104,13 @@ function Hours({ trades, now }: { trades: MirrorTrade[]; now: number }) {
             <>
               {bw.best[0] && (
                 <>
-                  Your best hour: <b>{hourLabel(bw.best[0].hour)}</b> ({bw.best[0].wins} of{" "}
+                  Your best hour: <b>{hourRange(bw.best[0].hour)}</b> ({bw.best[0].wins} of{" "}
                   {bw.best[0].trades} won, {formatMoney(bw.best[0].pnl)}).{" "}
                 </>
               )}
               {bw.worst[0] && (
                 <>
-                  Your worst: <b>{hourLabel(bw.worst[0].hour)}</b> ({bw.worst[0].wins} of{" "}
+                  Your worst: <b>{hourRange(bw.worst[0].hour)}</b> ({bw.worst[0].wins} of{" "}
                   {bw.worst[0].trades} won, {formatMoney(bw.worst[0].pnl)}).
                 </>
               )}

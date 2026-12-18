@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { bestWorst, hourRange, hourStats, type HourStat } from "@/features/mirror/hours";
+import { bestWorst, hourRange, hourStats, partOfDay, type HourStat } from "@/features/mirror/hours";
 
 type T = Parameters<typeof hourStats>[0][number];
 
@@ -35,9 +35,12 @@ export function BestHoursCard({ trades }: { trades: T[] }) {
           {bw.worst[0] && <HourRow label="Worst" s={bw.worst[0]} />}
           {bw.best[0] && (
             <p className="text-muted pt-1 text-[12.5px] leading-5">
-              Worth knowing when you plan your day: you could save your best setups for{" "}
-              {hourRange(bw.best[0].hour)}
-              {bw.worst[0] ? `, and take more care around ${hourRange(bw.worst[0].hour)}` : ""}.
+              Worth knowing when you plan your day: you could save your best setups for the{" "}
+              {partOfDay(bw.best[0].hour)} ({hourRange(bw.best[0].hour)})
+              {bw.worst[0]
+                ? `, and take more care around ${hourRange(bw.worst[0].hour)} ${partOfDay(bw.worst[0].hour) === "night" ? "at night" : `in the ${partOfDay(bw.worst[0].hour)}`}`
+                : ""}
+              .
             </p>
           )}
         </div>
@@ -56,7 +59,10 @@ function HourRow({ label, s }: { label: string; s: HourStat }) {
     <div className="border-border flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
       <div className="min-w-0">
         <p className="text-muted text-[11.5px] font-medium">{label}</p>
-        <p className="tabular text-[15px] font-semibold">{hourRange(s.hour)}</p>
+        <p className="tabular text-[15px] font-semibold">
+          {hourRange(s.hour)}{" "}
+          <span className="text-muted text-[12.5px] font-normal">· {partOfDay(s.hour)}</span>
+        </p>
       </div>
       <div className="text-right">
         <p

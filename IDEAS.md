@@ -695,10 +695,10 @@ All optional, as always.
 12. **Blown Cub accounts go on the record too.** (Partly: Wild and Apex do)
 13. **From the prop-firm research:**
     - your own safety stop before the firm's limit (for example 4% of a 5% limit), lock or warn. **BUILT 18 Dec 2026** (asked as "your plan" when you start a challenge; strip tile and challenge page card; holds on the server too)
-    - "this is 3x the size of the trade you just lost" in the order ticket
+    - "this is 3x the size of the trade you just lost" in the order ticket. **BUILT 18 Dec 2026** (from 2× the last losing trade's risk, within 2 hours of it; "Back to my last size" in one click; in challenges too)
     - a comeback plan after a blown account
     - a simple consistency score
-14. **Your best hours on the Dashboard** (the founder, 18 Dec 2026: "the time, let's say 12 o'clock, that you're able to cash out more"). **BUILT 18 Dec 2026**: the best and worst hour you open trades in, from Mirror's own numbers, linking to its 24-hour strip.
+14. **Your best hours on the Dashboard** (the founder, 18 Dec 2026: "the time, let's say 12 o'clock, that you're able to cash out more"). **BUILT 18 Dec 2026**: the best and worst hour you open trades in ("12–1 pm · afternoon"), from Mirror's own numbers, linking to its 24-hour strip.
 
 ### 11e. Hunt and Mirror
 

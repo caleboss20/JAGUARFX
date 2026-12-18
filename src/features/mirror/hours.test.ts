@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestWorst, hourRange, hourStats, secondOpinion } from "./hours";
+import { bestWorst, hourRange, hourStats, partOfDay, secondOpinion } from "./hours";
 
 const at = (h: number) => new Date(2026, 11, 1, h, 10).getTime();
 const t = (h: number, pnl: number, side: "buy" | "sell" = "buy") => ({
@@ -26,10 +26,24 @@ describe("hours", () => {
   });
 });
 
-describe("hourRange", () => {
-  it("names the hour a trade was opened in as a span", () => {
-    expect(hourRange(12)).toBe("12:00–13:00");
-    expect(hourRange(9)).toBe("09:00–10:00");
-    expect(hourRange(23)).toBe("23:00–00:00");
+describe("hourRange and partOfDay", () => {
+  it("names the hour with am or pm, said once when both ends share it", () => {
+    expect(hourRange(12)).toBe("12–1 pm");
+    expect(hourRange(9)).toBe("9–10 am");
+    expect(hourRange(11)).toBe("11 am–12 pm");
+    expect(hourRange(23)).toBe("11 pm–12 am");
+    expect(hourRange(0)).toBe("12–1 am");
+  });
+  it("says which part of the day it is", () => {
+    expect([4, 5, 11, 12, 16, 17, 20, 21].map(partOfDay)).toEqual([
+      "night",
+      "morning",
+      "morning",
+      "afternoon",
+      "afternoon",
+      "evening",
+      "evening",
+      "night",
+    ]);
   });
 });

@@ -49,6 +49,12 @@ import { formatMoney, formatQuote, priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isForex, marketInfo } from "@/features/market/symbols";
 import { InfoTip } from "@/components/ui/info-tip";
+import {
+  riskPercentBack,
+  sizeUpAfterLoss,
+  timesText,
+  type SizeUpWarning,
+} from "../size-after-loss";
 import { MarketPicker } from "./market-picker";
 import { TradeExplainer } from "./trade-explainer";
 import { OrderBookPanel } from "./order-book-panel";
@@ -648,6 +654,14 @@ export function OrderPanel({
               </p>
             )}
             {!locked && riskSet !== false && !challenge && <PlanPlaceHint />}
+            {/* Sizing up right after a loss: in challenges too, where one such trade ends it. */}
+            {!locked && riskSet !== false && ticket.ok && (
+              <SizeUpNote
+                riskUsd={ticket.lossAtStop}
+                riskPercent={parseLevel(fields.riskPercent)}
+                onRiskPercent={(pct) => onFieldsChange({ riskPercent: String(pct) })}
+              />
+            )}
             {!locked && riskSet !== false && !challenge && ticket.ok && (
               <MirrorNote riskUsd={ticket.lossAtStop} />
             )}
@@ -1023,6 +1037,68 @@ function OrderTypeNote({
   );
 }
 
+/** The size-up warning for this order right now (shared so Mirror's note can step aside). */
+function useSizeUp(riskUsd: number): SizeUpWarning | null {
+  const { closed } = usePaperAccount();
+  const now = useNow();
+  return now ? sizeUpAfterLoss(closed, { now, riskUsd }) : null;
+}
+
+/**
+ * "This is 3× the size of the trade you just lost": in plain numbers, with
+ * your last trade's risk back in one click. Advice only (size-after-loss.ts).
+ */
+function SizeUpNote({
+  riskUsd,
+  riskPercent,
+  onRiskPercent,
+}: {
+  riskUsd: number;
+  riskPercent: number | undefined;
+  onRiskPercent: (pct: number) => void;
+}) {
+  const w = useSizeUp(riskUsd);
+  // Hidden for this exact warning only: a bigger size later asks again.
+  const [hidden, setHidden] = useState<string | null>(null);
+  const id = w ? `${w.times}|${w.minutesAgo}|${w.lostUsd}` : null;
+  if (!w || hidden === id) return null;
+  const back = riskPercent !== undefined ? riskPercentBack(riskPercent, w) : undefined;
+  return (
+    <div
+      role="status"
+      className="border-border bg-foreground/[0.03] mb-2.5 rounded-md border px-2.5 py-2 text-[10.5px] leading-snug"
+    >
+      <p className="font-semibold">
+        This is {timesText(w.times)} the size of the trade you just lost.
+      </p>
+      <p className="text-muted mt-0.5">
+        That trade lost {formatMoney(w.lostUsd)} {w.minutesAgo} min ago. This one risks{" "}
+        <span className="tabular text-foreground">{formatMoney(riskUsd)}</span>, against{" "}
+        <span className="tabular">{formatMoney(w.lastRiskUsd)}</span> then. Sizing up to win a loss
+        back is how most accounts are blown in one afternoon.
+      </p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {back !== undefined && (
+          <button
+            type="button"
+            onClick={() => onRiskPercent(back)}
+            className="text-foreground font-semibold underline"
+          >
+            Back to my last size ({back}% risk)
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setHidden(id)}
+          className="text-muted hover:text-foreground underline"
+        >
+          I&apos;m sure
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Mirror's quiet word before an order that looks like your losing trades
  * (right after a loss, a 4th trade today, a bigger size than usual), only
@@ -1032,8 +1108,10 @@ function MirrorNote({ riskUsd }: { riskUsd: number }) {
   const { closed } = usePaperAccount();
   const now = useNow();
   const [hidden, setHidden] = useState<string | null>(null);
+  const sizeUp = useSizeUp(riskUsd);
   const note = now ? orderNote(closed as MirrorTrade[], { now, riskUsd }) : null;
-  if (!note || hidden === note) return null;
+  // The size-up warning already speaks about this loss: one note, not two.
+  if (!note || hidden === note || sizeUp) return null;
   return (
     <div className="border-border bg-foreground/[0.03] mb-2.5 rounded-md border px-2.5 py-2 text-[10.5px] leading-snug">
       <p className="flex gap-1.5">

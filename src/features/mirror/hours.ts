@@ -39,8 +39,28 @@ export function bestWorst(stats: HourStat[], min = 3) {
 
 export const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-/** "12:00–13:00": the hour a trade was opened in, as a span (23 ends at 00:00). */
-export const hourRange = (h: number) => `${hourLabel(h)}–${hourLabel((h + 1) % 24)}`;
+/** "12 pm", "9 am", "12 am" (midnight): the clock most people read. */
+function hour12(h: number): { n: number; half: "am" | "pm" } {
+  return { n: h % 12 === 0 ? 12 : h % 12, half: h < 12 ? "am" : "pm" };
+}
+
+/**
+ * "12–1 pm", "9–10 am", "11 am–12 pm": the hour a trade was opened in, as a
+ * span, with am or pm said once when both ends share it.
+ */
+export function hourRange(h: number): string {
+  const a = hour12(h);
+  const b = hour12((h + 1) % 24);
+  return a.half === b.half ? `${a.n}–${b.n} ${b.half}` : `${a.n} ${a.half}–${b.n} ${b.half}`;
+}
+
+/** Morning (5 am to noon), afternoon (to 5 pm), evening (to 9 pm), or night. */
+export function partOfDay(h: number): "morning" | "afternoon" | "evening" | "night" {
+  if (h >= 5 && h < 12) return "morning";
+  if (h >= 12 && h < 17) return "afternoon";
+  if (h >= 17 && h < 21) return "evening";
+  return "night";
+}
 
 const money = (n: number) =>
   `${n < 0 ? "−" : "+"}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;

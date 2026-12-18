@@ -101,6 +101,10 @@ Every fill, stop, target and part was checked again across the three copies of t
 
 Checked and correct: limits fill at your price or better, stops at the market (slipping on a gap, never better), targets at the target price, stop checked first when one candle touches both, news and rollover spreads in all three places, parts and the breakeven move after the first part (only ever tighter).
 
+## The size-up warning (18 Dec 2026)
+
+`trade/size-after-loss.ts` compares the order's money at risk (the ticket's loss at the stop) with your latest closed trade's: what it risked from entry to stop (`riskUsd`, the same figure the journal's R uses), or what it lost when it had no stop. It speaks only when that trade lost, closed less than `AFTER_LOSS_WINDOW_MS` (2 hours) ago, and the ratio is at least `SIZE_UP_RATIO` (2×). The fix (`riskPercentBack`) divides the risk % by the exact ratio and rounds down, so it never lands a hair above the last trade's risk. Display only: the engine places the order either way.
+
 ## Your safety stop in a challenge (18 Dec 2026)
 
 A challenge uses only the firm's rules, so your own guardrails are off there. The safety stop (`challenge/safety-stop.ts`) adds one rule you choose yourself: a daily stop and a total stop below the firm's (for example 4% and 8% when the firm fails you at 5% and 10%). It is measured exactly like the firm's rules: the daily stop from the firm's day base, the total stop from the starting balance (or from the highest balance when the firm's max loss trails), always on equity.
