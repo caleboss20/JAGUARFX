@@ -160,9 +160,10 @@ export const levelFormOf = (l: Level): LevelForm => ({
   rules: l.rules ? rulesFormOf(l.rules) : NO_RULES,
 });
 
-/** A level always counts only the trades that keep its rules, so that switch isn't offered. */
+/** A level only counts trades that keep its rules and never stops one, so neither is offered. */
 export const levelRulesOf = (f: LevelForm, timeZone: string): TradeRules => ({
   ...rulesOf(f.rules, timeZone),
+  strict: [],
   countBroken: true,
 });
 
@@ -237,7 +238,7 @@ function readLevelRules(v: unknown, zone: string): TradeRules | null {
   if (!saved) return null;
   const rules = readRules(saved, zone);
   const changed = (Object.keys(rules) as (keyof TradeRules)[]).some(
-    (key) => JSON.stringify(saved[key]) !== JSON.stringify(rules[key]),
+    (key) => key !== "strict" && JSON.stringify(saved[key]) !== JSON.stringify(rules[key]),
   );
   const sound = Object.keys(ruleProblems(rules)).length === 0 && rulesText(rules).length > 0;
   return !changed && sound ? rules : null;

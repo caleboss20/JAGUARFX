@@ -117,6 +117,8 @@ describe("the form", () => {
       risk: { on: true, value: "0,5" },
       stop: true,
       hours: { on: true, sessions: ["london" as const], own: true, from: "22:00", to: "02:00" },
+      // Its reward rule is off, so that choice waits in the form and isn't saved.
+      strict: ["risk" as const, "reward" as const],
       countBroken: false,
     },
   };
@@ -130,6 +132,7 @@ describe("the form", () => {
       needStop: true,
     });
     expect(draft.hours).toHaveLength(2);
+    expect(draft.strict).toEqual(["risk"]);
     const [saved] = read({ ...old, ...draft });
     expect(draftOf(formOf(saved))).toEqual(draft);
   });

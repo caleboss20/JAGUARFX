@@ -94,8 +94,8 @@ never reaches the paper engine's prices.
 
 ## Before students can join a class
 
-Designed 18 Dec 2026. Joining is written in `supabase/proposed/class_joining.sql`, not yet run or
-applied; the page is hidden on the live site. The browser
+Designed 18 Dec 2026. Joining is written in `supabase/proposed/class_joining.sql`, tested on a
+throwaway database and not applied; the page is hidden on the live site. The browser
 checks in `features/classes` must be repeated by the database. The whole plan is
 in `docs/CLASS_JOINING_PLAN.md`:
 

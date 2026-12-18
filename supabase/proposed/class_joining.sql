@@ -129,7 +129,7 @@ declare
   known constant text[] := array[
     'name', 'mentorName', 'about', 'language', 'markets', 'strategies', 'questions', 'levels',
     'startingBalance', 'lessons', 'approveStudents', 'maxStudents', 'inviteDays', 'maxRiskPct',
-    'needStop', 'minReward', 'hours', 'side', 'countBroken', 'maxTradesPerDay', 'maxDailyLossPct',
+    'needStop', 'minReward', 'hours', 'side', 'countBroken', 'strict', 'maxTradesPerDay', 'maxDailyLossPct',
     'timeZone'
   ];
 begin
@@ -268,7 +268,7 @@ language sql immutable set search_path = '' as $$
   where e.key in (
     'name', 'mentorName', 'about', 'language', 'markets', 'strategies', 'questions', 'levels',
     'startingBalance', 'lessons', 'approveStudents', 'maxRiskPct', 'needStop', 'minReward',
-    'hours', 'side', 'countBroken', 'maxTradesPerDay', 'maxDailyLossPct', 'timeZone'
+    'hours', 'side', 'countBroken', 'strict', 'maxTradesPerDay', 'maxDailyLossPct', 'timeZone'
   )
 $$;
 

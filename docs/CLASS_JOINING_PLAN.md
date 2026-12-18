@@ -1,8 +1,10 @@
 # How students will join a class
 
 **Status, 18 Dec 2026: nothing here is in the database yet.** The first half, joining and
-approving, is written in `supabase/proposed/class_joining.sql`. It has not been run anywhere:
-it is tested on a throwaway database first, then applied only on the founder's yes.
+approving, is written in `supabase/proposed/class_joining.sql`. It passes
+`check_class_joining.mjs` beside it, on a throwaway database in memory, and is applied only
+on the founder's yes. Still to check on the real one: two students taking the last place at the
+same moment, and Supabase's vault.
 Assignments and trades come in a second file.
 
 ## Who can see what

@@ -1,8 +1,9 @@
 /**
  * The rules a mentor can set for students' trades. Every one is optional and
  * takes the mentor's own value: a class has a set, and each assignment can
- * change it. Rules never stop a trade. They mark it, so mentor and student can
- * talk about it; the mentor decides whether a marked trade still counts.
+ * change it. A rule marks a trade, so mentor and student can talk about it, and
+ * the mentor decides whether a marked trade still counts. Any rule can also be
+ * made strict: then the trade isn't allowed at all, and never counts.
  */
 import { typedNumber } from "./class-text";
 import { cityOf, clockIn, dateIn, isClockTime, isTimeZone } from "./class-time";
@@ -12,6 +13,18 @@ export type TradingWindow = { from: string; to: string; zone: string };
 
 export type TradeSide = "buy" | "sell";
 
+/** Each rule, named by the mistake it catches. */
+export const STRICT_RULES = [
+  "noStop",
+  "risk",
+  "side",
+  "reward",
+  "tooMany",
+  "dayLoss",
+  "hours",
+] as const;
+export type StrictRule = (typeof STRICT_RULES)[number];
+
 export type TradeRules = {
   /** Most to risk on one trade, in % of the balance. Here and below, null means the rule is off. */
   maxRiskPct: number | null;
@@ -20,12 +33,14 @@ export type TradeRules = {
   maxTradesPerDay: number | null;
   /** Every trade needs a stop loss when it opens. */
   needStop: boolean;
-  /** Smallest reward for the risk: 2 means a target at least twice as far as the stop. */
+  /** Risk to reward: 2 is 1:2, which means a target at least twice as far as the stop. */
   minReward: number | null;
   /** A trade must open inside one of these. */
   hours: TradingWindow[] | null;
   /** Only buys, or only sells; null means both are fine. */
   side: TradeSide | null;
+  /** The rules a student must follow. One that isn't switched on means nothing here. */
+  strict: StrictRule[];
   /** Does a trade that broke a rule still count towards the number to do? */
   countBroken: boolean;
   /** Whose midnight ends a day. */
@@ -119,14 +134,19 @@ const SIDE_TEXT: Record<TradeSide, string> = { buy: "buys only", sell: "sells on
 /** Only the rules that are on: ["up to 1% risk a trade", "a stop loss on every trade"]. */
 export function rulesText(r: TradeRules): string[] {
   const out: string[] = [];
-  if (r.maxRiskPct !== null) out.push(`up to ${r.maxRiskPct}% risk a trade`);
-  if (r.needStop) out.push("a stop loss on every trade");
-  if (r.side) out.push(SIDE_TEXT[r.side]);
-  if (r.minReward !== null) out.push(`reward at least ${r.minReward} times the risk`);
+  const add = (rule: StrictRule, text: string) =>
+    out.push(r.strict.includes(rule) ? `${text} (must follow)` : text);
+  if (r.maxRiskPct !== null) add("risk", `up to ${r.maxRiskPct}% risk a trade`);
+  if (r.needStop) add("noStop", "a stop loss on every trade");
+  if (r.side) add("side", SIDE_TEXT[r.side]);
+  if (r.minReward !== null) add("reward", `risk to reward of 1:${r.minReward} or better`);
   if (r.maxTradesPerDay !== null)
-    out.push(`up to ${r.maxTradesPerDay} ${r.maxTradesPerDay === 1 ? "trade" : "trades"} a day`);
-  if (r.maxDailyLossPct !== null) out.push(`up to ${r.maxDailyLossPct}% lost a day`);
-  if (r.hours) out.push(`only in ${hoursText(r.hours)}`);
+    add(
+      "tooMany",
+      `up to ${r.maxTradesPerDay} ${r.maxTradesPerDay === 1 ? "trade" : "trades"} a day`,
+    );
+  if (r.maxDailyLossPct !== null) add("dayLoss", `up to ${r.maxDailyLossPct}% lost a day`);
+  if (r.hours) add("hours", `only in ${hoursText(r.hours)}`);
   if (!r.countBroken) out.push("only trades that keep every rule count");
   return out;
 }
@@ -154,8 +174,12 @@ export type StudentTrade = {
 /** The result compared with what was risked (+2R is twice the risk); null with no stop. */
 export const resultR = (t: StudentTrade) => (t.riskPct ? t.resultPct / t.riskPct : null);
 
-export type Break =
-  "noStop" | "risk" | "market" | "side" | "hours" | "reward" | "tooMany" | "dayLoss";
+export type Break = StrictRule | "market";
+
+/** Did it break a rule the student had to follow? Then it never counts. */
+export const brokeStrict = (breaks: Break[], r: TradeRules) =>
+  breaks.some((b) => b !== "market" && r.strict.includes(b));
+
 export const BREAK_TEXT: Record<Break, string> = {
   noStop: "No stop loss",
   risk: "Risked too much",
@@ -175,7 +199,7 @@ export function breakDetail(b: Break, r: TradeRules, market: string): string {
     market: `this one is for ${market}`,
     side: r.side ? SIDE_TEXT[r.side] : "",
     hours: `only in ${hoursText(r.hours ?? [])}`,
-    reward: `the target should be ${r.minReward} times the risk or more`,
+    reward: `risk to reward should be 1:${r.minReward} or better`,
     tooMany: `the limit is ${r.maxTradesPerDay}`,
     dayLoss: `the limit is ${r.maxDailyLossPct}%`,
   };

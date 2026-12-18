@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   breakDetail,
+  brokeStrict,
   resultR,
   ruleAdvice,
   ruleBreaks,
@@ -21,6 +22,7 @@ const FREE: TradeRules = {
   minReward: null,
   hours: null,
   side: null,
+  strict: [],
   countBroken: true,
   timeZone: "UTC",
 };
@@ -150,6 +152,19 @@ it("refuses hours that are empty or the same at both ends", () => {
   expect(ruleProblems({ ...FREE, hours: [] }).hours).toBeTruthy();
   expect(ruleProblems({ ...FREE, hours: [same] }).hours).toBeTruthy();
   expect(ruleProblems({ ...FREE, hours: [{ ...same, to: "08:00" }] })).toEqual({});
+});
+
+it("says which rules must be followed, and only for rules that are on", () => {
+  const rules: TradeRules = { ...FREE, minReward: 2, needStop: true, strict: ["reward", "risk"] };
+  expect(rulesText(rules)).toEqual([
+    "a stop loss on every trade",
+    "risk to reward of 1:2 or better (must follow)",
+  ]);
+  expect(breakDetail("reward", rules, "")).toBe(
+    "Aimed for too little: risk to reward should be 1:2 or better",
+  );
+  expect(brokeStrict(["reward"], rules)).toBe(true);
+  expect(brokeStrict(["noStop", "market"], rules)).toBe(false);
 });
 
 it("gives a result in R only when the risk is known", () => {

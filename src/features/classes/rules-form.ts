@@ -12,7 +12,9 @@ import {
   SESSION_IDS,
   sessionOf,
   SESSIONS,
+  STRICT_RULES,
   type SessionId,
+  type StrictRule,
   type TradeRules,
   type TradeSide,
   type TradingWindow,
@@ -36,6 +38,8 @@ export type RulesForm = {
   };
   /** null is both: buys and sells. */
   side: TradeSide | null;
+  /** Rules the student must follow, also while their switch is off. */
+  strict: StrictRule[];
   countBroken: boolean;
 };
 
@@ -50,7 +54,25 @@ export const NO_RULES: RulesForm = {
   dayLoss: OFF,
   hours: { on: false, sessions: [], own: false, from: "", to: "" },
   side: null,
+  strict: [],
   countBroken: true,
+};
+
+/** The rules that are switched on. */
+const isOn = (f: RulesForm): Record<StrictRule, boolean> => ({
+  risk: f.risk.on,
+  noStop: f.stop,
+  reward: f.reward.on,
+  tooMany: f.dayTrades.on,
+  dayLoss: f.dayLoss.on,
+  hours: f.hours.on,
+  side: f.side !== null,
+});
+
+/** In one fixed order, so the same choice always saves the same. */
+const readStrict = (v: unknown): StrictRule[] => {
+  const picked = asValues(v);
+  return STRICT_RULES.filter((rule) => picked.includes(rule));
 };
 
 export const rulesOf = (f: RulesForm, timeZone: string): TradeRules => ({
@@ -66,6 +88,7 @@ export const rulesOf = (f: RulesForm, timeZone: string): TradeRules => ({
       ]
     : null,
   side: f.side,
+  strict: STRICT_RULES.filter((rule) => f.strict.includes(rule) && isOn(f)[rule]),
   countBroken: f.countBroken,
   timeZone,
 });
@@ -90,6 +113,7 @@ export function rulesFormOf(r: TradeRules): RulesForm {
       to: own?.to ?? "",
     },
     side: r.side,
+    strict: r.strict,
     countBroken: r.countBroken,
   };
 }
@@ -117,6 +141,7 @@ export const readRules = (v: Partial<TradeRules>, zone: string): TradeRules => (
   minReward: numberOrNull(v.minReward),
   hours: readHours(v.hours),
   side: readSide(v.side),
+  strict: readStrict(v.strict),
   countBroken: v.countBroken !== false,
   maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
   maxDailyLossPct: numberOrNull(v.maxDailyLossPct),
@@ -142,6 +167,7 @@ export function readRulesForm(v: unknown): RulesForm {
       to: textIn(hours.to),
     },
     side: readSide(saved.side),
+    strict: readStrict(saved.strict),
     countBroken: saved.countBroken !== false,
   };
 }

@@ -16,6 +16,7 @@ import { levelProblem, type Level, type LevelMove } from "./levels";
 import { questionProblem } from "./questions";
 import {
   BREAK_TEXT,
+  brokeStrict,
   ruleBreaks,
   ruleProblems,
   type Break,
@@ -243,9 +244,12 @@ export function progressOf(student: Student, a: Assignment, now: number): Progre
       ...broken.get(t)!,
     ],
   }));
-  // Another market is another exercise, so it never counts; for the rest the mentor decides.
+  // Another market is another exercise, so it never counts, nor does a broken rule they
+  // had to follow; for the rest the mentor decides.
   const counted = trades.filter((t) =>
-    a.countBroken ? !t.breaks.includes("market") : t.breaks.length === 0,
+    a.countBroken
+      ? !t.breaks.includes("market") && !brokeStrict(t.breaks, a)
+      : t.breaks.length === 0,
   ).length;
   const standing: Standing = trades.some((t) => t.breaks.length)
     ? "look"

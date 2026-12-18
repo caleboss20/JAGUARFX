@@ -23,6 +23,7 @@ const RULES: TradeRules = {
   maxDailyLossPct: null,
   hours: [SESSIONS.london.window],
   side: null,
+  strict: [],
   countBroken: true,
   timeZone: "Africa/Accra",
 };
@@ -237,6 +238,7 @@ const EXAMPLES: Example[] = [
     rules: {
       ...RULES,
       minReward: 2,
+      strict: ["reward"],
       maxTradesPerDay: 2,
       maxDailyLossPct: 3,
       hours: [SESSIONS.newYork.window],

@@ -240,7 +240,7 @@ function RulesPart({ form, set, problems, advice }: PartProps & { advice: string
   return (
     <Part
       title="Trade rules"
-      text="Switch on the ones you want and set your own numbers. They mark a trade; they never stop it."
+      text="Switch on the ones you want and set your own numbers. For each one, choose what happens when a student breaks it."
     >
       <div className={WIDE}>
         <RuleSwitches

@@ -459,6 +459,11 @@ answer that couldn't have happened counts as no answer. Rules about
 days, hours and counts don't apply to a past chart, and these trades stay out of
 progress over time and levels. Loading stops after 20 seconds with a message.
 
+**Strict rules** (`strict` in `trade-rules.ts`). Each rule can be one the student must
+follow. A trade that breaks such a rule never counts, even when marked trades do
+(`brokeStrict`). When students can trade, the order form refuses it first, and this check
+stays behind it, because a form in a browser can be skipped.
+
 **Checklist** (`questions.ts`) and **levels** (`levels.ts`). An assignment keeps its own
 questions, like its rules. A level counts trades with a stop, or trades that kept
 every rule, in total or in a row; the trades that finish one level don't

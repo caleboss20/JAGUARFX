@@ -7,10 +7,17 @@
 import type { ReactNode } from "react";
 import type { RuleBox, RulesForm } from "../rules-form";
 import { cityOf } from "../class-time";
-import { SESSION_IDS, SESSIONS, type Problems, type TradeRules } from "../trade-rules";
+import {
+  SESSION_IDS,
+  SESSIONS,
+  type Problems,
+  type StrictRule,
+  type TradeRules,
+} from "../trade-rules";
 import { Field, Group, Pill, Switch } from "./form-field";
 
 type BoxRule = {
+  rule: StrictRule;
   key: "risk" | "reward" | "dayTrades" | "dayLoss";
   problem: keyof TradeRules;
   title: string;
@@ -20,6 +27,7 @@ type BoxRule = {
 };
 
 const RISK: BoxRule = {
+  rule: "risk",
   key: "risk",
   problem: "maxRiskPct",
   title: "Risk limit per trade",
@@ -28,14 +36,16 @@ const RISK: BoxRule = {
   placeholder: "1",
 };
 const REWARD: BoxRule = {
+  rule: "reward",
   key: "reward",
   problem: "minReward",
-  title: "Smallest reward for the risk",
-  text: "The target has to be worth what they risk.",
-  label: "Times the risk, at least",
+  title: "Risk to reward",
+  text: "How much they aim to win for what they risk. 2 means 1:2: risk $10 to aim for $20.",
+  label: "For every 1 risked, aim for at least",
   placeholder: "2",
 };
 const DAY_TRADES: BoxRule = {
+  rule: "tooMany",
   key: "dayTrades",
   problem: "maxTradesPerDay",
   title: "Trades in a day",
@@ -44,6 +54,7 @@ const DAY_TRADES: BoxRule = {
   placeholder: "3",
 };
 const DAY_LOSS: BoxRule = {
+  rule: "dayLoss",
   key: "dayLoss",
   problem: "maxDailyLossPct",
   title: "Loss in a day",
@@ -77,10 +88,34 @@ export function RuleSwitches({
   advice: string[];
   /** One trade on a past chart: rules about days, hours and counting mean nothing there. */
   onChart?: boolean;
-  /** A level counts only trades that keep its rules, so there is nothing to switch. */
+  /** A level only counts the trades that keep its rules: it never stops or marks one. */
   forLevel?: boolean;
 }) {
   const set = (change: Partial<RulesForm>) => onChange({ ...rules, ...change });
+  /** What happens when this rule is broken; the mentor's choice for each rule. */
+  const strictness = (rule: StrictRule, title: string) => {
+    if (forLevel) return null;
+    const strict = rules.strict.includes(rule);
+    const choose = (on: boolean) =>
+      set({ strict: on ? [...rules.strict, rule] : rules.strict.filter((r) => r !== rule) });
+    return (
+      <div className="mt-3.5">
+        <div role="group" aria-label={`${title}: if a student breaks it`} className="flex gap-1.5">
+          <Pill on={!strict} onClick={() => strict && choose(false)}>
+            Mark the trade
+          </Pill>
+          <Pill on={strict} onClick={() => !strict && choose(true)}>
+            Must follow
+          </Pill>
+        </div>
+        <p className="text-muted mt-1.5 text-[12.5px]">
+          {strict
+            ? "A trade that breaks this isn't allowed, and never counts."
+            : "The student can still take the trade. You both see the mistake."}
+        </p>
+      </div>
+    );
+  };
   const boxRule = (rule: BoxRule) => {
     const box = rules[rule.key];
     const change = (next: Partial<RuleBox>) => set({ [rule.key]: { ...box, ...next } });
@@ -102,6 +137,7 @@ export function RuleSwitches({
           problem={problems[rule.problem]}
           className="max-w-64"
         />
+        {strictness(rule.rule, rule.title)}
       </Rule>
     );
   };
@@ -115,7 +151,9 @@ export function RuleSwitches({
           text="Set when the trade opens. Without one, risk can't be checked."
           on={rules.stop}
           onToggle={() => set({ stop: !rules.stop })}
-        />
+        >
+          {strictness("noStop", "Stop loss on every trade")}
+        </Rule>
         {boxRule(REWARD)}
         {!onChart && boxRule(DAY_TRADES)}
         {!onChart && boxRule(DAY_LOSS)}
@@ -128,6 +166,7 @@ export function RuleSwitches({
               </Pill>
             ))}
           </div>
+          {rules.side && <div className="w-full">{strictness("side", "Buys or sells")}</div>}
         </li>
         {!onChart && (
           <>
@@ -137,11 +176,13 @@ export function RuleSwitches({
               onChange={(hours) => set({ hours })}
               timeZone={timeZone}
               problem={problems.hours}
-            />
+            >
+              {strictness("hours", "Trading hours")}
+            </HoursRule>
             {!forLevel && (
               <Rule
-                title="Trades that break a rule still count"
-                text="Switch it off and only clean trades finish an assignment."
+                title="Marked trades still count"
+                text="Switch it off and only trades that keep every rule finish an assignment."
                 on={rules.countBroken}
                 onToggle={() => set({ countBroken: !rules.countBroken })}
               />
@@ -178,7 +219,7 @@ function Rule({
         <RuleText title={title} text={text} />
         <Switch on={on} label={title} onClick={onToggle} />
       </div>
-      {on && children && <div className="mt-3.5">{children}</div>}
+      {on && children && <div className="mt-3.5 *:first:mt-0">{children}</div>}
     </li>
   );
 }
@@ -198,12 +239,14 @@ function HoursRule({
   onChange,
   timeZone,
   problem,
+  children,
 }: {
   idPrefix: string;
   hours: RulesForm["hours"];
   onChange: (hours: RulesForm["hours"]) => void;
   timeZone: string;
   problem?: string;
+  children?: ReactNode;
 }) {
   const set = (change: Partial<RulesForm["hours"]>) => onChange({ ...hours, ...change });
   return (
@@ -259,6 +302,7 @@ function HoursRule({
           </div>
         )}
       </Group>
+      {children}
     </Rule>
   );
 }

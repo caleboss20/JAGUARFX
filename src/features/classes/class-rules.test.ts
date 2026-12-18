@@ -25,6 +25,7 @@ const FREE: TradeRules = {
   minReward: null,
   hours: null,
   side: null,
+  strict: [],
   countBroken: true,
   timeZone: "UTC",
 };
@@ -103,6 +104,8 @@ it("lets the mentor decide whether a trade that broke a rule counts", () => {
   const s = student("A", trade(), trade({ riskPct: 5 }), trade());
   expect(progressOf(s, task, 160).counted).toBe(3);
   expect(progressOf(s, { ...task, countBroken: false }, 160).counted).toBe(2);
+  // One they had to follow never counts, whatever the mentor chose for marked trades.
+  expect(progressOf(s, { ...task, strict: ["risk"] }, 160).counted).toBe(2);
 });
 
 describe("forms", () => {
@@ -151,8 +154,8 @@ describe("forms", () => {
       maxStudents: 501,
       inviteDays: 9999,
     };
-    // The yes-or-no settings and the side can't be wrong.
-    const yesNo = ["approveStudents", "needStop", "countBroken", "side"];
+    // The yes-or-no settings and the choices can't be wrong.
+    const yesNo = ["approveStudents", "needStop", "countBroken", "side", "strict"];
     const checked = Object.keys(bad).filter((key) => !yesNo.includes(key));
     expect(Object.keys(classProblems(bad)).sort()).toEqual(checked.sort());
   });
