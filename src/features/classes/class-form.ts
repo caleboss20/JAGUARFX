@@ -87,7 +87,7 @@ export const draftOf = (f: ClassForm): ClassDraft => ({
   about: cleanText(f.about),
   strategies: namesIn(f.strategies),
   questions: questionsOf(f.questions),
-  levels: f.levels.map(levelOf),
+  levels: f.levels.map((l) => levelOf(l, f.timeZone)),
   language: f.language,
   markets: f.markets,
   startingBalance: typedNumber(f.balance),

@@ -13,6 +13,8 @@ import {
   undoMove,
   type Level,
 } from "./levels";
+import { NO_RULES, rulesOf } from "./rules-form";
+import type { TradeRules } from "./trade-rules";
 
 const trade = (o: Partial<CheckedTrade> = {}) => ({ riskPct: 1, breaks: [], ...o }) as CheckedTrade;
 const clean = trade();
@@ -20,9 +22,33 @@ const broken = trade({ breaks: ["risk"] });
 const noStop = trade({ riskPct: null, breaks: ["noStop"] });
 const times = (n: number, t: CheckedTrade) => Array.from({ length: n }, () => t);
 
-const stops: Level = { id: "a", task: "", name: "Stops", trades: 2, goal: "stop", inARow: false };
-const rules: Level = { id: "b", task: "", name: "Rules", trades: 2, goal: "rules", inARow: false };
-const steady: Level = { id: "c", task: "", name: "Steady", trades: 3, goal: "rules", inARow: true };
+const stops: Level = {
+  id: "a",
+  task: "",
+  rules: null,
+  name: "Stops",
+  trades: 2,
+  goal: "stop",
+  inARow: false,
+};
+const rules: Level = {
+  id: "b",
+  task: "",
+  rules: null,
+  name: "Rules",
+  trades: 2,
+  goal: "rules",
+  inARow: false,
+};
+const steady: Level = {
+  id: "c",
+  task: "",
+  rules: null,
+  name: "Steady",
+  trades: 3,
+  goal: "rules",
+  inARow: true,
+};
 
 describe("moving up", () => {
   it("counts only the trades that meet the level's goal", () => {
@@ -77,7 +103,62 @@ describe("the mentor's own say", () => {
     expect(levelProblem([explain])).toBeUndefined();
     expect(levelProblem([{ ...explain, task: "" }])).toContain("level 1");
     expect(levelProblem([{ ...explain, task: "join evil.com" }])).toContain("web addresses");
-    expect(levelOf(levelFormOf(explain))).toEqual(explain);
+    expect(levelOf(levelFormOf(explain), "UTC")).toEqual(explain);
+  });
+});
+
+describe("a level with its own rules", () => {
+  const free = rulesOf(NO_RULES, "UTC");
+  const chosen = (own: Partial<TradeRules>, o: Partial<Level> = {}): Level => ({
+    ...rules,
+    id: "d",
+    goal: "chosen",
+    rules: { ...free, ...own },
+    ...o,
+  });
+  const HOUR = 3_600_000;
+  const at = (hour: number, o: Partial<CheckedTrade> = {}) =>
+    trade({ reward: 2, resultPct: 1, openedAt: hour * HOUR, closedAt: hour * HOUR, ...o });
+
+  it("judges trades by its rules, not by the assignment's", () => {
+    const small = chosen({ maxRiskPct: 1, needStop: true });
+    const allowedElsewhere = at(1, { riskPct: 3, breaks: [] });
+    const brokeElsewhere = at(2, { riskPct: 1, breaks: ["hours"] });
+    expect(levelAt([small], [allowedElsewhere, brokeElsewhere])).toEqual({ index: 0, done: 1 });
+    expect(levelAt([small], [at(1, { riskPct: null })])).toEqual({ index: 0, done: 0 });
+  });
+  it("gives each level its own rules in turn", () => {
+    const path = [chosen({ maxRiskPct: 1 }), chosen({ minReward: 2 }, { id: "e", inARow: true })];
+    const poor = at(4, { reward: 1 });
+    expect(levelAt(path, [at(1), at(2), at(3), poor, at(5)])).toEqual({ index: 1, done: 1 });
+  });
+  it("counts the whole day for a daily limit, also what came before the level", () => {
+    const calm = chosen({ maxTradesPerDay: 2 }, { trades: 5 });
+    const placed = { studentId: "s", to: "d", at: 2.5 * HOUR };
+    expect(levelAt([calm], [at(1), at(2), at(3), at(25)], placed)).toEqual({ index: 0, done: 1 });
+  });
+  it("says what it asks for", () => {
+    const l = chosen({ maxRiskPct: 1, needStop: true }, { trades: 10, inARow: true });
+    expect(levelText(l)).toBe(
+      "10 trades in a row: up to 1% risk a trade, a stop loss on every trade",
+    );
+  });
+  it("needs at least one rule, with numbers that make sense", () => {
+    expect(levelProblem([chosen({ needStop: true })])).toBeUndefined();
+    expect(levelProblem([chosen({})])).toContain("at least one rule for level 1");
+    expect(levelProblem([chosen({ maxRiskPct: NaN })])).toContain("rules of level 1");
+  });
+  it("comes back from the form and from saving unchanged", () => {
+    const l = chosen({ maxRiskPct: 1, hours: [{ from: "22:00", to: "02:00", zone: "UTC" }] });
+    expect(levelOf(levelFormOf(l), "UTC")).toEqual(l);
+    expect(readLevels(JSON.parse(JSON.stringify([l])), "UTC")).toEqual([l]);
+  });
+  it("is left out when a rule is damaged, so nobody moves up by mistake", () => {
+    const odd = (own: object) => readLevels([{ ...chosen({ needStop: true }), ...own }], "UTC");
+    expect(odd({ rules: { ...free, needStop: true, maxRiskPct: "1" } })).toEqual([]);
+    expect(odd({ rules: { ...free, needStop: true, hours: [{ from: "x" }] } })).toEqual([]);
+    expect(odd({ rules: null })).toEqual([]);
+    expect(odd({ rules: free })).toEqual([]);
   });
 });
 
@@ -88,10 +169,10 @@ describe("reading what was saved", () => {
       { ...rules, id: "level-1" },
       { ...rules, id: "z" },
     ];
-    expect(readLevels(old).map((l) => l.id)).toEqual(["level-1", "level-1-again", "z"]);
+    expect(readLevels(old, "UTC").map((l) => l.id)).toEqual(["level-1", "level-1-again", "z"]);
   });
   it("leaves out an own goal with no words, and moves that make no sense", () => {
-    expect(readLevels([{ ...rules, goal: "own", task: "" }])).toEqual([]);
+    expect(readLevels([{ ...rules, goal: "own", task: "" }], "UTC")).toEqual([]);
     const good = { studentId: "s", to: null, at: 1 };
     expect(readMoves([good, { studentId: 3, to: "a", at: 1 }, { ...good, at: "x" }, null])).toEqual(
       [good],

@@ -1,8 +1,8 @@
 "use client";
 /**
  * The trade rules, each with its own switch. Off shows one line; on opens the
- * box for the mentor's own value. The class form and the assignment form both
- * use this, so a rule looks and works the same in both.
+ * box for the mentor's own value. The class form, the assignment form and the
+ * levels all use this, so a rule looks and works the same everywhere.
  */
 import type { ReactNode } from "react";
 import type { RuleBox, RulesForm } from "../rules-form";
@@ -66,8 +66,9 @@ export function RuleSwitches({
   problems,
   advice,
   onChart = false,
+  forLevel = false,
 }: {
-  /** Keeps ids apart: "class" or "task". */
+  /** Keeps ids apart: "class", "task" or "level-0". */
   idPrefix: string;
   rules: RulesForm;
   onChange: (rules: RulesForm) => void;
@@ -76,6 +77,8 @@ export function RuleSwitches({
   advice: string[];
   /** One trade on a past chart: rules about days, hours and counting mean nothing there. */
   onChart?: boolean;
+  /** A level counts only trades that keep its rules, so there is nothing to switch. */
+  forLevel?: boolean;
 }) {
   const set = (change: Partial<RulesForm>) => onChange({ ...rules, ...change });
   const boxRule = (rule: BoxRule) => {
@@ -135,12 +138,14 @@ export function RuleSwitches({
               timeZone={timeZone}
               problem={problems.hours}
             />
-            <Rule
-              title="Trades that break a rule still count"
-              text="Switch it off and only clean trades finish an assignment."
-              on={rules.countBroken}
-              onToggle={() => set({ countBroken: !rules.countBroken })}
-            />
+            {!forLevel && (
+              <Rule
+                title="Trades that break a rule still count"
+                text="Switch it off and only clean trades finish an assignment."
+                on={rules.countBroken}
+                onToggle={() => set({ countBroken: !rules.countBroken })}
+              />
+            )}
           </>
         )}
       </ul>

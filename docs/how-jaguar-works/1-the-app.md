@@ -62,7 +62,7 @@ A new mentor first gets a welcome page: what a class does for them, three exampl
 
 **The checklist.** Up to six questions a student answers before each trade, such as "Why this trade, and why now?". Suggested ones are one click, or the mentor writes their own. The answers show beside the trade, and an empty one says so.
 
-**Levels.** An optional path, such as 10 trades with a stop, then 20 trades that keep every rule, then 10 clean ones in a row. Students move up by keeping the rules, never by how much they make. A level can also have a goal the mentor writes, such as "Explain a trade to me on a call", which the mentor ticks off. Everything else moves by itself. The mentor can still put any student on any level, and undo it. The class page shows who is at each level and who is waiting for a tick.
+**Levels.** An optional path, such as 10 trades with a stop, then 20 trades that keep every rule, then 10 clean ones in a row. Students move up by keeping the rules, never by how much they make. Or the mentor picks rules for one level alone, such as "10 trades: up to 1% risk, only in the London session", whatever the assignments ask. A level can also have a goal the mentor writes, such as "Explain a trade to me on a call", which the mentor ticks off. Everything else moves by itself. The mentor can still put any student on any level, and undo it. The class page shows who is at each level and who is waiting for a tick.
 
 **The library, and planning ahead.** An assignment can start on a later day, repeat every week, and be cancelled before it starts. "Save to library" keeps one to use in any class. "Copy class" in Class settings starts a new group with the same settings and assignments from a new first day, with its own link and code and no students.
 

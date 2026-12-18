@@ -1,21 +1,34 @@
 /**
  * Levels: the path a mentor lays out. Students move up by discipline, never by
  * profit: each level asks for a number of trades that had a stop loss, or kept
- * every rule, if the mentor wants in a row. A level can also have a goal the
- * mentor writes and ticks off, and the mentor can put any student on any level.
+ * every rule, if the mentor wants in a row. A level can have rules of its own,
+ * which Jaguar checks against each trade whatever the assignment asked. It can
+ * also have a goal the mentor writes and ticks off, and the mentor can put any student on any level.
  * No screen here; see levels-*.tsx and level-move.tsx.
  */
-import { asList } from "@/lib/stored";
+import { asList, asRecord } from "@/lib/stored";
 import type { CheckedTrade } from "./class-rules";
 import { cleanText, hasLink, typedNumber } from "./class-text";
+import {
+  NO_RULES,
+  readRules,
+  readRulesForm,
+  rulesFormOf,
+  rulesOf,
+  type RulesForm,
+} from "./rules-form";
+import { ruleBreaks, ruleProblems, rulesText, type TradeRules } from "./trade-rules";
 
 /** Goals Jaguar counts by itself. */
 export const GOALS = {
   stop: "with a stop loss",
   rules: "that keep every rule",
 } as const;
-/** "own" is in the mentor's words, and only the mentor can say it's done. */
-export type Goal = keyof typeof GOALS | "own";
+/**
+ * "chosen" is trades that keep the level's own rules, also counted by Jaguar.
+ * "own" is in the mentor's words, and only the mentor can say it's done.
+ */
+export type Goal = keyof typeof GOALS | "chosen" | "own";
 
 export type Level = {
   /** Stays the same when levels are renamed or reordered, so students placed on it stay there. */
@@ -26,6 +39,8 @@ export type Level = {
   goal: Goal;
   /** One miss starts the count again. Harder, so it's the mentor's choice. */
   inARow: boolean;
+  /** The level's own rules, for the goal "chosen"; null for the others. */
+  rules: TradeRules | null;
   /** What the student has to do, for the mentor's own goal; empty for the others. */
   task: string;
 };
@@ -42,16 +57,43 @@ export const LEVEL_LIMITS = {
 
 /** A path to start from; the mentor changes any of it. */
 export const SUGGESTED_LEVELS: Level[] = [
-  { id: "stop", name: "Always a stop", trades: 10, goal: "stop", inARow: false, task: "" },
-  { id: "rules", name: "Keep the rules", trades: 20, goal: "rules", inARow: false, task: "" },
-  { id: "steady", name: "Steady hands", trades: 10, goal: "rules", inARow: true, task: "" },
+  {
+    id: "stop",
+    name: "Always a stop",
+    trades: 10,
+    goal: "stop",
+    inARow: false,
+    task: "",
+    rules: null,
+  },
+  {
+    id: "rules",
+    name: "Keep the rules",
+    trades: 20,
+    goal: "rules",
+    inARow: false,
+    task: "",
+    rules: null,
+  },
+  {
+    id: "steady",
+    name: "Steady hands",
+    trades: 10,
+    goal: "rules",
+    inARow: true,
+    task: "",
+    rules: null,
+  },
 ];
 
 /** "20 trades that keep every rule, in a row" */
-export const levelText = (l: Level) =>
-  l.goal === "own"
-    ? l.task
-    : `${l.trades} ${l.trades === 1 ? "trade" : "trades"} ${GOALS[l.goal]}${l.inARow ? ", in a row" : ""}`;
+export function levelText(l: Level): string {
+  if (l.goal === "own") return l.task;
+  const trades = `${l.trades} ${l.trades === 1 ? "trade" : "trades"}`;
+  if (l.goal === "chosen")
+    return `${trades}${l.inARow ? " in a row" : ""}: ${l.rules ? rulesText(l.rules).join(", ") : ""}`;
+  return `${trades} ${GOALS[l.goal]}${l.inARow ? ", in a row" : ""}`;
+}
 
 /** "12 of 20 trades that keep every rule", or the mentor's own goal. */
 export const levelDone = (l: Level, done: number) =>
@@ -60,8 +102,17 @@ export const levelDone = (l: Level, done: number) =>
 /** Where a student is. `index` equals the number of levels once all are finished. */
 export type LevelAt = { index: number; done: number };
 
-const meets = (t: CheckedTrade, goal: keyof typeof GOALS) =>
-  goal === "stop" ? t.riskPct !== null : t.breaks.length === 0;
+/**
+ * Which trades count for a level. Every trade goes in, also those before the
+ * level began: a daily limit has to know about the whole day.
+ */
+function countsFor(level: Level, all: CheckedTrade[]): (t: CheckedTrade) => boolean {
+  if (level.goal === "stop") return (t) => t.riskPct !== null;
+  if (level.goal === "rules") return (t) => t.breaks.length === 0;
+  if (!level.rules) return () => false;
+  const breaks = ruleBreaks(all, level.rules);
+  return (t) => breaks.get(t)?.length === 0;
+}
 
 /** The level after this one, or null after the last. */
 export const nextLevelId = (levels: Level[], index: number) => levels[index + 1]?.id ?? null;
@@ -81,16 +132,18 @@ export function levelAt(levels: Level[], oldestFirst: CheckedTrade[], placed?: L
   const start = placed ? levels.findIndex((l) => l.id === placed.to) : 0;
   let index = start < 0 ? levels.length : start;
   let done = 0;
+  let counts = levels[index] && countsFor(levels[index], oldestFirst);
   for (const t of oldestFirst) {
     if (index === levels.length) break;
     if (placed && t.closedAt <= placed.at) continue;
     const level = levels[index];
     if (level.goal === "own") break; // only the mentor moves them on from here
-    if (meets(t, level.goal)) done += 1;
+    if (counts(t)) done += 1;
     else if (level.inARow) done = 0;
     if (done >= level.trades) {
       index += 1;
       done = 0;
+      counts = levels[index] && countsFor(levels[index], oldestFirst);
     }
   }
   return { index, done };
@@ -99,17 +152,27 @@ export function levelAt(levels: Level[], oldestFirst: CheckedTrade[], placed?: L
 // ------------------------------------------------------------------ the form --
 
 /** A level as it is typed. */
-export type LevelForm = Omit<Level, "trades"> & { trades: string };
+export type LevelForm = Omit<Level, "trades" | "rules"> & { trades: string; rules: RulesForm };
 
 export const levelFormOf = (l: Level): LevelForm => ({
   ...l,
   trades: l.goal === "own" ? "" : String(l.trades),
+  rules: l.rules ? rulesFormOf(l.rules) : NO_RULES,
 });
-export const levelOf = (f: LevelForm): Level => ({
+
+/** A level always counts only the trades that keep its rules, so that switch isn't offered. */
+export const levelRulesOf = (f: LevelForm, timeZone: string): TradeRules => ({
+  ...rulesOf(f.rules, timeZone),
+  countBroken: true,
+});
+
+/** `timeZone` is the class's: its midnight ends a day. */
+export const levelOf = (f: LevelForm, timeZone: string): Level => ({
   ...f,
   name: cleanText(f.name),
   trades: f.goal === "own" ? 0 : typedNumber(f.trades),
   task: f.goal === "own" ? cleanText(f.task) : "",
+  rules: f.goal === "chosen" ? levelRulesOf(f, timeZone) : null,
 });
 
 /** What's wrong with the first level that has something wrong, or undefined. */
@@ -125,12 +188,18 @@ export function levelProblem(levels: Level[]): string | undefined {
         return `Say what level ${i + 1} asks for, in 3 to 120 letters.`;
     } else if (!Number.isInteger(l.trades) || l.trades < trades.min || l.trades > trades.max)
       return `Level ${i + 1} needs a whole number of trades, 1 to 500.`;
+    if (l.goal === "chosen") {
+      if (!l.rules || rulesText(l.rules).length === 0)
+        return `Switch on at least one rule for level ${i + 1}.`;
+      if (Object.keys(ruleProblems(l.rules)).length > 0)
+        return `Check the rules of level ${i + 1}.`;
+    }
   }
   return undefined;
 }
 
 const isGoal = (v: unknown): v is Goal =>
-  v === "own" || (typeof v === "string" && Object.hasOwn(GOALS, v));
+  v === "own" || v === "chosen" || (typeof v === "string" && Object.hasOwn(GOALS, v));
 
 /** Each level with an id of its own; those saved before levels had one get it from their place. */
 function withIds<T extends { id: string }>(levels: T[]): T[] {
@@ -155,18 +224,36 @@ export const readLevelForms = (v: unknown): LevelForm[] =>
         goal: isGoal(l.goal) ? l.goal : "rules",
         inARow: l.inARow === true,
         task: typeof l.task === "string" ? l.task : "",
+        rules: readRulesForm(l.rules),
       })),
   );
 
+/**
+ * A level's own rules, or null when any of them is damaged: a limit that can't
+ * be read must not quietly become "no limit" and move students up.
+ */
+function readLevelRules(v: unknown, zone: string): TradeRules | null {
+  const saved = asRecord<TradeRules>(v);
+  if (!saved) return null;
+  const rules = readRules(saved, zone);
+  const changed = (Object.keys(rules) as (keyof TradeRules)[]).some(
+    (key) => JSON.stringify(saved[key]) !== JSON.stringify(rules[key]),
+  );
+  const sound = Object.keys(ruleProblems(rules)).length === 0 && rulesText(rules).length > 0;
+  return !changed && sound ? rules : null;
+}
+
 /** Saved levels that make sense; one that doesn't is left out. */
-export const readLevels = (v: unknown): Level[] =>
+export const readLevels = (v: unknown, zone: string): Level[] =>
   withIds(
     asList<Level>(v)
+      .map((l) => ({ ...l, rules: l.goal === "chosen" ? readLevelRules(l.rules, zone) : null }))
       .filter(
         (l) =>
           typeof l.name === "string" &&
           l.name &&
           isGoal(l.goal) &&
+          (l.goal !== "chosen" || l.rules) &&
           (l.goal === "own" ? typeof l.task === "string" && l.task : Number.isInteger(l.trades)),
       )
       .slice(0, LEVEL_LIMITS.levels)
@@ -177,6 +264,7 @@ export const readLevels = (v: unknown): Level[] =>
         goal: l.goal,
         inARow: l.inARow === true,
         task: l.goal === "own" ? l.task : "",
+        rules: l.rules,
       })),
   );
 

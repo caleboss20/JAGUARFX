@@ -27,9 +27,26 @@ const RULES: TradeRules = {
   timeZone: "Africa/Accra",
 };
 
+const NO_TRADE_RULES: TradeRules = {
+  ...RULES,
+  maxRiskPct: null,
+  needStop: false,
+  maxTradesPerDay: null,
+  hours: null,
+};
+
 /** The mentor's path and checklist in the example. */
 const LEVELS: Level[] = [
-  ...SUGGESTED_LEVELS.slice(0, 2),
+  {
+    id: "small",
+    name: "Risk small",
+    trades: 10,
+    goal: "chosen",
+    inARow: false,
+    task: "",
+    rules: { ...NO_TRADE_RULES, maxRiskPct: 1, needStop: true },
+  },
+  SUGGESTED_LEVELS[1],
   {
     id: "explain",
     name: "Explain it back",
@@ -37,6 +54,7 @@ const LEVELS: Level[] = [
     goal: "own",
     inARow: false,
     task: "Explain one of your trades to me on a call",
+    rules: null,
   },
 ];
 const QUESTIONS = ["Why this trade, and why now?", "Where is your stop, and why there?"];

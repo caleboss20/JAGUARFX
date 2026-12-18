@@ -4,7 +4,7 @@
  * or odd setting takes its plain default, so an old class keeps working.
  */
 import { isOffered } from "@/features/market/symbols";
-import { asList, asValues, parseStored } from "@/lib/stored";
+import { asValues, parseStored } from "@/lib/stored";
 import {
   INVITE_DAYS,
   LIMITS,
@@ -12,14 +12,13 @@ import {
   type ClassDraft,
   type MentorClass,
 } from "./class-rules";
-import { DAYS_IN_WEEK, isClockTime, isTimeZone, type Lessons } from "./class-time";
+import { DAYS_IN_WEEK, isClockTime, type Lessons } from "./class-time";
 import { readChart } from "./chart-task";
 import { readLevels, readMoves } from "./levels";
 import { readQuestions } from "./questions";
 import { newestFirst } from "./task-dates";
 import { isLanguage } from "./languages";
-import { readSide } from "./rules-form";
-import { isWindow, type TradeRules, type TradingWindow } from "./trade-rules";
+import { readRules } from "./rules-form";
 
 /** What a setting is when the mentor hasn't touched it. The safer choice where safety is involved. */
 export const DEFAULTS = {
@@ -32,7 +31,6 @@ export const DEFAULTS = {
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const numberOrNull = (v: unknown) => (isNumber(v) ? v : null);
 
 /** Lesson days and time; anything odd is dropped. Also reads the half-filled form. */
 export function readLessons(v: unknown): Lessons {
@@ -45,24 +43,6 @@ export function readLessons(v: unknown): Lessons {
     time: isClockTime(saved.time) ? saved.time : DEFAULTS.lessonTime,
   };
 }
-
-function readHours(v: unknown): TradingWindow[] | null {
-  const windows = asList<TradingWindow>(v).filter(isWindow);
-  return windows.length > 0 ? windows : null;
-}
-
-/** Classes saved before a rule existed read it as off. */
-const readRules = (v: Partial<TradeRules>, zone: string): TradeRules => ({
-  maxRiskPct: numberOrNull(v.maxRiskPct),
-  needStop: v.needStop === true,
-  minReward: numberOrNull(v.minReward),
-  hours: readHours(v.hours),
-  side: readSide(v.side),
-  countBroken: v.countBroken !== false,
-  maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
-  maxDailyLossPct: numberOrNull(v.maxDailyLossPct),
-  timeZone: isTimeZone(v.timeZone) ? v.timeZone : zone,
-});
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
@@ -104,7 +84,7 @@ function readClass(c: MentorClass, zone: string): MentorClass {
     startingBalance: c.startingBalance,
     strategies: asValues(c.strategies).filter(isText).slice(0, LIMITS.strategies.max),
     questions: readQuestions(c.questions),
-    levels: readLevels(c.levels),
+    levels: readLevels(c.levels, rules.timeZone),
     ...rules,
     mentorName: isText(c.mentorName) ? c.mentorName : "",
     about: isText(c.about) ? c.about : "",

@@ -462,7 +462,10 @@ progress over time and levels. Loading stops after 20 seconds with a message.
 **Checklist** (`questions.ts`) and **levels** (`levels.ts`). An assignment keeps its own
 questions, like its rules. A level counts trades with a stop, or trades that kept
 every rule, in total or in a row; the trades that finish one level don't
-count for the next. No number of trades finishes a goal the mentor wrote. When the
+count for the next. A level can have its own rules (goal `chosen`): every trade is
+judged again by `ruleBreaks` with that level's rules, and daily limits see the whole
+day, also the trades before the level began. A saved level with a damaged rule is left
+out, so a lost limit can't move anyone up. No number of trades finishes a goal the mentor wrote. When the
 mentor moves a student (`moves` in the class), counting starts again at that level
 with the trades closed afterwards; undo takes back the newest move. Levels have
 their own ids, so renaming or reordering them leaves placed students where they are.

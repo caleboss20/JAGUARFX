@@ -273,6 +273,7 @@ function LearningPart({ form, set, problems }: PartProps) {
       <LevelsEditor
         levels={form.levels}
         onChange={(levels) => set({ levels })}
+        timeZone={form.timeZone}
         problem={problems.levels}
         className={WIDE}
       />

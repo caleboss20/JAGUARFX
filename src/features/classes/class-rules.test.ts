@@ -143,7 +143,9 @@ describe("forms", () => {
       hours: [],
       strategies: ["x"],
       questions: ["Why?"],
-      levels: [{ id: "a", task: "", name: "A", trades: 0, goal: "stop", inARow: false }],
+      levels: [
+        { id: "a", task: "", rules: null, name: "A", trades: 0, goal: "stop", inARow: false },
+      ],
       timeZone: "Mars/Base",
       lessons: { days: [0], time: "" },
       maxStudents: 501,

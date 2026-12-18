@@ -279,6 +279,8 @@ and trust is gone.
 - **Problem:** levels by profit would reward big risks. **Fix:** levels count stops and kept rules only.
 - **Problem:** levels could only be counted from trades, so a mentor's own judgement had no place. **Fix and guard:** goals in the mentor's words, and moving a student by hand with undo; tested.
 - **Problem (the founder):** "Move a student" looked like the normal way up, or something about payment. **Fix:** the page says students move up by themselves, and the rest is optional.
+- **Problem:** a level could only use the assignment's rules, so a mentor couldn't ask for small risk first and better targets later. **Fix and guard:** rules for each level, checked by the same code as assignments; a level with a damaged rule is left out; tested.
+- **Problem:** answers on a past chart counted in progress and levels, though our own notes said they didn't. **Found** while checking levels against the notes. **Fix and guard:** left out, with a test on the example class.
 - **Open:** the candles still to come must be held back by the server once students can join (`docs/CLASS_JOINING_PLAN.md`).
 
 ## Open items (could not fix yet, or not fixed yet)

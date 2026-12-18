@@ -5,11 +5,15 @@ import {
   GOALS,
   LEVEL_LIMITS,
   levelFormOf,
+  levelRulesOf,
   SUGGESTED_LEVELS,
   type Goal,
   type LevelForm,
 } from "../levels";
+import { NO_RULES } from "../rules-form";
+import { ruleAdvice, ruleProblems } from "../trade-rules";
 import { Field, Group, Pill, Select } from "./form-field";
+import { RuleSwitches } from "./rule-switches";
 
 const newLevel = (): LevelForm => ({
   id: crypto.randomUUID(),
@@ -18,16 +22,20 @@ const newLevel = (): LevelForm => ({
   goal: "rules",
   inARow: false,
   task: "",
+  rules: NO_RULES,
 });
 
 export function LevelsEditor({
   levels,
   onChange,
+  timeZone,
   problem,
   className,
 }: {
   levels: LevelForm[];
   onChange: (levels: LevelForm[]) => void;
+  /** The class's: its midnight ends a day. */
+  timeZone: string;
   problem?: string;
   className?: string;
 }) {
@@ -94,6 +102,7 @@ export function LevelsEditor({
                       Trades {text}
                     </option>
                   ))}
+                  <option value="chosen">Trades with rules I pick</option>
                   <option value="own">A goal I write</option>
                 </Select>
                 {l.goal === "own" ? (
@@ -128,6 +137,23 @@ export function LevelsEditor({
                   </>
                 )}
               </div>
+              {l.goal === "chosen" && (
+                <div className="mt-4">
+                  <p className="text-[13px] font-semibold">Rules for this level</p>
+                  <p className="text-muted mt-0.5 mb-3 text-[12.5px]">
+                    A trade counts when it keeps every rule you switch on.
+                  </p>
+                  <RuleSwitches
+                    idPrefix={`level-${i}`}
+                    rules={l.rules}
+                    onChange={(rules) => change(i, { rules })}
+                    timeZone={timeZone}
+                    problems={problem ? ruleProblems(levelRulesOf(l, timeZone)) : {}}
+                    advice={ruleAdvice(levelRulesOf(l, timeZone))}
+                    forLevel
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ol>

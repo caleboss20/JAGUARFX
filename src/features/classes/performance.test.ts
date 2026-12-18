@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Assignment } from "./class-rules";
 import { exampleClasses } from "./example-class";
 import type { ClassGroup } from "./mentor-dashboard";
-import { NO_STRATEGY, performanceOf, strategiesUsed, type Filter } from "./performance";
+import {
+  NO_STRATEGY,
+  performanceOf,
+  strategiesUsed,
+  studentLevels,
+  type Filter,
+} from "./performance";
 import type { StudentTrade } from "./trade-rules";
 
 const DAY = 86_400_000;
@@ -52,6 +58,16 @@ describe("which rules judge a trade", () => {
   it("counts a trade once when two assignments overlap, by the newer one", () => {
     const g = group([task(1, 10, 0), task(3, 30, 0)], trade(5, { riskPct: 2 }));
     expect(look(g).all).toMatchObject({ trades: 1, kept: 0 });
+  });
+  it("leaves out answers on a past chart, for figures and for levels", () => {
+    const [full] = exampleClasses(now);
+    const unanswered = {
+      ...full,
+      students: full.students.map((s) => ({ ...s, answers: [] })),
+    };
+    expect(full.students.some((s) => s.answers?.some((a) => a.trade))).toBe(true);
+    expect(look(full)).toMatchObject({ all: look(unanswered).all });
+    expect(studentLevels(full, now)).toEqual(studentLevels(unanswered, now));
   });
   it("leaves out trades made outside any assignment", () => {
     expect(look(group([task(1, 10, 5)], trade(2), trade(20))).all.trades).toBe(0);

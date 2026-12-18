@@ -1,10 +1,13 @@
 /**
  * The trade rules as they are on screen: a switch for each, and the text in
  * its box. A rule switched off keeps what was typed, so switching it back on
- * brings the value back. Used by the class form and by each assignment.
+ * brings the value back. Used by the class form, by each assignment and
+ * by levels with rules of their own.
  */
-import { asRecord, asValues } from "@/lib/stored";
+import { asList, asRecord, asValues } from "@/lib/stored";
+import { isTimeZone } from "./class-time";
 import {
+  isWindow,
   ruleValue,
   SESSION_IDS,
   sessionOf,
@@ -12,6 +15,7 @@ import {
   type SessionId,
   type TradeRules,
   type TradeSide,
+  type TradingWindow,
 } from "./trade-rules";
 
 export type RuleBox = { on: boolean; value: string };
@@ -98,6 +102,26 @@ function readBox(v: unknown): RuleBox {
 
 /** Anything but a clear "buy" or "sell" is both. */
 export const readSide = (v: unknown): TradeSide | null => (v === "buy" || v === "sell" ? v : null);
+
+const numberOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function readHours(v: unknown): TradingWindow[] | null {
+  const windows = asList<TradingWindow>(v).filter(isWindow);
+  return windows.length > 0 ? windows : null;
+}
+
+/** Saved rules. Those saved before a rule existed read it as off. */
+export const readRules = (v: Partial<TradeRules>, zone: string): TradeRules => ({
+  maxRiskPct: numberOrNull(v.maxRiskPct),
+  needStop: v.needStop === true,
+  minReward: numberOrNull(v.minReward),
+  hours: readHours(v.hours),
+  side: readSide(v.side),
+  countBroken: v.countBroken !== false,
+  maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
+  maxDailyLossPct: numberOrNull(v.maxDailyLossPct),
+  timeZone: isTimeZone(v.timeZone) ? v.timeZone : zone,
+});
 
 /** Half-filled rules as saved; anything odd is off. */
 export function readRulesForm(v: unknown): RulesForm {
