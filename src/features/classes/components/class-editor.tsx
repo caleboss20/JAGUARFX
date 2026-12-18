@@ -1,6 +1,6 @@
 "use client";
 /**
- * Creating a class, and changing one later: the same form for both, in five
+ * Creating a class, and changing one later: the same form for both, in
  * short parts, beside the card students will see (class-preview.tsx). Only the
  * two names and the balance must be filled in. What is typed belongs to the
  * page (class-form.ts), which keeps a half-filled new class safe.
@@ -15,8 +15,10 @@ import { allTimeZones, cityOf, WEEKDAYS } from "../class-time";
 import { LANGUAGES } from "../languages";
 import { ruleAdvice, type Problems } from "../trade-rules";
 import { ClassPreview } from "./class-preview";
-import { Field, Group, Pill, Select, TextArea } from "./form-field";
+import { Choice, Field, Group, Pill, Select, TextArea } from "./form-field";
 import { LIFTED_CARD } from "./how-it-works";
+import { LevelsEditor } from "./levels-editor";
+import { QuestionList } from "./question-list";
 import { RuleSwitches } from "./rule-switches";
 import { inviteLength } from "./words";
 
@@ -82,6 +84,7 @@ export function ClassEditor({
           <MarketsPart {...part} />
           <BalancePart {...part} />
           <RulesPart {...part} advice={ruleAdvice(draft)} />
+          <LearningPart {...part} />
           <LessonsPart {...part} />
           <JoiningPart {...part} />
           <div className="flex flex-wrap items-center gap-4">
@@ -253,6 +256,30 @@ function RulesPart({ form, set, problems, advice }: PartProps & { advice: string
   );
 }
 
+/** How students are coached: what they answer before a trade, and how they move up. */
+function LearningPart({ form, set, problems }: PartProps) {
+  return (
+    <Part
+      title="Checklist and levels"
+      text="Both optional. A checklist shows how a student thinks; levels give them a path."
+    >
+      <QuestionList
+        idPrefix="class"
+        questions={form.questions}
+        onChange={(questions) => set({ questions })}
+        problem={problems.questions}
+        className={WIDE}
+      />
+      <LevelsEditor
+        levels={form.levels}
+        onChange={(levels) => set({ levels })}
+        problem={problems.levels}
+        className={WIDE}
+      />
+    </Part>
+  );
+}
+
 function LessonsPart({ form, set, problems }: PartProps) {
   const { lessons } = form;
   const zones = useMemo(() => zonesByRegion(form.timeZone), [form.timeZone]);
@@ -371,32 +398,5 @@ function JoiningPart({ form, set, problems }: PartProps) {
         ))}
       </Select>
     </Part>
-  );
-}
-
-function Choice({
-  on,
-  title,
-  text,
-  onClick,
-}: {
-  on: boolean;
-  title: string;
-  text: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "rounded-xl border px-4 py-3 text-left transition-colors",
-        on ? "border-foreground bg-surface-raised dark:bg-surface" : "border-border",
-      )}
-    >
-      <span className="block text-[14px] font-semibold">{title}</span>
-      <span className="text-muted mt-0.5 block text-[12.5px] leading-snug">{text}</span>
-    </button>
   );
 }

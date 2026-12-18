@@ -112,6 +112,8 @@ in `docs/CLASS_JOINING_PLAN.md`:
 - The trade rules are judged from trades the server recorded: when each opened and
   closed, and the stop and target it opened with. A student's browser must not be
   able to send those numbers, or a trade could be made to look clean.
+- The candles after a chart assignment's moment, and the market's name when hidden, must stay on
+  the server until the student has answered. Sent early, anyone could read them in the browser.
 - Tests with two accounts: a stranger, a student who was refused, and a student
   who left can read nothing.
 

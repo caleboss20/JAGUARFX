@@ -10,6 +10,8 @@ it("gives every place an address that leads back to it", () => {
     { at: "new" },
     { at: "class", classId: "a b&c", student: "Ama Serwaa", example: true },
     { at: "class", classId: "x", student: undefined, example: false },
+    { at: "class", classId: "x", student: undefined, task: "t", use: "u", example: false },
+    { at: "library" },
     { at: "settings", classId: "x" },
     { at: "progress", classId: undefined, student: undefined, example: true },
     { at: "progress", classId: "x", student: "y", example: false },

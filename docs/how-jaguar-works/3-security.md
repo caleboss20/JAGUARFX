@@ -133,6 +133,9 @@ random letters and digits, and a code. Both come from the browser's secure rando
 source. The plan for joining, with both stored only as hashes, is in
 `docs/CLASS_JOINING_PLAN.md`.
 
+Questions, level names and students' written answers are treated the same way. A
+saved chart is checked candle by candle before it is drawn; a damaged one is left out.
+
 **These checks run in the browser, so today they help honest people only.** Before
 students can join, the database must do all of them itself: the text and number
 checks, the student limit, the code's end date, approval, a limit on guessing

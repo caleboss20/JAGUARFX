@@ -16,10 +16,13 @@ import { deviceTimeZone } from "../class-time";
 import { exampleClasses } from "../example-class";
 import type { ClassGroup } from "../mentor-dashboard";
 import { useClasses } from "../use-classes";
+import { useLibrary } from "../use-library";
 import { AllClasses } from "./all-classes";
 import { ClassEditor } from "./class-editor";
 import { ClassHome } from "./class-home";
 import { ClassTrail } from "./class-trail";
+import { CopyClass } from "./copy-class";
+import { LibraryPage } from "./library-page";
 import { PerformancePage } from "./performance-page";
 import { MentorWelcome } from "./mentor-welcome";
 
@@ -27,7 +30,8 @@ const DASHBOARD = addressOf({ at: "dashboard", example: false });
 const EXAMPLE = addressOf({ at: "dashboard", example: true });
 
 export function ClassPage() {
-  const { classes, create, update, renewInvite, assign } = useClasses();
+  const { classes, create, update, renewInvite, assign, cancelTask, copy } = useClasses();
+  const { library, isFull, keep, remove } = useLibrary();
   const router = useRouter();
   const place = placeOf(new URLSearchParams(useSearchParams()));
   const now = useNow();
@@ -46,6 +50,14 @@ export function ClassPage() {
           router.replace(addressOf({ at: "class", classId: create(d), example: false }))
         }
       />
+    );
+
+  if (place.at === "library")
+    return (
+      <div className="space-y-6">
+        <ClassTrail back={[{ label: "Mentor dashboard", href: DASHBOARD }]} here="Library" />
+        <LibraryPage library={library} classes={classes} onRemove={remove} />
+      </div>
     );
 
   const example = "example" in place && place.example;
@@ -112,11 +124,27 @@ export function ClassPage() {
             router.replace(classHref);
           }}
         />
+        <CopyClass
+          cls={cls}
+          now={now}
+          onCopy={(name, firstDay) =>
+            router.replace(
+              addressOf({ at: "class", classId: copy(cls, name, firstDay), example: false }),
+            )
+          }
+        />
       </div>
     );
 
   const changes = {
-    onAssign: (d: AssignmentDraft) => assign(cls.id, d),
+    onAssign: (drafts: AssignmentDraft[]) => {
+      assign(cls.id, drafts);
+      // The new one shows, whichever was open before.
+      router.replace(classHref);
+    },
+    onCancelTask: (taskId: string) => cancelTask(cls.id, taskId),
+    onSaveTask: isFull ? undefined : keep,
+    library,
     onChangeClass: () => router.push(addressOf({ at: "settings", classId: cls.id })),
     onNewInvite: () => renewInvite(cls.id),
   };
@@ -131,10 +159,12 @@ export function ClassPage() {
       />
       <ClassHome
         // So a half-filled form never follows you to another class.
-        key={`${cls.id} ${place.student ?? ""}`}
+        key={`${cls.id} ${place.student ?? ""} ${place.use ?? ""}`}
         cls={cls}
         students={students}
         firstStudent={place.student}
+        taskId={place.task}
+        use={place.use}
         now={now}
         example={example}
         {...(example ? {} : changes)}

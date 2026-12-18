@@ -30,7 +30,7 @@ const task = (maxRiskPct: number, fromDaysAgo: number, toDaysAgo: number): Assig
   needStop: false,
   maxTradesPerDay: null,
   hours: null,
-  createdAt: now - fromDaysAgo * DAY,
+  startsAt: now - fromDaysAgo * DAY,
   dueAt: now - toDaysAgo * DAY,
 });
 const group = (assignments: Assignment[], ...trades: StudentTrade[]): ClassGroup => ({

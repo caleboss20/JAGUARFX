@@ -8,13 +8,13 @@
  * The columns follow the room the page really has (container queries), since
  * the sidebar can be wide, narrow or hidden. Every figure comes from class-rules.ts.
  */
-import { useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
   classMistakes,
   classProgress,
-  marketName,
   needsMentor,
   type Assignment,
   type AssignmentDraft,
@@ -24,19 +24,30 @@ import {
 } from "../class-rules";
 import { BREAK_TEXT } from "../trade-rules";
 import { addressOf } from "../class-places";
+import { studentLevels } from "../performance";
+import { currentTask } from "../task-dates";
+import { isInLibrary, type TaskTemplate } from "../task-library";
 import { AssignmentForm } from "./assignment-form";
+import { ChartAnswers } from "./chart-answers";
 import { InviteCard } from "./invite-card";
+import { LevelsCard } from "./levels-card";
 import { PawTrail } from "./paw-trail";
 import { RuleList } from "./rule-list";
 import { StudentProgress } from "./student-progress";
-import { lessonLine, shortDay, studentCount } from "./words";
+import { TaskList } from "./task-list";
+import { lessonLine, shortDay, studentCount, taskLine } from "./words";
 
 export function ClassHome({
   cls,
   students,
   firstStudent,
+  taskId,
+  use,
+  library = [],
   now,
   onAssign,
+  onCancelTask,
+  onSaveTask,
   onChangeClass,
   onNewInvite,
   example = false,
@@ -45,15 +56,27 @@ export function ClassHome({
   students: Student[];
   /** Whose trades show first, when the mentor came for one student. */
   firstStudent?: string;
+  /** The assignment to show; the current one when left out. */
+  taskId?: string;
+  /** A saved assignment to set here, which opens the form. */
+  use?: string;
+  library?: TaskTemplate[];
   now: number;
   /** Left out for the example class, which can't be changed. */
-  onAssign?: (d: AssignmentDraft) => void;
+  onAssign?: (drafts: AssignmentDraft[]) => void;
+  onCancelTask?: (taskId: string) => void;
+  onSaveTask?: (task: Assignment) => void;
   onChangeClass?: () => void;
   onNewInvite?: () => void;
   example?: boolean;
 }) {
-  const [setting, setSetting] = useState(false);
-  const task = cls.assignments[0] as Assignment | undefined;
+  const from = library.find((t) => t.id === use);
+  const [setting, setSetting] = useState(!!from);
+  // With nothing started yet, the first one to come is worth showing.
+  const task =
+    cls.assignments.find((a) => a.id === taskId) ?? currentTask(cls, now) ?? cls.assignments.at(-1);
+  const openNow = cls.assignments.filter((a) => a.startsAt <= now && a.dueAt >= now);
+  const at = useMemo(() => studentLevels({ cls, students }, now), [cls, students, now]);
   const progress = task ? classProgress(students, task, now) : [];
 
   return (
@@ -91,6 +114,27 @@ export function ClassHome({
         </div>
       </header>
 
+      {openNow.length > 1 && !setting && (
+        <nav aria-label="Open assignments" className="flex flex-wrap gap-1.5">
+          {openNow.map((a) => (
+            <Link
+              key={a.id}
+              href={addressOf({ at: "class", classId: cls.id, task: a.id, example })}
+              scroll={false}
+              aria-current={a === task ? "page" : undefined}
+              className={cn(
+                "rounded-full px-4 py-2 text-[13px] font-medium transition-colors",
+                a === task
+                  ? "bg-foreground text-background"
+                  : "bg-surface-raised text-muted hover:text-foreground",
+              )}
+            >
+              <bdi>{a.title}</bdi>
+            </Link>
+          ))}
+        </nav>
+      )}
+
       <div
         className={cn(
           "grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]",
@@ -101,15 +145,23 @@ export function ClassHome({
         {setting && onAssign ? (
           <AssignmentForm
             cls={cls}
+            from={from}
+            library={library}
             now={now}
             onCancel={() => setSetting(false)}
-            onSave={(d) => {
-              onAssign(d);
+            onSave={(drafts) => {
+              onAssign(drafts);
               setSetting(false);
             }}
           />
         ) : task ? (
-          <TaskCard task={task} progress={progress} now={now} />
+          <TaskCard
+            task={task}
+            progress={progress}
+            now={now}
+            isSaved={isInLibrary(library, task)}
+            onSave={onSaveTask && (() => onSaveTask(task))}
+          />
         ) : (
           <div className="bg-surface-raised flex flex-col items-start justify-center rounded-2xl p-6 md:p-8">
             <h2 className="font-display text-[26px] font-semibold tracking-tight">
@@ -141,14 +193,36 @@ export function ClassHome({
           </p>
         </div>
       )}
-      {students.length > 0 && task && (
+      {students.length > 0 && task?.chart && task.startsAt <= now && (
+        <ChartAnswers
+          key={task.id}
+          task={task}
+          chart={task.chart}
+          progress={progress}
+          first={firstStudent}
+        />
+      )}
+      {students.length > 0 && task && !task.chart && task.startsAt <= now && (
         <StudentProgress
           progress={progress}
           task={task}
           first={firstStudent}
           overTime={(student) => addressOf({ at: "progress", classId: cls.id, student, example })}
+          levels={cls.levels}
+          levelAt={at}
         />
       )}
+      {cls.assignments.length > 0 && (
+        <TaskList
+          cls={cls}
+          students={students}
+          openId={task?.id}
+          now={now}
+          example={example}
+          onCancel={onCancelTask}
+        />
+      )}
+      {cls.levels.length > 0 && <LevelsCard levels={cls.levels} students={students} at={at} />}
     </div>
   );
 }
@@ -158,10 +232,15 @@ function TaskCard({
   task,
   progress,
   now,
+  isSaved,
+  onSave,
 }: {
   task: Assignment;
   progress: Progress[];
   now: number;
+  isSaved: boolean;
+  /** Into the library. Left out for the example class. */
+  onSave?: () => void;
 }) {
   const needs = progress.filter((p) => needsMentor(p.standing)).length;
   const done = progress.filter((p) => p.standing === "done").length;
@@ -171,20 +250,30 @@ function TaskCard({
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[14px] font-semibold">{task.title}</p>
-          <p className="text-muted tabular mt-0.5 text-[13px]">
-            {marketName(task.symbol)}, {task.trades} {task.trades === 1 ? "trade" : "trades"}
-          </p>
+          <p className="text-muted tabular mt-0.5 text-[13px]">{taskLine(task)}</p>
           <div className="mt-4">
             <RuleList rules={task} />
           </div>
+          {onSave && (
+            <button
+              type="button"
+              disabled={isSaved}
+              onClick={onSave}
+              className="mt-4 text-[13px] font-semibold underline underline-offset-2 disabled:no-underline"
+            >
+              {isSaved ? "Saved in your library" : "Save to library"}
+            </button>
+          )}
         </div>
         <span className="border-border bg-surface tabular shrink-0 rounded-full border px-3 py-1 text-[12.5px] font-medium">
-          {now > task.dueAt ? "Closed" : "Due"} {shortDay(task.dueAt, task.timeZone)}
+          {task.startsAt > now
+            ? `Starts ${shortDay(task.startsAt, task.timeZone)}`
+            : `${now > task.dueAt ? "Closed" : "Due"} ${shortDay(task.dueAt, task.timeZone)}`}
         </span>
       </div>
-      {progress.length === 0 ? (
+      {progress.length === 0 || task.startsAt > now ? (
         <p className="font-display text-[26px] font-semibold tracking-tight">
-          Ready for your students
+          {task.startsAt > now ? "Waiting for its first day" : "Ready for your students"}
         </p>
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">

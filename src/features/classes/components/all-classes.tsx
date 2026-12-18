@@ -9,7 +9,7 @@ import { useMemo, type ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { addressOf } from "../class-places";
-import { marketName, type Progress } from "../class-rules";
+import type { Progress } from "../class-rules";
 import { cityOf, deviceTimeZone, nextLesson, soonestLesson } from "../class-time";
 import {
   dashboardOf,
@@ -22,7 +22,7 @@ import { Figures, FLAT_CARD } from "./figures";
 import { RuleList } from "./rule-list";
 import { Face } from "./student-progress";
 import { TradeBars } from "./trade-bars";
-import { clockTime, lessonLine, shortDay, studentCount } from "./words";
+import { clockTime, lessonLine, shortDay, studentCount, taskLine } from "./words";
 
 const weekday = (date: string) =>
   new Date(date).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
@@ -66,6 +66,11 @@ export function AllClasses({
           >
             Student progress
           </ButtonLink>
+          {!example && (
+            <ButtonLink href={addressOf({ at: "library" })} variant="secondary" className="h-10">
+              Library
+            </ButtonLink>
+          )}
           {!example && (
             <ButtonLink href={addressOf({ at: "new" })} className="h-10 px-5 font-semibold">
               New class
@@ -259,9 +264,7 @@ function ClassTile({
               </span>
             </TileRow>
             <TileRow right={students.length > 0 ? `${done} of ${students.length} finished` : ""}>
-              <span className="text-muted tabular text-[13px]">
-                {marketName(task.symbol)}, {task.trades} {task.trades === 1 ? "trade" : "trades"}
-              </span>
+              <span className="text-muted tabular text-[13px]">{taskLine(task)}</span>
             </TileRow>
           </>
         ) : (

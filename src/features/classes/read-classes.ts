@@ -13,6 +13,10 @@ import {
   type MentorClass,
 } from "./class-rules";
 import { DAYS_IN_WEEK, isClockTime, isTimeZone, type Lessons } from "./class-time";
+import { readChart } from "./chart-task";
+import { readLevels } from "./levels";
+import { readQuestions } from "./questions";
+import { newestFirst } from "./task-dates";
 import { isLanguage } from "./languages";
 import { readSide } from "./rules-form";
 import { isWindow, type TradeRules, type TradingWindow } from "./trade-rules";
@@ -66,11 +70,26 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const hasRiskLimit = (v: Record<string, unknown>) =>
   v.maxRiskPct === null || isNumber(v.maxRiskPct);
 
-const isAssignment = (a: unknown): a is Assignment =>
-  isRecord(a) &&
-  [a.id, a.title, a.symbol].every(isText) &&
-  [a.trades, a.createdAt, a.dueAt].every(isNumber) &&
-  hasRiskLimit(a);
+/**
+ * An assignment without its dates, as the library keeps it; null if it can't be
+ * recognised. One with a damaged chart is left out: it must not turn into an
+ * assignment for live trades.
+ */
+export function readTaskParts(a: unknown, zone: string) {
+  if (!isRecord(a) || ![a.id, a.title, a.symbol].every(isText) || !isNumber(a.trades)) return null;
+  if (!hasRiskLimit(a)) return null;
+  const chart = a.chart ? readChart(a.chart) : null;
+  if (a.chart && !chart) return null;
+  const task = a as unknown as Assignment;
+  return { ...task, ...readRules(task, zone), questions: readQuestions(a.questions), chart };
+}
+
+/** Those saved before assignments could be prepared ahead started when they were made. */
+function readAssignment(a: unknown, zone: string): Assignment | null {
+  const task = readTaskParts(a, zone);
+  if (!task || ![task.createdAt, task.dueAt].every(isNumber)) return null;
+  return { ...task, startsAt: isNumber(task.startsAt) ? task.startsAt : task.createdAt };
+}
 
 const isClass = (c: unknown): c is MentorClass =>
   isRecord(c) &&
@@ -84,6 +103,8 @@ function readClass(c: MentorClass, zone: string): MentorClass {
     name: c.name,
     startingBalance: c.startingBalance,
     strategies: asValues(c.strategies).filter(isText).slice(0, LIMITS.strategies.max),
+    questions: readQuestions(c.questions),
+    levels: readLevels(c.levels),
     ...rules,
     mentorName: isText(c.mentorName) ? c.mentorName : "",
     about: isText(c.about) ? c.about : "",
@@ -105,9 +126,11 @@ function readClass(c: MentorClass, zone: string): MentorClass {
     code: c.code,
     codeMadeAt: isNumber(c.codeMadeAt) ? c.codeMadeAt : c.createdAt,
     createdAt: c.createdAt,
-    assignments: asValues(c.assignments)
-      .filter(isAssignment)
-      .map((a) => ({ ...a, ...readRules(a, rules.timeZone) })),
+    assignments: newestFirst(
+      asValues(c.assignments)
+        .map((a) => readAssignment(a, rules.timeZone))
+        .filter((a) => a !== null),
+    ),
   };
 }
 

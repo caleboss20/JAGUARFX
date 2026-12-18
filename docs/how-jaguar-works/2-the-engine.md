@@ -449,8 +449,27 @@ less often than the earlier half, with at least 10 trades to compare. More than
 16 weeks are shown as months. `example-history.ts` makes the example's past
 weeks from a fixed seed, so they are the same on every visit.
 
+**The same chart for everyone** (`chart-task.ts`, `load-moment.ts`). The assignment
+keeps its own copy of the candles: 120 before the moment and up to 100 after.
+Free forex history for short timeframes disappears after about two months, and two
+students must never see different prices. Only closed candles are used. An answer is an entry
+candle, a stop, a target and a risk; the result is worked out from the candles with
+the backtester's own rule (`exitOn`), never taken from the student. An
+answer that couldn't have happened counts as no answer. Rules about
+days, hours and counts don't apply to a past chart, and these trades stay out of
+progress over time and levels. Loading stops after 20 seconds with a message.
+
+**Checklist** (`questions.ts`) and **levels** (`levels.ts`). An assignment keeps its own
+questions, like its rules. A level counts trades with a stop, or trades that kept
+every rule, in total or in a row; the trades that finish one level don't
+count for the next.
+
+**Dates and the library** (`task-dates.ts`, `task-library.ts`). A repeated
+assignment must fit in a week, and keeps its days by the class's clock. Copying a class moves all its
+assignments by the same number of days. The library is saved under `jaguar-class-library`.
+
 **Every place has its own address** (`class-places.ts`): the dashboard, the new
-class form, a class, a student in it, its settings, student progress. An address that leads nowhere
+class form, a class, a student in it, its settings, student progress, the library. An address that leads nowhere
 shows the dashboard. Saving a form replaces its address, so Back never returns to
 a form that is already saved.
 

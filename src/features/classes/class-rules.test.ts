@@ -36,6 +36,9 @@ const task: Assignment = {
   trades: 2,
   maxRiskPct: 1,
   createdAt: 100,
+  startsAt: 100,
+  questions: [],
+  chart: null,
   dueAt: 200,
 };
 const trade = (o: Partial<StudentTrade> = {}): StudentTrade => ({
@@ -106,6 +109,8 @@ describe("forms", () => {
   const gold: ClassDraft = {
     ...FREE,
     strategies: [],
+    questions: [],
+    levels: [],
     name: "Gold",
     mentorName: "Ama",
     about: "",
@@ -137,6 +142,8 @@ describe("forms", () => {
       minReward: 0,
       hours: [],
       strategies: ["x"],
+      questions: ["Why?"],
+      levels: [{ name: "A", trades: 0, goal: "stop", inARow: false }],
       timeZone: "Mars/Base",
       lessons: { days: [0], time: "" },
       maxStudents: 501,
@@ -148,9 +155,15 @@ describe("forms", () => {
     expect(Object.keys(classProblems(bad)).sort()).toEqual(checked.sort());
   });
   it("refuses an assignment due in the past, or with an unreadable date", () => {
-    expect(assignmentProblems(task, 150)).toEqual({});
-    expect(assignmentProblems(task, 300).dueAt).toBeTruthy();
-    expect(assignmentProblems({ ...task, dueAt: NaN }, 150).dueAt).toBeTruthy();
+    const draft = { ...task, startsAt: 150 };
+    expect(assignmentProblems(draft, 150)).toEqual({});
+    expect(assignmentProblems(draft, 300).dueAt).toBeTruthy();
+    expect(assignmentProblems({ ...draft, dueAt: NaN }, 150).dueAt).toBeTruthy();
+  });
+  it("can be prepared ahead, but can't start in the past or after it ends", () => {
+    expect(assignmentProblems({ ...task, startsAt: 180 }, 150)).toEqual({});
+    expect(assignmentProblems({ ...task, startsAt: 140 }, 150).startsAt).toBeTruthy();
+    expect(assignmentProblems({ ...task, startsAt: 250 }, 150).dueAt).toBeTruthy();
   });
 });
 

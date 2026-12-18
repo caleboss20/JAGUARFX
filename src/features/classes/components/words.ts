@@ -1,5 +1,6 @@
 /** Small bits of wording the class screens share. */
-import type { MentorClass } from "../class-rules";
+import { CHART_INTERVALS } from "../chart-task";
+import { marketName, type Assignment, type MentorClass } from "../class-rules";
 import { cityOf, deviceTimeZone, nextLesson } from "../class-time";
 
 /** "Fri, 18 Dec", on this device's calendar or the class's. */
@@ -40,3 +41,9 @@ export const rText = (r: number, digits = 1) => `${r > 0 ? "+" : ""}${r.toFixed(
 /** Green and red mean money made and lost, and nothing else. */
 export const resultColour = (n: number) =>
   n > 0 ? "text-profit" : n < 0 ? "text-loss" : "text-muted";
+
+/** "EUR/USD, 5 trades", or "EUR/USD, one past chart, 1-hour candles" */
+export const taskLine = (a: Pick<Assignment, "symbol" | "trades" | "chart">) =>
+  a.chart
+    ? `${marketName(a.symbol)}, one past chart, ${CHART_INTERVALS[a.chart.interval].name.replace(/s$/, "").replace(" ", "-")} candles`
+    : `${marketName(a.symbol)}, ${a.trades} ${a.trades === 1 ? "trade" : "trades"}`;

@@ -25,7 +25,7 @@ const SET_UP: Step[] = [
   },
   {
     title: "Set an assignment",
-    text: "Pick the market, the number of trades, the rules and the last day.",
+    text: "Live trades with your rules, or one past chart that everyone plays, so you can compare.",
   },
 ];
 

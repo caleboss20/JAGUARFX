@@ -9,6 +9,8 @@ import { isOffered } from "@/features/market/symbols";
 import type { ClassDraft, MentorClass } from "./class-rules";
 import { cleanText, typedNumber } from "./class-text";
 import { isTimeZone, type Lessons } from "./class-time";
+import { levelFormOf, levelOf, readLevelForms, type LevelForm } from "./levels";
+import { questionsOf, readQuestions } from "./questions";
 import { DEFAULTS, readLessons } from "./read-classes";
 import { NO_RULES, readRulesForm, rulesFormOf, rulesOf, type RulesForm } from "./rules-form";
 
@@ -20,6 +22,8 @@ export type ClassForm = {
   about: string;
   /** Names with commas between them. */
   strategies: string;
+  questions: string[];
+  levels: LevelForm[];
   language: string;
   markets: string[];
   balance: string;
@@ -40,6 +44,8 @@ export const emptyForm = (timeZone: string): ClassForm => ({
   mentorName: "",
   about: "",
   strategies: "",
+  questions: [],
+  levels: [],
   language: DEFAULTS.language,
   markets: [],
   balance: "",
@@ -59,6 +65,8 @@ export const formOf = (c: MentorClass): ClassForm => ({
   mentorName: c.mentorName,
   about: c.about,
   strategies: c.strategies.join(", "),
+  questions: c.questions,
+  levels: c.levels.map(levelFormOf),
   language: c.language,
   markets: c.markets,
   balance: String(c.startingBalance),
@@ -78,6 +86,8 @@ export const draftOf = (f: ClassForm): ClassDraft => ({
   mentorName: cleanText(f.mentorName),
   about: cleanText(f.about),
   strategies: namesIn(f.strategies),
+  questions: questionsOf(f.questions),
+  levels: f.levels.map(levelOf),
   language: f.language,
   markets: f.markets,
   startingBalance: typedNumber(f.balance),
@@ -99,6 +109,8 @@ export function readForm(raw: string, timeZone: string): ClassForm {
     mentorName: text("mentorName"),
     about: text("about"),
     strategies: text("strategies"),
+    questions: readQuestions(saved.questions),
+    levels: readLevelForms(saved.levels),
     language: text("language"),
     markets: asValues(saved.markets).filter(
       (m): m is string => typeof m === "string" && isOffered(m),

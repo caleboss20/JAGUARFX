@@ -271,6 +271,14 @@ and trust is gone.
 - **Problem (the founder):** "Trades 26" and "Finished 3" didn't say whose or what. **Fix:** every figure is finished by a sentence.
 - **Problem:** one invite code that leaks lets anyone try to join. **Fix so far:** a link and a separate code, both needed. **Open:** the database side (`docs/CLASS_JOINING_PLAN.md`) waits for the founder's OK.
 
+### The mentor's teaching tools (18 Dec 2026)
+
+- **Problem:** a chart assignment loaded by date would break later, because free 15-minute forex history disappears after about two months. **Fix:** each assignment keeps its own copy of the candles.
+- **Problem (found while testing on a poor connection):** choosing a chart moment waited forever when prices couldn't be reached. **Fix:** after 20 seconds it says so and can be tried again.
+- **Problem:** a damaged student answer (an entry between two candles) crashed the page. **Fix and guard:** it counts as no answer; tested.
+- **Problem:** levels by profit would reward big risks. **Fix:** levels count stops and kept rules only.
+- **Open:** the candles still to come must be held back by the server once students can join (`docs/CLASS_JOINING_PLAN.md`).
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

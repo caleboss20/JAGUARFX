@@ -147,6 +147,8 @@ export type StudentTrade = {
   reward: number | null;
   /** Won or lost, in % of the balance. */
   resultPct: number;
+  /** What they wrote for the mentor's questions, in the assignment's order. */
+  replies?: string[];
 };
 
 /** The result compared with what was risked (+2R is twice the risk); null with no stop. */

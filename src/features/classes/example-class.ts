@@ -6,7 +6,9 @@
  */
 import type { ClassDraft } from "./class-rules";
 import { dateIn, momentIn } from "./class-time";
+import { exampleAnswers, exampleChartTask } from "./example-chart";
 import { PAST_WEEKS, pastAssignments, pastTrades, type Story } from "./example-history";
+import { SUGGESTED_LEVELS, type Level } from "./levels";
 import type { ClassGroup } from "./mentor-dashboard";
 import { SESSIONS, type StudentTrade, type TradeRules } from "./trade-rules";
 
@@ -23,6 +25,38 @@ const RULES: TradeRules = {
   side: null,
   countBroken: true,
   timeZone: "Africa/Accra",
+};
+
+/** The mentor's path and checklist in the example. */
+const LEVELS: Level[] = SUGGESTED_LEVELS;
+const QUESTIONS = ["Why this trade, and why now?", "Where is your stop, and why there?"];
+
+/** What they wrote before each trade, in turn. Anyone not here writes like the others. */
+const CAREFUL = [
+  [
+    "Price broke the Asian high and came back to test it.",
+    "Under the last low. If price goes there, I was wrong.",
+  ],
+  [
+    "Second test of the same level, and the trend is up.",
+    "Just below the level, with room for the spread.",
+  ],
+  ["London opened strong and the pullback was small.", "Below the pullback low."],
+];
+const REPLIES: Record<string, string[][]> = {
+  "Kwame Boateng": [
+    ["It looked like it was going up.", "About 10 pips."],
+    ["I want to win back the last one.", "Same as before."],
+    ["It has to turn now.", ""],
+  ],
+  "Kojo Asante": [
+    ["Bitcoin was moving faster.", "Under the last candle."],
+    ["It was the open.", "Below the low."],
+  ],
+};
+const repliesOf = (name: string, i: number) => {
+  const own = REPLIES[name] ?? CAREFUL;
+  return own[i % own.length];
 };
 
 /** [market, side, risk %, result in R] */
@@ -123,6 +157,8 @@ type Example = {
   draft: Omit<ClassDraft, keyof TradeRules>;
   rules: TradeRules;
   task: { title: string; symbol: string; trades: number };
+  /** The weeks before: fewer trades, so most students finished them. */
+  lastWeeks: { title: string; symbol: string; trades: number };
 };
 
 const EXAMPLES: Example[] = [
@@ -138,6 +174,8 @@ const EXAMPLES: Example[] = [
       strategies: ["London breakout", "Trend pullback"],
       language: "en",
       markets: ["EUR_USD", "GBP_USD"],
+      questions: QUESTIONS,
+      levels: LEVELS,
       startingBalance: 2_500,
       lessons: { days: [0, 2, 4], time: "18:00" },
       approveStudents: true,
@@ -146,6 +184,7 @@ const EXAMPLES: Example[] = [
     },
     rules: RULES,
     task: { title: "Five clean trades at the London open", symbol: "EUR_USD", trades: 5 },
+    lastWeeks: { title: "Three trades at the London open", symbol: "EUR_USD", trades: 3 },
   },
   {
     id: "example-new-york",
@@ -159,6 +198,8 @@ const EXAMPLES: Example[] = [
       strategies: ["Break and retest", "Trend pullback"],
       language: "en",
       markets: ["GBP_USD"],
+      questions: QUESTIONS,
+      levels: LEVELS,
       startingBalance: 10_000,
       lessons: { days: [1, 3], time: "19:00" },
       approveStudents: true,
@@ -174,6 +215,7 @@ const EXAMPLES: Example[] = [
       timeZone: "America/New_York",
     },
     task: { title: "Three trades with one setup", symbol: "GBP_USD", trades: 3 },
+    lastWeeks: { title: "Two trades a week, same setup", symbol: "GBP_USD", trades: 2 },
   },
 ];
 
@@ -211,15 +253,20 @@ function build(e: Example, now: number): ClassGroup {
           ...e.task,
           ...e.rules,
           id: `${e.id}-task`,
+          questions: e.draft.questions,
+          chart: null,
           createdAt: start,
+          startsAt: start,
           dueAt: now + 2 * DAY,
         },
-        ...pastAssignments(e.task, e.rules, start),
+        ...(e.people === LONDON ? [exampleChartTask(e.rules, start, now + 2 * DAY)] : []),
+        ...pastAssignments(e.lastWeeks, e.rules, start),
       ],
     },
     students: e.people.map(([name, rows], person) => ({
       id: name,
       name,
+      answers: e.people === LONDON ? exampleAnswers(name, start + DAY) : [],
       photo: `/class/${name.split(" ")[0].toLowerCase()}.webp`,
       trades: [
         ...pastTrades(
@@ -239,6 +286,7 @@ function build(e: Example, now: number): ClassGroup {
           resultPct: riskPct * resultR,
           openedAt: openedAt(person, i),
           closedAt: openedAt(person, i) + HOUR,
+          replies: repliesOf(name, i),
         })),
       ],
     })),

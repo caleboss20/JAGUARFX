@@ -171,3 +171,31 @@ export function Pill({ on, className, ...props }: ComponentProps<"button"> & { o
     />
   );
 }
+
+/** One of a few answers, each with a line that explains it. */
+export function Choice({
+  on,
+  title,
+  text,
+  onClick,
+}: {
+  on: boolean;
+  title: string;
+  text: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "rounded-xl border px-4 py-3 text-left transition-colors",
+        on ? "border-foreground bg-surface-raised dark:bg-surface" : "border-border",
+      )}
+    >
+      <span className="block text-[14px] font-semibold">{title}</span>
+      <span className="text-muted mt-0.5 block text-[12.5px] leading-snug">{text}</span>
+    </button>
+  );
+}

@@ -65,6 +65,7 @@ export function RuleSwitches({
   timeZone,
   problems,
   advice,
+  onChart = false,
 }: {
   /** Keeps ids apart: "class" or "task". */
   idPrefix: string;
@@ -73,6 +74,8 @@ export function RuleSwitches({
   timeZone: string;
   problems: Problems<TradeRules>;
   advice: string[];
+  /** One trade on a past chart: rules about days, hours and counting mean nothing there. */
+  onChart?: boolean;
 }) {
   const set = (change: Partial<RulesForm>) => onChange({ ...rules, ...change });
   const boxRule = (rule: BoxRule) => {
@@ -111,8 +114,8 @@ export function RuleSwitches({
           onToggle={() => set({ stop: !rules.stop })}
         />
         {boxRule(REWARD)}
-        {boxRule(DAY_TRADES)}
-        {boxRule(DAY_LOSS)}
+        {!onChart && boxRule(DAY_TRADES)}
+        {!onChart && boxRule(DAY_LOSS)}
         <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
           <RuleText title="Buys or sells" text="Both, or only the direction you are teaching." />
           <div role="group" aria-label="Buys or sells" className="flex gap-1.5">
@@ -123,19 +126,23 @@ export function RuleSwitches({
             ))}
           </div>
         </li>
-        <HoursRule
-          idPrefix={idPrefix}
-          hours={rules.hours}
-          onChange={(hours) => set({ hours })}
-          timeZone={timeZone}
-          problem={problems.hours}
-        />
-        <Rule
-          title="Trades that break a rule still count"
-          text="Switch it off and only clean trades finish an assignment."
-          on={rules.countBroken}
-          onToggle={() => set({ countBroken: !rules.countBroken })}
-        />
+        {!onChart && (
+          <>
+            <HoursRule
+              idPrefix={idPrefix}
+              hours={rules.hours}
+              onChange={(hours) => set({ hours })}
+              timeZone={timeZone}
+              problem={problems.hours}
+            />
+            <Rule
+              title="Trades that break a rule still count"
+              text="Switch it off and only clean trades finish an assignment."
+              on={rules.countBroken}
+              onToggle={() => set({ countBroken: !rules.countBroken })}
+            />
+          </>
+        )}
       </ul>
       {advice.map((line) => (
         <p key={line} className="text-muted mt-3 text-[13px] leading-relaxed">

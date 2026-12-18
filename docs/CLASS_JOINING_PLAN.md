@@ -49,6 +49,13 @@ Every table has row-level security; all joining goes through functions, never st
   their class's trades and nothing else of the student's.
 - `class_join_tries`: wrong codes, to count guesses. Cleared after a day.
 
+**Chart assignments.** The server gives a student only the candles up to the
+moment, then one more each time they press Next candle, and records where they
+entered. The candles still to come, other students' answers, and the market's name if
+the mentor hid it, stay on the server until that student has answered. Keeping
+copies of candles and showing them to others needs the price supplier's permission before
+Jaguar takes payments (IDEAS.md 11j).
+
 The text and number checks in `features/classes` are repeated by the database.
 
 ## Before it goes live

@@ -21,7 +21,7 @@ export type Story = {
 };
 
 /** A small, well-known generator (mulberry32): the same seed always gives the same numbers. */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let a = seed;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -41,7 +41,10 @@ export const pastAssignments = (
     ...task,
     ...rules,
     id: `past-${i + 1}`,
+    questions: [],
+    chart: null,
     createdAt: start - (i + 1) * WEEK,
+    startsAt: start - (i + 1) * WEEK,
     // Over before the next one starts.
     dueAt: start - i * WEEK - DAY,
   }));

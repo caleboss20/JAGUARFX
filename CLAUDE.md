@@ -105,7 +105,7 @@ Build in this order, decided by inversion (what would guarantee failure, fixed f
 3. **Real users:** daily use by the founder, and 5 to 10 beginners watched using Jaguar with no help.
 4. **Discipline, what makes Jaguar different:** map your structure before trading, the check after a loss, review yesterday first, goals, no-trade times, Mirror's disciplined-versus-actual curve.
 5. **Chart and backtesting depth:** TradingView-level tools, FX Replay-level backtesting, the rule of 100.
-6. **Later:** AI reports and the strategy spotter, shared setups, live sessions with chat.
+6. **Later:** AI reports and the strategy spotter, shared setups, live sessions with chat, and **real-time messaging between mentors and their students** (the founder, 18 Dec 2026; not started, IDEAS.md item 19). It comes after students can join a class.
 
 **Not building** (the founder, 11 Dec 2026): automatic trades from Hunt (it stays an alert), a suggested trade for new visitors, a deep yellow sidebar.
 

@@ -8,9 +8,12 @@
  * read in read-classes.ts; the form a mentor types into is class-form.ts.
  */
 import { isOffered, marketInfo } from "@/features/market/symbols";
+import { tradeOf, type ChartAnswer, type ChartMoment } from "./chart-task";
 import { hasLink } from "./class-text";
 import { isClockTime, type Lessons } from "./class-time";
 import { isLanguage } from "./languages";
+import { levelProblem, type Level } from "./levels";
+import { questionProblem } from "./questions";
 import {
   BREAK_TEXT,
   ruleBreaks,
@@ -37,8 +40,15 @@ export type Assignment = {
   symbol: string;
   /** How many trades finish it. */
   trades: number;
+  /** When the mentor made it. */
   createdAt: number;
+  /** It counts from here; later than `createdAt` when it was prepared ahead. */
+  startsAt: number;
   dueAt: number;
+  /** What students answer before each trade: the class's, as they were then. */
+  questions: string[];
+  /** One past moment everyone trades (chart-task.ts); null means live trades. */
+  chart: ChartMoment | null;
   /** Its own rules: they start as the class's, and later changes there don't reach it. */
 } & TradeRules;
 
@@ -54,6 +64,9 @@ export type ClassDraft = {
   markets: string[];
   /** What the class calls its setups; students tag each trade with one. */
   strategies: string[];
+  /** The mentor's checklist: answered before each trade. */
+  questions: string[];
+  levels: Level[];
   startingBalance: number;
   lessons: Lessons;
   /** The mentor says yes to each student before they are in. */
@@ -71,7 +84,7 @@ export type MentorClass = ClassDraft & {
   /** When the link and code were made: its days count from here. */
   codeMadeAt: number;
   createdAt: number;
-  /** Newest first: the first one is the current assignment. */
+  /** The latest start first. Some may be still to come: see currentTask in task-dates.ts. */
   assignments: Assignment[];
 };
 export type Student = {
@@ -80,6 +93,8 @@ export type Student = {
   /** A picture in public/ (the example class); without one, their initials show. */
   photo?: string;
   trades: StudentTrade[];
+  /** What they did on the mentor's charts. */
+  answers?: ChartAnswer[];
 };
 
 /** What a class can be set to: wide, but enough to catch a slip of the finger. */
@@ -120,6 +135,10 @@ export function classProblems(d: ClassDraft): Problems<ClassDraft> {
   else if (!d.strategies.every((s) => within(s.length, LIMITS.strategy)))
     out.strategies = "Use 2 to 30 letters for each.";
   else if (d.strategies.some(hasLink)) out.strategies = NO_LINKS;
+  const questions = questionProblem(d.questions);
+  if (questions) out.questions = questions;
+  const levels = levelProblem(d.levels);
+  if (levels) out.levels = levels;
   if (!isLanguage(d.language)) out.language = "Pick a language.";
   if (!d.markets.every(isOffered)) out.markets = "Pick from the list.";
   if (!within(d.startingBalance, LIMITS.balance))
@@ -139,7 +158,12 @@ export function assignmentProblems(d: AssignmentDraft, now: number): Problems<As
   const out: Problems<AssignmentDraft> = ruleProblems(d);
   if (!within(d.title.length, LIMITS.title)) out.title = "Use 2 to 60 letters.";
   if (!wholeWithin(d.trades, LIMITS.trades)) out.trades = "A whole number, 1 to 100.";
+  if (!(d.startsAt >= now)) out.startsAt = "Pick today or a later day.";
   if (!(d.dueAt > now)) out.dueAt = "Pick a day that hasn't passed.";
+  else if (d.dueAt <= d.startsAt) out.dueAt = "Pick a day after it starts.";
+  const questions = questionProblem(d.questions);
+  if (questions) out.questions = questions;
+  if (d.chart && d.symbol === ANY_MARKET) out.symbol = "Pick a market for the chart.";
   return out;
 }
 
@@ -186,11 +210,29 @@ export type Progress = {
   counted: number;
   trades: CheckedTrade[];
   standing: Standing;
+  /** What they did on the chart, for a chart assignment. */
+  answer?: ChartAnswer;
 };
+
+/** On a chart there is one answer: a trade, or staying out. Either one finishes it. */
+function chartProgress(student: Student, a: Assignment, chart: ChartMoment, now: number): Progress {
+  const answer = student.answers?.find((x) => x.taskId === a.id && x.answeredAt <= a.dueAt);
+  const trade = answer ? tradeOf(chart, a.symbol, answer) : null;
+  const trades = trade ? [{ ...trade, breaks: ruleBreaks([trade], a).get(trade)! }] : [];
+  const standing: Standing = !answer
+    ? now > a.dueAt
+      ? "missed"
+      : "idle"
+    : trades.some((t) => t.breaks.length)
+      ? "look"
+      : "done";
+  return { student, counted: answer ? 1 : 0, trades, standing, answer };
+}
 
 /** One student against one assignment. Trades outside its dates aren't part of it. */
 export function progressOf(student: Student, a: Assignment, now: number): Progress {
-  const inTime = student.trades.filter((t) => t.closedAt >= a.createdAt && t.closedAt <= a.dueAt);
+  if (a.chart) return chartProgress(student, a, a.chart, now);
+  const inTime = student.trades.filter((t) => t.closedAt >= a.startsAt && t.closedAt <= a.dueAt);
   const broken = ruleBreaks(inTime, a);
   const trades: CheckedTrade[] = inTime.map((t) => ({
     ...t,

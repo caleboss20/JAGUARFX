@@ -44,6 +44,13 @@ export function ClassPreview({
         <Row name="Markets" value={marketsText(d.markets)} />
         {d.strategies.length > 0 && <Row name="Strategies" value={d.strategies.join(", ")} />}
         <Row name="Rules" value={rules.length > 0 ? rules : "No rules"} />
+        {d.questions.length > 0 && <Row name="Checklist" value={d.questions} />}
+        {d.levels.length > 0 && (
+          <Row
+            name="Levels"
+            value={d.levels.map((l, i) => `${i + 1}. ${l.name || "No name yet"}`)}
+          />
+        )}
         <Row
           name="Lessons"
           value={(!problems.lessons && lessonText(d.lessons, d.timeZone)) || "No fixed days"}

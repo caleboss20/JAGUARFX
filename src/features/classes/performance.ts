@@ -8,6 +8,7 @@
  */
 import { progressOf, type CheckedTrade, type MentorClass, type Student } from "./class-rules";
 import { dateIn } from "./class-time";
+import { levelAt, type LevelAt } from "./levels";
 import type { ClassGroup } from "./mentor-dashboard";
 import { resultR } from "./trade-rules";
 
@@ -62,12 +63,28 @@ const REAL_CHANGE = 10;
 export const NO_STRATEGY = "No strategy named";
 const strategyOf = (t: CheckedTrade) => t.strategy ?? NO_STRATEGY;
 
+/** Where each student of a class is on the mentor's path. Empty when there are no levels. */
+export function studentLevels(group: ClassGroup, now: number): Map<string, LevelAt> {
+  if (group.cls.levels.length === 0) return new Map();
+  const judged = judgedTrades(group, now).sort((x, y) => x.trade.closedAt - y.trade.closedAt);
+  return new Map(
+    group.students.map((s) => [
+      s.id,
+      levelAt(
+        group.cls.levels,
+        judged.filter((j) => j.student === s).map((j) => j.trade),
+      ),
+    ]),
+  );
+}
+
 /** Each trade once, under the assignment that was the newest when it closed. */
 function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
   return cls.assignments.flatMap((task, i) => {
-    const newer = cls.assignments.slice(0, i);
+    // A chart has its own answers, so it never takes a live trade from the assignment before it.
+    const newer = cls.assignments.slice(0, i).filter((a) => !a.chart);
     return students.flatMap((student) => {
-      const own = student.trades.filter((t) => !newer.some((a) => t.closedAt >= a.createdAt));
+      const own = student.trades.filter((t) => !newer.some((a) => t.closedAt >= a.startsAt));
       return progressOf({ ...student, trades: own }, task, now).trades.map((trade) => ({
         student,
         cls,
@@ -176,7 +193,11 @@ export const strategiesUsed = (groups: ClassGroup[]): string[] =>
   [
     ...new Set(
       groups.flatMap((g) =>
-        g.students.flatMap((s) => s.trades.map((t) => t.strategy ?? NO_STRATEGY)),
+        g.students.flatMap((s) =>
+          [...s.trades, ...(s.answers ?? []).filter((a) => a.trade)].map(
+            (t) => t.strategy ?? NO_STRATEGY,
+          ),
+        ),
       ),
     ),
   ].sort();

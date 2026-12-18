@@ -17,7 +17,9 @@ import {
   type Standing,
   type Student,
 } from "../class-rules";
+import type { Level, LevelAt } from "../levels";
 import { breakDetail, resultR } from "../trade-rules";
+import { Replies } from "./replies";
 import { resultColour, rText, shortDay } from "./words";
 
 type Show = "all" | "needs" | "done";
@@ -32,6 +34,8 @@ export function StudentProgress({
   task,
   first,
   overTime,
+  levels,
+  levelAt,
 }: {
   progress: Progress[];
   task: Assignment;
@@ -39,6 +43,8 @@ export function StudentProgress({
   first?: string;
   /** The page with a student's results over time. */
   overTime: (studentId: string) => string;
+  levels: Level[];
+  levelAt: Map<string, LevelAt>;
 }) {
   const [show, setShow] = useState<Show>("all");
   const [picked, setPicked] = useState(first);
@@ -86,9 +92,24 @@ export function StudentProgress({
           )}
         </ul>
       </section>
-      {open && <StudentDetail progress={open} task={task} overTime={overTime(open.student.id)} />}
+      {open && (
+        <StudentDetail
+          progress={open}
+          task={task}
+          overTime={overTime(open.student.id)}
+          level={levelLine(levels, levelAt.get(open.student.id))}
+        />
+      )}
     </div>
   );
+}
+
+/** "Level 2, Keep the rules: 12 of 20 trades" */
+function levelLine(levels: Level[], at?: LevelAt): string {
+  if (!at || levels.length === 0) return "";
+  if (at.index === levels.length) return "Finished every level";
+  const level = levels[at.index];
+  return `Level ${at.index + 1}, ${level.name}: ${at.done} of ${level.trades} trades`;
 }
 
 const PILL: Record<Standing, string> = {
@@ -189,10 +210,12 @@ function StudentDetail({
   progress: p,
   task,
   overTime,
+  level,
 }: {
   progress: Progress;
   task: Assignment;
   overTime: string;
+  level: string;
 }) {
   const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
   const inR = p.trades.map(resultR).filter((r) => r !== null);
@@ -210,6 +233,7 @@ function StudentDetail({
           <p className="text-muted tabular text-[13px]">
             {p.counted} of {task.trades} trades
           </p>
+          {level && <p className="tabular text-[13px] font-medium">{level}</p>}
         </div>
       </div>
       {p.trades.length === 0 ? (
@@ -221,7 +245,7 @@ function StudentDetail({
           <ul className="divide-border border-border mt-5 divide-y border-y">
             {p.trades.map((t) => (
               <li key={t.id} className="flex items-start justify-between gap-3 py-3">
-                <div>
+                <div className="min-w-0">
                   <p className="text-[13.5px] font-medium">
                     {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)}
                   </p>
@@ -234,6 +258,7 @@ function StudentDetail({
                       {breakDetail(b, task, marketName(task.symbol))}
                     </p>
                   ))}
+                  <Replies questions={task.questions} replies={t.replies} />
                 </div>
                 <Result pct={t.resultPct} r={resultR(t)} />
               </li>

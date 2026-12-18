@@ -58,6 +58,14 @@ A new mentor first gets a welcome page: what a class does for them, three exampl
 
 **Student progress.** One page shows how students change over time, narrowed by class, student, strategy and period (30 days, 90 days or all time). It shows how many trades kept every rule, how many won, and the average result compared with the risk; a bar for each week (or month, over a long time) of trades that kept or broke a rule; the results added up as a line; then a table by strategy and one by student. Each student is getting better, steady or slipping at keeping the rules, or it's too early to say. It opens from the dashboard, from a class, and from a student.
 
+**The same chart for everyone.** An assignment can be live trades, or one past moment that the whole class answers. The mentor picks a market, a timeframe and a date (or "Surprise me"), sees what students will see, and can play it on candle by candle. The market and date can be hidden so nobody looks up what happened next. The answers stand side by side: how many bought, sold, stayed out or haven't answered, and each student's entry, stop and target on the same chart.
+
+**The checklist.** Up to six questions a student answers before each trade, such as "Why this trade, and why now?". Suggested ones are one click, or the mentor writes their own. The answers show beside the trade, and an empty one says so.
+
+**Levels.** An optional path, such as 10 trades with a stop, then 20 trades that keep every rule, then 10 clean ones in a row. Students move up by keeping the rules, never by how much they make. The class page shows who is at each level.
+
+**The library, and planning ahead.** An assignment can start on a later day, repeat every week, and be cancelled before it starts. "Save to library" keeps one to use in any class. "Copy class" in Class settings starts a new group with the same settings and assignments from a new first day, with its own link and code and no students.
+
 ### Analysis mode can't touch your trades (18 Dec 2026)
 
 In Analysis mode your open trades' stops and targets still show on the chart, but they're locked, so a slip of the mouse while you study can't change a trade. They still work: price reaching one closes the trade. Switch to Trade mode to move them. Price alerts can still be moved.

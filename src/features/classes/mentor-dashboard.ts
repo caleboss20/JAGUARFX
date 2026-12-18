@@ -12,6 +12,7 @@ import {
   type Student,
 } from "./class-rules";
 import { dateIn } from "./class-time";
+import { currentTask } from "./task-dates";
 import type { Break } from "./trade-rules";
 
 export type ClassGroup = { cls: MentorClass; students: Student[] };
@@ -45,7 +46,7 @@ const brokenIn = (p: Progress) => p.trades.filter(isBroken).length;
 /** `zone` is the mentor's own: this page is about their week, across classes. */
 export function dashboardOf(groups: ClassGroup[], now: number, zone: string): Dashboard {
   const checked = groups.map((g): GroupProgress => {
-    const task = g.cls.assignments.at(0);
+    const task = currentTask(g.cls, now);
     return { ...g, task, progress: task ? classProgress(g.students, task, now) : [] };
   });
   const all = checked.flatMap((g) => g.progress.map((progress) => ({ cls: g.cls, progress })));

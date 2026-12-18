@@ -59,6 +59,8 @@ describe("saved classes", () => {
       minReward: "2",
       side: "short",
       strategies: ["Breakout", 4, ""],
+      questions: ["Why?", 5],
+      levels: [{ name: "A", trades: 5, goal: "stop" }, { name: "B", trades: "x" }, null],
     });
     expect(c).toMatchObject({
       markets: ["EUR_USD"],
@@ -72,6 +74,8 @@ describe("saved classes", () => {
       minReward: null,
       side: null,
       strategies: ["Breakout"],
+      questions: ["Why?"],
+      levels: [{ name: "A", trades: 5, goal: "stop", inARow: false }],
     });
   });
   it("leaves out a class whose limit is damaged, rather than lifting the limit", () => {
@@ -85,6 +89,8 @@ describe("the form", () => {
     name: " Gold ",
     mentorName: "Ama",
     balance: "2,500",
+    questions: ["Why now?"],
+    levels: [{ name: "Steady", trades: "10", goal: "rules" as const, inARow: true }],
     rules: {
       ...NO_RULES,
       risk: { on: true, value: "0,5" },
