@@ -1,11 +1,10 @@
 # How students will join a class
 
-**Status, 18 Dec 2026: nothing here is in the database yet.** The first half, joining and
-approving, is written in `supabase/proposed/class_joining.sql`. It passes
-`check_class_joining.mjs` beside it, on a throwaway database in memory, and is applied only
-on the founder's yes. Still to check on the real one: two students taking the last place at the
-same moment, and Supabase's vault.
-Assignments and trades come in a second file.
+**Status, 18 Dec 2026:** the first half, joining and approving, is in the database
+(`supabase/migrations/20261218150000_class_joining.sql`), added on the founder's yes. It passes
+`supabase/check_class_joining.mjs` on a throwaway database, and on the real one the permissions, the
+row security and the vault key were checked. Still to check with test accounts: the whole path, and two
+students taking the last place at the same moment. Assignments and trades come in a second file.
 
 ## Who can see what
 

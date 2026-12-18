@@ -1,9 +1,9 @@
 /**
- * Runs class_joining.sql on a throwaway database in memory and plays each
+ * Runs the class joining migration on a throwaway database in memory and plays each
  * person in turn: what they can read, and what they are refused. It never
  * connects to anything.
  *
- *   node supabase/proposed/check_class_joining.mjs <folder where @electric-sql/pglite is installed>
+ *   node supabase/check_class_joining.mjs <folder where @electric-sql/pglite is installed>
  *
  * PGlite is one connection, so two people asking at the very same moment can't
  * be tried here. Supabase's own parts (sign-in, the vault) are small stand-ins.
@@ -34,7 +34,9 @@ await db.exec(`
   create function vault.create_secret(s text, n text, d text) returns void language sql as
     $$ insert into vault.secrets values (n, s) $$;
 `);
-await db.exec(readFileSync(new URL("./class_joining.sql", import.meta.url), "utf8"));
+await db.exec(
+  readFileSync(new URL("./migrations/20261218150000_class_joining.sql", import.meta.url), "utf8"),
+);
 
 let failed = 0;
 const check = (name, got, want) => {

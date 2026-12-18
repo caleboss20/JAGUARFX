@@ -282,7 +282,7 @@ and trust is gone.
 - **Problem:** a level could only use the assignment's rules, so a mentor couldn't ask for small risk first and better targets later. **Fix and guard:** rules for each level, checked by the same code as assignments; a level with a damaged rule is left out; tested.
 - **Problem:** answers on a past chart counted in progress and levels, though our own notes said they didn't. **Found** while checking levels against the notes. **Fix and guard:** left out, with a test on the example class.
 - **Problem (the founder):** some mentors want a risk to reward their students have to use, but rules could only mark a trade, and ours was called "smallest reward for the risk", which nobody recognised. **Fix and guard:** it is now "Risk to reward", shown as 1:2, and the mentor chooses for each rule whether it must be followed; tested. **Open:** refusing the order itself, with the student side.
-- **Problem:** a mistake in who can read what is easy to write and hard to see. **Fix and guard:** `supabase/proposed/check_class_joining.mjs` plays every person on a throwaway database; with a protection removed on purpose, it fails. **Open:** two people asking at the very same moment, and Supabase's real vault.
+- **Problem:** a mistake in who can read what is easy to write and hard to see. **Fix and guard:** `supabase/check_class_joining.mjs` plays every person on a throwaway database; with a protection removed on purpose, it fails. **Open:** two people asking at the very same moment.
 - **Open:** the candles still to come must be held back by the server once students can join (`docs/CLASS_JOINING_PLAN.md`).
 
 ## Open items (could not fix yet, or not fixed yet)

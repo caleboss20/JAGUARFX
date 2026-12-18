@@ -1,5 +1,4 @@
--- PROPOSED, NOT APPLIED. Joining a class (docs/CLASS_JOINING_PLAN.md).
--- It moves to supabase/migrations/ only after the founder says yes.
+-- Joining a class (docs/CLASS_JOINING_PLAN.md). Checked by supabase/check_class_joining.mjs.
 --
 -- Two tables people can read a little of, and two nobody can read at all:
 --
