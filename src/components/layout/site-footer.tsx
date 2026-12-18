@@ -38,7 +38,7 @@ const COLUMNS = [
 const LEGAL = [
   {
     title: "Risk warning",
-    text: "Trading forex, crypto and gold involves a high risk of losing money, and leverage makes losses bigger as well as gains. Most people who trade with real money lose. Only ever trade money you can afford to lose.",
+    text: "Trading forex and crypto involves a high risk of losing money, and leverage makes losses bigger as well as gains. Most people who trade with real money lose. Only ever trade money you can afford to lose.",
   },
   {
     title: "Practice only, not real trading",

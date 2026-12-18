@@ -15,12 +15,15 @@ import { HeroTitle } from "./hero-title";
 import { HeroVideo } from "./hero-video";
 import { Screenshot } from "./parts";
 import { ScrollTilt } from "./scroll-tilt";
+import { MARKETS } from "@/features/market/symbols";
 
 // Each number counts to its value as the strip scrolls into view.
 // "$0" counts DOWN from $10,000: the real money you are not risking.
+// The market count is read from the list the app offers, so it can't drift
+// from the truth (it once said 15, and gold, after gold was switched off).
 const FACTS = [
   { from: 10000, to: 0, prefix: "$", text: "Of your real money at risk while you practise" },
-  { to: 15, text: "Markets with live prices: crypto, forex and gold" },
+  { to: MARKETS.length, text: "Markets with live prices: crypto and forex" },
   { to: 8, text: "Live charts on one screen, free" },
   { to: 100, suffix: "%", text: "Of your orders sized from the risk you set" },
 ] as const;

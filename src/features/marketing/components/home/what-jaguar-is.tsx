@@ -25,7 +25,7 @@ const PARTS = [
   {
     name: "Paper trading",
     title: "Live prices, virtual money",
-    text: "Crypto, forex and gold at real prices, with real fills, spreads, stops and targets. Practise a prop-firm challenge free; any fee is paid to the firm, not to Jaguar.",
+    text: "Crypto and forex at real prices, with real fills, spreads, stops and targets. Practise a prop-firm challenge free; any fee is paid to the firm, not to Jaguar.",
   },
   {
     name: "Risk management",

@@ -30,7 +30,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: { absolute: "Jaguar | Charting, analytics and paper trading with risk management" },
   description:
-    "Free pro charts, trading analytics and live paper trading on crypto, forex and gold, with risk management built into every order. Practise before you risk real money.",
+    "Free pro charts, trading analytics and live paper trading on crypto and forex, with risk management built into every order. Practise before you risk real money.",
 };
 import {
   Faq,

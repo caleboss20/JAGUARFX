@@ -1266,7 +1266,7 @@ const STOP_CHOICES: { value: StopRule; label: string; hint: string }[] = [
   {
     value: "fixed",
     label: "A fixed distance",
-    hint: "The same distance every time: pips on forex and gold, a % on crypto.",
+    hint: "The same distance every time: pips on forex, a % on crypto.",
   },
 ];
 
@@ -1304,7 +1304,7 @@ function StopSetting() {
       {settings.rule === "fixed" && (
         <div className="flex flex-wrap items-center gap-3 text-[12px]">
           <label className="flex items-center gap-1.5">
-            Forex and gold
+            Forex
             <input
               type="number"
               min={1}

@@ -85,7 +85,7 @@ const STEPS = [
     n: "01",
     art: "paper",
     title: "Practise on paper",
-    text: "Pick the balance you'd really put in, from $10, and trade it like it's your own money. Live crypto, forex and gold prices, no card, no deposit.",
+    text: "Pick the balance you'd really put in, from $10, and trade it like it's your own money. Live crypto and forex prices, no card, no deposit.",
   },
   {
     n: "02",
@@ -281,7 +281,7 @@ export function TakeProfitParts() {
 
 const PAPER = [
   "Start with the balance you'd really trade, from $10",
-  "Live crypto, forex and gold prices",
+  "Live crypto and forex prices",
   "Guardrails, plans and checklists",
   "Automatic journal with trade replay, and full reports",
   "Manual and automatic backtesting",
@@ -373,7 +373,7 @@ const FAQ = [
   },
   {
     q: "Where do the prices come from?",
-    a: "Live market data: crypto from Binance, forex pairs from Kraken, and gold from the PAXG gold token. Prices update many times a second while the market is open.",
+    a: "Live market data: crypto from Binance, the main forex pairs (EUR/USD, GBP/USD, AUD/USD, USD/CAD) from Kraken, and the other forex pairs from Yahoo Finance, which updates less often. Crypto and the Kraken pairs update many times a second while the market is open. Gold comes back once Jaguar has a price feed close enough to real gold.",
   },
   {
     q: "Is Jaguar a broker?",

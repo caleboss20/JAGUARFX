@@ -16,7 +16,7 @@ const STEPS = [
   },
   {
     title: "The jaguar watches",
-    text: "While Jaguar is open, Hunt checks every new candle for the same story playing out again. It follows each one to its target or stop, and learns from your answers, so it gets sharper the more it sees.",
+    text: "Hunt checks every new candle for the same story playing out again, and with phone alerts on it keeps watching after you close Jaguar. It follows each one to its target or stop, and learns from your answers, so it gets sharper the more it sees.",
   },
   {
     title: "There's prey out there",
