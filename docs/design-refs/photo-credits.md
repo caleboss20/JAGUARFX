@@ -3,7 +3,7 @@
 The photos in `public/class/` come from Unsplash, downloaded on 18 Dec 2026 under
 the [Unsplash License](https://unsplash.com/license): free for commercial use, no
 permission or credit needed. The portraits are only for the made-up example
-class. The names beside them are invented, and the screen says so. Never use them
+classes. The names beside them are invented, and the screen says so. Never use them
 as a real user, a testimonial or a claim about results.
 
 | File                                          | Source                                  |
@@ -17,3 +17,6 @@ as a real user, a testimonial or a claim about results.
 | `kojo.webp`                                   | https://unsplash.com/photos/fEY925P2GlQ |
 | `akosua.webp`                                 | https://unsplash.com/photos/DrVJk1EaPSc |
 | `nii.webp`                                    | https://unsplash.com/photos/Ft4p5E9HjTQ |
+| `lucas.webp`                                  | https://unsplash.com/photos/YyxoZEP6gCw |
+| `aiko.webp`                                   | https://unsplash.com/photos/mXTsIYsLhQY |
+| `priya.webp`                                  | https://unsplash.com/photos/jWtHN3s-NqA |

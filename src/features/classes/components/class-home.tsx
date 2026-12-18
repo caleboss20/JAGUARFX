@@ -22,10 +22,11 @@ import {
   type Progress,
   type Student,
 } from "../class-rules";
-import { BREAK_TEXT, rulesText } from "../trade-rules";
+import { BREAK_TEXT } from "../trade-rules";
 import { AssignmentForm } from "./assignment-form";
 import { InviteCard } from "./invite-card";
 import { PawTrail } from "./paw-trail";
+import { RuleList } from "./rule-list";
 import { StudentProgress } from "./student-progress";
 import { lessonLine, shortDay, studentCount } from "./words";
 
@@ -105,9 +106,11 @@ export function ClassHome({
               Set your first assignment
             </h2>
             <p className="text-muted mt-2 max-w-md text-[14px] leading-relaxed">
-              Choose the market, the number of trades, the last day, and a risk limit if you want
-              one. Jaguar does the checking.
+              Choose the market, the number of trades and the last day. Jaguar does the checking.
             </p>
+            <div className="mt-4">
+              <RuleList rules={cls} />
+            </div>
             {onAssign && (
               <Button onClick={() => setSetting(true)} className="mt-5 h-11 px-6 font-semibold">
                 Set an assignment
@@ -150,17 +153,17 @@ function TaskCard({
   const [worst] = classMistakes(progress);
   return (
     <div className="bg-surface-raised flex flex-col justify-between gap-8 rounded-2xl p-6 md:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
           <p className="text-[14px] font-semibold">{task.title}</p>
           <p className="text-muted tabular mt-0.5 text-[13px]">
             {marketName(task.symbol)}, {task.trades} {task.trades === 1 ? "trade" : "trades"}
           </p>
-          <p className="text-muted tabular mt-0.5 max-w-md text-[13px] leading-relaxed first-letter:uppercase">
-            {rulesText(task).join(", ")}
-          </p>
+          <div className="mt-4">
+            <RuleList rules={task} />
+          </div>
         </div>
-        <span className="border-border bg-surface tabular rounded-full border px-3 py-1 text-[12.5px] font-medium">
+        <span className="border-border bg-surface tabular shrink-0 rounded-full border px-3 py-1 text-[12.5px] font-medium">
           {now > task.dueAt ? "Closed" : "Due"} {shortDay(task.dueAt, task.timeZone)}
         </span>
       </div>

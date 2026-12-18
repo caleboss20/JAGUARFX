@@ -18,10 +18,13 @@ import {
   type GroupProgress,
 } from "../mentor-dashboard";
 import { BREAK_TEXT } from "../trade-rules";
-import { LIFTED_CARD } from "./how-it-works";
+import { RuleList } from "./rule-list";
 import { Face } from "./student-progress";
 import { WeekChart } from "./week-chart";
 import { clockTime, lessonLine, shortDay, studentCount } from "./words";
+
+/** Flat: the founder wants no shadows on the dashboard. */
+const CARD = "bg-surface-raised rounded-2xl";
 
 /** The rest are one click away, in their class. */
 const SEE_FIRST = 4;
@@ -72,7 +75,7 @@ export function AllClasses({
         <>
           <Figures d={d} />
           <div className="grid gap-5 @2xl:grid-cols-2">
-            <section className={cn(LIFTED_CARD, "p-6")}>
+            <section className={cn(CARD, "p-6")}>
               <h2 className="text-[15px] font-semibold">Assignment trades, last 7 days</h2>
               <div className="mt-8">
                 <WeekChart days={d.days} />
@@ -172,7 +175,7 @@ function Figures({ d }: { d: Dashboard }) {
   return (
     <dl className="grid grid-cols-2 gap-5 @3xl:grid-cols-4">
       {figures.map((f) => (
-        <div key={f.name} className={cn(LIFTED_CARD, "p-5")}>
+        <div key={f.name} className={cn(CARD, "p-5")}>
           <dt className="text-muted text-[13px]">{f.name}</dt>
           <dd className="font-display tabular mt-2.5 text-[28px] leading-none font-semibold tracking-tight">
             {f.value}
@@ -187,7 +190,7 @@ function Figures({ d }: { d: Dashboard }) {
 /** Who to write to, each opening on their trades. */
 function SeeFirst({ d, example }: { d: Dashboard; example: boolean }) {
   return (
-    <section className={cn(LIFTED_CARD, "p-6")}>
+    <section className={cn(CARD, "p-6")}>
       <h2 className="text-[15px] font-semibold">See these students first</h2>
       {d.needs.length === 0 && (
         <p className="text-muted mt-4 text-[13.5px]">Nobody needs you right now.</p>
@@ -238,7 +241,7 @@ function ClassTile({
     <Link
       href={addressOf({ at: "class", classId: cls.id, example })}
       className={cn(
-        LIFTED_CARD,
+        CARD,
         "focus-visible:outline-brand flex h-full flex-col p-6 focus-visible:outline-2 focus-visible:outline-offset-2",
       )}
     >
@@ -279,6 +282,9 @@ function ClassTile({
           />
         </span>
       )}
+      <span className="mt-5 block">
+        <RuleList rules={task ?? cls} />
+      </span>
     </Link>
   );
 }

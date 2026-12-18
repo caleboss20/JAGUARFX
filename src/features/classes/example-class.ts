@@ -26,6 +26,7 @@ const RULES: TradeRules = {
 /** [market, side, risk %, result in R] */
 type Row = [string, "buy" | "sell", number, number];
 type Person = [string, Row[]];
+/** Each has a picture in public/class, named after the first name. */
 const LONDON: Person[] = [
   [
     "Ama Serwaa",
@@ -80,7 +81,6 @@ const LONDON: Person[] = [
   ["Nii Lartey", [["EUR_USD", "sell", 1, 0.8]]],
 ];
 
-/** No pictures: these show their initials, as students without one will. */
 const NEW_YORK: Person[] = [
   [
     "Lucas Meyer",
@@ -103,8 +103,6 @@ const NEW_YORK: Person[] = [
 type Example = {
   id: string;
   people: Person[];
-  /** Pictures are in public/class, named after the first name. */
-  pictures: boolean;
   /** When they open their two trades a day, on the session's own clock. */
   times: [string, string];
   zone: string;
@@ -117,7 +115,6 @@ const EXAMPLES: Example[] = [
   {
     id: "example",
     people: LONDON,
-    pictures: true,
     times: ["09:00", "11:00"],
     zone: "Europe/London",
     draft: {
@@ -138,7 +135,6 @@ const EXAMPLES: Example[] = [
   {
     id: "example-new-york",
     people: NEW_YORK,
-    pictures: false,
     times: ["09:30", "11:00"],
     zone: "America/New_York",
     draft: {
@@ -153,7 +149,14 @@ const EXAMPLES: Example[] = [
       maxStudents: 10,
       inviteDays: 30,
     },
-    rules: { ...RULES, hours: [SESSIONS.newYork.window], timeZone: "America/New_York" },
+    rules: {
+      ...RULES,
+      minReward: 2,
+      maxTradesPerDay: 2,
+      maxDailyLossPct: 3,
+      hours: [SESSIONS.newYork.window],
+      timeZone: "America/New_York",
+    },
     task: { title: "Three trades with one setup", symbol: "GBP_USD", trades: 3 },
   },
 ];
@@ -199,7 +202,7 @@ function build(e: Example, now: number): ClassGroup {
     students: e.people.map(([name, rows], person) => ({
       id: name,
       name,
-      photo: e.pictures ? `/class/${name.split(" ")[0].toLowerCase()}.webp` : undefined,
+      photo: `/class/${name.split(" ")[0].toLowerCase()}.webp`,
       trades: rows.map(([symbol, side, riskPct, resultR], i): StudentTrade => ({
         id: `${name}-${i}`,
         symbol,
