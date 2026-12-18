@@ -128,8 +128,9 @@ export function Face({ student, className }: { student: Student; className?: str
       <Image
         src={photo}
         alt=""
-        width={48}
-        height={48}
+        // The largest it is shown; sharper screens get a bigger copy by themselves.
+        width={64}
+        height={64}
         className={cn("size-10 shrink-0 rounded-full object-cover", className)}
       />
     );

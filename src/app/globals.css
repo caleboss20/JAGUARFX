@@ -27,7 +27,6 @@
   /* Behind the Trade screen's cards: always a step darker than the cards, so
      the gaps between them read as space (light grey here, near-black in dark). */
   --color-backdrop: #f2f3f5;
-  /* The student's Class page: a faint wash from one corner to the other. */
   /* The PAGE background. Unlike --color-background it is NOT overridden inside
      a `.theme-dark` island, so a dark island (the hero) can fade into the page. */
   --color-page: #ffffff;
@@ -105,61 +104,6 @@
 }
 .dark {
   --color-page: #0a0a0b;
-}
-
-/*
- * One small theme for each class a student is in (features/classes/class-colours.ts).
- * Inside it, everything that is amber elsewhere takes the class's own colour.
- * class-amber is also how a warning stays amber inside another class's colour.
- */
-.class-amber {
-  --color-brand: #ffa31a;
-  --color-brand-ink: #b35c00;
-}
-.class-violet {
-  --color-brand: #7a5af0;
-  --color-brand-ink: #5b3fd0;
-}
-.class-teal {
-  --color-brand: #0e7c7b;
-  --color-brand-ink: #0b6a6b;
-}
-.class-blue {
-  --color-brand: #2c69dc;
-  --color-brand-ink: #1f56bd;
-}
-.class-plum {
-  --color-brand: #ad4396;
-  --color-brand-ink: #93357d;
-}
-.class-cocoa {
-  --color-brand: #8a5a3c;
-  --color-brand-ink: #774a2e;
-}
-.class-graphite {
-  --color-brand: #454d5e;
-  --color-brand-ink: #3b4252;
-}
-:is(.dark, .theme-dark) .class-cocoa {
-  --color-brand-ink: #dcae8f;
-}
-:is(.dark, .theme-dark) .class-graphite {
-  --color-brand-ink: #c3cad6;
-}
-:is(.dark, .theme-dark) .class-amber {
-  --color-brand-ink: #ffa31a;
-}
-:is(.dark, .theme-dark) .class-violet {
-  --color-brand-ink: #b9a6ff;
-}
-:is(.dark, .theme-dark) .class-teal {
-  --color-brand-ink: #5fd0cd;
-}
-:is(.dark, .theme-dark) .class-blue {
-  --color-brand-ink: #8db4ff;
-}
-:is(.dark, .theme-dark) .class-plum {
-  --color-brand-ink: #ec9bd6;
 }
 /* Inherited `color` is resolved where it's set (body), so islands re-set it. */
 .theme-dark {

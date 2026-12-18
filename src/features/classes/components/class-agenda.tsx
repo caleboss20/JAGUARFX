@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { inColour } from "../class-look";
 import { addressOf } from "../class-places";
 import { nextLesson, soonestLesson } from "../class-time";
 import { studentTask, tradesAsked, type StudentTask } from "../student-view";
@@ -36,9 +37,9 @@ export function ClassAgenda({
     inside.map((m) => m.cls),
     now,
   ).flatMap((cls) => {
-    const colour = inside.find((m) => m.cls === cls)?.colour;
+    const look = inColour(inside.find((m) => m.cls === cls)!.colour);
     const at = nextLesson(cls.lessons, cls.timeZone, now);
-    return at === null ? [] : [{ cls, at, colour }];
+    return at === null ? [] : [{ cls, at, look }];
   });
   const tasks = inside
     .flatMap(({ cls, me, colour }) => {
@@ -58,8 +59,12 @@ export function ClassAgenda({
             <Empty>No fixed lesson days. Your mentor will tell you when.</Empty>
           ) : (
             <ul className="grid grid-cols-2 gap-2">
-              {lessons.map(({ cls, at, colour }) => (
-                <li key={cls.id} className={cn(INSET, colour, "p-3.5 only:col-span-2")}>
+              {lessons.map(({ cls, at, look }) => (
+                <li
+                  key={cls.id}
+                  style={look.style}
+                  className={cn(INSET, look.className, "p-3.5 only:col-span-2")}
+                >
                   <p className="text-brand-ink tabular text-[11.5px] font-medium">{shortDay(at)}</p>
                   <p className="tabular mt-2 text-[26px] leading-none font-light tracking-tight">
                     {clockTime(at)}
@@ -78,7 +83,7 @@ export function ClassAgenda({
           ) : (
             <ul className="space-y-2">
               {tasks.map(({ cls, open, colour }) => (
-                <li key={cls.id} className={colour}>
+                <li key={cls.id} {...inColour(colour)}>
                   <Link
                     href={addressOf({ at: "learning", classId: cls.id, example })}
                     scroll={false}

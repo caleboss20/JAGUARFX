@@ -18,7 +18,7 @@ import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { WARNING_COLOUR } from "../class-colours";
+import { WARNING, type BannerPicture } from "../class-look";
 import { addressOf } from "../class-places";
 import type { MentorClass, Student } from "../class-rules";
 import { deviceTimeZone } from "../class-time";
@@ -40,6 +40,7 @@ export function StudentHome({
   isWaiting = false,
   tab,
   example = false,
+  picture,
   before,
   after,
   children,
@@ -51,7 +52,8 @@ export function StudentHome({
   isWaiting?: boolean;
   tab: StudentTab;
   example?: boolean;
-  /** At the left and right edges: the class's colour, and bringing back a side that is hidden. */
+  picture: BannerPicture;
+  /** At the left and right edges: the student's settings for this class, and bringing back a side that is hidden. */
   before?: ReactNode;
   after?: ReactNode;
   /** Under everything else: leaving the class, joining another. */
@@ -83,7 +85,7 @@ export function StudentHome({
       {tab === "messages" ? (
         <Messages mentorName={cls.mentorName} />
       ) : (
-        <Overview cls={cls} me={me} now={now} isWaiting={isWaiting} />
+        <Overview cls={cls} me={me} now={now} isWaiting={isWaiting} picture={picture} />
       )}
       {children}
     </div>
@@ -133,11 +135,13 @@ function Overview({
   me,
   now,
   isWaiting,
+  picture,
 }: {
   cls: MentorClass;
   me: Student;
   now: number;
   isWaiting: boolean;
+  picture: BannerPicture;
 }) {
   const open = useMemo(() => studentTask(cls, me, now), [cls, me, now]);
   const zone = deviceTimeZone();
@@ -149,7 +153,7 @@ function Overview({
   const questions = open?.task.questions ?? cls.questions;
   return (
     <>
-      <Banner open={open} me={me} now={now} isWaiting={isWaiting} />
+      <Banner open={open} me={me} now={now} isWaiting={isWaiting} picture={picture} />
       <div className="grid gap-5 @2xl:grid-cols-2">
         {open && <TaskCard open={open} now={now} />}
         {trades.length > 0 ? <Week days={week.days} /> : <HowItWorks mentorName={cls.mentorName} />}
@@ -165,7 +169,7 @@ function Overview({
       {open && trades.length > 0 && (
         <section className={cn(SOFT_CARD, "p-6")}>
           <h2 className="text-[15px] font-semibold">Each trade, checked against the rules</h2>
-          <div className={WARNING_COLOUR}>
+          <div {...WARNING}>
             <TradeList trades={trades} task={open.task} />
           </div>
         </section>
@@ -174,17 +178,19 @@ function Overview({
   );
 }
 
-/** The next step, with a person standing in the banner. */
+/** The next step, with Jaguar's photo, the student's own picture, or nothing beside it. */
 function Banner({
   open,
   me,
   now,
   isWaiting,
+  picture,
 }: {
   open: StudentTask | null;
   me: Student;
   now: number;
   isWaiting: boolean;
+  picture: BannerPicture;
 }) {
   const { title, text } = headlineOf(open, isWaiting, now);
   return (
@@ -201,15 +207,25 @@ function Banner({
           Open the chart
         </ButtonLink>
       </div>
-      <Image
-        src="/home/trader.webp"
-        alt=""
-        width={1000}
-        height={1240}
-        preload
-        // Taller than the banner, so its edge cuts the photo above the waist, where it fades out.
-        className="absolute top-5 right-2 h-[138%] w-auto max-w-[46%] object-contain object-top"
-      />
+      {picture.kind === "own" && (
+        // eslint-disable-next-line @next/next/no-img-element -- it is in this browser already, so there is nothing to optimise
+        <img
+          src={picture.src}
+          alt=""
+          className="absolute inset-y-0 right-0 h-full w-[38%] object-cover"
+        />
+      )}
+      {picture.kind === "jaguar" && (
+        <Image
+          src="/home/trader.webp"
+          alt=""
+          width={1000}
+          height={1240}
+          preload
+          // Taller than the banner, so its edge cuts the photo above the waist, where it fades out.
+          className="absolute top-5 right-2 h-[138%] w-auto max-w-[46%] object-contain object-top"
+        />
+      )}
     </section>
   );
 }
@@ -244,7 +260,7 @@ function Week({ days }: { days: Dashboard["days"] }) {
   return (
     <section className={cn(SOFT_CARD, "p-6")}>
       <h2 className="text-[15px] font-semibold">Your trades in the last 7 days</h2>
-      <div className={cn(WARNING_COLOUR, "mt-8")}>
+      <div className="mt-8">
         <TradeBars
           bars={days.map((d) => ({
             ...d,

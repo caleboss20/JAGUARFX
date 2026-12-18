@@ -5,8 +5,8 @@
  *   [ Everyone 130 | Needs you 14 | Finished 9 | Waiting 3 ]   [ search ] [ class ] [ level ]
  *   [ card ] [ card ] [ card ] [ card ]
  *
- * Those who need the mentor come first. A card opens the class on that
- * student's trades. Made for hundreds: names can be searched, and the cards
+ * Those who need the mentor come first. A card opens that student's results
+ * over time. Made for hundreds: names can be searched, and the cards
  * come a screenful at a time. What each card says is worked out in
  * students-list.ts.
  */
@@ -297,7 +297,7 @@ function InsideCard({
   const needs = progress && needsMentor(progress.standing);
   return (
     <Link
-      href={addressOf({ at: "class", classId: cls.id, student: student.id, example })}
+      href={addressOf({ at: "progress", classId: cls.id, student: student.id, example })}
       className={cn(
         SOFT_CARD,
         "hover:bg-surface-raised dark:hover:bg-foreground/10 focus-visible:outline-brand flex h-full flex-col p-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",

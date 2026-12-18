@@ -9,7 +9,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { addressOf } from "../class-places";
-import type { ClassColour } from "../class-colours";
+import { inColour } from "../class-look";
 import type { MentorClass, Student } from "../class-rules";
 import { headlineOf, studentTask, tradesAsked, type StudentTask } from "../student-view";
 import { rulesText } from "../trade-rules";
@@ -24,7 +24,8 @@ export type MyClass = {
   cls: MentorClass;
   me: Student;
   isWaiting: boolean;
-  colour: ClassColour;
+  /** As the student sees this class: "#7a5af0". */
+  colour: string;
 };
 
 export function MyClasses({
@@ -74,6 +75,7 @@ function ClassLink({
   now: number;
   example: boolean;
 }) {
+  const look = inColour(colour);
   const open = studentTask(cls, me, now);
   const title = headlineOf(open, isWaiting, now).title;
   return (
@@ -81,7 +83,8 @@ function ClassLink({
       href={addressOf({ at: "learning", classId: cls.id, example })}
       aria-current={isOpen ? "page" : undefined}
       scroll={false}
-      className={cn(SOFT_CARD, colour, "group block h-full p-5")}
+      style={look.style}
+      className={cn(SOFT_CARD, look.className, "group block h-full p-5")}
     >
       <span className="flex items-center gap-3">
         <Face

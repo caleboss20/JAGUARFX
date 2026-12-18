@@ -66,20 +66,23 @@ export function PerformancePage({
     now,
     deviceTimeZone(),
   );
-  const who = students.find(([id]) => id === studentId)?.[1];
+  const who = shown.flatMap((g) => g.students).find((s) => s.id === studentId);
 
   return (
     <div className="@container space-y-5">
-      <header>
-        <h1
-          dir="auto"
-          className="font-display text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight"
-        >
-          {who ?? "Student progress"}
-        </h1>
-        <p className="text-muted mt-1 text-[14px]">
-          Every assignment trade, judged by the rules it was made under.
-        </p>
+      <header className="flex items-center gap-4">
+        {who && <Face student={who} className="size-16 text-[20px]" />}
+        <div className="min-w-0">
+          <h1
+            dir="auto"
+            className="font-display text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight"
+          >
+            {who?.name ?? "Student progress"}
+          </h1>
+          <p className="text-muted mt-1 text-[14px]">
+            Every assignment trade, judged by the rules it was made under.
+          </p>
+        </div>
       </header>
 
       <div className="grid gap-4 @md:grid-cols-2 @3xl:grid-cols-4">

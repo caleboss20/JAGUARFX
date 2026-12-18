@@ -11,7 +11,14 @@ import { useMemo, useState } from "react";
 import { useNow } from "@/features/plan/use-now";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
-import { classColour, COLOURS_KEY, readPicked } from "../class-colours";
+import {
+  classColour,
+  COLOURS_KEY,
+  inColour,
+  pictureKey,
+  readPicked,
+  readPicture,
+} from "../class-look";
 import { emptyForm, FORM_KEY, formOf, readForm } from "../class-form";
 import { addressOf, placeOf } from "../class-places";
 import type { AssignmentDraft, ClassDraft, MentorClass, Student } from "../class-rules";
@@ -33,7 +40,6 @@ import { ClassChoice } from "./class-choice";
 import { ClassEditor } from "./class-editor";
 import { ClassHome } from "./class-home";
 import { ClassTrail } from "./class-trail";
-import { ColourChoice } from "./colour-choice";
 import { CopyClass } from "./copy-class";
 import { JoinByLink } from "./join-by-link";
 import { JoinedClasses } from "./joined-classes";
@@ -43,6 +49,7 @@ import { MyClasses, type MyClass } from "./my-classes";
 import { MyLevels } from "./my-levels";
 import { PaneButton } from "./pane-button";
 import { PerformancePage } from "./performance-page";
+import { LookSettings } from "./look-settings";
 import { MentorWelcome } from "./mentor-welcome";
 import { StudentsPage } from "./students-page";
 import { StudentHome, type StudentTab } from "./student-home";
@@ -367,16 +374,20 @@ function Learning({
         isWaiting: c.status === "waiting",
       }));
   const open = mine.find((m) => m.cls.id === classId) ?? mine[0];
+  const [savedPicture] = useLocalPref<string>(pictureKey(open?.cls.id ?? ""), "");
+  const picture = useMemo(() => readPicture(savedPicture), [savedPicture]);
   if (!open) return isKnown || problem ? <ClassChoice problem={problem} /> : <Opening />;
   const { cls } = open;
+  const look = inColour(open.colour);
   return (
     <div className="@container space-y-6">
       {(example || teaches) && (
         <ClassTrail back={[top]} here={example ? "Example student" : cls.name} />
       )}
       <div
+        style={look.style}
         className={cn(
-          open.colour,
+          look.className,
           "grid gap-5",
           // What's coming up gets a column of its own when there is room, or when the list is hidden.
           !listHidden && "@4xl:grid-cols-[270px_minmax(0,1fr)]",
@@ -404,14 +415,17 @@ function Learning({
           now={now}
           tab={tab}
           example={example}
+          picture={picture}
           before={
             listHidden && <PaneButton side="left" name="classes" isHidden onHide={setListHidden} />
           }
           after={
             <>
-              <ColourChoice
+              <LookSettings
+                classId={cls.id}
                 colour={open.colour}
-                onPick={(c) => setSavedColours(JSON.stringify({ ...picked, [cls.id]: c }))}
+                onColour={(c) => setSavedColours(JSON.stringify({ ...picked, [cls.id]: c }))}
+                picture={picture}
               />
               {comingHidden && (
                 <PaneButton
