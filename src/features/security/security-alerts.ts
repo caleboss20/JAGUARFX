@@ -15,10 +15,13 @@
  *                 injected script; browser extensions cause some noise)
  *   verify-mismatch  a trader's saved record didn't match market prices
  *                 (logged only: it's their own paper data, not an attack)
+ *   watch-oversize  a saved account holds more open trades than anyone could
+ *                 (WATCH_ITEM_LIMIT): edited by hand; the watcher skips it
  * Pure and tested (security-alerts.test.ts).
  */
 
-export type SecurityEventKind = "rate-limit" | "watch-secret" | "csp" | "verify-mismatch";
+export type SecurityEventKind =
+  "rate-limit" | "watch-secret" | "csp" | "verify-mismatch" | "watch-oversize";
 
 type Rule = {
   /** Events of this kind within `windowMs` before an alert (0 = never alert, log only). */
@@ -64,6 +67,14 @@ export const ALERT_RULES: Record<SecurityEventKind, Rule> = {
     cooldownMs: 60 * MIN,
     title: "",
     advice: "",
+  },
+  "watch-oversize": {
+    threshold: 1,
+    windowMs: 60 * MIN,
+    cooldownMs: 6 * 60 * MIN,
+    title: "Jaguar: an account was edited to slow the minute watcher",
+    advice:
+      "A saved account holds more open trades than any trader could; the watcher skips it. Check Vercel's logs for [security] watch-oversize.",
   },
 };
 

@@ -27,12 +27,15 @@ import { setSpreadNews } from "@/features/trade/news-spread";
 import { securityEvent } from "@/features/security/security-events";
 import { callerOf } from "@/lib/rate-limit";
 import { toBar } from "@/features/charting/bars";
+import { planWatchFetches, tooBigToWatch, type WatchTier } from "@/features/trade/watch-fetch-plan";
 
 export const maxDuration = 60;
 
 const MIN = 60_000;
 /** Hunt starts no new work after this long (the whole call has maxDuration seconds). */
 const HUNT_BUDGET_MS = 40_000;
+/** Give up on a slow Binance page after this long, so one market can't use up the whole minute. */
+const PRICE_TIMEOUT_MS = 10_000;
 
 type Row = {
   user_id: string;
@@ -43,15 +46,9 @@ type Row = {
   checked_to: number | null;
 };
 
-/** Finished candles from `from` to `to`: 1-minute ones, bigger for long gaps. */
-async function candles(symbol: string, from: number, to: number) {
-  const gap = to - from;
-  const [interval, barMs] =
-    gap <= 16 * 60 * MIN
-      ? (["1m", MIN] as const)
-      : gap <= 10 * 1440 * MIN
-        ? (["15m", 15 * MIN] as const)
-        : (["1h", 60 * MIN] as const);
+/** Finished candles of one market at one size, from `from` to `to` (at most 10 pages). */
+async function candles(symbol: string, tier: WatchTier, from: number, to: number) {
+  const { interval, barMs } = tier;
   let start = Math.floor(from / barMs) * barMs;
   const out: MidCandle[] = [];
   for (let page = 0; page < 10 && start < to; page++) {
@@ -65,7 +62,7 @@ async function candles(symbol: string, from: number, to: number) {
             startTime: String(start),
             endTime: String(to),
           })}`,
-          { cache: "no-store" },
+          { cache: "no-store", signal: AbortSignal.timeout(PRICE_TIMEOUT_MS) },
         ).then((r) => {
           if (!r.ok) throw new Error(`Binance ${r.status}`);
           return r.json();
@@ -124,9 +121,15 @@ export async function POST(request: Request) {
   setSpreadNews((await getCalendar().catch(() => null)) ?? []);
   // Accounts an open tab is watching right now are left to the tab.
   const rows = (data as Row[]).filter((r) => !tabIsWatching(r.heartbeat, now));
+  const oversized: string[] = [];
   const jobs = rows.flatMap((r) => {
     try {
       const state = JSON.parse(r.value) as PaperState;
+      // Saved data is untrusted: an account edited to hold thousands of trades is skipped.
+      if (tooBigToWatch(state)) {
+        oversized.push(r.user_id);
+        return [];
+      }
       const checkedTo = checkFrom(
         state,
         Math.max(r.checked_to ?? 0, r.heartbeat ? Date.parse(r.heartbeat) : 0),
@@ -137,23 +140,29 @@ export async function POST(request: Request) {
     }
   });
 
-  // One fetch per market, from the earliest moment anyone needs.
-  const earliest = new Map<string, number>();
-  for (const j of jobs) {
-    const w = watchFrom(j.state, j.checkedTo);
-    for (const x of [...w.positions, ...w.orders])
+  for (const id of oversized)
+    await securityEvent("watch-oversize", { route: "watch", note: `user ${id.slice(0, 8)}` });
+
+  // One fetch per known market and candle size (watch-fetch-plan.ts: saved
+  // accounts are untrusted, so one can't flood a provider or coarsen others' candles).
+  const plan = planWatchFetches(
+    jobs.map((j) => {
+      const w = watchFrom(j.state, j.checkedTo);
       // A cross pair's helper too (GBP/JPY needs USD/JPY for its dollar amounts).
-      for (const symbol of withHelpers([x.symbol]))
-        earliest.set(symbol, Math.min(earliest.get(symbol) ?? Infinity, x.from));
-  }
-  const prices = new Map<string, { candles: MidCandle[]; barMs: number }>();
+      return [...w.positions, ...w.orders].flatMap((x) =>
+        withHelpers([x.symbol]).map((symbol) => ({ symbol, from: x.from })),
+      );
+    }),
+    now,
+  );
+  const fetched = new Map<string, { candles: MidCandle[]; barMs: number }>();
   await Promise.all(
-    [...earliest].map(async ([symbol, from]) => {
-      if (now - from < 2 * MIN) return; // nothing finished to check yet
+    [...plan.fetches].map(async ([key, f]) => {
+      if (now - f.from < 2 * MIN) return; // nothing finished to check yet
       try {
-        prices.set(symbol, await candles(symbol, from, now));
+        fetched.set(key, await candles(f.symbol, f.tier, f.from, now));
       } catch (e) {
-        console.error(`[watch] candles ${symbol}:`, e);
+        console.error(`[watch] candles ${f.symbol} ${f.tier.interval}:`, e);
       }
     }),
   );
@@ -161,7 +170,14 @@ export async function POST(request: Request) {
   let closed = 0;
   let filled = 0;
   let saved = 0;
-  for (const j of jobs) {
+  for (const [i, j] of jobs.entries()) {
+    // This account's own candles: each of its markets at its own candle size.
+    const prices = new Map(
+      [...plan.uses[i]].flatMap(([symbol, key]) => {
+        const got = fetched.get(key);
+        return got ? [[symbol, got] as const] : [];
+      }),
+    );
     // Stops, targets, pending orders and (for a challenge) the firm's loss limits.
     // Checked up to the end of the last candle every market has (all of them, or none).
     const r = watchAccount(j.state, prices, j.checkedTo, now);

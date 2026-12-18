@@ -16,6 +16,8 @@ import { overLimit } from "@/features/security/security-events";
 const allow = createRateLimit(5, 3_600_000);
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** Give up on Buttondown after this long; the visitor is told to try again. */
+const SIGNUP_TIMEOUT_MS = 8_000;
 
 export async function POST(req: Request) {
   const limited = overLimit(req, allow, "newsletter", 3600);
@@ -47,6 +49,8 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { Authorization: `Token ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ email_address: email, tags: ["website"] }),
+      // A slow Buttondown shouldn't hold the visitor (or a server slot) for long.
+      signal: AbortSignal.timeout(SIGNUP_TIMEOUT_MS),
     });
     // Already subscribed counts as success: the visitor gets what they wanted.
     if (res.ok || res.status === 409) return NextResponse.json({ ok: true });

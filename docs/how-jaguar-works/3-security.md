@@ -10,7 +10,12 @@ The detailed register (every finding, severity and status) is
   signed in gets "permission denied". Tested live on 12 Dec 2026.
 - **The minute watcher** reads accounts only through two guarded database
   functions that demand a 64-character secret, kept in a private part of the
-  database and in Vercel.
+  database and in Vercel. It treats what it reads as untrusted, since anyone
+  can edit their own saved account (18 Dec 2026, `trade/watch-fetch-plan.ts`):
+  it only fetches markets on Jaguar's own list, gives each account candles
+  sized for its own gap (so one account can't make everyone's stops be checked
+  on hourly candles), skips an account holding over 500 open trades and orders,
+  and gives up on a slow price page after 10 seconds.
 - **Secrets never reach the browser.** The website contains only the public
   Supabase address and key, which are public by design. The master key
   (service role) is used nowhere in the app.
@@ -86,6 +91,7 @@ hour per kind:
 | Someone calls the minute watcher with a wrong secret                               | 3 in 10 minutes                               |
 | Pages block unexpected code (the browser reports it to `/api/security/csp-report`) | 10 in 10 minutes (browser extensions ignored) |
 | A record fails the referee                                                         | logged only                                   |
+| A saved account holds more open trades than anyone could (the watcher skips it)    | the first one                                 |
 
 **To switch alerts on:** open `/settings/owner-alerts` on your phone or
 laptop, press "Connect this device", copy the text, and add it in Vercel as
