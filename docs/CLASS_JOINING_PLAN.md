@@ -6,7 +6,8 @@
 row security and the vault key were checked. The screens are built (`/join/...`, and Let in, Refuse,
 Remove on the class page) and were tried from start to finish against that same file on a throwaway
 database. Still to check with real test accounts: the whole path with the confirmation email, and two
-students taking the last place at the same moment. Assignments and trades come in a second file.
+students taking the last place at the same moment. Assignments, trades and photos come in a second file, written and waiting for a yes:
+`docs/CLASS_TRADES_PLAN.md`.
 
 **Before it goes live:** add `https://jaguarfx.vercel.app/join/**` to Supabase (Authentication, URL
 Configuration, Redirect URLs), or the confirmation email can't bring a new student back to the invite.

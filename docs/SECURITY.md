@@ -99,6 +99,8 @@ database (`20261218150000_class_joining.sql`), checked by `supabase/check_class_
 checks in `features/classes` must be repeated by the database. The whole plan is
 in `docs/CLASS_JOINING_PLAN.md`:
 
+- Assignments, trades and photos: written, tested and **not applied** (`docs/CLASS_TRADES_PLAN.md`,
+  152 checks in `supabase/check_class_trades.mjs`).
 - A mentor can read a student's class trades only, never their own accounts,
   journal or notes. A student can read their own rows and the class's public card.
 - Joining goes through one server function that checks the link, the code, the end
