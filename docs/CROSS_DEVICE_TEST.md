@@ -32,6 +32,17 @@ You need two places to sign in: device **A** (your laptop) and device **B** (ano
 
 For a trading account, the version in the cloud always wins (the server may have closed a trade); the other one is kept the same way.
 
+## 3b. Both open on the Trade screen (fixed 18 Dec 2026)
+
+1. Open Jaguar on **A** and **B**, both on Trade, with the same trade open, and leave both in view.
+2. On **A**: move the trade's take profit (or stop).
+3. Watch **B** without touching it.
+   - Within about 15 seconds, B shows the new take profit, without the page reloading. ✅ / ❌
+4. On **B**: close the trade.
+   - Within about 15 seconds, it's gone from A's open positions and in A's closed ones. ✅ / ❌
+
+Before this fix, B only looked for changes when opened or when you switched back to its tab, so step 3 showed nothing.
+
 ## 4. Signing out and in
 
 1. On **B**: sign out, then sign in with a second test account.

@@ -114,6 +114,7 @@ import {
   safetyStatus,
   type SafetyStop,
 } from "@/features/challenge/safety-stop";
+import { takeLive } from "@/features/cloud/live-keys";
 
 export type Position = {
   id: string;
@@ -296,6 +297,20 @@ function load(): PaperState {
   }
   return state;
 }
+
+/**
+ * Another device changed a trading account (a take profit moved, a trade
+ * opened) and cloud sync wrote it into this browser: forget the copies held
+ * in memory and re-read, so every screen shows it now, without a reload.
+ */
+function rereadFromStorage() {
+  accounts = null;
+  state = null;
+  accountListeners.forEach((l) => l());
+  listeners.forEach((l) => l());
+}
+// (Only registers: nothing runs until cloud sync, in the browser, takes an item.)
+takeLive((key) => key === ACCOUNTS_KEY || key.startsWith(STORAGE_KEY), rereadFromStorage);
 
 function commit(next: PaperState) {
   next = withDayGuard(next);

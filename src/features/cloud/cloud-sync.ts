@@ -2,9 +2,11 @@
 /**
  * Cloud save: keeps this browser's Jaguar data and your account in step.
  *
- *   pull       when Jaguar opens and when you come back to the tab: anything
- *              newer in your account (another device, or the minute watcher
- *              closing a trade while you were away) comes into this browser
+ *   pull       when Jaguar opens, when you come back to the tab, and every few
+ *              seconds while it's in view: anything newer in your account
+ *              (another device, or the minute watcher closing a trade while
+ *              you were away) comes into this browser. Trading accounts are
+ *              taken in live (live-keys.ts); anything else reloads the page
  *   push       every few seconds: what changed here goes up to your account
  *   heartbeat  once a minute while Jaguar runs: "this tab is watching", so the
  *              server watcher leaves your trades to the tab (no double closes)
@@ -31,6 +33,7 @@
 import { parseStored } from "@/lib/stored";
 import { supabase } from "@/lib/supabase";
 import { isDataKey, OWNER_KEY } from "@/features/auth/data-owner";
+import { applyLive } from "./live-keys";
 
 const BASE_KEY = "jaguar-sync-base"; // fingerprints of what was last synced
 const PULLED_KEY = "jaguar-sync-pulled"; // newest cloud change already pulled
@@ -46,6 +49,13 @@ export const HEARTBEAT_KEY = "jaguar-heartbeat";
 
 const PUSH_MS = 4000;
 const HEARTBEAT_MS = 60_000;
+/**
+ * While the tab is in view, look for changes made elsewhere this often. With
+ * two devices open side by side, a pull only on opening meant an edit on one
+ * (a take profit moved) never showed on the other. One small query (only rows
+ * newer than the last pull); none while the tab is hidden.
+ */
+const LIVE_PULL_MS = 10_000;
 
 /** A quick fingerprint (FNV-1a), enough to notice a change. */
 export function fingerprint(s: string): string {
@@ -154,7 +164,8 @@ const owner = () => {
 
 /**
  * Bring newer cloud items into this browser. Resolves true when something
- * changed (the page then reloads so every screen shows it).
+ * changed: screens that take it live (live-keys.ts) update at once; if any
+ * item has no such screen, the page reloads so every screen shows it.
  */
 export function pullNow(): Promise<boolean> {
   if (!running || owner() !== running) return Promise.resolve(false);
@@ -167,7 +178,7 @@ export function pullNow(): Promise<boolean> {
     const { data, error } = await q.order("updated_at", { ascending: true });
     if (error || !data) return false;
     const base = readBase();
-    let changed = false;
+    const taken: string[] = [];
     let newest = since;
     for (const row of data as { key: string; value: string; updated_at: string }[]) {
       if (!syncable(row.key)) continue;
@@ -176,7 +187,7 @@ export function pullNow(): Promise<boolean> {
       if (decision === "take") {
         try {
           localStorage.setItem(row.key, row.value);
-          changed = true;
+          taken.push(row.key);
         } catch {
           continue; // no room: keep what's here, try again later
         }
@@ -186,7 +197,8 @@ export function pullNow(): Promise<boolean> {
     }
     writeBase(base);
     if (newest) localStorage.setItem(PULLED_KEY, newest);
-    if (changed) reloadWhenFree();
+    const changed = taken.length > 0;
+    if (changed && !applyLive(taken)) reloadWhenFree();
     return changed;
   }).finally(() => {
     pullPromise = null;
@@ -295,6 +307,9 @@ export function runCloudSync(accountId: string | null) {
   });
   const push = window.setInterval(() => void pushNow(), PUSH_MS);
   const beat = window.setInterval(() => void heartbeat(), HEARTBEAT_MS);
+  const live = window.setInterval(() => {
+    if (document.visibilityState === "visible") void pullNow();
+  }, LIVE_PULL_MS);
   const onVisible = () => {
     if (document.visibilityState === "visible") {
       void pullNow();
@@ -307,6 +322,7 @@ export function runCloudSync(accountId: string | null) {
   stopFns.push(() => {
     window.clearInterval(push);
     window.clearInterval(beat);
+    window.clearInterval(live);
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pagehide", onLeave);
   });

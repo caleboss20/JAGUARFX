@@ -128,3 +128,20 @@ describe("the safety stop with the tab closed (server watcher)", () => {
     ]);
   });
 });
+
+describe("a change from another device (cloud sync)", () => {
+  it("shows at once: the engine re-reads the account when sync takes it in", async () => {
+    const { applyLive } = await import("@/features/cloud/live-keys");
+    const { keyFor } = await import("./paper-engine");
+    const loadAccountsForTest = () => JSON.parse(localStorage.getItem("jaguar-paper-accounts")!);
+    const id = challengeWithStop("warn");
+    const key = keyFor(id);
+    expect(loadAccountsForTest().active).toBe(id);
+    // The other device moved the balance (as if it closed a trade); sync writes it here.
+    const other = { ...JSON.parse(localStorage.getItem(key)!), balance: 123_456 };
+    localStorage.setItem(key, JSON.stringify(other));
+    expect(getPaperState().balance).not.toBe(123_456); // still the copy in memory
+    expect(applyLive([key])).toBe(true);
+    expect(getPaperState().balance).toBe(123_456);
+  });
+});

@@ -20,6 +20,8 @@ of date. Security findings have their own register, `docs/SECURITY.md`.
 
 ## Recent examples (12 Dec 2026)
 
+**18 Dec 2026, found by the founder on two laptops:** a take profit moved on one laptop never showed on the other, open beside it. That device only looked for changes when opened or shown again. It now checks every 10 seconds while in view, and trading changes appear without a reload. Guarded by `live-keys.test.ts` and the two-device checklist.
+
 **18 Dec 2026, building the challenge safety stop:** the app knew the firm's news rule blocks closing trades only by finding the word "news" in the lock message. A new lock placed in front of it could have hidden the firm's rule. The news rule is now its own check, and only it can stop a close. Guarded by `safety-stop-engine.test.ts`.
 
 | Problem                                                   | Fix                                                                                                                      | Guard                                                                    |
