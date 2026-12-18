@@ -68,15 +68,32 @@ function formatterOf(zone: string) {
   return f;
 }
 
-/** What the zone's wall clock reads at a moment, written as if it were UTC. */
-function wallClock(t: number, zone: string): number {
-  const part = Object.fromEntries(
-    formatterOf(zone)
-      .formatToParts(t)
-      .map((p) => [p.type, p.value]),
-  );
-  return Date.UTC(+part.year, +part.month - 1, +part.day, +part.hour, +part.minute, +part.second);
+/** Clocks only ever change on a quarter of an hour, so one answer holds for all 15 minutes. */
+const QUARTER = 15 * MINUTE;
+/** How far each zone's clock was from UTC, by quarter of an hour. Asking is slow, and a class can hold thousands of trades. */
+const offsets = new Map<string, Map<number, number>>();
+
+function offsetOf(zone: string, quarter: number): number {
+  let known = offsets.get(zone);
+  if (!known) offsets.set(zone, (known = new Map()));
+  let offset = known.get(quarter);
+  if (offset === undefined) {
+    const t = quarter * QUARTER;
+    const part = Object.fromEntries(
+      formatterOf(zone)
+        .formatToParts(t)
+        .map((p) => [p.type, p.value]),
+    );
+    offset =
+      Date.UTC(+part.year, +part.month - 1, +part.day, +part.hour, +part.minute, +part.second) - t;
+    known.set(quarter, offset);
+  }
+  return offset;
 }
+
+/** What the zone's wall clock reads at a moment, written as if it were UTC, to the second. */
+const wallClock = (t: number, zone: string): number =>
+  Math.floor(t / 1000) * 1000 + offsetOf(zone, Math.floor(t / QUARTER));
 
 /** "2026-12-25": the date in a zone at a moment. */
 export const dateIn = (t: number, zone: string) =>

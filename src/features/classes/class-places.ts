@@ -10,6 +10,7 @@
  *   /class?view=library            saved assignments
  *   /class?class=ID&view=settings  that class's settings
  *   /class?view=progress           students over time; &class and &student narrow it
+ *   /class?view=students           every student of every class
  *   /class?view=learning           a class they joined; &class=ID picks one, &tab=messages
  *   /class?view=teach              what a class does for a mentor, before their first one
  *   ...&example=1                  the same places with the made-up classes
@@ -28,6 +29,7 @@ export type Place =
   | { at: "settings"; classId: string }
   | { at: "library" }
   | { at: "teach" }
+  | { at: "students"; example: boolean }
   | { at: "learning"; classId?: string; tab?: "class" | "messages"; example: boolean }
   | { at: "progress"; classId?: string; student?: string; example: boolean };
 
@@ -40,6 +42,7 @@ export function placeOf(params: URLSearchParams): Place {
   const example = params.get("example") === "1";
   if (view === "library") return { at: "library" };
   if (view === "teach") return { at: "teach" };
+  if (view === "students") return { at: "students", example };
   if (view === "learning") {
     const tab = params.get("tab") === "messages" ? "messages" : "class";
     return { at: "learning", classId: classId ?? undefined, tab, example };

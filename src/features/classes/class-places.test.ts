@@ -13,6 +13,7 @@ it("gives every place an address that leads back to it", () => {
     { at: "class", classId: "x", student: undefined, task: "t", use: "u", example: false },
     { at: "library" },
     { at: "teach" },
+    { at: "students", example: true },
     { at: "learning", classId: undefined, tab: "class", example: true },
     { at: "learning", classId: "x", tab: "messages", example: false },
     { at: "settings", classId: "x" },

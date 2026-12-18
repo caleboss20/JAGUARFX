@@ -28,8 +28,6 @@
      the gaps between them read as space (light grey here, near-black in dark). */
   --color-backdrop: #f2f3f5;
   /* The student's Class page: a faint wash from one corner to the other. */
-  --color-sheet-warm: #fdefe0;
-  --color-sheet-cool: #e2eefa;
   /* The PAGE background. Unlike --color-background it is NOT overridden inside
      a `.theme-dark` island, so a dark island (the hero) can fade into the page. */
   --color-page: #ffffff;
@@ -97,8 +95,6 @@
   --color-surface-raised: #1a1a1d;
   --color-border: #232327;
   --color-backdrop: #070708;
-  --color-sheet-warm: #1d1610;
-  --color-sheet-cool: #10161d;
   --color-foreground: #ededed;
   --color-muted: #8a8a93;
   --color-brand-ink: #ffa31a;
@@ -119,57 +115,51 @@
 .class-amber {
   --color-brand: #ffa31a;
   --color-brand-ink: #b35c00;
-  --color-sheet-warm: #fdefe0;
-  --color-sheet-cool: #e2eefa;
 }
 .class-violet {
   --color-brand: #7a5af0;
   --color-brand-ink: #5b3fd0;
-  --color-sheet-warm: #efeafe;
-  --color-sheet-cool: #e3ecfb;
 }
 .class-teal {
   --color-brand: #0e7c7b;
   --color-brand-ink: #0b6a6b;
-  --color-sheet-warm: #dff3ef;
-  --color-sheet-cool: #e6eefa;
 }
 .class-blue {
   --color-brand: #2c69dc;
   --color-brand-ink: #1f56bd;
-  --color-sheet-warm: #e0ebfd;
-  --color-sheet-cool: #ecebfb;
 }
 .class-plum {
   --color-brand: #ad4396;
   --color-brand-ink: #93357d;
-  --color-sheet-warm: #fae7f3;
-  --color-sheet-cool: #e9ebfb;
+}
+.class-cocoa {
+  --color-brand: #8a5a3c;
+  --color-brand-ink: #774a2e;
+}
+.class-graphite {
+  --color-brand: #454d5e;
+  --color-brand-ink: #3b4252;
+}
+:is(.dark, .theme-dark) .class-cocoa {
+  --color-brand-ink: #dcae8f;
+}
+:is(.dark, .theme-dark) .class-graphite {
+  --color-brand-ink: #c3cad6;
 }
 :is(.dark, .theme-dark) .class-amber {
   --color-brand-ink: #ffa31a;
-  --color-sheet-warm: #1d1610;
-  --color-sheet-cool: #10161d;
 }
 :is(.dark, .theme-dark) .class-violet {
   --color-brand-ink: #b9a6ff;
-  --color-sheet-warm: #1a1626;
-  --color-sheet-cool: #10161d;
 }
 :is(.dark, .theme-dark) .class-teal {
   --color-brand-ink: #5fd0cd;
-  --color-sheet-warm: #0f1d1c;
-  --color-sheet-cool: #12161f;
 }
 :is(.dark, .theme-dark) .class-blue {
   --color-brand-ink: #8db4ff;
-  --color-sheet-warm: #111a29;
-  --color-sheet-cool: #171522;
 }
 :is(.dark, .theme-dark) .class-plum {
   --color-brand-ink: #ec9bd6;
-  --color-sheet-warm: #231420;
-  --color-sheet-cool: #13151f;
 }
 /* Inherited `color` is resolved where it's set (body), so islands re-set it. */
 .theme-dark {

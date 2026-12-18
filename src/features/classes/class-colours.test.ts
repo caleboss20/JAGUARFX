@@ -1,11 +1,21 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { CLASS_COLOURS, classColour } from "./class-colours";
+import { CLASS_COLOURS, classColour, readPicked } from "./class-colours";
 
 const css = readFileSync("src/app/globals.css", "utf8");
 
 it("gives neighbours different colours, however many classes there are", () => {
-  for (let i = 0; i < 50; i++) expect(classColour(i)).not.toBe(classColour(i + 1));
+  const at = (i: number) => classColour({}, String(i), i);
+  for (let i = 0; i < 50; i++) expect(at(i)).not.toBe(at(i + 1));
+});
+
+it("uses the colour the student picked, and ignores a damaged save", () => {
+  const picked = readPicked('{"a":"class-teal","b":"red; x","c":7}');
+  expect(picked).toEqual({ a: "class-teal" });
+  expect(classColour(picked, "a", 0)).toBe("class-teal");
+  expect(classColour(picked, "b", 1)).toBe("class-violet");
+  expect(classColour({}, "constructor", 0)).toBe("class-amber");
+  for (const odd of ["", "{", "[1]", "null", '"class-teal"']) expect(readPicked(odd)).toEqual({});
 });
 
 /** How far apart two colours are in brightness, as WCAG measures it. */

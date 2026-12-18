@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clockIn,
   allTimeZones,
   cityOf,
   dateIn,
@@ -98,4 +99,15 @@ it("puts the class teaching next first, and those without lessons last", () => {
     "Monday",
     "none",
   ]);
+});
+
+it("changes the clock at the exact minute, in the zones where it changes", () => {
+  // London springs forward at 01:00 UTC, New York falls back at 06:00 UTC, Lord Howe by half an hour.
+  expect(clockIn(Date.parse("2026-03-29T00:59:59Z"), "Europe/London")).toBe("00:59");
+  expect(clockIn(Date.parse("2026-03-29T01:00:00Z"), "Europe/London")).toBe("02:00");
+  expect(clockIn(Date.parse("2026-11-01T05:59:59Z"), "America/New_York")).toBe("01:59");
+  expect(clockIn(Date.parse("2026-11-01T06:00:00Z"), "America/New_York")).toBe("01:00");
+  expect(clockIn(Date.parse("2026-10-03T15:29:59Z"), "Australia/Lord_Howe")).toBe("01:59");
+  expect(clockIn(Date.parse("2026-10-03T15:30:00Z"), "Australia/Lord_Howe")).toBe("02:30");
+  expect(clockIn(Date.parse("2026-12-18T12:07:00Z"), "Asia/Kathmandu")).toBe("17:52");
 });

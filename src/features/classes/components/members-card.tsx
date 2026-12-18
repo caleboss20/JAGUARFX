@@ -10,8 +10,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { decide, wordsOf, wrongCodes } from "../class-server";
+import { wrongCodes } from "../class-server";
 import type { Member } from "../joining";
+import { useDecide } from "../use-decide";
 import { AskFirst } from "./ask-first";
 import { FLAT_CARD } from "./figures";
 import { shortDay, studentCount } from "./words";
@@ -32,8 +33,7 @@ export function MembersCard({
   /** Looks again, after a change. */
   onChanged: () => Promise<void>;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { failed, busy, choose } = useDecide(onChanged);
   const [wrong, setWrong] = useState(0);
   useEffect(() => {
     let here = true;
@@ -46,17 +46,6 @@ export function MembersCard({
     };
   }, [classId, members]);
 
-  /** The list is read again after every choice, so it always shows what the database has. */
-  const choose = async (m: Member, letIn: boolean) => {
-    setBusy(true);
-    try {
-      setFailed(await decide(classId, m.id, letIn));
-      await onChanged();
-    } catch (e) {
-      setFailed(wordsOf(e));
-    }
-    setBusy(false);
-  };
   /** Longest waiting first. */
   const having = (status: Member["status"]) =>
     members.filter((m) => m.status === status).sort((a, b) => a.askedAt - b.askedAt);

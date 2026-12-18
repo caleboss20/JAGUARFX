@@ -51,7 +51,7 @@ export function StudentHome({
   isWaiting?: boolean;
   tab: StudentTab;
   example?: boolean;
-  /** At the left and right edges: bringing back a side of the page that is hidden. */
+  /** At the left and right edges: the class's colour, and bringing back a side that is hidden. */
   before?: ReactNode;
   after?: ReactNode;
   /** Under everything else: leaving the class, joining another. */
@@ -95,7 +95,7 @@ const TAB_NAMES: Record<StudentTab, string> = { class: "My class", messages: "Me
 /** Links, so Back works and a tab can be opened by its address. */
 function Tabs({ classId, tab, example }: { classId: string; tab: StudentTab; example: boolean }) {
   return (
-    <nav aria-label="Class" className="bg-surface dark:bg-surface-raised flex rounded-full p-1">
+    <nav aria-label="Class" className="bg-surface-raised flex rounded-full p-1">
       {(Object.keys(TAB_NAMES) as StudentTab[]).map((t) => (
         <Link
           key={t}

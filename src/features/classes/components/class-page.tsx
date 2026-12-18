@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import { useNow } from "@/features/plan/use-now";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
-import { classColour } from "../class-colours";
+import { classColour, COLOURS_KEY, readPicked } from "../class-colours";
 import { emptyForm, FORM_KEY, formOf, readForm } from "../class-form";
 import { addressOf, placeOf } from "../class-places";
 import type { AssignmentDraft, ClassDraft, MentorClass, Student } from "../class-rules";
@@ -33,8 +33,8 @@ import { ClassChoice } from "./class-choice";
 import { ClassEditor } from "./class-editor";
 import { ClassHome } from "./class-home";
 import { ClassTrail } from "./class-trail";
+import { ColourChoice } from "./colour-choice";
 import { CopyClass } from "./copy-class";
-import { SOFT_SHEET } from "./figures";
 import { JoinByLink } from "./join-by-link";
 import { JoinedClasses } from "./joined-classes";
 import { LibraryPage } from "./library-page";
@@ -44,6 +44,7 @@ import { MyLevels } from "./my-levels";
 import { PaneButton } from "./pane-button";
 import { PerformancePage } from "./performance-page";
 import { MentorWelcome } from "./mentor-welcome";
+import { StudentsPage } from "./students-page";
 import { StudentHome, type StudentTab } from "./student-home";
 
 const DASHBOARD = addressOf({ at: "dashboard", example: false });
@@ -151,6 +152,20 @@ export function ClassPage() {
 
   const open = "classId" in place ? groups.find((g) => g.cls.id === place.classId) : undefined;
   const top = { label: "Mentor dashboard", href: example ? EXAMPLE : DASHBOARD };
+  if (place.at === "students")
+    return (
+      <div className="space-y-6">
+        <ClassTrail back={[top]} here="Students" />
+        <StudentsPage
+          groups={groups}
+          members={example ? [] : members}
+          now={now}
+          example={example}
+          problem={example ? null : problem}
+          onChanged={look}
+        />
+      </div>
+    );
   if (place.at === "progress")
     return (
       <div className="space-y-6">
@@ -335,16 +350,18 @@ function Learning({
     "jaguar-class-coming-hidden",
     false,
   );
+  const [savedColours, setSavedColours] = useLocalPref<string>(COLOURS_KEY, "");
+  const picked = useMemo(() => readPicked(savedColours), [savedColours]);
   const top = { label: teaches ? "Mentor dashboard" : "Class", href: DASHBOARD };
   const mine: MyClass[] = example
     ? samples.map(({ cls, students }, i) => ({
         cls,
-        colour: classColour(i),
+        colour: classColour(picked, cls.id, i),
         me: partway(cls, students, now),
         isWaiting: false,
       }))
     : joined.map((c, i) => ({
-        colour: classColour(i),
+        colour: classColour(picked, c.id, i),
         cls: classOfJoined(c),
         me: { id: "me", name: myName, trades: [] },
         isWaiting: c.status === "waiting",
@@ -359,9 +376,8 @@ function Learning({
       )}
       <div
         className={cn(
-          SOFT_SHEET,
           open.colour,
-          "grid gap-5 p-5",
+          "grid gap-5",
           // What's coming up gets a column of its own when there is room, or when the list is hidden.
           !listHidden && "@4xl:grid-cols-[270px_minmax(0,1fr)]",
           listHidden && !comingHidden && "@4xl:grid-cols-[minmax(0,1fr)_250px]",
@@ -392,9 +408,20 @@ function Learning({
             listHidden && <PaneButton side="left" name="classes" isHidden onHide={setListHidden} />
           }
           after={
-            comingHidden && (
-              <PaneButton side="right" name="what's coming up" isHidden onHide={setComingHidden} />
-            )
+            <>
+              <ColourChoice
+                colour={open.colour}
+                onPick={(c) => setSavedColours(JSON.stringify({ ...picked, [cls.id]: c }))}
+              />
+              {comingHidden && (
+                <PaneButton
+                  side="right"
+                  name="what's coming up"
+                  isHidden
+                  onHide={setComingHidden}
+                />
+              )}
+            </>
           }
         >
           {problem && !example && (
