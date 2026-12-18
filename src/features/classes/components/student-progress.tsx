@@ -5,6 +5,7 @@
  * limit is amber, with words.
  */
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -17,7 +18,7 @@ import {
   type Student,
 } from "../class-rules";
 import { breakDetail, resultR } from "../trade-rules";
-import { shortDay } from "./words";
+import { resultColour, rText, shortDay } from "./words";
 
 type Show = "all" | "needs" | "done";
 const SHOW: { id: Show; label: string; keep: (p: Progress) => boolean }[] = [
@@ -30,11 +31,14 @@ export function StudentProgress({
   progress,
   task,
   first,
+  overTime,
 }: {
   progress: Progress[];
   task: Assignment;
   /** Whose trades show before the mentor picks anyone. */
   first?: string;
+  /** The page with a student's results over time. */
+  overTime: (studentId: string) => string;
 }) {
   const [show, setShow] = useState<Show>("all");
   const [picked, setPicked] = useState(first);
@@ -82,7 +86,7 @@ export function StudentProgress({
           )}
         </ul>
       </section>
-      {open && <StudentDetail progress={open} task={task} />}
+      {open && <StudentDetail progress={open} task={task} overTime={overTime(open.student.id)} />}
     </div>
   );
 }
@@ -181,7 +185,15 @@ function StudentRow({
 }
 
 /** One student's trades in this assignment, each with the limit it broke, if any. */
-function StudentDetail({ progress: p, task }: { progress: Progress; task: Assignment }) {
+function StudentDetail({
+  progress: p,
+  task,
+  overTime,
+}: {
+  progress: Progress;
+  task: Assignment;
+  overTime: string;
+}) {
   const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
   const inR = p.trades.map(resultR).filter((r) => r !== null);
   // A trade with no stop has no R, and a total that leaves it out would mislead: use % then.
@@ -237,6 +249,12 @@ function StudentDetail({ progress: p, task }: { progress: Progress; task: Assign
           </p>
         </>
       )}
+      <Link
+        href={overTime}
+        className="mt-4 block text-[13.5px] font-semibold underline underline-offset-2"
+      >
+        See {p.student.name.split(" ")[0]} over time
+      </Link>
     </section>
   );
 }
@@ -246,14 +264,8 @@ function Result({ r, pct }: { r: number | null; pct: number }) {
   // Coloured by the number shown: trades with different risks can add up to +0.1R and still lose %.
   const shown = r ?? pct;
   return (
-    <span
-      className={cn(
-        "tabular shrink-0 text-[14px] font-semibold",
-        shown > 0 ? "text-profit" : shown < 0 ? "text-loss" : "text-muted",
-      )}
-    >
-      {shown > 0 ? "+" : ""}
-      {r === null ? `${pct.toFixed(1)}%` : `${r.toFixed(1)}R`}
+    <span className={cn("tabular shrink-0 text-[14px] font-semibold", resultColour(shown))}>
+      {r === null ? `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%` : rText(r)}
     </span>
   );
 }

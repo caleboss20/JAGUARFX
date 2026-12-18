@@ -263,6 +263,14 @@ and trust is gone.
 - **Problem (found while looking at the example):** a student's total of 0.1R showed in red. Trades with different risks can add up to a small plus in R and a small loss in %, and the colour followed the %. **Fix:** the colour follows the number shown.
 - **Problem:** the example's made-up forex trades could fall on a weekend, when forex is closed. **Fix and guard:** weekdays only, tested for every day of the week.
 
+### Seeing whether students get better (18 Dec 2026)
+
+- **Problem:** mentors saw only the current assignment, so they couldn't tell whether a student was improving. **Fix:** a progress page by class, student, strategy and period.
+- **Problem:** a mentor who tightens a rule could turn last month's good trades into mistakes. **Fix and guard:** each trade is judged by the assignment it was made for; tested.
+- **Problem:** a few lucky trades could call a student "getting better". **Fix and guard:** fewer than 10 trades says "Too early to say"; tested.
+- **Problem (the founder):** "Trades 26" and "Finished 3" didn't say whose or what. **Fix:** every figure is finished by a sentence.
+- **Problem:** one invite code that leaks lets anyone try to join. **Fix so far:** a link and a separate code, both needed. **Open:** the database side (`docs/CLASS_JOINING_PLAN.md`) waits for the founder's OK.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

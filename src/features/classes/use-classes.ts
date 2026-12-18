@@ -6,15 +6,23 @@
  */
 import { useMemo } from "react";
 import { useLocalPref } from "@/features/trade/use-local-pref";
-import { makeCode, type AssignmentDraft, type ClassDraft, type MentorClass } from "./class-rules";
+import {
+  LINK_BYTES,
+  makeCode,
+  makeLinkToken,
+  type AssignmentDraft,
+  type ClassDraft,
+  type MentorClass,
+} from "./class-rules";
 import { cleanText } from "./class-text";
 import { deviceTimeZone } from "./class-time";
 import { readClasses } from "./read-classes";
 
 export const CLASSES_KEY = "jaguar-classes";
 
-/** A code from the browser's secure random source, so it can't be guessed from the last one. */
-const newCode = () => ({
+/** From the browser's secure random source, so neither can be guessed from the last one. */
+const newInvite = () => ({
+  linkToken: makeLinkToken(crypto.getRandomValues(new Uint8Array(LINK_BYTES))),
   code: makeCode(crypto.getRandomValues(new Uint8Array(8))),
   codeMadeAt: Date.now(),
 });
@@ -30,12 +38,12 @@ export function useClasses() {
     /** Gives back the new class's id, to open it. */
     create: (d: ClassDraft): string => {
       const id = crypto.randomUUID();
-      save([{ ...d, ...newCode(), id, createdAt: Date.now(), assignments: [] }, ...classes]);
+      save([{ ...d, ...newInvite(), id, createdAt: Date.now(), assignments: [] }, ...classes]);
       return id;
     },
     update: (id: string, d: ClassDraft) => change(id, (c) => ({ ...c, ...d })),
-    /** For a link that reached the wrong people: the old code stops, students inside stay. */
-    renewCode: (id: string) => change(id, (c) => ({ ...c, ...newCode() })),
+    /** For a link that reached the wrong people: the old link and code stop, students inside stay. */
+    renewInvite: (id: string) => change(id, (c) => ({ ...c, ...newInvite() })),
     /**
      * An assignment carries its own rules, so changing the class later never
      * turns a trade that was fine when it was made into a mistake.

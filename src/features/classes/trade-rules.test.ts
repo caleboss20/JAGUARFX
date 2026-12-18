@@ -20,6 +20,7 @@ const FREE: TradeRules = {
   needStop: false,
   minReward: null,
   hours: null,
+  side: null,
   countBroken: true,
   timeZone: "UTC",
 };
@@ -27,6 +28,7 @@ const trade = (o: Partial<StudentTrade> = {}): StudentTrade => ({
   id: "t",
   symbol: "EUR_USD",
   side: "buy",
+  strategy: null,
   riskPct: 1,
   reward: 2,
   resultPct: 1,
@@ -153,4 +155,13 @@ it("refuses hours that are empty or the same at both ends", () => {
 it("gives a result in R only when the risk is known", () => {
   expect(resultR(trade({ riskPct: 0.5, resultPct: 1 }))).toBe(2);
   expect(resultR(trade({ riskPct: null }))).toBeNull();
+});
+
+it("marks a sell when the mentor asked for buys only, and nothing when both are fine", () => {
+  const trades = [trade(), trade({ side: "sell" })];
+  expect(breaks({ side: "buy" }, ...trades)).toEqual([[], ["side"]]);
+  expect(breaks({ side: "sell" }, ...trades)).toEqual([["side"], []]);
+  expect(breaks({}, ...trades)).toEqual([[], []]);
+  expect(rulesText({ ...FREE, side: "buy" })).toEqual(["buys only"]);
+  expect(breakDetail("side", { ...FREE, side: "buy" }, "")).toBe("Traded the wrong way: buys only");
 });

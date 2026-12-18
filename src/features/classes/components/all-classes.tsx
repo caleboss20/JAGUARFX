@@ -18,13 +18,14 @@ import {
   type GroupProgress,
 } from "../mentor-dashboard";
 import { BREAK_TEXT } from "../trade-rules";
+import { Figures, FLAT_CARD } from "./figures";
 import { RuleList } from "./rule-list";
 import { Face } from "./student-progress";
-import { WeekChart } from "./week-chart";
+import { TradeBars } from "./trade-bars";
 import { clockTime, lessonLine, shortDay, studentCount } from "./words";
 
-/** Flat: the founder wants no shadows on the dashboard. */
-const CARD = "bg-surface-raised rounded-2xl";
+const weekday = (date: string) =>
+  new Date(date).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
 
 /** The rest are one click away, in their class. */
 const SEE_FIRST = 4;
@@ -50,20 +51,27 @@ export function AllClasses({
             {groups.length} {groups.length === 1 ? "class" : "classes"}, {studentCount(d.students)}
           </p>
         </div>
-        {!example && (
-          <div className="flex gap-2">
-            <ButtonLink
-              href={addressOf({ at: "dashboard", example: true })}
-              variant="ghost"
-              className="h-10"
-            >
-              See an example
-            </ButtonLink>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink
+            href={addressOf({ at: "dashboard", example: !example })}
+            variant="ghost"
+            className="h-10"
+          >
+            {example ? "Close example" : "See an example"}
+          </ButtonLink>
+          <ButtonLink
+            href={addressOf({ at: "progress", example })}
+            variant="secondary"
+            className="h-10"
+          >
+            Student progress
+          </ButtonLink>
+          {!example && (
             <ButtonLink href={addressOf({ at: "new" })} className="h-10 px-5 font-semibold">
               New class
             </ButtonLink>
-          </div>
-        )}
+          )}
+        </div>
       </header>
 
       <div className="grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]">
@@ -73,12 +81,27 @@ export function AllClasses({
 
       {d.students > 0 && (
         <>
-          <Figures d={d} />
+          <Figures
+            figures={[
+              {
+                value: String(d.students),
+                text: `students in your ${groups.length === 1 ? "class" : `${groups.length} classes`}`,
+              },
+              {
+                value: `${d.finished} of ${d.students}`,
+                text: "students finished their assignment",
+              },
+              { value: String(d.trades), text: "trades students made for those assignments" },
+              { value: `${d.clean} of ${d.trades}`, text: "of those trades kept every rule" },
+            ]}
+          />
           <div className="grid gap-5 @2xl:grid-cols-2">
-            <section className={cn(CARD, "p-6")}>
-              <h2 className="text-[15px] font-semibold">Assignment trades, last 7 days</h2>
+            <section className={cn(FLAT_CARD, "p-6")}>
+              <h2 className="text-[15px] font-semibold">Trades students made in the last 7 days</h2>
               <div className="mt-8">
-                <WeekChart days={d.days} />
+                <TradeBars
+                  bars={d.days.map((x) => ({ ...x, key: x.date, label: weekday(x.date) }))}
+                />
               </div>
             </section>
             <SeeFirst d={d} example={example} />
@@ -116,7 +139,7 @@ function Lead({ d }: { d: Dashboard }) {
       </p>
       <p className="border-border text-muted tabular border-t pt-4 text-[13.5px]">
         {d.students === 0
-          ? "Students can't join yet. Set up your classes and assignments meanwhile."
+          ? "Open a class to send students its link and code."
           : d.worst
             ? `Most common mistake: ${BREAK_TEXT[d.worst.kind].toLowerCase()} (${studentCount(d.worst.students)})`
             : "No rules broken so far"}
@@ -161,36 +184,10 @@ function NextLesson({ groups, now }: { groups: ClassGroup[]; now: number }) {
   );
 }
 
-function Figures({ d }: { d: Dashboard }) {
-  const figures = [
-    { name: "Students", value: d.students, note: "in all your classes" },
-    { name: "Finished", value: d.finished, note: `of ${studentCount(d.students)}` },
-    { name: "Trades", value: d.trades, note: "in the current assignments" },
-    {
-      name: "Kept the rules",
-      value: d.trades > 0 ? `${Math.round((d.clean / d.trades) * 100)}%` : "None yet",
-      note: `${d.clean} of ${d.trades} trades`,
-    },
-  ];
-  return (
-    <dl className="grid grid-cols-2 gap-5 @3xl:grid-cols-4">
-      {figures.map((f) => (
-        <div key={f.name} className={cn(CARD, "p-5")}>
-          <dt className="text-muted text-[13px]">{f.name}</dt>
-          <dd className="font-display tabular mt-2.5 text-[28px] leading-none font-semibold tracking-tight">
-            {f.value}
-          </dd>
-          <dd className="text-muted tabular mt-2 text-[12.5px]">{f.note}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** Who to write to, each opening on their trades. */
 function SeeFirst({ d, example }: { d: Dashboard; example: boolean }) {
   return (
-    <section className={cn(CARD, "p-6")}>
+    <section className={cn(FLAT_CARD, "p-6")}>
       <h2 className="text-[15px] font-semibold">See these students first</h2>
       {d.needs.length === 0 && (
         <p className="text-muted mt-4 text-[13.5px]">Nobody needs you right now.</p>
@@ -241,7 +238,7 @@ function ClassTile({
     <Link
       href={addressOf({ at: "class", classId: cls.id, example })}
       className={cn(
-        CARD,
+        FLAT_CARD,
         "focus-visible:outline-brand flex h-full flex-col p-6 focus-visible:outline-2 focus-visible:outline-offset-2",
       )}
     >

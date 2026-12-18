@@ -52,6 +52,8 @@ export type ClassDraft = {
   language: string;
   /** The markets taught, from symbols.ts; empty means all of them. */
   markets: string[];
+  /** What the class calls its setups; students tag each trade with one. */
+  strategies: string[];
   startingBalance: number;
   lessons: Lessons;
   /** The mentor says yes to each student before they are in. */
@@ -62,9 +64,11 @@ export type ClassDraft = {
 } & TradeRules;
 export type MentorClass = ClassDraft & {
   id: string;
-  /** What students type, or what the invite link carries. */
+  /** The secret part of the invite link. Empty in classes made before links existed. */
+  linkToken: string;
+  /** What students type after opening the link: they need both to get in. */
   code: string;
-  /** When the code was made: its days count from here. */
+  /** When the link and code were made: its days count from here. */
   codeMadeAt: number;
   createdAt: number;
   /** Newest first: the first one is the current assignment. */
@@ -83,6 +87,8 @@ export const LIMITS = {
   name: { min: 2, max: 40 },
   about: { min: 0, max: 240 },
   title: { min: 2, max: 60 },
+  strategies: { min: 0, max: 8 },
+  strategy: { min: 2, max: 30 },
   balance: { min: 100, max: 10_000_000 },
   trades: { min: 1, max: 100 },
   students: { min: 1, max: 500 },
@@ -110,6 +116,10 @@ export function classProblems(d: ClassDraft): Problems<ClassDraft> {
   }
   if (!within(d.about.length, LIMITS.about)) out.about = "Use 240 letters at most.";
   else if (hasLink(d.about)) out.about = NO_LINKS;
+  if (!within(d.strategies.length, LIMITS.strategies)) out.strategies = "Use 8 at most.";
+  else if (!d.strategies.every((s) => within(s.length, LIMITS.strategy)))
+    out.strategies = "Use 2 to 30 letters for each.";
+  else if (d.strategies.some(hasLink)) out.strategies = NO_LINKS;
   if (!isLanguage(d.language)) out.language = "Pick a language.";
   if (!d.markets.every(isOffered)) out.markets = "Pick from the list.";
   if (!within(d.startingBalance, LIMITS.balance))
@@ -145,6 +155,13 @@ export function makeCode(bytes: Uint8Array): string {
   ).join("");
   return `${letters.slice(0, CODE_LENGTH / 2)}-${letters.slice(CODE_LENGTH / 2)}`;
 }
+
+/** 16 random bytes have more forms than anyone could ever try. */
+export const LINK_BYTES = 16;
+
+/** The link's secret as 32 letters and digits that are safe in a web address. */
+export const makeLinkToken = (bytes: Uint8Array): string =>
+  Array.from(bytes.slice(0, LINK_BYTES), (b) => b.toString(16).padStart(2, "0")).join("");
 
 // ---------------------------------------------------------------- checking --
 

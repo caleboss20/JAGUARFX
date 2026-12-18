@@ -1,11 +1,12 @@
 /**
- * A made-up class, so a mentor can see a full one before anyone joins. The
- * people and trades are invented, and the screen always says so. The faces are
- * stock photos (docs/design-refs/photo-credits.md), one file per first name. The numbers
- * go through the same rules as a real class.
+ * Two made-up classes, so a mentor can see full ones before anyone joins. The
+ * people and trades are invented, and shown only after "See an example". The
+ * faces are stock photos (docs/design-refs/photo-credits.md), one file per first
+ * name. The numbers go through the same rules as a real class.
  */
 import type { ClassDraft } from "./class-rules";
 import { dateIn, momentIn } from "./class-time";
+import { PAST_WEEKS, pastAssignments, pastTrades, type Story } from "./example-history";
 import type { ClassGroup } from "./mentor-dashboard";
 import { SESSIONS, type StudentTrade, type TradeRules } from "./trade-rules";
 
@@ -19,6 +20,7 @@ const RULES: TradeRules = {
   maxTradesPerDay: 3,
   maxDailyLossPct: null,
   hours: [SESSIONS.london.window],
+  side: null,
   countBroken: true,
   timeZone: "Africa/Accra",
 };
@@ -26,6 +28,18 @@ const RULES: TradeRules = {
 /** [market, side, risk %, result in R] */
 type Row = [string, "buy" | "sell", number, number];
 type Person = [string, Row[]];
+
+/** How the weeks before went; anyone not here was steady. */
+const STEADY: Story = { keepsAtFirst: 0.85, keepsNow: 0.85, wins: 0.39, tradesAWeek: 3 };
+const STORIES: Record<string, Story> = {
+  "Ama Serwaa": { keepsAtFirst: 0.5, keepsNow: 1, wins: 0.46, tradesAWeek: 4 },
+  "Abena Osei": { keepsAtFirst: 0.6, keepsNow: 0.95, wins: 0.43, tradesAWeek: 4 },
+  "Kwame Boateng": { keepsAtFirst: 0.9, keepsNow: 0.3, wins: 0.28, tradesAWeek: 4 },
+  "Yaw Darko": { keepsAtFirst: 0.8, keepsNow: 0.75, wins: 0.35, tradesAWeek: 1 },
+  "Lucas Meyer": { keepsAtFirst: 0.65, keepsNow: 1, wins: 0.45, tradesAWeek: 3 },
+  "Aiko Tanaka": { keepsAtFirst: 0.85, keepsNow: 0.45, wins: 0.33, tradesAWeek: 3 },
+};
+
 /** Each has a picture in public/class, named after the first name. */
 const LONDON: Person[] = [
   [
@@ -121,6 +135,7 @@ const EXAMPLES: Example[] = [
       name: "London Session Class",
       mentorName: "Example mentor",
       about: "We trade the London open with a small, fixed risk.",
+      strategies: ["London breakout", "Trend pullback"],
       language: "en",
       markets: ["EUR_USD", "GBP_USD"],
       startingBalance: 2_500,
@@ -140,7 +155,8 @@ const EXAMPLES: Example[] = [
     draft: {
       name: "New York Class",
       mentorName: "Example mentor",
-      about: "One setup on GBP/USD, traded the same way every day.",
+      about: "Simple setups on GBP/USD, traded the same way every day.",
+      strategies: ["Break and retest", "Trend pullback"],
       language: "en",
       markets: ["GBP_USD"],
       startingBalance: 10_000,
@@ -186,9 +202,10 @@ function build(e: Example, now: number): ClassGroup {
       ...e.draft,
       ...e.rules,
       id: e.id,
-      code: "DEMO-2026",
+      linkToken: "x7Kq2mVt9RbE4nWc",
+      code: "JAGR-2026",
       codeMadeAt: start,
-      createdAt: start - 20 * DAY,
+      createdAt: start - (PAST_WEEKS * 7 + 1) * DAY,
       assignments: [
         {
           ...e.task,
@@ -197,22 +214,33 @@ function build(e: Example, now: number): ClassGroup {
           createdAt: start,
           dueAt: now + 2 * DAY,
         },
+        ...pastAssignments(e.task, e.rules, start),
       ],
     },
     students: e.people.map(([name, rows], person) => ({
       id: name,
       name,
       photo: `/class/${name.split(" ")[0].toLowerCase()}.webp`,
-      trades: rows.map(([symbol, side, riskPct, resultR], i): StudentTrade => ({
-        id: `${name}-${i}`,
-        symbol,
-        side,
-        riskPct,
-        reward: 2,
-        resultPct: riskPct * resultR,
-        openedAt: openedAt(person, i),
-        closedAt: openedAt(person, i) + HOUR,
-      })),
+      trades: [
+        ...pastTrades(
+          STORIES[name] ?? STEADY,
+          person + 1,
+          e.task.symbol,
+          e.draft.strategies,
+          days.map((day) => momentIn(day, e.times[0], e.zone)),
+        ),
+        ...rows.map(([symbol, side, riskPct, resultR], i): StudentTrade => ({
+          id: `${name}-${i}`,
+          symbol,
+          side,
+          strategy: e.draft.strategies[i % 2],
+          riskPct,
+          reward: 2,
+          resultPct: riskPct * resultR,
+          openedAt: openedAt(person, i),
+          closedAt: openedAt(person, i) + HOUR,
+        })),
+      ],
     })),
   };
 }

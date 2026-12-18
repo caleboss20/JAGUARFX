@@ -38,6 +38,9 @@ describe("saved classes", () => {
       approveStudents: true,
       inviteDays: 30,
       codeMadeAt: 7,
+      linkToken: "",
+      strategies: [],
+      side: null,
     });
     expect(c.assignments).toHaveLength(1);
     expect(c.assignments[0]).toMatchObject({ maxDailyLossPct: null, timeZone: ZONE });
@@ -54,6 +57,8 @@ describe("saved classes", () => {
       timeZone: "Mars/Base",
       hours: [{ from: "1", to: "2", zone: 5 }, null],
       minReward: "2",
+      side: "short",
+      strategies: ["Breakout", 4, ""],
     });
     expect(c).toMatchObject({
       markets: ["EUR_USD"],
@@ -65,6 +70,8 @@ describe("saved classes", () => {
       timeZone: ZONE,
       hours: null,
       minReward: null,
+      side: null,
+      strategies: ["Breakout"],
     });
   });
   it("leaves out a class whose limit is damaged, rather than lifting the limit", () => {

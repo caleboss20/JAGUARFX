@@ -10,7 +10,7 @@
  */
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   classMistakes,
   classProgress,
@@ -23,6 +23,7 @@ import {
   type Student,
 } from "../class-rules";
 import { BREAK_TEXT } from "../trade-rules";
+import { addressOf } from "../class-places";
 import { AssignmentForm } from "./assignment-form";
 import { InviteCard } from "./invite-card";
 import { PawTrail } from "./paw-trail";
@@ -37,7 +38,8 @@ export function ClassHome({
   now,
   onAssign,
   onChangeClass,
-  onNewCode,
+  onNewInvite,
+  example = false,
 }: {
   cls: MentorClass;
   students: Student[];
@@ -47,7 +49,8 @@ export function ClassHome({
   /** Left out for the example class, which can't be changed. */
   onAssign?: (d: AssignmentDraft) => void;
   onChangeClass?: () => void;
-  onNewCode?: () => void;
+  onNewInvite?: () => void;
+  example?: boolean;
 }) {
   const [setting, setSetting] = useState(false);
   const task = cls.assignments[0] as Assignment | undefined;
@@ -68,6 +71,13 @@ export function ClassHome({
           </p>
         </div>
         <div className="flex gap-2">
+          <ButtonLink
+            href={addressOf({ at: "progress", classId: cls.id, example })}
+            variant="secondary"
+            className="h-10"
+          >
+            Student progress
+          </ButtonLink>
           {onChangeClass && (
             <Button variant="secondary" onClick={onChangeClass} className="h-10">
               Class settings
@@ -118,7 +128,7 @@ export function ClassHome({
             )}
           </div>
         )}
-        <InviteCard cls={cls} now={now} onNewCode={onNewCode} />
+        <InviteCard cls={cls} now={now} onNewInvite={onNewInvite} />
       </div>
 
       {students.length === 0 && (
@@ -132,7 +142,12 @@ export function ClassHome({
         </div>
       )}
       {students.length > 0 && task && (
-        <StudentProgress progress={progress} task={task} first={firstStudent} />
+        <StudentProgress
+          progress={progress}
+          task={task}
+          first={firstStudent}
+          overTime={(student) => addressOf({ at: "progress", classId: cls.id, student, example })}
+        />
       )}
     </div>
   );

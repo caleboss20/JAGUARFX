@@ -18,6 +18,8 @@ export type ClassForm = {
   name: string;
   mentorName: string;
   about: string;
+  /** Names with commas between them. */
+  strategies: string;
   language: string;
   markets: string[];
   balance: string;
@@ -37,6 +39,7 @@ export const emptyForm = (timeZone: string): ClassForm => ({
   name: "",
   mentorName: "",
   about: "",
+  strategies: "",
   language: DEFAULTS.language,
   markets: [],
   balance: "",
@@ -55,6 +58,7 @@ export const formOf = (c: MentorClass): ClassForm => ({
   name: c.name,
   mentorName: c.mentorName,
   about: c.about,
+  strategies: c.strategies.join(", "),
   language: c.language,
   markets: c.markets,
   balance: String(c.startingBalance),
@@ -66,10 +70,14 @@ export const formOf = (c: MentorClass): ClassForm => ({
   inviteDays: inviteText(c.inviteDays),
 });
 
+/** "Breakout, pullback" as two names; empty ones and repeats are dropped. */
+const namesIn = (text: string) => [...new Set(text.split(",").map(cleanText).filter(Boolean))];
+
 export const draftOf = (f: ClassForm): ClassDraft => ({
   name: cleanText(f.name),
   mentorName: cleanText(f.mentorName),
   about: cleanText(f.about),
+  strategies: namesIn(f.strategies),
   language: f.language,
   markets: f.markets,
   startingBalance: typedNumber(f.balance),
@@ -90,6 +98,7 @@ export function readForm(raw: string, timeZone: string): ClassForm {
     name: text("name"),
     mentorName: text("mentorName"),
     about: text("about"),
+    strategies: text("strategies"),
     language: text("language"),
     markets: asValues(saved.markets).filter(
       (m): m is string => typeof m === "string" && isOffered(m),

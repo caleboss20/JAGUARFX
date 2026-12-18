@@ -52,6 +52,12 @@ const DAY_LOSS: BoxRule = {
   placeholder: "3",
 };
 
+const SIDES: { label: string; side: RulesForm["side"] }[] = [
+  { label: "Both", side: null },
+  { label: "Buys only", side: "buy" },
+  { label: "Sells only", side: "sell" },
+];
+
 export function RuleSwitches({
   idPrefix,
   rules,
@@ -107,6 +113,16 @@ export function RuleSwitches({
         {boxRule(REWARD)}
         {boxRule(DAY_TRADES)}
         {boxRule(DAY_LOSS)}
+        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
+          <RuleText title="Buys or sells" text="Both, or only the direction you are teaching." />
+          <div role="group" aria-label="Buys or sells" className="flex gap-1.5">
+            {SIDES.map((s) => (
+              <Pill key={s.label} on={rules.side === s.side} onClick={() => set({ side: s.side })}>
+                {s.label}
+              </Pill>
+            ))}
+          </div>
+        </li>
         <HoursRule
           idPrefix={idPrefix}
           hours={rules.hours}
@@ -147,14 +163,20 @@ function Rule({
   return (
     <li className="py-4">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-[14px] font-semibold">{title}</p>
-          <p className="text-muted mt-0.5 text-[12.5px] leading-snug">{text}</p>
-        </div>
+        <RuleText title={title} text={text} />
         <Switch on={on} label={title} onClick={onToggle} />
       </div>
       {on && children && <div className="mt-3.5">{children}</div>}
     </li>
+  );
+}
+
+function RuleText({ title, text }: { title: string; text: string }) {
+  return (
+    <div>
+      <p className="text-[14px] font-semibold">{title}</p>
+      <p className="text-muted mt-0.5 text-[12.5px] leading-snug">{text}</p>
+    </div>
   );
 }
 

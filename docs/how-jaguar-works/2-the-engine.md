@@ -427,6 +427,7 @@ rule puts the student at the top of the list.
   with no target breaks this rule. 0.01 is forgiven, because markets round prices.
 - Hours: judged by when the trade opened. Sessions are kept in their own city's
   time zone, so they follow its clock changes. Hours can pass midnight.
+- Direction: buys only or sells only, when the mentor teaches one side.
 - Trades in a day and loss in a day (wins count back): a trade belongs to the day
   it closed, by the class's clock.
 - `countBroken`: whether a trade that broke a rule still counts.
@@ -439,8 +440,17 @@ treated as "no limit".
 current assignment. Its days follow the mentor's own clock, because it's about
 their week; whether a trade broke a rule still follows the class's clock.
 
+**Progress over time** (`performance.ts`) takes every trade of every assignment,
+past and current. Each is judged once, by the rules of the newest assignment
+when it closed, so changing a rule today never rewrites the past. Averages in R
+leave out trades with no stop. A student is getting better or slipping when the
+later half of their trades kept the rules at least 10 percentage points more or
+less often than the earlier half, with at least 10 trades to compare. More than
+16 weeks are shown as months. `example-history.ts` makes the example's past
+weeks from a fixed seed, so they are the same on every visit.
+
 **Every place has its own address** (`class-places.ts`): the dashboard, the new
-class form, a class, a student in it, its settings. An address that leads nowhere
+class form, a class, a student in it, its settings, student progress. An address that leads nowhere
 shows the dashboard. Saving a form replaces its address, so Back never returns to
 a form that is already saved.
 

@@ -42,6 +42,7 @@ export function ClassPreview({
 
       <dl className="border-border mt-5 space-y-3 border-t pt-5 text-[13px]">
         <Row name="Markets" value={marketsText(d.markets)} />
+        {d.strategies.length > 0 && <Row name="Strategies" value={d.strategies.join(", ")} />}
         <Row name="Rules" value={rules.length > 0 ? rules : "No rules"} />
         <Row
           name="Lessons"

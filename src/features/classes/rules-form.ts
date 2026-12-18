@@ -11,6 +11,7 @@ import {
   SESSIONS,
   type SessionId,
   type TradeRules,
+  type TradeSide,
 } from "./trade-rules";
 
 export type RuleBox = { on: boolean; value: string };
@@ -29,6 +30,8 @@ export type RulesForm = {
     from: string;
     to: string;
   };
+  /** null is both: buys and sells. */
+  side: TradeSide | null;
   countBroken: boolean;
 };
 
@@ -42,6 +45,7 @@ export const NO_RULES: RulesForm = {
   dayTrades: OFF,
   dayLoss: OFF,
   hours: { on: false, sessions: [], own: false, from: "", to: "" },
+  side: null,
   countBroken: true,
 };
 
@@ -57,6 +61,7 @@ export const rulesOf = (f: RulesForm, timeZone: string): TradeRules => ({
         ...(f.hours.own ? [{ from: f.hours.from, to: f.hours.to, zone: timeZone }] : []),
       ]
     : null,
+  side: f.side,
   countBroken: f.countBroken,
   timeZone,
 });
@@ -80,6 +85,7 @@ export function rulesFormOf(r: TradeRules): RulesForm {
       from: own?.from ?? "",
       to: own?.to ?? "",
     },
+    side: r.side,
     countBroken: r.countBroken,
   };
 }
@@ -89,6 +95,9 @@ function readBox(v: unknown): RuleBox {
   const saved = asRecord<Record<string, unknown>>(v) ?? {};
   return { on: saved.on === true, value: textIn(saved.value) };
 }
+
+/** Anything but a clear "buy" or "sell" is both. */
+export const readSide = (v: unknown): TradeSide | null => (v === "buy" || v === "sell" ? v : null);
 
 /** Half-filled rules as saved; anything odd is off. */
 export function readRulesForm(v: unknown): RulesForm {
@@ -108,6 +117,7 @@ export function readRulesForm(v: unknown): RulesForm {
       from: textIn(hours.from),
       to: textIn(hours.to),
     },
+    side: readSide(saved.side),
     countBroken: saved.countBroken !== false,
   };
 }

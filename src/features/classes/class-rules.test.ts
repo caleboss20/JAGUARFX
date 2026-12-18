@@ -6,6 +6,7 @@ import {
   classProblems,
   classProgress,
   makeCode,
+  makeLinkToken,
   progressOf,
   inviteEndsAt,
   type Assignment,
@@ -23,6 +24,7 @@ const FREE: TradeRules = {
   needStop: false,
   minReward: null,
   hours: null,
+  side: null,
   countBroken: true,
   timeZone: "UTC",
 };
@@ -40,6 +42,7 @@ const trade = (o: Partial<StudentTrade> = {}): StudentTrade => ({
   id: "t",
   symbol: "EUR_USD",
   side: "buy",
+  strategy: null,
   riskPct: 1,
   reward: 2,
   resultPct: 1,
@@ -102,6 +105,7 @@ it("lets the mentor decide whether a trade that broke a rule counts", () => {
 describe("forms", () => {
   const gold: ClassDraft = {
     ...FREE,
+    strategies: [],
     name: "Gold",
     mentorName: "Ama",
     about: "",
@@ -132,13 +136,14 @@ describe("forms", () => {
       maxDailyLossPct: 101,
       minReward: 0,
       hours: [],
+      strategies: ["x"],
       timeZone: "Mars/Base",
       lessons: { days: [0], time: "" },
       maxStudents: 501,
       inviteDays: 9999,
     };
-    // The yes-or-no settings can't be wrong.
-    const yesNo = ["approveStudents", "needStop", "countBroken"];
+    // The yes-or-no settings and the side can't be wrong.
+    const yesNo = ["approveStudents", "needStop", "countBroken", "side"];
     const checked = Object.keys(bad).filter((key) => !yesNo.includes(key));
     expect(Object.keys(classProblems(bad)).sort()).toEqual(checked.sort());
   });
@@ -158,4 +163,9 @@ it("makes codes that are easy to read out", () => {
   expect(makeCode(new Uint8Array([0, 1, 2, 3, 255, 254, 100, 50]))).toMatch(
     /^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/,
   );
+});
+
+it("makes a link from all of its random bytes, with nothing that needs escaping", () => {
+  const token = makeLinkToken(Uint8Array.from({ length: 16 }, (_, i) => i * 17));
+  expect(token).toBe("00112233445566778899aabbccddeeff");
 });

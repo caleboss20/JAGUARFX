@@ -1,0 +1,182 @@
+/**
+ * How students do over time: every trade of every assignment, past and
+ * current, filtered by student, strategy and period. No screen here; see
+ * performance-page.tsx.
+ *
+ * Only trades made for an assignment are here: those have rules to be judged
+ * by. Each is judged by the rules it was made under, not by today's.
+ */
+import { progressOf, type CheckedTrade, type MentorClass, type Student } from "./class-rules";
+import { dateIn } from "./class-time";
+import type { ClassGroup } from "./mentor-dashboard";
+import { resultR } from "./trade-rules";
+
+export type Filter = {
+  /** null is everyone, every strategy, all time. */
+  studentId: string | null;
+  strategy: string | null;
+  days: number | null;
+};
+
+export type Stats = {
+  trades: number;
+  wins: number;
+  /** Trades that broke no rule. */
+  kept: number;
+  /** Average result in R; null when no trade had a stop loss to measure by. */
+  averageR: number | null;
+};
+
+/** One bar of the charts: a week, or a month when there are many weeks. */
+export type Period = {
+  /** Its first day. */
+  from: string;
+  clean: number;
+  broken: number;
+  /** Everything made or lost up to its end, in R. */
+  runningR: number;
+};
+
+/** Is a student keeping the rules more often than before? */
+export type Change = "better" | "steady" | "slipping" | "tooFew";
+
+export type Performance = {
+  all: Stats;
+  by: "week" | "month";
+  periods: Period[];
+  strategies: ({ name: string } & Stats)[];
+  students: ({ student: Student; cls: MentorClass; change: Change } & Stats)[];
+};
+
+type Judged = { student: Student; cls: MentorClass; trade: CheckedTrade };
+
+const DAY = 86_400_000;
+/** More weekly bars than this get too thin to read. */
+const MOST_WEEKS = 16;
+/** Fewer trades than this say more about luck than about the student. */
+const TRADES_TO_COMPARE = 10;
+/** A smaller move than this, in percentage points, counts as steady. */
+const REAL_CHANGE = 10;
+
+/** Trades a student tagged with no strategy. */
+export const NO_STRATEGY = "No strategy named";
+const strategyOf = (t: CheckedTrade) => t.strategy ?? NO_STRATEGY;
+
+/** Each trade once, under the assignment that was the newest when it closed. */
+function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
+  return cls.assignments.flatMap((task, i) => {
+    const newer = cls.assignments.slice(0, i);
+    return students.flatMap((student) => {
+      const own = student.trades.filter((t) => !newer.some((a) => t.closedAt >= a.createdAt));
+      return progressOf({ ...student, trades: own }, task, now).trades.map((trade) => ({
+        student,
+        cls,
+        trade,
+      }));
+    });
+  });
+}
+
+const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
+const isClean = (j: Judged) => j.trade.breaks.length === 0;
+const inR = (judged: Judged[]) => judged.map((j) => resultR(j.trade)).filter((r) => r !== null);
+
+function statsOf(judged: Judged[]): Stats {
+  const results = inR(judged);
+  return {
+    trades: judged.length,
+    wins: judged.filter((j) => j.trade.resultPct > 0).length,
+    kept: judged.filter(isClean).length,
+    averageR: results.length > 0 ? sum(results) / results.length : null,
+  };
+}
+
+/** The later half of their trades against the earlier half. `judged` is oldest first. */
+function changeOf(judged: Judged[]): Change {
+  if (judged.length < TRADES_TO_COMPARE) return "tooFew";
+  const half = Math.floor(judged.length / 2);
+  const rate = (part: Judged[]) => (part.filter(isClean).length / part.length) * 100;
+  const moved = rate(judged.slice(half)) - rate(judged.slice(0, half));
+  return moved >= REAL_CHANGE ? "better" : moved <= -REAL_CHANGE ? "slipping" : "steady";
+}
+
+const isoDate = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** The Monday of a date's week. */
+const mondayOf = (date: string) => {
+  const t = Date.parse(date);
+  const daysSinceMonday = (new Date(t).getUTCDay() + 6) % 7;
+  return isoDate(t - daysSinceMonday * DAY);
+};
+const firstOfMonth = (date: string) => `${date.slice(0, 7)}-01`;
+const nextMonth = (first: string) => {
+  const d = new Date(first);
+  return isoDate(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+};
+
+/** Every week or month from the first trade to today, the quiet ones included. */
+function periodsOf(judged: Judged[], now: number, zone: string) {
+  if (judged.length === 0) return { by: "week" as const, periods: [] };
+  const first = dateIn(judged[0].trade.closedAt, zone);
+  const today = dateIn(now, zone);
+  const weeks = (Date.parse(mondayOf(today)) - Date.parse(mondayOf(first))) / (7 * DAY) + 1;
+  const by: "week" | "month" = weeks <= MOST_WEEKS ? "week" : "month";
+  const start = by === "week" ? mondayOf : firstOfMonth;
+  const next = by === "week" ? (from: string) => isoDate(Date.parse(from) + 7 * DAY) : nextMonth;
+
+  const periods: Period[] = [];
+  let runningR = 0;
+  for (let from = start(first); from <= today; from = next(from)) {
+    const mine = judged.filter((j) => start(dateIn(j.trade.closedAt, zone)) === from);
+    const clean = mine.filter(isClean).length;
+    runningR += sum(inR(mine));
+    periods.push({ from, clean, broken: mine.length - clean, runningR });
+  }
+  return { by, periods };
+}
+
+/** `zone` is the mentor's own: it decides which week a trade falls in. */
+export function performanceOf(
+  groups: ClassGroup[],
+  filter: Filter,
+  now: number,
+  zone: string,
+): Performance {
+  const since = filter.days === null ? -Infinity : now - filter.days * DAY;
+  const judged = groups
+    .flatMap((g) => judgedTrades(g, now))
+    .filter(
+      ({ student, trade }) =>
+        trade.closedAt >= since &&
+        (filter.studentId === null || student.id === filter.studentId) &&
+        (filter.strategy === null || strategyOf(trade) === filter.strategy),
+    )
+    .sort((x, y) => x.trade.closedAt - y.trade.closedAt);
+
+  const names = [...new Set(judged.map((j) => strategyOf(j.trade)))];
+  return {
+    all: statsOf(judged),
+    ...periodsOf(judged, now, zone),
+    strategies: names
+      .map((name) => ({ name, ...statsOf(judged.filter((j) => strategyOf(j.trade) === name)) }))
+      .sort((x, y) => y.trades - x.trades),
+    students: groups
+      .flatMap(({ cls, students }) =>
+        students.map((student) => {
+          const own = judged.filter((j) => j.cls === cls && j.student === student);
+          return { student, cls, change: changeOf(own), ...statsOf(own) };
+        }),
+      )
+      .filter((row) => row.trades > 0)
+      .sort((x, y) => y.kept / y.trades - x.kept / x.trades || y.trades - x.trades),
+  };
+}
+
+/** Every strategy students have used, for the filter. */
+export const strategiesUsed = (groups: ClassGroup[]): string[] =>
+  [
+    ...new Set(
+      groups.flatMap((g) =>
+        g.students.flatMap((s) => s.trades.map((t) => t.strategy ?? NO_STRATEGY)),
+      ),
+    ),
+  ].sort();

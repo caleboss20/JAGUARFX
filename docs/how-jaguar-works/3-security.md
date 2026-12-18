@@ -127,8 +127,11 @@ know the mentor, so those are treated as untrusted text:
   language still works.
 
 Who gets in: the mentor approves each student unless they choose otherwise, a
-class has a most number of students, and an invite code ends (30 days unless
-changed) and can be replaced. Codes come from the browser's secure random source.
+class has a most number of students, and an invite ends (30 days unless
+changed) and can be replaced. It has two parts, sent separately: a link with 32
+random letters and digits, and a code. Both come from the browser's secure random
+source. The plan for joining, with both stored only as hashes, is in
+`docs/CLASS_JOINING_PLAN.md`.
 
 **These checks run in the browser, so today they help honest people only.** Before
 students can join, the database must do all of them itself: the text and number

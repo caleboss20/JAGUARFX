@@ -14,6 +14,7 @@ import {
 } from "./class-rules";
 import { DAYS_IN_WEEK, isClockTime, isTimeZone, type Lessons } from "./class-time";
 import { isLanguage } from "./languages";
+import { readSide } from "./rules-form";
 import { isWindow, type TradeRules, type TradingWindow } from "./trade-rules";
 
 /** What a setting is when the mentor hasn't touched it. The safer choice where safety is involved. */
@@ -52,6 +53,7 @@ const readRules = (v: Partial<TradeRules>, zone: string): TradeRules => ({
   needStop: v.needStop === true,
   minReward: numberOrNull(v.minReward),
   hours: readHours(v.hours),
+  side: readSide(v.side),
   countBroken: v.countBroken !== false,
   maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
   maxDailyLossPct: numberOrNull(v.maxDailyLossPct),
@@ -81,6 +83,7 @@ function readClass(c: MentorClass, zone: string): MentorClass {
   const settings: ClassDraft = {
     name: c.name,
     startingBalance: c.startingBalance,
+    strategies: asValues(c.strategies).filter(isText).slice(0, LIMITS.strategies.max),
     ...rules,
     mentorName: isText(c.mentorName) ? c.mentorName : "",
     about: isText(c.about) ? c.about : "",
@@ -98,6 +101,7 @@ function readClass(c: MentorClass, zone: string): MentorClass {
   return {
     ...settings,
     id: c.id,
+    linkToken: isText(c.linkToken) ? c.linkToken : "",
     code: c.code,
     codeMadeAt: isNumber(c.codeMadeAt) ? c.codeMadeAt : c.createdAt,
     createdAt: c.createdAt,

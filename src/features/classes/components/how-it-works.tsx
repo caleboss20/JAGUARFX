@@ -21,11 +21,11 @@ const SET_UP: Step[] = [
   },
   {
     title: "Invite your students",
-    text: "Share one link in the WhatsApp group you already have.",
+    text: "Send them your class link and give them the code. They need both to get in.",
   },
   {
     title: "Set an assignment",
-    text: "Pick the market, the number of trades, the most they can risk and the last day.",
+    text: "Pick the market, the number of trades, the rules and the last day.",
   },
 ];
 
@@ -36,7 +36,7 @@ const FOLLOW: Step[] = [
   },
   {
     title: "Track every trade",
-    text: "Open a student to see each trade: what they risked, how it ended and any limit it broke.",
+    text: "Open a student to see each trade: what they risked, how it ended and any rule it broke.",
   },
   {
     title: "Help the right student",

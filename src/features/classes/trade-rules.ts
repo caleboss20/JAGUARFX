@@ -10,6 +10,8 @@ import { cityOf, clockIn, dateIn, isClockTime, isTimeZone } from "./class-time";
 /** Part of a day when trades may be opened. Past midnight works: 22:00 to 02:00. */
 export type TradingWindow = { from: string; to: string; zone: string };
 
+export type TradeSide = "buy" | "sell";
+
 export type TradeRules = {
   /** Most to risk on one trade, in % of the balance. Here and below, null means the rule is off. */
   maxRiskPct: number | null;
@@ -22,6 +24,8 @@ export type TradeRules = {
   minReward: number | null;
   /** A trade must open inside one of these. */
   hours: TradingWindow[] | null;
+  /** Only buys, or only sells; null means both are fine. */
+  side: TradeSide | null;
   /** Does a trade that broke a rule still count towards the number to do? */
   countBroken: boolean;
   /** Whose midnight ends a day. */
@@ -110,11 +114,14 @@ const hoursText = (windows: TradingWindow[]) =>
     }),
   );
 
+const SIDE_TEXT: Record<TradeSide, string> = { buy: "buys only", sell: "sells only" };
+
 /** Only the rules that are on: ["up to 1% risk a trade", "a stop loss on every trade"]. */
 export function rulesText(r: TradeRules): string[] {
   const out: string[] = [];
   if (r.maxRiskPct !== null) out.push(`up to ${r.maxRiskPct}% risk a trade`);
   if (r.needStop) out.push("a stop loss on every trade");
+  if (r.side) out.push(SIDE_TEXT[r.side]);
   if (r.minReward !== null) out.push(`reward at least ${r.minReward} times the risk`);
   if (r.maxTradesPerDay !== null)
     out.push(`up to ${r.maxTradesPerDay} ${r.maxTradesPerDay === 1 ? "trade" : "trades"} a day`);
@@ -129,7 +136,9 @@ export function rulesText(r: TradeRules): string[] {
 export type StudentTrade = {
   id: string;
   symbol: string;
-  side: "buy" | "sell";
+  side: TradeSide;
+  /** One of the class's strategies, as the student tagged it. */
+  strategy: string | null;
   openedAt: number;
   closedAt: number;
   /** What the stop it opened with would have lost, in % of the balance; null with no stop. */
@@ -143,11 +152,13 @@ export type StudentTrade = {
 /** The result compared with what was risked (+2R is twice the risk); null with no stop. */
 export const resultR = (t: StudentTrade) => (t.riskPct ? t.resultPct / t.riskPct : null);
 
-export type Break = "noStop" | "risk" | "market" | "hours" | "reward" | "tooMany" | "dayLoss";
+export type Break =
+  "noStop" | "risk" | "market" | "side" | "hours" | "reward" | "tooMany" | "dayLoss";
 export const BREAK_TEXT: Record<Break, string> = {
   noStop: "No stop loss",
   risk: "Risked too much",
   market: "Traded another market",
+  side: "Traded the wrong way",
   hours: "Traded outside the hours",
   reward: "Aimed for too little",
   tooMany: "Too many trades in a day",
@@ -160,6 +171,7 @@ export function breakDetail(b: Break, r: TradeRules, market: string): string {
     noStop: "",
     risk: `the limit is ${r.maxRiskPct}%`,
     market: `this one is for ${market}`,
+    side: r.side ? SIDE_TEXT[r.side] : "",
     hours: `only in ${hoursText(r.hours ?? [])}`,
     reward: `the target should be ${r.minReward} times the risk or more`,
     tooMany: `the limit is ${r.maxTradesPerDay}`,
@@ -185,6 +197,7 @@ function ownBreaks(t: StudentTrade, r: TradeRules): Break[] {
   if (r.maxRiskPct !== null && t.riskPct !== null && t.riskPct > r.maxRiskPct + DUST)
     out.push("risk");
   if (r.minReward !== null && (t.reward ?? 0) < r.minReward - REWARD_ROUNDING) out.push("reward");
+  if (r.side && t.side !== r.side) out.push("side");
   if (r.hours && !r.hours.some((w) => inWindow(t.openedAt, w))) out.push("hours");
   return out;
 }

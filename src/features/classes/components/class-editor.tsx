@@ -151,6 +151,17 @@ function AboutPart({ form, set, problems }: PartProps) {
         problem={problems.about}
         className={WIDE}
       />
+      <Field
+        id="class-strategies"
+        label="Strategies you teach"
+        placeholder="London breakout, Trend pullback"
+        dir="auto"
+        hint="Optional, with a comma between them. Students pick one for each trade, so you can see which works for whom."
+        value={form.strategies}
+        onChange={(e) => set({ strategies: e.target.value })}
+        problem={problems.strategies}
+        className={WIDE}
+      />
       <Select
         id="class-language"
         label="Language you teach in"

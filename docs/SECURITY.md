@@ -95,12 +95,16 @@ never reaches the paper engine's prices.
 ## Before students can join a class
 
 Designed 18 Dec 2026, not built; the page is hidden on the live site. The browser
-checks in `features/classes` must be repeated by the database:
+checks in `features/classes` must be repeated by the database. The whole plan is
+in `docs/CLASS_JOINING_PLAN.md`:
 
 - A mentor can read a student's class trades only, never their own accounts,
   journal or notes. A student can read their own rows and the class's public card.
-- Joining goes through one server function that checks the code, its end date,
-  the student limit and approval together. The codes themselves can't be listed.
+- Joining goes through one server function that checks the link, the code, the end
+  date, the student limit and approval together. Both are stored only as hashes,
+  the code's with a secret key kept outside the tables.
+- The link and code must stop being part of the saved class first: cloud save
+  copies that as it is, which would defeat the hashes.
 - Guessing is limited per account and per address (a code has 31^8 forms, about
   850 billion).
 - Class name, mentor name and description: length, hidden characters and web

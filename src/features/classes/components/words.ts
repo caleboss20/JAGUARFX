@@ -33,3 +33,10 @@ export function lessonLine(cls: MentorClass, now: number): string {
     ? `Next lesson ${there}`
     : `Next lesson ${there} in ${cityOf(cls.timeZone)} (${here} for you)`;
 }
+
+/** "+1.8R", "-0.04R" */
+export const rText = (r: number, digits = 1) => `${r > 0 ? "+" : ""}${r.toFixed(digits)}R`;
+
+/** Green and red mean money made and lost, and nothing else. */
+export const resultColour = (n: number) =>
+  n > 0 ? "text-profit" : n < 0 ? "text-loss" : "text-muted";

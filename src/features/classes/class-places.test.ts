@@ -11,6 +11,8 @@ it("gives every place an address that leads back to it", () => {
     { at: "class", classId: "a b&c", student: "Ama Serwaa", example: true },
     { at: "class", classId: "x", student: undefined, example: false },
     { at: "settings", classId: "x" },
+    { at: "progress", classId: undefined, student: undefined, example: true },
+    { at: "progress", classId: "x", student: "y", example: false },
   ];
   for (const place of places) expect(read(addressOf(place))).toEqual(place);
 });

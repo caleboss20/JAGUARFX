@@ -86,9 +86,7 @@ export function MentorWelcome({
               </li>
             ))}
           </ul>
-          <p className="text-muted mt-2.5 text-[12px]">
-            Example. Names and trades are made up; the faces are stock photos.
-          </p>
+          <p className="text-muted mt-2.5 text-[12px]">Example class</p>
         </div>
       </section>
 
