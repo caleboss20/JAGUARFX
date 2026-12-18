@@ -97,3 +97,23 @@ More sources: https://algobars.com/educators, https://algobars.com/white-label-t
 https://www.howthemarketworks.com/classroom/, https://www.stocktrak.com/stock-market-simulations/,
 https://www.etnasoft.com/trading-educators/, https://www.skool.com/pricing, https://whop.com/pricing,
 https://selar.com/blog/?p=7651, https://skoolprep.com/skool-vs-whop
+
+## How well-known mentors run their teaching (read 18 Dec 2026)
+
+Public business pages and reviews; most numbers are the sellers' own claims.
+
+- **KojoForex (Ghana):** free course and signals for joining a recommended broker, then classes ($50, $250), a
+  course ($199) and one-to-one coaching ($2,000, includes a check of the student's journal).
+- **Brad Goh (Singapore):** 1% Club, mentorship by application. Also founded **EdgeFlo**, the closest product to
+  Jaguar's trader side: trade limits that block, plan checklist, automatic journal, AI reports. $32 or $54 a month,
+  billed yearly. No replay, built-in practice account or class tools mentioned.
+- **ICT:** teaches free on YouTube to a huge audience. Critics ask for proof of results.
+- **Rayner Teo:** $490 or $990 a year for weekly reports and guides; live Q&A on the higher plan.
+- **TJR:** many free videos, then a paid Discord. Some buyers say it repeats the free videos.
+- **Bear Bull Traders, Axia Futures:** simulator first, with group sessions and mentoring.
+
+Pattern: free content, then a paid community, then costly personal help. Personal feedback doesn't grow with the
+audience; that is the gap for Jaguar. Sources: https://www.kojoforex.com/, https://www.kojoforex.com/coaching,
+https://www.edgeflo.com/pricing, https://1percentclub.co/, https://www.tradingwithrayner.com/pte,
+https://ca.trustpilot.com/review/1percentclub.co?page=3, https://whop.methods.app/blog/tjrtrades-review,
+https://daytradingz.com/bear-bull-traders-review/, https://axiafutures.com
