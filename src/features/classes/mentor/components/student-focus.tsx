@@ -54,7 +54,16 @@ export function StudentPlaces({
 }
 
 /** @param trades one student's, oldest first */
-export function StudentFocus({ trades, name }: { trades: JudgedTrade[]; name: string }) {
+export function StudentFocus({
+  trades,
+  name,
+  hrefOf,
+}: {
+  trades: JudgedTrade[];
+  name: string;
+  /** The page with one trade on its chart. */
+  hrefOf: (trade: JudgedTrade) => string;
+}) {
   const [picked, setPicked] = useState<Break | null>(null);
   const focus = focusOn(trades);
   // Another strategy or period may not have the mistake that was picked.
@@ -104,7 +113,7 @@ export function StudentFocus({ trades, name }: { trades: JudgedTrade[]; name: st
               </button>
             )}
           </div>
-          <TradeList key={mistake?.id ?? "all"} trades={shown} />
+          <TradeList key={mistake?.id ?? "all"} trades={shown} hrefOf={hrefOf} />
         </section>
       </div>
     </>

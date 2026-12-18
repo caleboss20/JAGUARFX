@@ -56,7 +56,13 @@ export function OpenNowCard({
             .map(({ cls, student, trade: t, task, breaks }) => (
               <li key={`${student.id} ${t.id}`}>
                 <Link
-                  href={addressOf({ at: "class", classId: cls.id, student: student.id, example })}
+                  href={addressOf({
+                    at: "trade",
+                    classId: cls.id,
+                    student: student.id,
+                    trade: t.id,
+                    example,
+                  })}
                   className="hover:bg-foreground/5 -mx-3 flex items-center gap-3.5 rounded-xl px-3 py-3 transition-colors"
                 >
                   <Face student={student} />

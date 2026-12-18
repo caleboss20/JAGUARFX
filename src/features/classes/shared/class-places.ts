@@ -9,6 +9,7 @@
  *   ...&use=ID                     setting a new one from the library
  *   /class?view=library            saved assignments
  *   /class?class=ID&view=settings  that class's settings
+ *   /class?view=trade&class=ID&student=ID&trade=ID   one trade on its chart
  *   /class?view=progress           students over time; &class and &student narrow it
  *   /class?view=students           every student of every class
  *   /class?view=learning           a class they joined; &class=ID picks one, &tab=messages
@@ -27,6 +28,7 @@ export type Place =
       example: boolean;
     }
   | { at: "settings"; classId: string }
+  | { at: "trade"; classId: string; student: string; trade: string; example: boolean }
   | { at: "library" }
   | { at: "teach" }
   | { at: "students"; example: boolean }
@@ -48,6 +50,9 @@ export function placeOf(params: URLSearchParams): Place {
     const tab = params.get("tab") === "messages" ? "messages" : "class";
     return { at: "learning", classId: classId ?? undefined, tab, example };
   }
+  const trade = params.get("trade");
+  if (view === "trade" && classId && student && trade)
+    return { at: "trade", classId, student, trade, example };
   if (view === "progress")
     return { at: "progress", classId: classId ?? undefined, student, example };
   if (classId && view === "settings" && !example) return { at: "settings", classId };
@@ -64,6 +69,7 @@ export function addressOf(place: Place): string {
   const params = new URLSearchParams();
   if ("classId" in place && place.classId) params.set("class", place.classId);
   if ("student" in place && place.student) params.set("student", place.student);
+  if (place.at === "trade") params.set("trade", place.trade);
   if (place.at === "class" && place.task) params.set("task", place.task);
   if (place.at === "class" && place.use) params.set("use", place.use);
   if (place.at !== "class" && place.at !== "dashboard") params.set("view", place.at);

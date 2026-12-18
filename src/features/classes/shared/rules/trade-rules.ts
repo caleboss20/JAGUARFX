@@ -133,7 +133,7 @@ export const ruleValue = (on: boolean, text: string) => (on ? typedNumber(text) 
 
 // ------------------------------------------------------------------ in words --
 
-const hoursText = (windows: TradingWindow[]) =>
+export const hoursText = (windows: TradingWindow[]) =>
   new Intl.ListFormat("en-GB", { type: "disjunction" }).format(
     windows.map((w) => {
       const session = sessionOf(w);
@@ -143,7 +143,7 @@ const hoursText = (windows: TradingWindow[]) =>
     }),
   );
 
-const SIDE_TEXT: Record<TradeSide, string> = { buy: "buys only", sell: "sells only" };
+export const SIDE_TEXT: Record<TradeSide, string> = { buy: "buys only", sell: "sells only" };
 
 /** Only the rules that are on: ["up to 1% risk a trade", "a stop loss on every trade"]. */
 export function rulesText(r: TradeRules): string[] {
@@ -207,6 +207,17 @@ export type StudentTrade = {
   resultPct: number;
   /** What they wrote for the mentor's questions, in the assignment's order. */
   replies?: string[];
+  /** Left out for the made-up trades of the example class, and for a row with damaged prices. */
+  prices?: TradePrices;
+};
+
+/** Where it opened and closed, to draw it on a chart. A stop or target it never had is null. */
+export type TradePrices = {
+  entry: number;
+  stop: number | null;
+  target: number | null;
+  /** null while it runs. */
+  exit: number | null;
 };
 
 /** A trade that is still running: everything but its end. */
@@ -262,7 +273,7 @@ const REWARD_ROUNDING = 0.01;
  * From the start up to the end, not including it. A window that passes midnight has two
  * parts.
  */
-function inWindow(t: number, w: TradingWindow): boolean {
+export function inWindow(t: number, w: TradingWindow): boolean {
   const clock = clockIn(t, w.zone);
   return w.from < w.to ? clock >= w.from && clock < w.to : clock >= w.from || clock < w.to;
 }

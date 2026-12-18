@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
+  marketName,
   needsMentor,
   STANDING_TEXT,
   type Assignment,
@@ -15,7 +16,8 @@ import {
   type Standing,
   type Student,
 } from "../../shared/rules/class-rules";
-import { resultR } from "../../shared/rules/trade-rules";
+import { breakDetail, resultR } from "../../shared/rules/trade-rules";
+import type { OpenNow } from "../../shared/results/open-now";
 import { Face } from "../../shared/components/face";
 import { Result, TradeList } from "../../shared/components/trade-list";
 
@@ -33,6 +35,8 @@ export function StudentProgress({
   first,
   overTime,
   levelOf,
+  openOf,
+  tradeHref,
 }: {
   progress: Progress[];
   task: Assignment;
@@ -42,6 +46,10 @@ export function StudentProgress({
   overTime: (studentId: string) => string;
   /** Where a student is on the mentor's path; nothing when the class has no levels. */
   levelOf: (student: Student) => ReactNode;
+  /** The trades a student is in right now, whatever assignment they are for. */
+  openOf: (studentId: string) => OpenNow[];
+  /** The page with one trade on its chart. */
+  tradeHref: (studentId: string, tradeId: string) => string;
 }) {
   const [show, setShow] = useState<Show>("all");
   const [picked, setPicked] = useState(first);
@@ -95,6 +103,8 @@ export function StudentProgress({
           task={task}
           overTime={overTime(open.student.id)}
           level={levelOf(open.student)}
+          running={openOf(open.student.id)}
+          tradeHref={(id) => tradeHref(open.student.id, id)}
         />
       )}
     </div>
@@ -169,11 +179,15 @@ function StudentDetail({
   task,
   overTime,
   level,
+  running,
+  tradeHref,
 }: {
   progress: Progress;
   task: Assignment;
   overTime: string;
   level: ReactNode;
+  running: OpenNow[];
+  tradeHref: (tradeId: string) => string;
 }) {
   const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
   const inR = p.trades.map(resultR).filter((r) => r !== null);
@@ -194,13 +208,38 @@ function StudentDetail({
         </div>
       </div>
       {level && <div className="border-border mt-5 border-t pt-4">{level}</div>}
+      {running.map(({ trade: t, breaks, task: its }) => (
+        <Link
+          key={t.id}
+          href={tradeHref(t.id)}
+          className="bg-surface-raised hover:bg-foreground/10 mt-5 block rounded-xl p-4 transition-colors"
+        >
+          <span className="flex items-baseline justify-between gap-3 text-[13.5px] font-semibold">
+            In a trade now
+            <span className="text-[12.5px] underline underline-offset-2">Watch it</span>
+          </span>
+          <span className="text-muted tabular mt-1 block text-[12.5px]">
+            {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)},{" "}
+            {t.riskPct === null ? "no stop loss" : `${t.riskPct}% at risk`}
+          </span>
+          {breaks.map((b) => (
+            <span key={b} className="text-brand-ink mt-0.5 block text-[12.5px] font-medium">
+              {breakDetail(b, its, marketName(its.symbol))}
+            </span>
+          ))}
+        </Link>
+      ))}
       {p.trades.length === 0 ? (
         <p className="text-muted border-border mt-5 border-t pt-5 text-[13.5px]">
-          No trades for this assignment yet.
+          No finished trades for this assignment yet.
         </p>
       ) : (
         <>
-          <TradeList key={p.student.id} trades={p.trades.map((trade) => ({ trade, task }))} />
+          <TradeList
+            key={p.student.id}
+            trades={p.trades.map((trade) => ({ trade, task }))}
+            hrefOf={({ trade }) => tradeHref(trade.id)}
+          />
           <p className="mt-4 flex items-baseline justify-between text-[13.5px] font-semibold">
             Total <Result pct={sum(p.trades.map((t) => t.resultPct))} r={totalR} />
           </p>

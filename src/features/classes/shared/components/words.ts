@@ -43,8 +43,11 @@ export function lessonLine(cls: MentorClass, now: number): string {
     : `Next lesson ${there} in ${cityOf(cls.timeZone)} (${here} for you)`;
 }
 
-/** "+1.8R", "-0.04R" */
-export const rText = (r: number, digits = 1) => `${r > 0 ? "+" : ""}${r.toFixed(digits)}R`;
+/** "+1.8R", "-0.04R"; a number that rounds to nothing has no sign. */
+export function rText(r: number, digits = 1): string {
+  const rounded = Number(r.toFixed(digits));
+  return `${rounded > 0 ? "+" : ""}${(rounded || 0).toFixed(digits)}R`;
+}
 
 /** Green and red mean money made and lost, and nothing else. */
 export const resultColour = (n: number) =>

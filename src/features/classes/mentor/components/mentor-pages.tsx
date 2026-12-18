@@ -8,6 +8,7 @@
  *   students   everyone in every class, as cards
  *   progress   how one student, or a whole class, does over time
  *   settings   change a class, or copy it for a new group
+ *   trade      one student's trade on its chart
  *   class      one class: its assignment, who needs the mentor, who wants to join
  *   dashboard  all classes together (also where an old or broken address lands)
  *
@@ -39,7 +40,9 @@ import { PerformancePage } from "./performance-page";
 import { PhotoPrompt, PhotoSwitch } from "../../shared/components/photo-choice";
 import { MentorMenu } from "./mentor-menu";
 import { MentorWelcome } from "./mentor-welcome";
+import { oneTrade } from "../../shared/results/one-trade";
 import { StudentsPage } from "./students-page";
+import { TradePage } from "./trade-page";
 import type { Place } from "../../shared/class-places";
 import type { JoinedClass } from "../../shared/server/joining";
 import { ClassSettings, NewClass } from "./class-forms";
@@ -167,6 +170,7 @@ export function MentorPages({
           groups={groups}
           classId={open?.cls.id}
           studentId={place.student}
+          example={example}
           now={now}
           onPick={(classId, student) =>
             router.push(addressOf({ at: "progress", classId, student, example }), { scroll: false })
@@ -186,6 +190,42 @@ export function MentorPages({
 
   const { cls, students } = open;
   const classHref = addressOf({ at: "class", classId: cls.id, example });
+  if (place.at === "trade") {
+    const found = oneTrade(open, place.student, place.trade, now);
+    const studentHref = addressOf({
+      at: "class",
+      classId: cls.id,
+      student: place.student,
+      example,
+    });
+    return (
+      <div className="space-y-6">
+        <MentorMenu at="dashboard" example={example} />
+        <ClassTrail
+          back={[
+            top,
+            { label: cls.name, href: classHref },
+            ...(found ? [{ label: found.student.name, href: studentHref }] : []),
+          ]}
+          here="Trade"
+        />
+        {found ? (
+          <TradePage
+            found={found}
+            now={now}
+            example={example}
+            hrefOf={(trade) => addressOf({ ...place, trade })}
+          />
+        ) : (
+          <p className="text-muted py-16 text-center text-[14px]">
+            {example || isKnown
+              ? "This trade isn't in the class. The student may have left, or the link is old."
+              : "Loading the trade…"}
+          </p>
+        )}
+      </div>
+    );
+  }
   if (place.at === "settings")
     return (
       <div className="space-y-5">

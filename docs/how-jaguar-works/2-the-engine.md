@@ -549,6 +549,27 @@ seconds. This is asking again, not a live connection (WebSocket): nothing new to
 protect and less that can break. Supabase Realtime could make it instant; that is a
 change to the database and needs the founder's yes.
 
+**A student's trade on the chart** (`trade-page.tsx`, `one-trade.ts`, tested). The chart is the
+journal's replay (`trade-replay-chart.tsx`), which takes a `ReplayTrade` (`replay-trade.ts`) from
+either place. The database already kept the entry, stop, target and exit; a damaged price is
+left out and never guessed. Candles come from the market as for any chart, and the result right
+now is worked out from the live price, so a running trade shows nothing the student could
+make up later. New candles are asked for every 20 seconds and the live price moves the newest one
+in between; someone replaying stays where they are. A closed trade has one exit price, so
+a trade closed in parts shows the average. The example's candles (`example-replay.ts`) are built to agree
+with each made-up result.
+
+**What a mentor needs to know about a trade** (`trade-facts.ts`, tested). The table of rules reads
+the same verdicts as everywhere else, so it can't disagree with them; a test checks this for every
+example trade. The best and worst point come from small candles of their own
+(`use-furthest.ts`), not from the timeframe on screen. The candles of the entry and the exit also hold
+prices from outside the trade, so they are left out and the page says "about". The shading on the
+chart shows the stop and target the trade opened with.
+
+**Which trade of the day** (`day-order.ts`, tested) counts by when trades were opened, on the class's
+clock. A filter on the progress page never renumbers them: a 3rd trade stays the 3rd even when only its
+strategy is shown.
+
 **Trades running now** (`open-now.ts`, tested). `breaksAtOpening` judges a running
 trade by every rule known when it opens: risk, stop, reward, direction, hours and
 market. The order form uses the same function, so the student and the mentor read the

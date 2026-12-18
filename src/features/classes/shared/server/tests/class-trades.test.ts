@@ -169,6 +169,20 @@ describe("asking only for what changed", () => {
   });
 });
 
+it("keeps the prices to draw a trade with, and never a damaged one", () => {
+  const pricesOf = (change: Record<string, unknown>) =>
+    [...bookOf(row(change)).trades.values()][0].trade?.prices;
+  const good = { entry: 1.1, stop: 1.09, target: 1.12, exit: 1.12 };
+  expect(pricesOf(good)).toEqual(good);
+  expect(pricesOf({ ...good, stop: null, target: -1, exit: "x" })).toEqual({
+    entry: 1.1,
+    stop: null,
+    target: null,
+    exit: null,
+  });
+  expect(pricesOf({ ...good, entry: 0 })).toBeUndefined();
+});
+
 describe("a trade that is still running", () => {
   const running = row({ closed_at: null, result_pct: null, standing: "checking" });
 

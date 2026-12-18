@@ -33,6 +33,7 @@ import { ChartAnswers } from "./chart-answers";
 import { InviteCard } from "./invite-card";
 import { LevelMove, type LevelActions } from "./level-move";
 import { LevelsCard } from "./levels-card";
+import { openNow } from "../../shared/results/open-now";
 import { OpenNowCard } from "./open-now-card";
 import { PawTrail } from "./paw-trail";
 import { RuleList } from "./rule-list";
@@ -91,7 +92,7 @@ export function ClassHome({
   // With nothing started yet, the first one to come is worth showing.
   const task =
     cls.assignments.find((a) => a.id === taskId) ?? currentTask(cls, now) ?? cls.assignments.at(-1);
-  const openNow = cls.assignments.filter((a) => a.startsAt <= now && a.dueAt >= now);
+  const openTasks = cls.assignments.filter((a) => a.startsAt <= now && a.dueAt >= now);
   const at = useMemo(() => studentLevels({ cls, students }, now), [cls, students, now]);
   const path = {
     levels: cls.levels,
@@ -139,9 +140,9 @@ export function ClassHome({
         </div>
       </header>
 
-      {openNow.length > 1 && !setting && (
+      {openTasks.length > 1 && !setting && (
         <nav aria-label="Open assignments" className="flex flex-wrap gap-1.5">
-          {openNow.map((a) => (
+          {openTasks.map((a) => (
             <Link
               key={a.id}
               href={addressOf({ at: "class", classId: cls.id, task: a.id, example })}
@@ -255,6 +256,10 @@ export function ClassHome({
             const place = at.get(student.id);
             return place && <LevelMove key={student.id} student={student} at={place} {...path} />;
           }}
+          openOf={(id) => openNow([{ cls, students }], now).filter((t) => t.student.id === id)}
+          tradeHref={(student, trade) =>
+            addressOf({ at: "trade", classId: cls.id, student, trade, example })
+          }
         />
       )}
       {cls.assignments.length > 0 && (

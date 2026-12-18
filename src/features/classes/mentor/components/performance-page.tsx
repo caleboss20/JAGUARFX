@@ -11,12 +11,15 @@ import { deviceTimeZone } from "../../shared/rules/class-time";
 import type { Student } from "../../shared/rules/class-rules";
 import type { ClassGroup } from "../../shared/results/mentor-dashboard";
 import {
+  byDayOrder,
   performanceOf,
+  type JudgedTrade,
   strategiesUsed,
   type Change,
   type Performance,
   type Stats,
 } from "../../shared/results/performance";
+import { addressOf } from "../../shared/class-places";
 import { Figures, FLAT_CARD } from "../../shared/components/figures";
 import { Select } from "../../shared/components/form-field";
 import { ResultLine } from "./result-line";
@@ -34,9 +37,9 @@ const PERIODS = [
 const ALL = "";
 
 const CHANGE: Record<Change, { text: string; className: string }> = {
-  better: { text: "Getting better", className: "font-semibold" },
-  steady: { text: "Steady", className: "text-muted" },
-  slipping: { text: "Slipping", className: "text-brand-ink font-semibold" },
+  better: { text: "Keeps them more often", className: "font-semibold" },
+  steady: { text: "About the same", className: "text-muted" },
+  slipping: { text: "Breaks them more often", className: "text-brand-ink font-semibold" },
   tooFew: { text: "Too early to say", className: "text-muted" },
 };
 
@@ -50,8 +53,10 @@ export function PerformancePage({
   studentId,
   now,
   onPick,
+  example,
 }: {
   groups: ClassGroup[];
+  example: boolean;
   classId?: string;
   studentId?: string;
   now: number;
@@ -157,7 +162,27 @@ export function PerformancePage({
             : "No assignment trades match these choices."}
         </p>
       ) : (
-        <Results p={p} who={who} onPick={onPick} />
+        <Results
+          p={p}
+          places={byDayOrder(shown, p.trades)}
+          who={who}
+          onPick={onPick}
+          hrefOf={({ trade, task }) => {
+            // The student may be in several classes: the trade's assignment tells which one.
+            const its = shown.find(
+              (g) =>
+                g.cls.assignments.some((a) => a.id === task.id) &&
+                g.students.some((s) => s.id === studentId),
+            );
+            return addressOf({
+              at: "trade",
+              classId: its?.cls.id ?? "",
+              student: studentId ?? "",
+              trade: trade.id,
+              example,
+            });
+          }}
+        />
       )}
     </div>
   );
@@ -168,10 +193,15 @@ const percent = (part: number, whole: number) => `${Math.round((part / whole) * 
 /** Everything below the choices, for the trades they leave. */
 function Results({
   p,
+  places,
   who,
   onPick,
+  hrefOf,
 }: {
   p: Performance;
+  /** Their 1st, 2nd, 3rd trade of a day. */
+  places: ReturnType<typeof byDayOrder>;
+  hrefOf: (trade: JudgedTrade) => string;
   /** The student picked, if one is. */
   who?: Student;
   onPick: (classId?: string, studentId?: string) => void;
@@ -219,10 +249,28 @@ function Results({
           ),
         }))}
       />
-      {who && <StudentFocus key={who.id} trades={p.trades} name={who.name.split(" ")[0]} />}
+      <StatsTable
+        title="By trade of the day"
+        text="How the first trade of a day goes, and the second, and the third. When it gets worse with each one, a limit on trades in a day helps."
+        first="That day"
+        rows={places.map((x) => ({
+          ...x,
+          key: x.name,
+          head: <span className="font-semibold">{x.name}</span>,
+        }))}
+      />
+      {who && (
+        <StudentFocus
+          key={who.id}
+          trades={p.trades}
+          name={who.name.split(" ")[0]}
+          hrefOf={hrefOf}
+        />
+      )}
       {!who && (
         <StatsTable
           title="By student"
+          text="The last column compares the newer half of their trades with the older half."
           first="Student"
           withChange
           rows={p.students.map((s) => ({
@@ -266,11 +314,14 @@ type Row = Stats & { key: string; head: ReactNode; change?: Change };
 /** One table for strategies and for students, because the figures are the same. */
 function StatsTable({
   title,
+  text,
   first,
   rows,
   withChange = false,
 }: {
   title: string;
+  /** One line on how to read it. */
+  text?: string;
   first: string;
   rows: Row[];
   withChange?: boolean;
@@ -279,36 +330,46 @@ function StatsTable({
   return (
     <section className={cn(FLAT_CARD, "p-6")}>
       <h2 className="text-[15px] font-semibold">{title}</h2>
+      {text && <p className="text-muted mt-1 max-w-[70ch] text-[13px]">{text}</p>}
       <div className="mt-3 overflow-x-auto">
-        <table className="tabular w-full min-w-[560px] text-[13.5px]">
+        <table className="tabular w-full min-w-[560px] border-separate border-spacing-0 text-[13.5px]">
           <thead className="text-muted text-[12.5px]">
-            <tr className="border-border border-b">
-              <th className="py-2.5 text-left font-medium">{first}</th>
+            <tr>
+              <th className="bg-foreground/5 rounded-l-xl px-3.5 py-2.5 text-left font-medium">
+                {first}
+              </th>
               {names.map((name) => (
-                <th key={name} className="py-2.5 pl-4 text-right font-medium">
+                <th
+                  key={name}
+                  className="bg-foreground/5 px-3.5 py-2.5 text-right font-medium last:rounded-r-xl"
+                >
                   {name}
                 </th>
               ))}
-              {withChange && <th className="py-2.5 pl-4 text-right font-medium">Rules lately</th>}
+              {withChange && (
+                <th className="bg-foreground/5 px-3.5 py-2.5 text-right font-medium last:rounded-r-xl">
+                  Their rules, lately
+                </th>
+              )}
             </tr>
           </thead>
-          <tbody className="divide-border divide-y">
+          <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <td className="py-3">{r.head}</td>
-                <td className="py-3 pl-4 text-right">{r.trades}</td>
-                <td className="py-3 pl-4 text-right">{percent(r.kept, r.trades)}</td>
-                <td className="py-3 pl-4 text-right">{percent(r.wins, r.trades)}</td>
+                <td className="px-3.5 py-3">{r.head}</td>
+                <td className="px-3.5 py-3 text-right">{r.trades}</td>
+                <td className="px-3.5 py-3 text-right">{percent(r.kept, r.trades)}</td>
+                <td className="px-3.5 py-3 text-right">{percent(r.wins, r.trades)}</td>
                 <td
                   className={cn(
-                    "py-3 pl-4 text-right font-semibold",
+                    "px-3.5 py-3 text-right font-semibold",
                     resultColour(r.averageR ?? 0),
                   )}
                 >
                   {r.averageR === null ? "No stop loss" : rText(r.averageR, 2)}
                 </td>
                 {withChange && r.change && (
-                  <td className={cn("py-3 pl-4 text-right", CHANGE[r.change].className)}>
+                  <td className={cn("px-3.5 py-3 text-right", CHANGE[r.change].className)}>
                     {CHANGE[r.change].text}
                   </td>
                 )}

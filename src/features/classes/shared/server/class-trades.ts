@@ -17,6 +17,7 @@ import {
   TRADE_RECORDS,
   type OpenTrade,
   type StudentTrade,
+  type TradePrices,
   type TradeRecord,
 } from "../rules/trade-rules";
 
@@ -75,6 +76,18 @@ const round = (n: number) => Math.round(n * 100) / 100;
 /** A number to show, or null when there is none. */
 const orNull = (v: unknown) => (isNumber(v) ? round(v) : null);
 
+const isPrice = (v: unknown): v is number => isNumber(v) && v > 0;
+/** The prices to draw it with; without an entry there is nothing to draw. */
+const pricesOf = (r: Row): TradePrices | undefined =>
+  isPrice(r.entry)
+    ? {
+        entry: r.entry,
+        stop: isPrice(r.stop) ? r.stop : null,
+        target: isPrice(r.target) ? r.target : null,
+        exit: isPrice(r.exit) ? r.exit : null,
+      }
+    : undefined;
+
 /** null for a row that can't be read, so one odd row never hides the others. */
 function readTrade(r: Row): ClassTrade | null {
   if (typeof r.id !== "string" || typeof r.student !== "string") return null;
@@ -92,6 +105,7 @@ function readTrade(r: Row): ClassTrade | null {
     riskPct: orNull(r.risk_pct),
     reward: orNull(r.reward),
     replies: asRepliesList(r.replies),
+    prices: pricesOf(r),
   };
   if (r.closed_at === null) return { ...who, trade: null, open: opened };
   const closedAt = Date.parse(String(r.closed_at));

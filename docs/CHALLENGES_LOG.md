@@ -312,6 +312,17 @@ and trust is gone.
 - **Problem (the founder):** the class code was about 90 files in one folder, tests mixed in, hard to find your way in. **Fix:** `mentor/`, `student/` and `shared/`, tests in folders of their own, the largest files split, a comment on each function that needs one, and a map (`features/classes/README.md`). **Guard:** ESLint refuses an import from one side to the other; tried with a wrong import, it was refused. **Checked:** 1,275 tests in 156 files pass, and the failure drill passed 32 of 32.
 - **Risk (adding a student by email could show who uses Jaguar):** **Design:** the mentor gets the same answer for every email, and is never told about a no; only a confirmed email can take the place. **Checked:** 85 checks in memory and twelve faults put in on purpose, all caught (`docs/CLASS_ADD_BY_HAND_PLAN.md`). **Open:** written, not applied; it needs the founder's yes and "Confirm email" on in Supabase.
 
+### A student's trade on the real chart (18 Dec 2026)
+
+- **Problem (found when the founder asked "can a mentor see a student trade in real time?"):** "Happening now" listed an open trade, but clicking the student showed only finished ones, and no trade opened on a chart. **Finding:** the database already kept every price needed; the app threw them away while reading. **Fix:** each trade opens on its own page with the journal's replay. No database change.
+- **Problem (found while testing it):** the replay said "Before your entry" on the very candle you entered on, in the journal too. **Cause:** it compared the candle's start with the moment of entry, and a candle always starts before. **Fix:** it compares which candle is showing.
+- **Risk (the example class):** made-up trades on real candles would contradict their own results: a "+1.8R buy" in a falling market. **Fix:** made-up candles that agree, labelled as made up. **Guard:** a test checks every made-up trade: the exit matches the result and a winner never touches its stop.
+- **Problem (the founder: "it looks raw, we are missing a lot of things a mentor must know"):** the first version had a small chart with three views and a list of numbers divided by lines. **Fix:** a large chart with every timeframe, full screen, the risk and target shaded, each rule beside what the student did, best and worst point, session, time held, the trade before it, and tables with no lines. All of it from data Jaguar already kept.
+- **Problem (the founder: "I don't even understand: Slipping"):** a one-word label for a trend needed explaining. **Fix:** "Keeps them more often", "About the same", "Breaks them more often", with a line saying what is compared.
+- **Test results:** 1,295 tests in 161 files and 32 of 32 failure checks (smoke108), 18 Dec 2026.
+- **Limit:** the best and worst point can't be known for a trade shorter than one whole candle, or with no stop. The page says "Not known".
+- **Checked with two people in the browser:** the student bought Bitcoin at 45,620.57; the mentor's page moved from +0.01R to +0.07R in 12 seconds, and turned into the finished trade 20 seconds after the close was sent.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

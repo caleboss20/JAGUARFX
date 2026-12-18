@@ -12,6 +12,7 @@ it("gives every place an address that leads back to it", () => {
     { at: "class", classId: "x", student: undefined, example: false },
     { at: "class", classId: "x", student: undefined, task: "t", use: "u", example: false },
     { at: "library" },
+    { at: "trade", classId: "x", student: "y", trade: "t 1", example: false },
     { at: "teach" },
     { at: "students", example: true },
     { at: "learning", classId: undefined, tab: "class", example: true },
@@ -25,6 +26,7 @@ it("gives every place an address that leads back to it", () => {
 
 it("sends an odd address to the dashboard, and never opens settings for an example", () => {
   expect(read("/class?view=nonsense")).toEqual({ at: "dashboard", example: false });
+  expect(read("/class?view=trade&trade=t")).toEqual({ at: "dashboard", example: false });
   expect(read("/class?view=settings")).toEqual({ at: "dashboard", example: false });
   expect(read("/class?class=x&view=settings&example=1").at).toBe("class");
 });

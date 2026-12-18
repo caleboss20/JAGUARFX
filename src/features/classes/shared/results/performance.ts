@@ -15,6 +15,7 @@ import {
 } from "../rules/class-rules";
 import { dateIn } from "../rules/class-time";
 import { levelAt, standingMove, type LevelAt } from "../rules/levels";
+import { dayOrder, nthText } from "./day-order";
 import type { ClassGroup } from "./mentor-dashboard";
 import { TRADES_TO_COMPARE } from "./student-focus";
 import { resultR } from "../rules/trade-rules";
@@ -57,7 +58,7 @@ export type JudgedTrade = { trade: CheckedTrade; task: Assignment };
 export type Performance = {
   all: Stats;
   /** Every trade behind the numbers, oldest first. */
-  trades: JudgedTrade[];
+  trades: Judged[];
   by: "week" | "month";
   periods: Period[];
   strategies: ({ name: string } & Stats)[];
@@ -65,7 +66,7 @@ export type Performance = {
 };
 
 /** With whose trade it is and in which class, so it can be put in piles by either. */
-type Judged = JudgedTrade & { student: Student; cls: MentorClass };
+export type Judged = JudgedTrade & { student: Student; cls: MentorClass };
 
 const DAY = 86_400_000;
 /** More weekly bars than this get too thin to read. */
@@ -119,6 +120,13 @@ function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
     });
   });
 }
+
+/** One student's finished trades, the oldest first. The same verdicts as everywhere else. */
+export const tradesOfStudent = (group: ClassGroup, studentId: string, now: number): JudgedTrade[] =>
+  judgedTrades(
+    { cls: group.cls, students: group.students.filter((s) => s.id === studentId) },
+    now,
+  ).sort((x, y) => x.trade.closedAt - y.trade.closedAt);
 
 /** Sorted into piles once: searching every trade again for each student or week took seconds. */
 function pilesBy<Key>(judged: Judged[], keyOf: (j: Judged) => Key): Map<Key, Judged[]> {
@@ -235,6 +243,33 @@ export function performanceOf(
       .filter((row) => row.trades > 0)
       .sort((x, y) => y.kept / y.trades - x.kept / x.trades || y.trades - x.trades),
   };
+}
+
+/** A day's later trades share one pile: past this there are too few of each to say anything. */
+const LAST_OWN_PLACE = 5;
+
+/**
+ * How their 1st, 2nd, 3rd trade of a day turn out. `judged` may be filtered; the
+ * place of a trade still counts every trade the student took that day.
+ */
+export function byDayOrder(groups: ClassGroup[], judged: Judged[]): ({ name: string } & Stats)[] {
+  const places = new Map(
+    groups.map(({ cls, students }) => [
+      cls,
+      new Map(
+        students.map((s) => [s, dayOrder([...s.trades, ...(s.open ?? [])], cls.timeZone)] as const),
+      ),
+    ]),
+  );
+  const piles = pilesBy(judged, (j) =>
+    Math.min(LAST_OWN_PLACE + 1, places.get(j.cls)?.get(j.student)?.get(j.trade.id)?.nth ?? 1),
+  );
+  return [...piles]
+    .sort(([x], [y]) => x - y)
+    .map(([nth, pile]) => ({
+      name: nth > LAST_OWN_PLACE ? `${nthText(nth)} and later` : `${nthText(nth)} trade`,
+      ...statsOf(pile),
+    }));
 }
 
 /** Every strategy students have used, for the filter. */

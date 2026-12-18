@@ -7,6 +7,7 @@
  * It judges nothing: each trade arrives already checked against the rules of the
  * assignment it was made for (JudgedTrade in shared/results/performance.ts).
  */
+import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { JudgedTrade } from "../results/performance";
@@ -20,7 +21,14 @@ const TRADES_SHOWN = 10;
 const TRADES_MORE = 50;
 
 /** Each trade with its result and any rule it broke, the latest first: the same for the mentor and the student. */
-export function TradeList({ trades }: { trades: JudgedTrade[] }) {
+export function TradeList({
+  trades,
+  hrefOf,
+}: {
+  trades: JudgedTrade[];
+  /** The page with the trade on its chart. */
+  hrefOf?: (trade: JudgedTrade) => string;
+}) {
   const [shown, setShown] = useState(TRADES_SHOWN);
   const latest = [...trades].sort((x, y) => y.trade.closedAt - x.trade.closedAt);
   return (
@@ -46,7 +54,17 @@ export function TradeList({ trades }: { trades: JudgedTrade[] }) {
               )}
               <Replies questions={task.questions} replies={t.replies} />
             </div>
-            <Result pct={t.resultPct} r={resultR(t)} />
+            <span className="flex shrink-0 flex-col items-end gap-1.5">
+              <Result pct={t.resultPct} r={resultR(t)} />
+              {hrefOf && (
+                <Link
+                  href={hrefOf({ trade: t, task })}
+                  className="text-[12.5px] font-semibold underline underline-offset-2"
+                >
+                  See the chart
+                </Link>
+              )}
+            </span>
           </li>
         ))}
       </ul>

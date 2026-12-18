@@ -148,7 +148,7 @@ search engines and doesn't pass its address on to other sites.
 
 **What a mentor sees while a student trades** is the same list as after it: only trades
 made for their class, from the moment they open. A mentor never sees the student's
-own accounts, their balance or their profit in money. The student's page says so.
+own accounts, their balance or their profit in money. The trade's page shows prices, % and R only. The student's page says so.
 
 ## Before any AI feature
 
