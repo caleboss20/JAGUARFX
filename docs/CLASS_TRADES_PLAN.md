@@ -63,6 +63,36 @@ mentor, students who are in, waiting, left and removed, a stranger and nobody: 1
 checks notice mistakes, eight faults were put in on purpose, and all eight were caught. A class of 500 students with
 17,204 trades was read in full in 1.3 seconds. The first change still passes its own checks with this one written.
 
+### The eight faults put in on purpose
+
+All 152 checks passed the first time they ran. That proves little: checks that can't fail also pass. So the file was
+broken on purpose, one fault at a time, on a copy, and the checks were run again. A check that stayed
+quiet would have been a check to repair. None did.
+
+| Fault put in                                                     | What it would have meant                      | Checks that failed |
+| ---------------------------------------------------------------- | --------------------------------------------- | ------------------ |
+| The "only your own trades" rule removed                          | Students read each other's trades             | 1                  |
+| The "are you in this class?" question removed from reading       | Strangers and other mentors get an answer     | 4                  |
+| Assignments still to come no longer hidden                       | Students see next week's work early           | 1                  |
+| Cancelling allowed after the start                               | Trades lose the assignment they were made for | 3, then it stopped |
+| A trade can be closed twice                                      | A student sends a better result later         | 6                  |
+| The verdict ignores when the trade was first seen                | A trade typed in afterwards counts as proven  | 2                  |
+| People who aren't signed in keep the right to call the functions | One protection fewer against strangers        | 1                  |
+| Leaving the class doesn't stop the sharing                       | The mentor gets trades from someone who left  | 1                  |
+
+### The timing
+
+| Measured                                             | Size                           | Time                  |
+| ---------------------------------------------------- | ------------------------------ | --------------------- |
+| Reading every trade of a class, with its verdict     | 500 students, 17,204 trades    | 1.3 seconds, 35 pages |
+| Working out the mentor's Students page (the browser) | 500 students, 16,870 trades    | 0.2 to 0.3 seconds    |
+| The same                                             | 1,000 students, 33,740 trades  | 0.5 seconds           |
+| The same                                             | 5,000 students, 168,700 trades | 2.0 seconds           |
+
+These were on the founder's laptop with the database in memory. Over the internet each of the 35 pages also
+takes a round trip, so the app must keep what it read and ask only for what changed since; the function is made for that
+(`since`, `after_id`). A class holds 500 students at most, so 1,000 means two classes.
+
 **Not checked yet:** the real database, and two people acting at the very same moment.
 
 ## Not in this change

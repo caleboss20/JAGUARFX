@@ -18,13 +18,13 @@ marketing, and forum complaints are unproven. Ask real mentors before relying on
 
 ## What already exists
 
-| | TradeZella Mentor Mode | Tradervue | TraderInsight |
-|---|---|---|---|
-| See students' trades and comment | Yes | Yes | Yes |
-| Compare students | Up to 5 on one chart | Not mentioned | Not mentioned |
-| Assignments, class rules, same-chart exam, levels | Not mentioned | Not mentioned | Not mentioned |
-| Practice account built in | Not mentioned | Not mentioned | Not mentioned |
-| Who pays | Mentor and student both | Mentor and student both | Not stated |
+|                                                   | TradeZella Mentor Mode  | Tradervue               | TraderInsight |
+| ------------------------------------------------- | ----------------------- | ----------------------- | ------------- |
+| See students' trades and comment                  | Yes                     | Yes                     | Yes           |
+| Compare students                                  | Up to 5 on one chart    | Not mentioned           | Not mentioned |
+| Assignments, class rules, same-chart exam, levels | Not mentioned           | Not mentioned           | Not mentioned |
+| Practice account built in                         | Not mentioned           | Not mentioned           | Not mentioned |
+| Who pays                                          | Mentor and student both | Mentor and student both | Not stated    |
 
 From each product's mentor page only; other pages may say more.
 
@@ -79,16 +79,16 @@ founder's decision. This mentor also teaches NVDA, which Jaguar doesn't have (st
 From a few pages of each product. "Not mentioned" is not proof that it's missing: try each one before telling
 an investor it lacks something.
 
-| Product | Does well | Not mentioned on the pages read |
-|---|---|---|
-| TradeZella, Tradervue, TraderInsight | Mentor sees real trades and comments | Assignments, class rules, practice account |
-| AlgoBars | Closest rival: branded app for academies; forex and crypto, paper trading, replay, risk controls; $3 per active student a month | Assignments, comments on a trade, mentor-set class rules |
-| HowTheMarketWorks, StockTrak | Classes, lessons and quizzes set by the teacher, custom rules, required trade notes, reports | Comments on one trade, the same past chart for all. StockTrak's prices are 15 minutes late |
-| ETNA | Paper trading with progress, badges and leaderboards; leads to live broker accounts | Forex, crypto, assignments |
-| FX Replay | Candle replay, AI feedback | Not checked: nothing found about classes |
-| Skool ($9 + 10%, or $99 + 2.9% a month) | Community, courses, live calls | Mobile money, trade tracking |
-| Whop (2.7% + $0.30 a card payment) | Selling access | Mobile money, trade tracking. Reviews mention payouts on hold |
-| Selar | Adds and removes paying Telegram members by itself | Trade tracking. Fees and MoMo: its pricing page didn't load |
+| Product                                 | Does well                                                                                                                       | Not mentioned on the pages read                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| TradeZella, Tradervue, TraderInsight    | Mentor sees real trades and comments                                                                                            | Assignments, class rules, practice account                                                 |
+| AlgoBars                                | Closest rival: branded app for academies; forex and crypto, paper trading, replay, risk controls; $3 per active student a month | Assignments, comments on a trade, mentor-set class rules                                   |
+| HowTheMarketWorks, StockTrak            | Classes, lessons and quizzes set by the teacher, custom rules, required trade notes, reports                                    | Comments on one trade, the same past chart for all. StockTrak's prices are 15 minutes late |
+| ETNA                                    | Paper trading with progress, badges and leaderboards; leads to live broker accounts                                             | Forex, crypto, assignments                                                                 |
+| FX Replay                               | Candle replay, AI feedback                                                                                                      | Not checked: nothing found about classes                                                   |
+| Skool ($9 + 10%, or $99 + 2.9% a month) | Community, courses, live calls                                                                                                  | Mobile money, trade tracking                                                               |
+| Whop (2.7% + $0.30 a card payment)      | Selling access                                                                                                                  | Mobile money, trade tracking. Reviews mention payouts on hold                              |
+| Selar                                   | Adds and removes paying Telegram members by itself                                                                              | Trade tracking. Fees and MoMo: its pricing page didn't load                                |
 
 **So "nobody does this" is not true.** No product read joins four things: payment and access, class work with the
 mentor's own rules, recorded practice on live and past charts, and feedback on a single trade.
