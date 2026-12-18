@@ -55,3 +55,21 @@ start and end of a term, then mistake of the week.
 - https://link.springer.com/10.1007/s10648-021-09595-9
 - https://nintil.com/bloom-sigma/
 - https://ca.trustpilot.com/review/forexbullsacademy.com
+
+## A real mentor's answers (shared by the founder, 18 Dec 2026)
+
+One mentor, so a strong hint and not proof. Some of the questions suggested their own answer.
+
+- **Access and payments:** confirming MoMo and bank payments takes hours, and so does removing people whose time
+  ran out. Some are skipped and keep learning for free. Worse as the group grows.
+- **Checking practice:** through assignments with set pairs and limits, then screenshots checked by date and time.
+- **Questions by DM:** sometimes many, asking what to do next; few when the setup was given as an entry range with
+  leverage, targets and a stop.
+- **Finding common mistakes:** open questions in the group, and assignment results.
+- **Proof for new students:** trading live during lessons.
+
+Ideas from this, not started: a "paid until" date that ends access by itself, with reminders; a personal payment
+reference per student, so matching is quick; a lesson link only current students can see; a setup card (entry range,
+leverage, targets, stop) linked to what students then did; a lesson brief before each class; a mentor's public
+record of setups posted before the move. Holding or moving money needs a licensed payment company and the
+founder's decision. This mentor also teaches NVDA, which Jaguar doesn't have (stock prices need a licence).
