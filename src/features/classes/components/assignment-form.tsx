@@ -6,29 +6,35 @@ import { MARKETS } from "@/features/market/symbols";
 import {
   ANY_MARKET,
   assignmentProblems,
-  endOfDay,
-  riskFromText,
+  limitFromText,
   type AssignmentDraft,
-  type RiskLimit,
+  type MentorClass,
 } from "../class-rules";
-import { Field, FIELD_BOX } from "./form-field";
+import { cleanText, typedNumber } from "../class-text";
+import { cityOf, endOfDay } from "../class-time";
+import { Field, Select } from "./form-field";
+import { dayLimitText } from "./words";
 
 export function AssignmentForm({
-  maxRiskPct,
+  cls,
   onSave,
   onCancel,
 }: {
-  /** The class's own limit, as a starting point. */
-  maxRiskPct: RiskLimit;
+  /** Its markets, limits and clock are the starting point. */
+  cls: MentorClass;
   onSave: (d: AssignmentDraft) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState("");
-  const [symbol, setSymbol] = useState("EUR_USD");
+  const [symbol, setSymbol] = useState(cls.markets[0] ?? ANY_MARKET);
   const [trades, setTrades] = useState("5");
-  const [risk, setRisk] = useState(maxRiskPct === null ? "" : String(maxRiskPct));
+  const [risk, setRisk] = useState(cls.maxRiskPct === null ? "" : String(cls.maxRiskPct));
   const [due, setDue] = useState("");
   const [problems, setProblems] = useState<ReturnType<typeof assignmentProblems>>({});
+  const taught = cls.markets.length
+    ? MARKETS.filter((m) => cls.markets.includes(m.symbol))
+    : MARKETS;
+  const dayLimits = dayLimitText(cls);
 
   return (
     <form
@@ -36,11 +42,11 @@ export function AssignmentForm({
       onSubmit={(e) => {
         e.preventDefault();
         const draft: AssignmentDraft = {
-          title,
+          title: cleanText(title),
           symbol,
-          trades: trades.trim() ? Number(trades) : NaN,
-          maxRiskPct: riskFromText(risk),
-          dueAt: endOfDay(due),
+          trades: typedNumber(trades),
+          maxRiskPct: limitFromText(risk),
+          dueAt: endOfDay(due, cls.timeZone),
         };
         const found = assignmentProblems(draft, Date.now());
         setProblems(found);
@@ -60,24 +66,19 @@ export function AssignmentForm({
           problem={problems.title}
           className="sm:col-span-2"
         />
-        <div>
-          <label htmlFor="task-market" className="text-[13px] font-semibold">
-            Market
-          </label>
-          <select
-            id="task-market"
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-            className={`${FIELD_BOX} mt-1.5`}
-          >
-            <option value={ANY_MARKET}>Any market</option>
-            {MARKETS.map((m) => (
-              <option key={m.symbol} value={m.symbol}>
-                {m.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Select
+          id="task-market"
+          label="Market"
+          value={symbol}
+          onChange={(e) => setSymbol(e.target.value)}
+        >
+          <option value={ANY_MARKET}>Any market</option>
+          {taught.map((m) => (
+            <option key={m.symbol} value={m.symbol}>
+              {m.displayName}
+            </option>
+          ))}
+        </Select>
         <Field
           id="task-trades"
           label="How many trades"
@@ -100,11 +101,17 @@ export function AssignmentForm({
           id="task-due"
           label="Last day"
           type="date"
+          hint={`Ends at midnight, ${cityOf(cls.timeZone)} time.`}
           value={due}
           onChange={(e) => setDue(e.target.value)}
           problem={problems.dueAt}
         />
       </div>
+      {dayLimits.length > 0 && (
+        <p className="text-muted tabular mt-4 text-[13px]">
+          Your class limits apply too: {dayLimits.join(", ")}.
+        </p>
+      )}
       <div className="mt-4 flex gap-2">
         <Button type="submit" className="h-11 px-6 font-semibold">
           Set assignment

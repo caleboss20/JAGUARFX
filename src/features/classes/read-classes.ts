@@ -1,0 +1,104 @@
+/**
+ * Reading saved classes. What is saved can be damaged, or written before a
+ * setting existed: a class that can't be recognised is left out, and a missing
+ * or odd setting takes its plain default, so an old class keeps working.
+ */
+import { isOffered } from "@/features/market/symbols";
+import { asValues, parseStored } from "@/lib/stored";
+import {
+  INVITE_DAYS,
+  LIMITS,
+  type Assignment,
+  type ClassDraft,
+  type DayLimits,
+  type MentorClass,
+} from "./class-rules";
+import { DAYS_IN_WEEK, isClockTime, isTimeZone, type Lessons } from "./class-time";
+import { isLanguage } from "./languages";
+
+/** What a setting is when the mentor hasn't touched it. The safer choice where safety is involved. */
+export const DEFAULTS = {
+  language: "en",
+  lessonTime: "18:00",
+  approveStudents: true,
+  maxStudents: 30,
+  inviteDays: 30,
+} as const;
+
+const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const numberOrNull = (v: unknown) => (isNumber(v) ? v : null);
+
+/** Lesson days and time; anything odd is dropped. Also reads the half-filled form. */
+export function readLessons(v: unknown): Lessons {
+  const saved = (v ?? {}) as Partial<Lessons>;
+  const days = asValues(saved.days).filter(
+    (d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) < DAYS_IN_WEEK,
+  );
+  return {
+    days: [...new Set(days)],
+    time: isClockTime(saved.time) ? saved.time : DEFAULTS.lessonTime,
+  };
+}
+
+const readDayLimits = (v: Partial<DayLimits>, zone: string): DayLimits => ({
+  maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
+  maxDailyLossPct: numberOrNull(v.maxDailyLossPct),
+  timeZone: isTimeZone(v.timeZone) ? v.timeZone : zone,
+});
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+/** A limit has to be a number or null: a damaged one must not quietly become "no limit". */
+const hasRiskLimit = (v: Record<string, unknown>) =>
+  v.maxRiskPct === null || isNumber(v.maxRiskPct);
+
+const isAssignment = (a: unknown): a is Assignment =>
+  isRecord(a) &&
+  [a.id, a.title, a.symbol].every(isText) &&
+  [a.trades, a.createdAt, a.dueAt].every(isNumber) &&
+  hasRiskLimit(a);
+
+const isClass = (c: unknown): c is MentorClass =>
+  isRecord(c) &&
+  [c.id, c.name, c.code].every(isText) &&
+  [c.startingBalance, c.createdAt].every(isNumber) &&
+  hasRiskLimit(c);
+
+function readClass(c: MentorClass, zone: string): MentorClass {
+  const limits = readDayLimits(c, zone);
+  const settings: ClassDraft = {
+    name: c.name,
+    startingBalance: c.startingBalance,
+    maxRiskPct: c.maxRiskPct,
+    ...limits,
+    mentorName: isText(c.mentorName) ? c.mentorName : "",
+    about: isText(c.about) ? c.about : "",
+    language: isLanguage(c.language) ? c.language : DEFAULTS.language,
+    markets: asValues(c.markets).filter((m): m is string => isText(m) && isOffered(m)),
+    lessons: readLessons(c.lessons),
+    // Only a clear "false" lets students in unseen.
+    approveStudents: c.approveStudents !== false,
+    maxStudents:
+      isNumber(c.maxStudents) && c.maxStudents <= LIMITS.students.max
+        ? c.maxStudents
+        : DEFAULTS.maxStudents,
+    inviteDays: INVITE_DAYS.includes(c.inviteDays as never) ? c.inviteDays : DEFAULTS.inviteDays,
+  };
+  return {
+    ...settings,
+    id: c.id,
+    code: c.code,
+    codeMadeAt: isNumber(c.codeMadeAt) ? c.codeMadeAt : c.createdAt,
+    createdAt: c.createdAt,
+    assignments: asValues(c.assignments)
+      .filter(isAssignment)
+      .map((a) => ({ ...a, ...readDayLimits(a, limits.timeZone) })),
+  };
+}
+
+/** Saved classes that make sense. `zone` is used by classes saved before they had one. */
+export const readClasses = (raw: string, zone: string): MentorClass[] =>
+  asValues(parseStored<unknown[]>(raw, []))
+    .filter(isClass)
+    .map((c) => readClass(c, zone));

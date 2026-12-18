@@ -6,18 +6,23 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/features/plan/use-now";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
+import { emptyForm, FORM_KEY, formOf, readForm, type ClassForm } from "../class-form";
+import { deviceTimeZone } from "../class-time";
 import { exampleClass } from "../example-class";
 import { useClasses } from "../use-classes";
+import { ClassEditor } from "./class-editor";
 import { ClassHome } from "./class-home";
-import { CreateClass } from "./create-class";
 import { MentorWelcome } from "./mentor-welcome";
 
 export function ClassPage() {
-  const { classes, create, assign } = useClasses();
+  const { classes, create, update, renewCode, assign } = useClasses();
   const now = useNow();
   const [example, setExample] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [newForm, setNewForm] = useLocalPref<string>(FORM_KEY, "");
+  const [changing, setChanging] = useState<ClassForm | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const sample = useMemo(() => (now ? exampleClass(now) : null), [now]);
 
@@ -53,10 +58,16 @@ export function ClassPage() {
 
   if (creating)
     return (
-      <CreateClass
+      <ClassEditor
+        title="Create your class"
+        intro="Only the two names and the balance are needed. You can change everything later."
+        action="Create class"
+        form={readForm(newForm, deviceTimeZone())}
+        onChange={(form) => setNewForm(JSON.stringify(form))}
         onBack={() => setCreating(false)}
-        onCreate={(d) => {
+        onSave={(d) => {
           create(d);
+          setNewForm(JSON.stringify(emptyForm(deviceTimeZone())));
           setCreating(false);
           setOpenId(null); // the new one is first
         }}
@@ -64,6 +75,22 @@ export function ClassPage() {
     );
 
   const cls = classes.find((c) => c.id === openId) ?? classes[0];
+  if (changing)
+    return (
+      <ClassEditor
+        title="Class settings"
+        intro="New limits count from your next assignment. The current one keeps its own."
+        action="Save changes"
+        form={changing}
+        onChange={setChanging}
+        onBack={() => setChanging(null)}
+        onSave={(d) => {
+          update(cls.id, d);
+          setChanging(null);
+        }}
+      />
+    );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -98,6 +125,8 @@ export function ClassPage() {
         students={[]}
         now={now}
         onAssign={(d) => assign(cls.id, d)}
+        onChangeClass={() => setChanging(formOf(cls))}
+        onNewCode={() => renewCode(cls.id)}
       />
     </div>
   );

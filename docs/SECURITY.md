@@ -92,6 +92,22 @@ never reaches the paper engine's prices.
 - Vercel project settings (preview deployments, environment scopes).
 - Supabase dashboard settings beyond what the public settings endpoint shows.
 
+## Before students can join a class
+
+Designed 18 Dec 2026, not built; the page is hidden on the live site. The browser
+checks in `features/classes` must be repeated by the database:
+
+- A mentor can read a student's class trades only, never their own accounts,
+  journal or notes. A student can read their own rows and the class's public card.
+- Joining goes through one server function that checks the code, its end date,
+  the student limit and approval together. The codes themselves can't be listed.
+- Guessing is limited per account and per address (a code has 31^8 forms, about
+  850 billion).
+- Class name, mentor name and description: length, hidden characters and web
+  addresses checked again on the server.
+- Tests with two accounts: a stranger, a student who was refused, and a student
+  who left can read nothing.
+
 ## Before Jaguar takes payments or adds AI
 
 - The challenge safety stop (18 Dec 2026) adds no new data or route: its

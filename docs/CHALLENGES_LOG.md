@@ -244,6 +244,12 @@ and trust is gone.
 
 - **Problem:** the smoke test "stop loss can be dragged" passed in the morning and failed later, with no change to the chart. **Cause:** the test's made-up price is a slow wave; near its bottom, the test's stop sat just below the visible chart, so there was nothing to grab. The new Analysis mode check had the same weakness and could pass without looking at anything. **Fix and guard:** both now put the stop on the side with room (`tradeWithVisibleStop` in `scripts/smoke.mjs`). The app itself was fine.
 
+### A class whose people live in different countries (18 Dec 2026)
+
+- **Problem:** "due Friday" ended at midnight on whichever device showed it, so a student further west got a longer day, and a mentor in Accra and one in Tokyo would see different results for the same trade. **Fix and guard:** a class has one time zone and every day is judged by it (`class-time.ts`); tests cover New York, London, Kolkata and Tokyo, and both sides of a clock change.
+- **Problem:** "2,500" is how many people write 2500, and the form called it wrong. **Fix and guard:** `typedNumber` reads the common ways to write a number and refuses unclear ones; tested.
+- **Problem (found by a test before it shipped):** the shared reader for saved lists keeps only records, so a class's markets and lesson days would have vanished on reload. **Fix and guard:** `asValues` in `src/lib/stored.ts` for lists of plain values; tests save a class and read it back.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

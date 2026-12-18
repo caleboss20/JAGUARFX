@@ -23,22 +23,28 @@ import {
   type Progress,
   type Student,
 } from "../class-rules";
+import { cityOf, deviceTimeZone, nextLesson } from "../class-time";
 import { AssignmentForm } from "./assignment-form";
+import { InviteCard } from "./invite-card";
 import { PawTrail } from "./paw-trail";
 import { StudentProgress } from "./student-progress";
-import { shortDay, studentCount } from "./words";
+import { clockTime, dayLimitText, shortDay, studentCount } from "./words";
 
 export function ClassHome({
   cls,
   students,
   now,
   onAssign,
+  onChangeClass,
+  onNewCode,
 }: {
   cls: MentorClass;
   students: Student[];
   now: number;
   /** Left out for the example class, which can't be changed. */
   onAssign?: (d: AssignmentDraft) => void;
+  onChangeClass?: () => void;
+  onNewCode?: () => void;
 }) {
   const [setting, setSetting] = useState(false);
   const task = cls.assignments[0] as Assignment | undefined;
@@ -48,22 +54,34 @@ export function ClassHome({
     <div className="@container space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display truncate text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight">
+          <h1
+            dir="auto"
+            className="font-display truncate text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight"
+          >
             {cls.name}
           </h1>
-          <p className="text-muted tabular mt-1 text-[14px]">{studentCount(students.length)}</p>
+          <p className="text-muted tabular mt-1 text-[14px]">
+            {[studentCount(students.length), lessonLine(cls, now)].filter(Boolean).join(". ")}
+          </p>
         </div>
-        {onAssign && task && !setting && (
-          <Button variant="secondary" onClick={() => setSetting(true)} className="h-10">
-            New assignment
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {onChangeClass && (
+            <Button variant="secondary" onClick={onChangeClass} className="h-10">
+              Class settings
+            </Button>
+          )}
+          {onAssign && task && !setting && (
+            <Button variant="secondary" onClick={() => setSetting(true)} className="h-10">
+              New assignment
+            </Button>
+          )}
+        </div>
       </header>
 
       <div className="grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]">
         {setting && onAssign ? (
           <AssignmentForm
-            maxRiskPct={cls.maxRiskPct}
+            cls={cls}
             onCancel={() => setSetting(false)}
             onSave={(d) => {
               onAssign(d);
@@ -88,7 +106,7 @@ export function ClassHome({
             )}
           </div>
         )}
-        <InviteCard code={cls.code} />
+        <InviteCard cls={cls} now={now} onNewCode={onNewCode} />
       </div>
 
       {students.length === 0 && (
@@ -104,6 +122,18 @@ export function ClassHome({
       {students.length > 0 && task && <StudentProgress progress={progress} task={task} />}
     </div>
   );
+}
+
+/** "Next lesson Fri, 18 Dec at 18:00", with the mentor's own clock beside it when they travel. */
+function lessonLine(cls: MentorClass, now: number): string {
+  const at = nextLesson(cls.lessons, cls.timeZone, now);
+  if (at === null) return "";
+  const moment = (zone: string) => `${shortDay(at, zone)} at ${clockTime(at, zone)}`;
+  const there = moment(cls.timeZone);
+  const here = moment(deviceTimeZone());
+  return there === here
+    ? `Next lesson ${there}`
+    : `Next lesson ${there} in ${cityOf(cls.timeZone)} (${here} for you)`;
 }
 
 /** The current assignment, led by the one number a mentor acts on. */
@@ -126,11 +156,11 @@ function TaskCard({
           <p className="text-[14px] font-semibold">{task.title}</p>
           <p className="text-muted tabular mt-0.5 text-[13px]">
             {marketName(task.symbol)}, {task.trades} {task.trades === 1 ? "trade" : "trades"},{" "}
-            {riskText(task.maxRiskPct)}
+            {[riskText(task.maxRiskPct), ...dayLimitText(task)].join(", ")}
           </p>
         </div>
         <span className="border-border bg-surface tabular rounded-full border px-3 py-1 text-[12.5px] font-medium">
-          {now > task.dueAt ? "Closed" : "Due"} {shortDay(task.dueAt)}
+          {now > task.dueAt ? "Closed" : "Due"} {shortDay(task.dueAt, task.timeZone)}
         </span>
       </div>
       {progress.length === 0 ? (
@@ -165,23 +195,6 @@ function TaskCard({
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-/** The one bright card. There is nothing to copy until a student can really use the code. */
-function InviteCard({ code }: { code: string }) {
-  return (
-    <div className="bg-brand text-brand-foreground flex flex-col justify-between gap-8 rounded-2xl p-6">
-      <p className="text-[18px] leading-snug font-bold">Invite your students</p>
-      <div>
-        <p className="font-display tabular text-[30px] leading-none font-bold tracking-tight">
-          {code}
-        </p>
-        <p className="bg-surface text-foreground mt-5 rounded-xl px-3.5 py-3 text-[13px] leading-snug">
-          Students can&apos;t join yet. Your WhatsApp link will appear here when they can.
-        </p>
-      </div>
     </div>
   );
 }

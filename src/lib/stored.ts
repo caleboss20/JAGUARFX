@@ -12,6 +12,9 @@ export function asList<T extends object>(value: unknown): T[] {
     : [];
 }
 
+/** A list of plain values (names, numbers): anything else is an empty list. Check each item. */
+export const asValues = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
 /** A plain object, or null. */
 export function asRecord<T extends object>(value: unknown): T | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as T) : null;

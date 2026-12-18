@@ -7,9 +7,11 @@ import {
   classProgress,
   makeCode,
   progressOf,
-  readClasses,
-  riskFromText,
+  limitAdvice,
+  limitFromText,
+  inviteEndsAt,
   type Assignment,
+  type ClassDraft,
   type Student,
   type StudentTrade,
 } from "./class-rules";
@@ -22,6 +24,9 @@ const task: Assignment = {
   maxRiskPct: 1,
   createdAt: 100,
   dueAt: 200,
+  maxTradesPerDay: null,
+  maxDailyLossPct: null,
+  timeZone: "UTC",
 };
 const trade = (o: Partial<StudentTrade> = {}): StudentTrade => ({
   id: "t",
@@ -78,18 +83,93 @@ it("puts the students who need the mentor first, and counts mistakes by student"
   expect(classMistakes(list)).toEqual([{ kind: "risk", students: 2 }]);
 });
 
-describe("forms", () => {
-  it("accepts a sensible class and names what's wrong with a bad one", () => {
-    expect(classProblems({ name: "Gold", startingBalance: 10_000, maxRiskPct: 1 })).toEqual({});
-    expect(
-      Object.keys(classProblems({ name: " ", startingBalance: NaN, maxRiskPct: 0 })),
-    ).toHaveLength(3);
+describe("limits that count over a day", () => {
+  const HOUR = 3_600_000;
+  const noon = Date.parse("2026-12-18T12:00Z");
+  const week = { ...task, createdAt: noon - 24 * HOUR, dueAt: noon + 96 * HOUR };
+  const breaks = (a: Assignment, ...trades: StudentTrade[]) =>
+    progressOf(student("A", ...trades), a, noon).trades.map((t) => t.breaks);
+  const closed = (hours: number, o: Partial<StudentTrade> = {}) =>
+    trade({ closedAt: noon + hours * HOUR, ...o });
+
+  it("flags only the trades past the day's number, in the order they closed", () => {
+    const a = { ...week, maxTradesPerDay: 2 };
+    expect(breaks(a, closed(2), closed(0), closed(1), closed(24))).toEqual([
+      ["tooMany"],
+      [],
+      [],
+      [],
+    ]);
   });
-  it("reads an empty risk box as no limit, and refuses nonsense", () => {
-    const draft = { name: "Gold", startingBalance: 2_500 };
-    expect(classProblems({ ...draft, maxRiskPct: riskFromText(" ") })).toEqual({});
+  it("uses the class's midnight", () => {
+    const pair = [closed(10), closed(13)]; // 22:00 and 01:00 in UTC; the same day in New York
+    expect(breaks({ ...week, maxTradesPerDay: 1 }, ...pair)).toEqual([[], []]);
+    expect(breaks({ ...week, maxTradesPerDay: 1, timeZone: "America/New_York" }, ...pair)).toEqual([
+      [],
+      ["tooMany"],
+    ]);
+  });
+  it("allows exactly the daily loss, counts wins back, and flags what goes past it", () => {
+    const a = { ...week, maxDailyLossPct: 0.3 };
+    const loss = { riskPct: 0.1, resultR: -1 };
+    expect(breaks(a, closed(0, loss), closed(1, loss), closed(2, loss))).toEqual([[], [], []]);
+    expect(
+      breaks(a, closed(0, loss), closed(1, loss), closed(2, loss), closed(3, loss))[3],
+    ).toEqual(["dayLoss"]);
+    expect(
+      breaks(a, closed(0, { riskPct: 0.2 }), closed(1, { riskPct: 0.4, resultR: -1 }))[1],
+    ).toEqual([]);
+  });
+});
+
+describe("forms", () => {
+  const gold: ClassDraft = {
+    name: "Gold",
+    mentorName: "Ama",
+    about: "",
+    language: "en",
+    markets: ["EUR_USD"],
+    startingBalance: 10_000,
+    maxRiskPct: 1,
+    maxTradesPerDay: 3,
+    maxDailyLossPct: 3,
+    timeZone: "Africa/Accra",
+    lessons: { days: [0], time: "18:00" },
+    approveStudents: true,
+    maxStudents: 30,
+    inviteDays: 30,
+  };
+  it("accepts a sensible class", () => expect(classProblems(gold)).toEqual({}));
+  it("names each thing wrong with a bad one", () => {
+    const bad: ClassDraft = {
+      ...gold,
+      name: "",
+      mentorName: "A".repeat(41),
+      about: "Pay me at t.me/gold",
+      language: "xx",
+      markets: ["FAKE"],
+      startingBalance: NaN,
+      maxRiskPct: 0,
+      maxTradesPerDay: 1.5,
+      maxDailyLossPct: 101,
+      timeZone: "Mars/Base",
+      lessons: { days: [0], time: "" },
+      maxStudents: 501,
+      inviteDays: 9999,
+    };
+    // Every setting but the yes-or-no one, which can't be wrong.
+    const checked = Object.keys(bad).filter((key) => key !== "approveStudents");
+    expect(Object.keys(classProblems(bad)).sort()).toEqual(checked.sort());
+  });
+  it("reads an empty limit as no limit, and refuses nonsense", () => {
+    expect(classProblems({ ...gold, maxRiskPct: limitFromText(" ") })).toEqual({});
     for (const text of ["abc", "0", "101"])
-      expect(classProblems({ ...draft, maxRiskPct: riskFromText(text) }).maxRiskPct).toBeTruthy();
+      expect(classProblems({ ...gold, maxRiskPct: limitFromText(text) }).maxRiskPct).toBeTruthy();
+  });
+  it("advises when one loss passes the daily limit", () => {
+    expect(limitAdvice({ maxRiskPct: 5, maxDailyLossPct: 3 })).toContain("5%");
+    expect(limitAdvice({ maxRiskPct: 3, maxDailyLossPct: 3 })).toBeNull();
+    expect(limitAdvice({ maxRiskPct: null, maxDailyLossPct: 3 })).toBeNull();
   });
   it("refuses an assignment due in the past, or with an unreadable date", () => {
     expect(assignmentProblems(task, 150)).toEqual({});
@@ -98,24 +178,13 @@ describe("forms", () => {
   });
 });
 
+it("ends a code after its days, or never", () => {
+  expect(inviteEndsAt({ codeMadeAt: 5, inviteDays: 7 })).toBe(5 + 7 * 86_400_000);
+  expect(inviteEndsAt({ codeMadeAt: 5, inviteDays: null })).toBeNull();
+});
+
 it("makes codes that are easy to read out", () => {
   expect(makeCode(new Uint8Array([0, 1, 2, 3, 255, 254, 100, 50]))).toMatch(
     /^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/,
   );
-});
-
-it("reads damaged saves as empty, and keeps the good classes", () => {
-  const good = {
-    id: "1",
-    name: "Gold",
-    code: "X",
-    startingBalance: 1,
-    maxRiskPct: 1,
-    createdAt: 1,
-  };
-  for (const raw of ["", "{", "null", "5", '{"a":1}', "[null,3,{}]"])
-    expect(readClasses(raw)).toEqual([]);
-  expect(readClasses(JSON.stringify([good, { id: "2" }]))).toEqual([{ ...good, assignments: [] }]);
-  const free = { ...good, maxRiskPct: null, assignments: [] };
-  expect(readClasses(JSON.stringify([free]))).toEqual([free]);
 });

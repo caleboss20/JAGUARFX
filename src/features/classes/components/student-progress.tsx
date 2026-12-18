@@ -13,6 +13,7 @@ import {
   needsMentor,
   STANDING_TEXT,
   type Assignment,
+  type Break,
   type Progress,
   type Standing,
   type Student,
@@ -207,7 +208,8 @@ function StudentDetail({ progress: p, task }: { progress: Progress; task: Assign
                   {t.breaks.map((b) => (
                     <p key={b} className="text-brand-ink tabular mt-0.5 text-[12.5px] font-medium">
                       {BREAK_TEXT[b]}
-                      {b === "risk" && `: the limit is ${task.maxRiskPct}%`}
+                      {b === "market" ? ": this one is for " : ": the limit is "}
+                      {limitOf(b, task)}
                     </p>
                   ))}
                 </div>
@@ -226,6 +228,20 @@ function StudentDetail({ progress: p, task }: { progress: Progress; task: Assign
       )}
     </section>
   );
+}
+
+/** The limit behind each kind of mistake, so the student's trade can be explained. */
+function limitOf(b: Break, task: Assignment): string {
+  switch (b) {
+    case "risk":
+      return `${task.maxRiskPct}%`;
+    case "dayLoss":
+      return `${task.maxDailyLossPct}%`;
+    case "tooMany":
+      return String(task.maxTradesPerDay);
+    case "market":
+      return marketName(task.symbol);
+  }
 }
 
 function Result({ r }: { r: number }) {
