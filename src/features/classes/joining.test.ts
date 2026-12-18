@@ -84,7 +84,14 @@ describe("answers from the database", () => {
     expect(
       readMembers([{ ...row, asked_at }, row, { ...row, asked_at, status: "boss" }, null]),
     ).toEqual([
-      { classId: "c", id: "s", name: "Ama", status: "in", askedAt: Date.parse(asked_at) },
+      {
+        classId: "c",
+        id: "s",
+        name: "Ama",
+        status: "in",
+        placed: null,
+        askedAt: Date.parse(asked_at),
+      },
     ]);
     const joined = { class_id: "c", status: "in", card: settingsOf(cls) };
     expect(readJoined([joined, { ...joined, card: {} }], ZONE)).toHaveLength(1);

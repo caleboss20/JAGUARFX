@@ -15,6 +15,7 @@ import type { Member } from "../joining";
 import { useDecide } from "../use-decide";
 import { AskFirst } from "./ask-first";
 import { FLAT_CARD } from "./figures";
+import { Face } from "./student-progress";
 import { shortDay, studentCount } from "./words";
 
 /** One student mistyping is normal; from here it may be somebody guessing. */
@@ -140,11 +141,14 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
 function Row({ member, note, children }: { member: Member; note?: string; children: ReactNode }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0">
-        <p dir="auto" className="truncate text-[14px] font-semibold">
-          {member.name}
-        </p>
-        {note && <p className="text-muted tabular text-[12.5px]">{note}</p>}
+      <div className="flex min-w-0 items-center gap-3">
+        <Face student={{ id: member.id, name: member.name, photo: member.photo, trades: [] }} />
+        <div className="min-w-0">
+          <p dir="auto" className="truncate text-[14px] font-semibold">
+            {member.name}
+          </p>
+          {note && <p className="text-muted tabular text-[12.5px]">{note}</p>}
+        </div>
       </div>
       <div className="flex items-center gap-2">{children}</div>
     </li>

@@ -18,7 +18,7 @@ import {
   type Student,
 } from "../class-rules";
 import type { JudgedTrade } from "../performance";
-import { breakDetail, resultR } from "../trade-rules";
+import { breakDetail, RECORD_TEXT, resultR } from "../trade-rules";
 import { Replies } from "./replies";
 import { resultColour, rText, shortDay } from "./words";
 
@@ -123,7 +123,19 @@ const initialsOf = (name: string) =>
 /** A student's picture, or their initials. */
 export function Face({ student, className }: { student: Student; className?: string }) {
   const { name, photo } = student;
-  if (photo)
+  const [broken, setBroken] = useState<string | null>(null);
+  // A photo someone took away since, or that can't load, leaves their initials.
+  if (photo?.startsWith("http") && photo !== broken)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- already a few KB, from the photo storage
+      <img
+        src={photo}
+        alt=""
+        onError={() => setBroken(photo)}
+        className={cn("size-10 shrink-0 rounded-full object-cover", className)}
+      />
+    );
+  if (photo?.startsWith("/"))
     return (
       <Image
         src={photo}
@@ -284,6 +296,9 @@ export function TradeList({ trades }: { trades: JudgedTrade[] }) {
                   {breakDetail(b, task, marketName(task.symbol))}
                 </p>
               ))}
+              {t.record && RECORD_TEXT[t.record] && (
+                <p className="text-muted mt-0.5 text-[12.5px]">{RECORD_TEXT[t.record]}</p>
+              )}
               <Replies questions={task.questions} replies={t.replies} />
             </div>
             <Result pct={t.resultPct} r={resultR(t)} />

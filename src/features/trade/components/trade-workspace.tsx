@@ -57,7 +57,10 @@ import {
   updatePosition,
   usePaperAccount,
   watchedSymbols,
+  useAccounts,
 } from "../paper-engine";
+import { ClassDesk } from "@/features/classes/components/class-desk";
+import { useClassDesk } from "@/features/classes/use-class-desk";
 import { useLocalPref } from "../use-local-pref";
 import { isTypingTarget, workspaceCommandForKey, type WorkspaceCommand } from "../chart-shortcuts";
 import { readPins, togglePinned, WATCHLIST_PREF } from "../watchlist";
@@ -458,6 +461,18 @@ export function TradeWorkspace({
     commissionPerLot: challenge?.preset.commissionPerLot,
     commissionPct: challenge?.preset.commissionPct?.[marketGroup(symbol)],
     centAccount: isCentAccount(account.startingBalance),
+  });
+
+  // Trading for a mentor's class: its assignment, questions and rules (features/classes).
+  const accounts = useAccounts();
+  const classId = accounts.list.find((a) => a.id === accounts.active)?.mentorClass?.id;
+  const desk = useClassDesk(classId, account, {
+    symbol,
+    side,
+    entry,
+    stop: parse(fields.stopLoss),
+    target: parse(fields.takeProfit),
+    loss: ticket.lossAtStop,
   });
 
   // ---- The trade picked in the table (found by id: an open trade keeps its id when it closes) ----
@@ -892,7 +907,7 @@ export function TradeWorkspace({
   }, []);
 
   async function place() {
-    if (!ticket.ok || entry === undefined) return;
+    if (!ticket.ok || entry === undefined || desk?.isBlocked) return;
     if (!(await passAfterLossCheck())) return;
     // Did this setup lose for you before? One voice: the trade Hunt suggested
     // is judged by Hunt's own record of it, anything else by your lookalike
@@ -1031,12 +1046,14 @@ export function TradeWorkspace({
       ),
       beAfterFirst: localStorage.getItem(SPLIT_BE_PREF) !== "false",
       wrongIf: wrongIf.trim() || undefined,
+      forClass: desk?.tag,
     });
     if (error) {
       window.alert(error);
       return;
     }
     setWrongIf(""); // the sentence belongs to this trade
+    desk?.reset(); // and so do the answers for the class
     // Show the new trade, and start the next ticket from fresh levels.
     setPositionsTab(orderType === "market" ? "open" : "pending");
     setPositionsOpen(true);
@@ -1399,6 +1416,8 @@ export function TradeWorkspace({
               balance={account.balance}
               leverage={leverage}
               onLeverageChange={setLeverage}
+              classDesk={desk && <ClassDesk desk={desk} />}
+              classBlocked={desk?.isBlocked}
               challenge={
                 challenge && {
                   firm: challenge.preset.firmName,

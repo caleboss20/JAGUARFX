@@ -9,6 +9,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useNow } from "@/features/plan/use-now";
+import { openClassAccount } from "@/features/trade/paper-engine";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
 import {
@@ -21,8 +22,15 @@ import {
 } from "../class-look";
 import { emptyForm, FORM_KEY, formOf, readForm } from "../class-form";
 import { addressOf, placeOf } from "../class-places";
-import type { AssignmentDraft, ClassDraft, MentorClass, Student } from "../class-rules";
+import {
+  ANY_MARKET,
+  type AssignmentDraft,
+  type ClassDraft,
+  type MentorClass,
+  type Student,
+} from "../class-rules";
 import { deviceTimeZone } from "../class-time";
+import { studentsOf } from "../class-trades";
 import { newInvite, saveClass, wordsOf } from "../class-server";
 import { exampleClasses, exampleInvite } from "../example-class";
 import { useInvites } from "../invites";
@@ -49,6 +57,7 @@ import { MyClasses, type MyClass } from "./my-classes";
 import { MyLevels } from "./my-levels";
 import { PaneButton } from "./pane-button";
 import { PerformancePage } from "./performance-page";
+import { PhotoPrompt, PhotoSwitch } from "./photo-choice";
 import { LookSettings } from "./look-settings";
 import { MentorMenu } from "./mentor-menu";
 import { MentorWelcome } from "./mentor-welcome";
@@ -68,7 +77,8 @@ const moveNow = (studentId: string, to: string | null): LevelMove => ({
 export function ClassPage() {
   const { classes, create, update, assign, cancelTask, copy, moveStudent, undoMove } = useClasses();
   const { invites, keepInvite } = useInvites();
-  const { members, openIds, problem, isKnown, signedIn, look } = useMembers(classes);
+  const { members, openIds, photoIds, trades, problem, isKnown, signedIn, look, sharePhoto } =
+    useMembers(classes);
   const learning = useJoined();
   const { library, isFull, keep, remove } = useLibrary();
   const router = useRouter();
@@ -90,12 +100,9 @@ export function ClassPage() {
     () =>
       classes.map((cls): ClassGroup => ({
         cls,
-        // Their trades for the class come with the student side.
-        students: members
-          .filter((m) => m.classId === cls.id && m.status === "in")
-          .map(({ id, name }) => ({ id, name, trades: [] })),
+        students: studentsOf(cls.id, members, trades.get(cls.id) ?? []),
       })),
-    [classes, members],
+    [classes, members, trades],
   );
 
   if (!samples) return null; // the saved classes and the clock arrive right after the first paint
@@ -256,6 +263,12 @@ export function ClassPage() {
       return wordsOf(e);
     }
   };
+  const photo = {
+    classId: cls.id,
+    isShown: photoIds.has(cls.id),
+    seenBy: "your students",
+    onChoose: (show: boolean) => sharePhoto(cls.id, show),
+  };
   const changes = {
     onAssign: (drafts: AssignmentDraft[]) => {
       assign(cls.id, drafts);
@@ -272,12 +285,16 @@ export function ClassPage() {
     // A mentor who isn't signed in has no students anywhere.
     studentsKnown: isKnown || !signedIn,
     joining: openIds.has(cls.id) ? (
-      <MembersCard
-        classId={cls.id}
-        members={members.filter((m) => m.classId === cls.id)}
-        problem={problem}
-        onChanged={look}
-      />
+      <>
+        <PhotoPrompt {...photo} />
+        <MembersCard
+          classId={cls.id}
+          members={members.filter((m) => m.classId === cls.id)}
+          problem={problem}
+          onChanged={look}
+        />
+        <PhotoSwitch {...photo} />
+      </>
     ) : (
       problem && (
         <p role="alert" className="text-brand-ink text-[13.5px] font-medium">
@@ -343,6 +360,7 @@ function Learning({
   isKnown,
   problem,
   leave,
+  sharePhoto,
   myName,
   samples,
   classId,
@@ -365,6 +383,7 @@ function Learning({
     false,
   );
   const [savedColours, setSavedColours] = useLocalPref<string>(COLOURS_KEY, "");
+  const router = useRouter();
   const picked = useMemo(() => readPicked(savedColours), [savedColours]);
   const top = { label: teaches ? "Mentor dashboard" : "Class", href: DASHBOARD };
   const mine: MyClass[] = example
@@ -376,9 +395,10 @@ function Learning({
       }))
     : joined.map((c, i) => ({
         colour: classColour(picked, c.id, i),
-        cls: classOfJoined(c),
-        me: { id: "me", name: myName, trades: [] },
+        cls: classOfJoined(c, "me"),
+        me: { id: "me", name: myName, trades: c.trades },
         isWaiting: c.status === "waiting",
+        mentorPhoto: c.mentorPhoto,
       }));
   const open = mine.find((m) => m.cls.id === classId) ?? mine[0];
   const [savedPicture] = useLocalPref<string>(pictureKey(open?.cls.id ?? ""), "");
@@ -386,6 +406,18 @@ function Learning({
   if (!open) return isKnown || problem ? <ClassChoice problem={problem} /> : <Opening />;
   const { cls } = open;
   const look = inColour(open.colour);
+  const photo = {
+    classId: cls.id,
+    isShown: !example && !!joined.find((c) => c.id === cls.id)?.myPhoto,
+    seenBy: "your mentor",
+    onChoose: (show: boolean) => sharePhoto(cls.id, show),
+  };
+  /** The class's own account, on the market the assignment asks for. */
+  const tradeForClass = () => {
+    const symbol = studentTask(cls, open.me, now)?.task.symbol;
+    openClassAccount(cls);
+    router.push(symbol && symbol !== ANY_MARKET ? `/trade?symbol=${symbol}` : "/trade");
+  };
   return (
     <div className="@container space-y-6">
       {(example || teaches) && (
@@ -423,6 +455,8 @@ function Learning({
           tab={tab}
           example={example}
           picture={picture}
+          onTrade={example || open.isWaiting ? undefined : tradeForClass}
+          notice={!example && <PhotoPrompt key={cls.id} {...photo} />}
           before={
             listHidden && <PaneButton side="left" name="classes" isHidden onHide={setListHidden} />
           }
@@ -452,6 +486,7 @@ function Learning({
           )}
           {!example && (
             <div className="border-border flex flex-wrap items-center justify-end gap-5 border-t pt-5">
+              <PhotoSwitch {...photo} />
               <AskFirst
                 action="Leave this class"
                 title={`Leave ${cls.name}?`}

@@ -158,6 +158,18 @@ export type Position = {
   beAfterFirst?: boolean;
   /** "I'm wrong if...": what would prove this trade wrong, written before entering. */
   wrongIf?: string;
+  /** Made for a mentor's assignment: what their class is told about it. */
+  forClass?: ClassTag;
+};
+
+/** Fixed when the order is placed (features/classes). The trade carries it to its end. */
+export type ClassTag = {
+  classId: string;
+  taskId: string;
+  /** One of the class's strategies, or none. */
+  strategy: string | null;
+  /** The student's answers, in the order of the assignment's questions. */
+  replies: string[];
 };
 
 export type PendingOrder = {
@@ -177,6 +189,7 @@ export type PendingOrder = {
   parts?: { price: number; share: number }[];
   beAfterFirst?: boolean;
   wrongIf?: string;
+  forClass?: ClassTag;
 };
 
 /** "rule-break": a prop-firm challenge broke a loss limit and the firm closed everything. */
@@ -591,6 +604,8 @@ export type PaperAccountInfo = {
   name: string;
   wild?: WildInfo;
   challenge?: ChallengeInfo;
+  /** The account a student trades a mentor's class with: `id` is the class. */
+  mentorClass?: { id: string };
   /** A history-only account: your real trades imported from another platform. */
   imported?: {
     source: string;
@@ -711,6 +726,7 @@ function addAccount(
   startingBalance: number,
   flags?: WildInfo,
   challenge?: ChallengeInfo,
+  mentorClass?: PaperAccountInfo["mentorClass"],
 ): string {
   const a = loadAccounts();
   const id = uid();
@@ -725,7 +741,13 @@ function addAccount(
     active: id,
     list: [
       ...a.list,
-      { id, name: clean, ...(flags ? { wild: flags } : {}), ...(challenge ? { challenge } : {}) },
+      {
+        id,
+        name: clean,
+        ...(flags ? { wild: flags } : {}),
+        ...(challenge ? { challenge } : {}),
+        ...(mentorClass ? { mentorClass } : {}),
+      },
     ],
   });
   reloadActive();
@@ -736,6 +758,23 @@ function addAccount(
   });
   return id;
 }
+
+/**
+ * Switch to the account for a mentor's class, made the first time at the balance
+ * the mentor chose. Apart from the student's own accounts, so the class sees
+ * only what was traded for it.
+ */
+export function openClassAccount(cls: { id: string; name: string; startingBalance: number }) {
+  const existing = loadAccounts().list.find((x) => x.mentorClass?.id === cls.id);
+  if (existing) switchAccount(existing.id);
+  else addAccount(cls.name, cls.startingBalance, undefined, undefined, { id: cls.id });
+}
+
+/** Every class account with its saved state and key, for telling classes about their trades. */
+export const classAccounts = (): { key: string; state: PaperState }[] =>
+  loadAccounts()
+    .list.filter((x) => x.mentorClass)
+    .map((x) => ({ key: keyFor(x.id), state: peekAccount(x.id) }));
 
 // ---------------------------------------------------------------------------
 // Prop-firm challenges (rules in features/challenge/rules.ts)
@@ -1642,6 +1681,7 @@ export type OrderRequest = {
   beAfterFirst?: boolean;
   /** "I'm wrong if..." (optional). */
   wrongIf?: string;
+  forClass?: ClassTag;
 };
 
 /** Split fields for a new position (none when the order has no parts). */
@@ -1682,6 +1722,7 @@ function openMarket(req: OrderRequest) {
         openedAt: Date.now(),
         ...splitFields(req),
         ...(req.wrongIf ? { wrongIf: req.wrongIf } : {}),
+        ...(req.forClass ? { forClass: req.forClass } : {}),
       },
     ],
   });
@@ -1810,6 +1851,7 @@ export function placeOrder(req: OrderRequest): string | null {
           parts: req.parts,
           beAfterFirst: req.beAfterFirst,
           ...(req.wrongIf ? { wrongIf: req.wrongIf } : {}),
+          ...(req.forClass ? { forClass: req.forClass } : {}),
         },
       ],
     });
@@ -2220,6 +2262,7 @@ function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.n
         openedAt: at,
         ...splitFields(o),
         ...(o.wrongIf ? { wrongIf: o.wrongIf } : {}),
+        ...(o.forClass ? { forClass: o.forClass } : {}),
       },
     ],
   };

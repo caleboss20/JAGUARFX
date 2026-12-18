@@ -212,6 +212,12 @@ export function ClassHome({
         />
       </div>
 
+      {!example && task?.chart && (
+        <p className="text-muted text-[13.5px] leading-relaxed">
+          Assignments on a past chart don&apos;t reach your students yet. Those with live trades do.
+        </p>
+      )}
+
       {joining}
 
       {students.length === 0 && studentsKnown && (

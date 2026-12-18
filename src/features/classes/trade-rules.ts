@@ -153,8 +153,28 @@ export function rulesText(r: TradeRules): string[] {
 
 // ------------------------------------------------------------------ checking --
 
+/**
+ * What Jaguar's own server says about a real trade: "proven" it saw it happen,
+ * "late" it saw it too late to be sure, "wrong" its record says something else.
+ */
+export const TRADE_RECORDS = ["proven", "late", "wrong", "unchecked", "checking"] as const;
+export type TradeRecord = (typeof TRADE_RECORDS)[number];
+
+/** Beside a trade. "wrong" is shown as a mistake instead (BREAK_TEXT.record). */
+export const RECORD_TEXT: Record<TradeRecord, string> = {
+  proven: "Jaguar saw this trade open and close",
+  late: "Real prices, but Jaguar saw it too late to be sure",
+  wrong: "",
+  unchecked: "Its prices couldn't be checked",
+  checking: "Jaguar is checking this trade",
+};
+
 export type StudentTrade = {
   id: string;
+  /** The assignment it was made for. The example class has none, and goes by dates. */
+  taskId?: string;
+  /** Real trades only. */
+  record?: TradeRecord;
   symbol: string;
   side: TradeSide;
   /** One of the class's strategies, as the student tagged it. */
@@ -174,16 +194,20 @@ export type StudentTrade = {
 /** The result compared with what was risked (+2R is twice the risk); null with no stop. */
 export const resultR = (t: StudentTrade) => (t.riskPct ? t.resultPct / t.riskPct : null);
 
-export type Break = StrictRule | "market";
+/** "record" isn't a rule of the mentor's: the trade doesn't match what Jaguar's server saw. */
+export type Break = StrictRule | "market" | "record";
 
 /** Did it break a rule the student had to follow? Then it never counts. */
 export const brokeStrict = (breaks: Break[], r: TradeRules) =>
-  breaks.some((b) => b !== "market" && r.strict.includes(b));
+  breaks.some((b) => (r.strict as Break[]).includes(b));
+/** These never count, whatever the mentor chose: another exercise, or not what really happened. */
+export const neverCounts = (b: Break) => b === "market" || b === "record";
 
 export const BREAK_TEXT: Record<Break, string> = {
   noStop: "No stop loss",
   risk: "Risked too much",
   market: "Traded another market",
+  record: "Doesn't match Jaguar's own record",
   side: "Traded the wrong way",
   hours: "Traded outside the hours",
   reward: "Aimed for too little",
@@ -197,6 +221,7 @@ export function breakDetail(b: Break, r: TradeRules, market: string): string {
     noStop: "",
     risk: `the limit is ${r.maxRiskPct}%`,
     market: `this one is for ${market}`,
+    record: "",
     side: r.side ? SIDE_TEXT[r.side] : "",
     hours: `only in ${hoursText(r.hours ?? [])}`,
     reward: `risk to reward should be 1:${r.minReward} or better`,
@@ -217,7 +242,7 @@ function inWindow(t: number, w: TradingWindow): boolean {
 }
 
 /** The rules a trade breaks by itself. */
-function ownBreaks(t: StudentTrade, r: TradeRules): Break[] {
+export function ownBreaks(t: StudentTrade, r: TradeRules): Break[] {
   const out: Break[] = [];
   if (r.needStop && t.riskPct === null) out.push("noStop");
   if (r.maxRiskPct !== null && t.riskPct !== null && t.riskPct > r.maxRiskPct + DUST)

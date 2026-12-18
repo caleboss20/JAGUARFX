@@ -92,7 +92,8 @@ export function studentLevels(group: ClassGroup, now: number): Map<string, Level
 }
 
 /**
- * Each trade once, under the assignment that was the newest when it closed.
+ * Each trade once: under the assignment it was made for, or without one (the
+ * example class) under the one that was the newest when it closed.
  * Answers on a past chart stay out: nobody had to wait, or risk anything, to give them.
  */
 function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
@@ -101,7 +102,9 @@ function judgedTrades({ cls, students }: ClassGroup, now: number): Judged[] {
     // A chart has its own answers, so it never takes a live trade from the assignment before it.
     const newer = cls.assignments.slice(0, i).filter((a) => !a.chart);
     return students.flatMap((student) => {
-      const own = student.trades.filter((t) => !newer.some((a) => t.closedAt >= a.startsAt));
+      const own = student.trades.filter(
+        (t) => t.taskId === task.id || (!t.taskId && !newer.some((a) => t.closedAt >= a.startsAt)),
+      );
       return progressOf({ ...student, trades: own }, task, now).trades.map((trade) => ({
         student,
         cls,

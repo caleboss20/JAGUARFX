@@ -12,6 +12,7 @@
  */
 import { asList, asRecord } from "@/lib/stored";
 import type { ClassDraft, MentorClass } from "./class-rules";
+import { photoOf, readPhoto } from "./faces";
 import { readSettings } from "./read-classes";
 
 const MEMBER_STATUSES = ["waiting", "in", "refused", "left"] as const;
@@ -28,11 +29,20 @@ export type Member = {
   name: string;
   status: MemberStatus;
   askedAt: number;
+  /** The address of their picture, if they chose to show it here. */
+  photo?: string;
+  /** The level the mentor put them on by hand; `to` null is "finished them all". */
+  placed: { to: string | null; at: number } | null;
 };
 
 /** A class as its link shows it. `status` is null for someone who never asked to join. */
 export type ClassCard = { settings: ClassDraft; isMine: boolean; status: MemberStatus | null };
-export type JoinedClass = { id: string; status: MemberStatus; settings: ClassDraft };
+export type JoinedClass = {
+  id: string;
+  status: MemberStatus;
+  settings: ClassDraft;
+  mentorPhoto?: string;
+};
 
 /** The secret part of a link, as the database makes it: 16 random bytes written as 32 characters. */
 export const isLink = (v: unknown): v is string =>
@@ -65,9 +75,26 @@ export const readMembers = (rows: unknown): Member[] =>
       typeof r.name === "string" &&
       isStatus(r.status) &&
       Number.isFinite(askedAt)
-      ? [{ classId: r.class_id, id: r.student, name: r.name, status: r.status, askedAt }]
+      ? [
+          {
+            classId: r.class_id,
+            id: r.student,
+            name: r.name,
+            status: r.status,
+            askedAt,
+            photo: photoOf(r.student, r.photo_at),
+            placed: readPlaced(r),
+          },
+        ]
       : [];
   });
+
+function readPlaced(r: Record<string, unknown>): Member["placed"] {
+  const at = Date.parse(String(r.level_at));
+  return Number.isFinite(at)
+    ? { to: typeof r.level_id === "string" ? r.level_id : null, at }
+    : null;
+}
 
 /** null when the link doesn't work. `zone` is for a class with a damaged time zone. */
 export function readCard(v: unknown, zone: string): ClassCard | null {
@@ -86,7 +113,7 @@ export const readJoined = (rows: unknown, zone: string): JoinedClass[] =>
   asList<Record<string, unknown>>(rows).flatMap((r) => {
     const settings = readSettings(r.card, zone);
     return typeof r.class_id === "string" && isStatus(r.status) && settings
-      ? [{ id: r.class_id, status: r.status, settings }]
+      ? [{ id: r.class_id, status: r.status, settings, mentorPhoto: readPhoto(r.photo) }]
       : [];
   });
 
@@ -109,8 +136,8 @@ export const joinProblem = (answer: unknown): string | null =>
   isStatus(answer) ? null : (REFUSALS.get(answer) ?? "That didn't work. Please try again.");
 
 /**
- * The part of a class the database keeps. Assignments and levels given by hand
- * stay in the mentor's own save, and the database refuses any setting it doesn't
+ * The settings the database keeps with the class. Assignments and levels given by
+ * hand go there by calls of their own (class-trades.ts). The database refuses any setting it doesn't
  * know: a new setting needs a migration before it can be sent.
  */
 export function settingsOf(cls: MentorClass): ClassDraft {

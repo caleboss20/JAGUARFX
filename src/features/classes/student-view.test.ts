@@ -41,6 +41,15 @@ describe("what a student reads first", () => {
 });
 
 it("shows a joined class without inventing assignments", () => {
-  const joined = classOfJoined({ id: "c", status: "in", settings: settingsOf(cls) });
-  expect(joined).toMatchObject({ id: "c", name: cls.name, assignments: [], moves: [] });
+  const placed = { to: cls.levels[1].id, at: NOW };
+  const joined = classOfJoined(
+    { id: "c", settings: settingsOf(cls), tasks: cls.assignments, placed },
+    "me",
+  );
+  expect(joined).toMatchObject({
+    id: "c",
+    name: cls.name,
+    assignments: cls.assignments,
+    moves: [{ studentId: "me", ...placed }],
+  });
 });

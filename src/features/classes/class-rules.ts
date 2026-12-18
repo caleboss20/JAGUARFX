@@ -17,6 +17,7 @@ import { questionProblem } from "./questions";
 import {
   BREAK_TEXT,
   brokeStrict,
+  neverCounts,
   ruleBreaks,
   ruleProblems,
   type Break,
@@ -87,7 +88,7 @@ export type MentorClass = ClassDraft & {
 export type Student = {
   id: string;
   name: string;
-  /** A picture in public/ (the example class); without one, their initials show. */
+  /** Their picture's address (faces.ts), or one in public/ for the example class. Without one, their initials show. */
   photo?: string;
   trades: StudentTrade[];
   /** What they did on the mentor's charts. */
@@ -210,12 +211,15 @@ function chartProgress(student: Student, a: Assignment, chart: ChartMoment, now:
 /** One student against one assignment. Trades outside its dates aren't part of it. */
 export function progressOf(student: Student, a: Assignment, now: number): Progress {
   if (a.chart) return chartProgress(student, a, a.chart, now);
-  const inTime = student.trades.filter((t) => t.closedAt >= a.startsAt && t.closedAt <= a.dueAt);
+  const inTime = student.trades.filter(
+    (t) => t.closedAt >= a.startsAt && t.closedAt <= a.dueAt && (!t.taskId || t.taskId === a.id),
+  );
   const broken = ruleBreaks(inTime, a);
   const trades: CheckedTrade[] = inTime.map((t) => ({
     ...t,
     breaks: [
       ...(a.symbol !== ANY_MARKET && t.symbol !== a.symbol ? (["market"] as const) : []),
+      ...(t.record === "wrong" ? (["record"] as const) : []),
       ...broken.get(t)!,
     ],
   }));
@@ -223,7 +227,7 @@ export function progressOf(student: Student, a: Assignment, now: number): Progre
   // had to follow; for the rest the mentor decides.
   const counted = trades.filter((t) =>
     a.countBroken
-      ? !t.breaks.includes("market") && !brokeStrict(t.breaks, a)
+      ? !t.breaks.some(neverCounts) && !brokeStrict(t.breaks, a)
       : t.breaks.length === 0,
   ).length;
   const standing: Standing = trades.some((t) => t.breaks.length)

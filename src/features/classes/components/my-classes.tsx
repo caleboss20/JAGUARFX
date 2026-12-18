@@ -24,6 +24,7 @@ export type MyClass = {
   cls: MentorClass;
   me: Student;
   isWaiting: boolean;
+  mentorPhoto?: string;
   /** As the student sees this class: "#7a5af0". */
   colour: string;
 };
@@ -65,7 +66,7 @@ export function MyClasses({
 }
 
 function ClassLink({
-  mine: { cls, me, isWaiting, colour },
+  mine: { cls, me, isWaiting, colour, mentorPhoto },
   isOpen,
   now,
   example,
@@ -88,7 +89,7 @@ function ClassLink({
     >
       <span className="flex items-center gap-3">
         <Face
-          student={{ id: cls.id, name: cls.mentorName, trades: [] }}
+          student={{ id: cls.id, name: cls.mentorName, photo: mentorPhoto, trades: [] }}
           className="bg-brand/15 text-brand-ink"
         />
         <span className="text-muted min-w-0 flex-1 text-[13px] leading-snug">

@@ -16,7 +16,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
-import { ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { WARNING, type BannerPicture } from "../class-look";
 import { addressOf } from "../class-places";
@@ -43,6 +43,8 @@ export function StudentHome({
   picture,
   before,
   after,
+  onTrade,
+  notice,
   children,
 }: {
   cls: MentorClass;
@@ -56,6 +58,10 @@ export function StudentHome({
   /** At the left and right edges: the student's settings for this class, and bringing back a side that is hidden. */
   before?: ReactNode;
   after?: ReactNode;
+  /** Starts trading for this class. Left out for the example, which opens the plain chart. */
+  onTrade?: () => void;
+  /** Something to answer, above everything else. */
+  notice?: ReactNode;
   /** Under everything else: leaving the class, joining another. */
   children?: ReactNode;
 }) {
@@ -82,10 +88,11 @@ export function StudentHome({
           {after}
         </div>
       </header>
+      {notice}
       {tab === "messages" ? (
         <Messages mentorName={cls.mentorName} />
       ) : (
-        <Overview cls={cls} me={me} now={now} isWaiting={isWaiting} picture={picture} />
+        <Overview {...{ cls, me, now, isWaiting, picture, onTrade }} />
       )}
       {children}
     </div>
@@ -136,12 +143,14 @@ function Overview({
   now,
   isWaiting,
   picture,
+  onTrade,
 }: {
   cls: MentorClass;
   me: Student;
   now: number;
   isWaiting: boolean;
   picture: BannerPicture;
+  onTrade?: () => void;
 }) {
   const open = useMemo(() => studentTask(cls, me, now), [cls, me, now]);
   const zone = deviceTimeZone();
@@ -153,7 +162,7 @@ function Overview({
   const questions = open?.task.questions ?? cls.questions;
   return (
     <>
-      <Banner open={open} me={me} now={now} isWaiting={isWaiting} picture={picture} />
+      <Banner {...{ open, me, now, isWaiting, picture, onTrade }} />
       <div className="grid gap-5 @2xl:grid-cols-2">
         {open && <TaskCard open={open} now={now} />}
         {trades.length > 0 ? <Week days={week.days} /> : <HowItWorks mentorName={cls.mentorName} />}
@@ -185,12 +194,14 @@ function Banner({
   now,
   isWaiting,
   picture,
+  onTrade,
 }: {
   open: StudentTask | null;
   me: Student;
   now: number;
   isWaiting: boolean;
   picture: BannerPicture;
+  onTrade?: () => void;
 }) {
   const { title, text } = headlineOf(open, isWaiting, now);
   return (
@@ -203,9 +214,15 @@ function Banner({
           {title}
         </h2>
         <p className="mt-2 max-w-sm text-[14.5px] leading-relaxed font-medium">{text}</p>
-        <ButtonLink href="/trade" variant="secondary" className="mt-5 h-11 self-start px-6">
-          Open the chart
-        </ButtonLink>
+        {onTrade ? (
+          <Button variant="secondary" onClick={onTrade} className="mt-5 h-11 self-start px-6">
+            Trade for this class
+          </Button>
+        ) : (
+          <ButtonLink href="/trade" variant="secondary" className="mt-5 h-11 self-start px-6">
+            Open the chart
+          </ButtonLink>
+        )}
       </div>
       {picture.kind === "own" && (
         // eslint-disable-next-line @next/next/no-img-element -- it is in this browser already, so there is nothing to optimise

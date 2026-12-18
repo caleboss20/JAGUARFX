@@ -146,6 +146,8 @@ export function watchMarket(
                 beAfterFirst: o.beAfterFirst,
               }
             : {}),
+          ...(o.wrongIf ? { wrongIf: o.wrongIf } : {}),
+          ...(o.forClass ? { forClass: o.forClass } : {}),
         };
         state = {
           ...state,

@@ -65,7 +65,7 @@ export function readTaskParts(a: unknown, zone: string) {
 }
 
 /** Those saved before assignments could be prepared ahead started when they were made. */
-function readAssignment(a: unknown, zone: string): Assignment | null {
+export function readAssignment(a: unknown, zone: string): Assignment | null {
   const task = readTaskParts(a, zone);
   if (!task || ![task.createdAt, task.dueAt].every(isNumber)) return null;
   return { ...task, startsAt: isNumber(task.startsAt) ? task.startsAt : task.createdAt };

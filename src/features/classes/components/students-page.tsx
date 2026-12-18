@@ -209,7 +209,10 @@ export function StudentsPage({
           {people.slice(0, most).map((m) => (
             <li key={`${m.classId} ${m.id}`} className={cn(SOFT_CARD, "min-w-0 p-5")}>
               <Who name={m.name} note={nameOf(m.classId)}>
-                <Face student={{ id: m.id, name: m.name, trades: [] }} className="size-12" />
+                <Face
+                  student={{ id: m.id, name: m.name, photo: m.photo, trades: [] }}
+                  className="size-12"
+                />
               </Who>
               <p className="text-muted tabular mt-4 text-[13px]">Asked {shortDay(m.askedAt)}</p>
               <div className="mt-4 flex flex-wrap gap-2">

@@ -12,7 +12,8 @@ import {
   type Progress,
   type Student,
 } from "./class-rules";
-import type { JoinedClass } from "./joining";
+import { moveOf } from "./class-trades";
+import type { LearningClass } from "./use-joined";
 import { currentTask } from "./task-dates";
 
 export type Headline = { title: string; text: string };
@@ -58,14 +59,16 @@ export function greeting(now: number): string {
 }
 
 /**
- * A class someone joined, in the shape the class screens use. Assignments and
- * trades aren't shared between accounts yet, so there are none to show; their
- * tables are the next step (docs/CLASS_JOINING_PLAN.md).
+ * A class someone joined, in the shape the class screens use. `me` is the id
+ * their own trades go by on that page.
  */
-export const classOfJoined = ({ id, settings }: JoinedClass): MentorClass => ({
+export const classOfJoined = (
+  { id, settings, tasks, placed }: Pick<LearningClass, "id" | "settings" | "tasks" | "placed">,
+  me: string,
+): MentorClass => ({
   ...settings,
   id,
   createdAt: 0,
-  assignments: [],
-  moves: [],
+  assignments: tasks,
+  moves: moveOf(settings.levels, me, placed),
 });

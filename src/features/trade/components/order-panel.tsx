@@ -118,6 +118,8 @@ export function OrderPanel({
   leverage,
   onLeverageChange,
   challenge,
+  classDesk,
+  classBlocked = false,
 }: {
   symbol: string;
   onSymbolChange: (symbol: string) => void;
@@ -144,6 +146,10 @@ export function OrderPanel({
   balance: number;
   leverage: number;
   onLeverageChange: (leverage: number) => void;
+  /** On a class's account: the assignment, its questions and rules (features/classes). */
+  classDesk?: React.ReactNode;
+  /** A rule the mentor made a must is broken: no order until it is put right. */
+  classBlocked?: boolean;
   /**
    * A prop-firm challenge account: only the firm's rules apply. Its daily loss
    * (open trades count), its fixed leverage; no Jaguar guardrails or plan warnings.
@@ -359,6 +365,8 @@ export function OrderPanel({
                 hasStop={Number(fields.stopLoss) > 0}
               />
             )}
+
+            {classDesk}
 
             {/* ---- Market ---- */}
             <MarketPicker symbol={symbol} onChange={onSymbolChange} />
@@ -676,7 +684,7 @@ export function OrderPanel({
             {!locked && !challenge && <SecondOpinion symbol={symbol} side={side} />}
             <button
               type="button"
-              disabled={!ticket.ok || Boolean(locked) || riskSet === false}
+              disabled={!ticket.ok || Boolean(locked) || riskSet === false || classBlocked}
               onClick={onPlace}
               className={cn(
                 "flex min-h-10 w-full flex-col items-center justify-center rounded-lg px-3 py-1.5 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40",
