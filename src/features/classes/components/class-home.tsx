@@ -30,6 +30,7 @@ import { isInLibrary, type TaskTemplate } from "../task-library";
 import { AssignmentForm } from "./assignment-form";
 import { ChartAnswers } from "./chart-answers";
 import { InviteCard } from "./invite-card";
+import { LevelMove, type LevelActions } from "./level-move";
 import { LevelsCard } from "./levels-card";
 import { PawTrail } from "./paw-trail";
 import { RuleList } from "./rule-list";
@@ -50,6 +51,8 @@ export function ClassHome({
   onSaveTask,
   onChangeClass,
   onNewInvite,
+  onMove,
+  onUndoMove,
   example = false,
 }: {
   cls: MentorClass;
@@ -69,7 +72,7 @@ export function ClassHome({
   onChangeClass?: () => void;
   onNewInvite?: () => void;
   example?: boolean;
-}) {
+} & LevelActions) {
   const from = library.find((t) => t.id === use);
   const [setting, setSetting] = useState(!!from);
   // With nothing started yet, the first one to come is worth showing.
@@ -77,6 +80,13 @@ export function ClassHome({
     cls.assignments.find((a) => a.id === taskId) ?? currentTask(cls, now) ?? cls.assignments.at(-1);
   const openNow = cls.assignments.filter((a) => a.startsAt <= now && a.dueAt >= now);
   const at = useMemo(() => studentLevels({ cls, students }, now), [cls, students, now]);
+  const path = {
+    levels: cls.levels,
+    moves: cls.moves,
+    timeZone: cls.timeZone,
+    onMove,
+    onUndoMove,
+  };
   const progress = task ? classProgress(students, task, now) : [];
 
   return (
@@ -208,8 +218,10 @@ export function ClassHome({
           task={task}
           first={firstStudent}
           overTime={(student) => addressOf({ at: "progress", classId: cls.id, student, example })}
-          levels={cls.levels}
-          levelAt={at}
+          levelOf={(student) => {
+            const place = at.get(student.id);
+            return place && <LevelMove key={student.id} student={student} at={place} {...path} />;
+          }}
         />
       )}
       {cls.assignments.length > 0 && (
@@ -222,7 +234,7 @@ export function ClassHome({
           onCancel={onCancelTask}
         />
       )}
-      {cls.levels.length > 0 && <LevelsCard levels={cls.levels} students={students} at={at} />}
+      {cls.levels.length > 0 && <LevelsCard students={students} at={at} {...path} />}
     </div>
   );
 }

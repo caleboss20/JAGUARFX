@@ -17,6 +17,7 @@ import {
 } from "./class-rules";
 import { cleanText } from "./class-text";
 import { deviceTimeZone } from "./class-time";
+import { undoMove } from "./levels";
 import { readClasses } from "./read-classes";
 import { newestFirst, startingOn } from "./task-dates";
 
@@ -48,7 +49,10 @@ export function useClasses() {
     /** Gives back the new class's id, to open it. */
     create: (d: ClassDraft): string => {
       const id = crypto.randomUUID();
-      save([{ ...d, ...newInvite(), id, createdAt: Date.now(), assignments: [] }, ...classes]);
+      save([
+        { ...d, ...newInvite(), id, createdAt: Date.now(), assignments: [], moves: [] },
+        ...classes,
+      ]);
       return id;
     },
     update: (id: string, d: ClassDraft) => change(id, (c) => ({ ...c, ...d })),
@@ -66,11 +70,19 @@ export function useClasses() {
         ...c,
         assignments: c.assignments.filter((a) => a.id !== taskId || a.startsAt <= Date.now()),
       })),
+    /** Puts a student on a level; null is "finished them all". */
+    moveStudent: (id: string, studentId: string, to: string | null) =>
+      change(id, (c) => ({ ...c, moves: [...c.moves, { studentId, to, at: Date.now() }] })),
+    undoMove: (id: string, studentId: string) =>
+      change(id, (c) => ({ ...c, moves: undoMove(c.moves, studentId) })),
     /** The same class for a new group: its own link and code, no students. Gives back its id. */
     copy: (cls: MentorClass, name: string, firstDay: string): string => {
       const id = crypto.randomUUID();
       const assignments = newestFirst(made(startingOn(cls.assignments, firstDay)));
-      save([{ ...cls, ...newInvite(), name, id, createdAt: Date.now(), assignments }, ...classes]);
+      save([
+        { ...cls, ...newInvite(), name, id, createdAt: Date.now(), assignments, moves: [] },
+        ...classes,
+      ]);
       return id;
     },
   };

@@ -14,6 +14,7 @@ import { addressOf, placeOf } from "../class-places";
 import type { AssignmentDraft, ClassDraft, MentorClass } from "../class-rules";
 import { deviceTimeZone } from "../class-time";
 import { exampleClasses } from "../example-class";
+import { undoMove as withoutLast, type LevelMove } from "../levels";
 import type { ClassGroup } from "../mentor-dashboard";
 import { useClasses } from "../use-classes";
 import { useLibrary } from "../use-library";
@@ -30,12 +31,24 @@ const DASHBOARD = addressOf({ at: "dashboard", example: false });
 const EXAMPLE = addressOf({ at: "dashboard", example: true });
 
 export function ClassPage() {
-  const { classes, create, update, renewInvite, assign, cancelTask, copy } = useClasses();
+  const { classes, create, update, renewInvite, assign, cancelTask, copy, moveStudent, undoMove } =
+    useClasses();
   const { library, isFull, keep, remove } = useLibrary();
   const router = useRouter();
   const place = placeOf(new URLSearchParams(useSearchParams()));
   const now = useNow();
-  const samples = useMemo(() => (now ? exampleClasses(now) : null), [now]);
+  // Moves in the example can be tried, but go when the page reloads.
+  const [tried, setTried] = useState<Record<string, LevelMove[]>>({});
+  const samples = useMemo(
+    () =>
+      now
+        ? exampleClasses(now).map(({ cls, students }) => ({
+            cls: { ...cls, moves: tried[cls.id] ?? cls.moves },
+            students,
+          }))
+        : null,
+    [now, tried],
+  );
   // Nobody can join a class yet, so a mentor's own classes have no students.
   const own = useMemo(() => classes.map((cls): ClassGroup => ({ cls, students: [] })), [classes]);
 
@@ -148,6 +161,17 @@ export function ClassPage() {
     onChangeClass: () => router.push(addressOf({ at: "settings", classId: cls.id })),
     onNewInvite: () => renewInvite(cls.id),
   };
+  const tryMoves = (moves: LevelMove[]) => setTried({ ...tried, [cls.id]: moves });
+  const levelActions = example
+    ? {
+        onMove: (studentId: string, to: string | null) =>
+          tryMoves([...cls.moves, { studentId, to, at: Date.now() }]),
+        onUndoMove: (studentId: string) => tryMoves(withoutLast(cls.moves, studentId)),
+      }
+    : {
+        onMove: (studentId: string, to: string | null) => moveStudent(cls.id, studentId, to),
+        onUndoMove: (studentId: string) => undoMove(cls.id, studentId),
+      };
   return (
     <div className="space-y-6">
       <ClassTrail
@@ -167,6 +191,7 @@ export function ClassPage() {
         use={place.use}
         now={now}
         example={example}
+        {...levelActions}
         {...(example ? {} : changes)}
       />
     </div>

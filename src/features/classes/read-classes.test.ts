@@ -75,7 +75,7 @@ describe("saved classes", () => {
       side: null,
       strategies: ["Breakout"],
       questions: ["Why?"],
-      levels: [{ name: "A", trades: 5, goal: "stop", inARow: false }],
+      levels: [{ id: "level-1", name: "A", trades: 5, goal: "stop", inARow: false, task: "" }],
     });
   });
   it("leaves out a class whose limit is damaged, rather than lifting the limit", () => {
@@ -90,7 +90,16 @@ describe("the form", () => {
     mentorName: "Ama",
     balance: "2,500",
     questions: ["Why now?"],
-    levels: [{ name: "Steady", trades: "10", goal: "rules" as const, inARow: true }],
+    levels: [
+      {
+        id: "c",
+        name: "Steady",
+        trades: "10",
+        goal: "rules" as const,
+        inARow: true,
+        task: "",
+      },
+    ],
     rules: {
       ...NO_RULES,
       risk: { on: true, value: "0,5" },

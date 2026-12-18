@@ -14,7 +14,7 @@ import {
 } from "./class-rules";
 import { DAYS_IN_WEEK, isClockTime, isTimeZone, type Lessons } from "./class-time";
 import { readChart } from "./chart-task";
-import { readLevels } from "./levels";
+import { readLevels, readMoves } from "./levels";
 import { readQuestions } from "./questions";
 import { newestFirst } from "./task-dates";
 import { isLanguage } from "./languages";
@@ -126,6 +126,7 @@ function readClass(c: MentorClass, zone: string): MentorClass {
     code: c.code,
     codeMadeAt: isNumber(c.codeMadeAt) ? c.codeMadeAt : c.createdAt,
     createdAt: c.createdAt,
+    moves: readMoves(c.moves),
     assignments: newestFirst(
       asValues(c.assignments)
         .map((a) => readAssignment(a, rules.timeZone))

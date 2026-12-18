@@ -277,6 +277,8 @@ and trust is gone.
 - **Problem (found while testing on a poor connection):** choosing a chart moment waited forever when prices couldn't be reached. **Fix:** after 20 seconds it says so and can be tried again.
 - **Problem:** a damaged student answer (an entry between two candles) crashed the page. **Fix and guard:** it counts as no answer; tested.
 - **Problem:** levels by profit would reward big risks. **Fix:** levels count stops and kept rules only.
+- **Problem:** levels could only be counted from trades, so a mentor's own judgement had no place. **Fix and guard:** goals in the mentor's words, and moving a student by hand with undo; tested.
+- **Problem (the founder):** "Move a student" looked like the normal way up, or something about payment. **Fix:** the page says students move up by themselves, and the rest is optional.
 - **Open:** the candles still to come must be held back by the server once students can join (`docs/CLASS_JOINING_PLAN.md`).
 
 ## Open items (could not fix yet, or not fixed yet)

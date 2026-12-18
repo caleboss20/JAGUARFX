@@ -11,7 +11,14 @@ import {
 } from "../levels";
 import { Field, Group, Pill, Select } from "./form-field";
 
-const NEW_LEVEL: LevelForm = { name: "", trades: "10", goal: "rules", inARow: false };
+const newLevel = (): LevelForm => ({
+  id: crypto.randomUUID(),
+  name: "",
+  trades: "10",
+  goal: "rules",
+  inARow: false,
+  task: "",
+});
 
 export function LevelsEditor({
   levels,
@@ -30,7 +37,11 @@ export function LevelsEditor({
     <Group
       id="class-levels"
       label="Levels"
-      hint={levels.length > 0 ? "The trades that finish a level don't count for the next." : ""}
+      hint={
+        levels.length > 0
+          ? "The trades that finish a level don't count for the next. Students move up by themselves."
+          : ""
+      }
       problem={problem}
       className={className}
     >
@@ -43,14 +54,14 @@ export function LevelsEditor({
           >
             Start with three levels
           </Button>
-          <Button type="button" variant="ghost" onClick={() => onChange([NEW_LEVEL])}>
+          <Button type="button" variant="ghost" onClick={() => onChange([newLevel()])}>
             Make my own
           </Button>
         </div>
       ) : (
         <ol className="mt-2 space-y-3">
           {levels.map((l, i) => (
-            <li key={i} className="border-border rounded-xl border p-4">
+            <li key={l.id} className="border-border rounded-xl border p-4">
               <div className="flex items-center justify-between">
                 <p className="text-[14px] font-semibold">Level {i + 1}</p>
                 <button
@@ -62,7 +73,7 @@ export function LevelsEditor({
                   Remove
                 </button>
               </div>
-              <div className="mt-3 grid gap-4 @lg:grid-cols-[1fr_90px_1fr]">
+              <div className="mt-3 grid gap-4 @lg:grid-cols-2">
                 <Field
                   id={`level-${i}-name`}
                   label="Name"
@@ -72,16 +83,9 @@ export function LevelsEditor({
                   value={l.name}
                   onChange={(e) => change(i, { name: e.target.value })}
                 />
-                <Field
-                  id={`level-${i}-trades`}
-                  label="Trades"
-                  inputMode="numeric"
-                  value={l.trades}
-                  onChange={(e) => change(i, { trades: e.target.value })}
-                />
                 <Select
                   id={`level-${i}-goal`}
-                  label="That count"
+                  label="To finish it"
                   value={l.goal}
                   onChange={(e) => change(i, { goal: e.target.value as Goal })}
                 >
@@ -90,15 +94,39 @@ export function LevelsEditor({
                       Trades {text}
                     </option>
                   ))}
+                  <option value="own">A goal I write</option>
                 </Select>
-              </div>
-              <div className="mt-3 flex gap-1.5">
-                <Pill on={!l.inARow} onClick={() => change(i, { inARow: false })}>
-                  In total
-                </Pill>
-                <Pill on={l.inARow} onClick={() => change(i, { inARow: true })}>
-                  In a row
-                </Pill>
+                {l.goal === "own" ? (
+                  <Field
+                    id={`level-${i}-task`}
+                    label="What they have to do"
+                    placeholder="Explain a pullback to me on a call"
+                    hint="You tick this off for each student."
+                    dir="auto"
+                    maxLength={LEVEL_LIMITS.task.max}
+                    value={l.task}
+                    onChange={(e) => change(i, { task: e.target.value })}
+                    className="@lg:col-span-2"
+                  />
+                ) : (
+                  <>
+                    <Field
+                      id={`level-${i}-trades`}
+                      label="How many trades"
+                      inputMode="numeric"
+                      value={l.trades}
+                      onChange={(e) => change(i, { trades: e.target.value })}
+                    />
+                    <div className="flex items-end gap-1.5 pb-1">
+                      <Pill on={!l.inARow} onClick={() => change(i, { inARow: false })}>
+                        In total
+                      </Pill>
+                      <Pill on={l.inARow} onClick={() => change(i, { inARow: true })}>
+                        In a row
+                      </Pill>
+                    </div>
+                  </>
+                )}
               </div>
             </li>
           ))}
@@ -108,7 +136,7 @@ export function LevelsEditor({
         <Button
           type="button"
           variant="secondary"
-          onClick={() => onChange([...levels, NEW_LEVEL])}
+          onClick={() => onChange([...levels, newLevel()])}
           className="mt-3"
         >
           Add a level

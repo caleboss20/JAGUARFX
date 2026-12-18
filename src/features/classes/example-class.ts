@@ -28,7 +28,17 @@ const RULES: TradeRules = {
 };
 
 /** The mentor's path and checklist in the example. */
-const LEVELS: Level[] = SUGGESTED_LEVELS;
+const LEVELS: Level[] = [
+  ...SUGGESTED_LEVELS.slice(0, 2),
+  {
+    id: "explain",
+    name: "Explain it back",
+    trades: 0,
+    goal: "own",
+    inARow: false,
+    task: "Explain one of your trades to me on a call",
+  },
+];
 const QUESTIONS = ["Why this trade, and why now?", "Where is your stop, and why there?"];
 
 /** What they wrote before each trade, in turn. Anyone not here writes like the others. */
@@ -248,6 +258,8 @@ function build(e: Example, now: number): ClassGroup {
       code: "JAGR-2026",
       codeMadeAt: start,
       createdAt: start - (PAST_WEEKS * 7 + 1) * DAY,
+      // One student's call with the mentor went well.
+      moves: e.people === LONDON ? [{ studentId: "Ama Serwaa", to: null, at: start }] : [],
       assignments: [
         {
           ...e.task,

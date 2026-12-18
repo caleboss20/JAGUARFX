@@ -1,6 +1,21 @@
 # How students will join a class
 
-**Status, 18 Dec 2026: a plan, waiting for the founder's OK. Nothing here is in the database yet.**
+**Status, 18 Dec 2026: nothing here is in the database yet.** The first half, joining and
+approving, is written in `supabase/proposed/class_joining.sql`. It has not been run anywhere:
+it is tested on a throwaway database first, then applied only on the founder's yes.
+Assignments and trades come in a second file.
+
+## Who can see what
+
+| Who                             | Sees                                                                                             | Never sees                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| The mentor                      | Their own classes; each student's chosen name, and whether they are waiting, in, refused or left | A student's email, own accounts, journal or notes; other classes |
+| A student with the link         | The class's name, mentor, rules and levels                                                       | Who else is in it, and how many                                  |
+| A student, waiting or in        | The same, and their own place                                                                    | Other students                                                   |
+| Someone signed in, with no link | Nothing                                                                                          | That the class exists                                            |
+| Someone not signed in           | Nothing                                                                                          | That the class exists                                            |
+
+A refused or removed student can't ask again; one who left can, with the link and code.
 
 ## What a student does
 

@@ -8,7 +8,7 @@
  */
 import { progressOf, type CheckedTrade, type MentorClass, type Student } from "./class-rules";
 import { dateIn } from "./class-time";
-import { levelAt, type LevelAt } from "./levels";
+import { levelAt, standingMove, type LevelAt } from "./levels";
 import type { ClassGroup } from "./mentor-dashboard";
 import { resultR } from "./trade-rules";
 
@@ -73,6 +73,7 @@ export function studentLevels(group: ClassGroup, now: number): Map<string, Level
       levelAt(
         group.cls.levels,
         judged.filter((j) => j.student === s).map((j) => j.trade),
+        standingMove(group.cls.levels, group.cls.moves, s.id),
       ),
     ]),
   );

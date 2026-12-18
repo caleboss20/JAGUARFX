@@ -6,7 +6,7 @@
  */
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   marketName,
@@ -17,7 +17,6 @@ import {
   type Standing,
   type Student,
 } from "../class-rules";
-import type { Level, LevelAt } from "../levels";
 import { breakDetail, resultR } from "../trade-rules";
 import { Replies } from "./replies";
 import { resultColour, rText, shortDay } from "./words";
@@ -34,8 +33,7 @@ export function StudentProgress({
   task,
   first,
   overTime,
-  levels,
-  levelAt,
+  levelOf,
 }: {
   progress: Progress[];
   task: Assignment;
@@ -43,8 +41,8 @@ export function StudentProgress({
   first?: string;
   /** The page with a student's results over time. */
   overTime: (studentId: string) => string;
-  levels: Level[];
-  levelAt: Map<string, LevelAt>;
+  /** Where a student is on the mentor's path; nothing when the class has no levels. */
+  levelOf: (student: Student) => ReactNode;
 }) {
   const [show, setShow] = useState<Show>("all");
   const [picked, setPicked] = useState(first);
@@ -97,19 +95,11 @@ export function StudentProgress({
           progress={open}
           task={task}
           overTime={overTime(open.student.id)}
-          level={levelLine(levels, levelAt.get(open.student.id))}
+          level={levelOf(open.student)}
         />
       )}
     </div>
   );
-}
-
-/** "Level 2, Keep the rules: 12 of 20 trades" */
-function levelLine(levels: Level[], at?: LevelAt): string {
-  if (!at || levels.length === 0) return "";
-  if (at.index === levels.length) return "Finished every level";
-  const level = levels[at.index];
-  return `Level ${at.index + 1}, ${level.name}: ${at.done} of ${level.trades} trades`;
 }
 
 const PILL: Record<Standing, string> = {
@@ -215,7 +205,7 @@ function StudentDetail({
   progress: Progress;
   task: Assignment;
   overTime: string;
-  level: string;
+  level: ReactNode;
 }) {
   const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
   const inR = p.trades.map(resultR).filter((r) => r !== null);
@@ -233,9 +223,9 @@ function StudentDetail({
           <p className="text-muted tabular text-[13px]">
             {p.counted} of {task.trades} trades
           </p>
-          {level && <p className="tabular text-[13px] font-medium">{level}</p>}
         </div>
       </div>
+      {level && <div className="border-border mt-5 border-t pt-4">{level}</div>}
       {p.trades.length === 0 ? (
         <p className="text-muted border-border mt-5 border-t pt-5 text-[13.5px]">
           No trades for this assignment yet.

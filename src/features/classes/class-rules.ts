@@ -12,7 +12,7 @@ import { tradeOf, type ChartAnswer, type ChartMoment } from "./chart-task";
 import { hasLink } from "./class-text";
 import { isClockTime, type Lessons } from "./class-time";
 import { isLanguage } from "./languages";
-import { levelProblem, type Level } from "./levels";
+import { levelProblem, type Level, type LevelMove } from "./levels";
 import { questionProblem } from "./questions";
 import {
   BREAK_TEXT,
@@ -86,6 +86,8 @@ export type MentorClass = ClassDraft & {
   createdAt: number;
   /** The latest start first. Some may be still to come: see currentTask in task-dates.ts. */
   assignments: Assignment[];
+  /** Students the mentor put on a level by hand, oldest first. */
+  moves: LevelMove[];
 };
 export type Student = {
   id: string;
