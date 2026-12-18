@@ -257,6 +257,12 @@ and trust is gone.
 - **Problem:** "the London session" moves by an hour for a class in Accra when British clocks change. **Fix and guard:** sessions are kept in their own city's time; a test checks summer and winter.
 - **Problem:** a rule switched on with an empty box could have been saved as "no limit". **Fix and guard:** the form asks for a number; tested.
 
+### Finding your way around your classes (18 Dec 2026)
+
+- **Problem:** the class pages all shared one web address, so the browser's Back button left Class altogether and a reload lost your place. **Fix and guard:** each has its own address (`class-places.ts`), with tests that every address leads back to its place.
+- **Problem (found while looking at the example):** a student's total of 0.1R showed in red. Trades with different risks can add up to a small plus in R and a small loss in %, and the colour followed the %. **Fix:** the colour follows the number shown.
+- **Problem:** the example's made-up forex trades could fall on a weekend, when forex is closed. **Fix and guard:** weekdays only, tested for every day of the week.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

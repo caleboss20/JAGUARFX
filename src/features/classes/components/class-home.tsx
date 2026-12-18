@@ -22,17 +22,17 @@ import {
   type Progress,
   type Student,
 } from "../class-rules";
-import { cityOf, deviceTimeZone, nextLesson } from "../class-time";
 import { BREAK_TEXT, rulesText } from "../trade-rules";
 import { AssignmentForm } from "./assignment-form";
 import { InviteCard } from "./invite-card";
 import { PawTrail } from "./paw-trail";
 import { StudentProgress } from "./student-progress";
-import { clockTime, shortDay, studentCount } from "./words";
+import { lessonLine, shortDay, studentCount } from "./words";
 
 export function ClassHome({
   cls,
   students,
+  firstStudent,
   now,
   onAssign,
   onChangeClass,
@@ -40,6 +40,8 @@ export function ClassHome({
 }: {
   cls: MentorClass;
   students: Student[];
+  /** Whose trades show first, when the mentor came for one student. */
+  firstStudent?: string;
   now: number;
   /** Left out for the example class, which can't be changed. */
   onAssign?: (d: AssignmentDraft) => void;
@@ -126,21 +128,11 @@ export function ClassHome({
           </p>
         </div>
       )}
-      {students.length > 0 && task && <StudentProgress progress={progress} task={task} />}
+      {students.length > 0 && task && (
+        <StudentProgress progress={progress} task={task} first={firstStudent} />
+      )}
     </div>
   );
-}
-
-/** "Next lesson Fri, 18 Dec at 18:00", with the mentor's own clock beside it when they travel. */
-function lessonLine(cls: MentorClass, now: number): string {
-  const at = nextLesson(cls.lessons, cls.timeZone, now);
-  if (at === null) return "";
-  const moment = (zone: string) => `${shortDay(at, zone)} at ${clockTime(at, zone)}`;
-  const there = moment(cls.timeZone);
-  const here = moment(deviceTimeZone());
-  return there === here
-    ? `Next lesson ${there}`
-    : `Next lesson ${there} in ${cityOf(cls.timeZone)} (${here} for you)`;
 }
 
 /** The current assignment, led by the one number a mentor acts on. */

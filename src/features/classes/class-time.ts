@@ -130,3 +130,12 @@ export function lessonText({ days, time }: Lessons, zone: string): string {
       : new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
   return `${list} at ${time}, ${cityOf(zone)} time`;
 }
+
+/** The class teaching next comes first; those with no fixed lessons keep their order at the end. */
+export const soonestLesson = <C extends { lessons: Lessons; timeZone: string }>(
+  classes: C[],
+  now: number,
+): C[] => {
+  const at = (c: C) => nextLesson(c.lessons, c.timeZone, now) ?? Number.MAX_SAFE_INTEGER;
+  return [...classes].sort((x, y) => at(x) - at(y));
+};

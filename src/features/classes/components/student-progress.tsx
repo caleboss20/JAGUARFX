@@ -26,9 +26,18 @@ const SHOW: { id: Show; label: string; keep: (p: Progress) => boolean }[] = [
   { id: "done", label: "Finished", keep: (p) => p.standing === "done" },
 ];
 
-export function StudentProgress({ progress, task }: { progress: Progress[]; task: Assignment }) {
+export function StudentProgress({
+  progress,
+  task,
+  first,
+}: {
+  progress: Progress[];
+  task: Assignment;
+  /** Whose trades show before the mentor picks anyone. */
+  first?: string;
+}) {
   const [show, setShow] = useState<Show>("all");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState(first);
   const rows = progress.filter(SHOW.find((s) => s.id === show)!.keep);
   const open = rows.find((p) => p.student.id === picked) ?? rows[0];
 
@@ -87,7 +96,7 @@ const PILL: Record<Standing, string> = {
 };
 
 /** A student's picture, or their initials. */
-function Face({ student, className }: { student: Student; className?: string }) {
+export function Face({ student, className }: { student: Student; className?: string }) {
   const { name, photo } = student;
   if (photo)
     return (
@@ -234,14 +243,16 @@ function StudentDetail({ progress: p, task }: { progress: Progress; task: Assign
 
 /** In R when the risk is known, otherwise in % of the balance. */
 function Result({ r, pct }: { r: number | null; pct: number }) {
+  // Coloured by the number shown: trades with different risks can add up to +0.1R and still lose %.
+  const shown = r ?? pct;
   return (
     <span
       className={cn(
         "tabular shrink-0 text-[14px] font-semibold",
-        pct > 0 ? "text-profit" : pct < 0 ? "text-loss" : "text-muted",
+        shown > 0 ? "text-profit" : shown < 0 ? "text-loss" : "text-muted",
       )}
     >
-      {pct > 0 ? "+" : ""}
+      {shown > 0 ? "+" : ""}
       {r === null ? `${pct.toFixed(1)}%` : `${r.toFixed(1)}R`}
     </span>
   );

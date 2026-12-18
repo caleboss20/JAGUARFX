@@ -435,6 +435,15 @@ rule puts the student at the top of the list.
 number for later; a rule switched on with an empty box is asked about, never
 treated as "no limit".
 
+**The dashboard** (`mentor-dashboard.ts`) adds up every class, each against its
+current assignment. Its days follow the mentor's own clock, because it's about
+their week; whether a trade broke a rule still follows the class's clock.
+
+**Every place has its own address** (`class-places.ts`): the dashboard, the new
+class form, a class, a student in it, its settings. An address that leads nowhere
+shows the dashboard. Saving a form replaces its address, so Back never returns to
+a form that is already saved.
+
 **One clock for everybody** (`class-time.ts`). A class has the mentor's time
 zone. Its midnight ends a trading day and the last day of an assignment, for a
 student in Accra and one in Tokyo alike. Lessons are saved as days and a clock

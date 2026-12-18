@@ -1,4 +1,6 @@
 /** Small bits of wording the class screens share. */
+import type { MentorClass } from "../class-rules";
+import { cityOf, deviceTimeZone, nextLesson } from "../class-time";
 
 /** "Fri, 18 Dec", on this device's calendar or the class's. */
 export const shortDay = (t: number, timeZone?: string) =>
@@ -19,3 +21,15 @@ export const studentCount = (n: number) => `${n} ${n === 1 ? "student" : "studen
 /** "30 days", or "Until I change it". */
 export const inviteLength = (days: number | null) =>
   days === null ? "Until I change it" : `${days} days`;
+
+/** "Next lesson Fri, 18 Dec at 18:00", with the mentor's own clock beside it when they travel. */
+export function lessonLine(cls: MentorClass, now: number): string {
+  const at = nextLesson(cls.lessons, cls.timeZone, now);
+  if (at === null) return "";
+  const moment = (zone: string) => `${shortDay(at, zone)} at ${clockTime(at, zone)}`;
+  const there = moment(cls.timeZone);
+  const here = moment(deviceTimeZone());
+  return there === here
+    ? `Next lesson ${there}`
+    : `Next lesson ${there} in ${cityOf(cls.timeZone)} (${here} for you)`;
+}

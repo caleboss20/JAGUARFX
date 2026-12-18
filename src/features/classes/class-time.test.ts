@@ -9,6 +9,7 @@ import {
   lessonText,
   momentIn,
   nextLesson,
+  soonestLesson,
 } from "./class-time";
 
 const at = (iso: string) => Date.parse(iso);
@@ -76,4 +77,25 @@ it("knows real zones and clock times from made-up ones", () => {
   expect(["9:05", "24:00", "", null].some(isClockTime)).toBe(false);
   expect(allTimeZones("Asia/Calcutta")).toContain("Asia/Calcutta");
   expect(cityOf("America/Argentina/Buenos_Aires")).toBe("Buenos Aires");
+});
+
+it("puts the class teaching next first, and those without lessons last", () => {
+  const now = Date.parse("2026-12-18T12:00Z"); // a Friday
+  const cls = (name: string, days: number[], timeZone = "UTC") => ({
+    name,
+    timeZone,
+    lessons: { days, time: "18:00" },
+  });
+  const classes = [
+    cls("none", []),
+    cls("London", [5]),
+    cls("Monday", [1]),
+    cls("Dubai", [5], "Asia/Dubai"),
+  ];
+  expect(soonestLesson(classes, now).map((c) => c.name)).toEqual([
+    "Dubai",
+    "London",
+    "Monday",
+    "none",
+  ]);
 });

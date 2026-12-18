@@ -1,0 +1,78 @@
+/**
+ * The figures on a mentor's dashboard: all their classes together, each
+ * against its current assignment. No screen here; see all-classes.tsx.
+ */
+import {
+  classMistakes,
+  classProgress,
+  needsMentor,
+  type Assignment,
+  type MentorClass,
+  type Progress,
+  type Student,
+} from "./class-rules";
+import { dateIn } from "./class-time";
+import type { Break } from "./trade-rules";
+
+export type ClassGroup = { cls: MentorClass; students: Student[] };
+
+export type GroupProgress = ClassGroup & { task: Assignment | undefined; progress: Progress[] };
+
+/** Assignment trades that closed on one day. */
+export type TradeDay = { date: string; clean: number; broken: number };
+
+export type Dashboard = {
+  groups: GroupProgress[];
+  students: number;
+  finished: number;
+  /** Everyone worth a message, the most broken trades first. */
+  needs: { cls: MentorClass; progress: Progress }[];
+  /** The mistake most students made, and how many. */
+  worst: { kind: Break; students: number } | undefined;
+  trades: number;
+  /** Trades that kept every rule. */
+  clean: number;
+  /** The last week, oldest first. */
+  days: TradeDay[];
+};
+
+const DAYS_SHOWN = 7;
+const DAY = 86_400_000;
+
+const isBroken = (t: Progress["trades"][number]) => t.breaks.length > 0;
+const brokenIn = (p: Progress) => p.trades.filter(isBroken).length;
+
+/** `zone` is the mentor's own: this page is about their week, across classes. */
+export function dashboardOf(groups: ClassGroup[], now: number, zone: string): Dashboard {
+  const checked = groups.map((g): GroupProgress => {
+    const task = g.cls.assignments.at(0);
+    return { ...g, task, progress: task ? classProgress(g.students, task, now) : [] };
+  });
+  const all = checked.flatMap((g) => g.progress.map((progress) => ({ cls: g.cls, progress })));
+  const trades = all.flatMap((x) => x.progress.trades);
+
+  // Counted back by date, not by 24 hours, so a clock change can't skip or repeat a day.
+  const today = Date.parse(dateIn(now, zone));
+  const days = Array.from({ length: DAYS_SHOWN }, (_, i): TradeDay => ({
+    date: new Date(today - (DAYS_SHOWN - 1 - i) * DAY).toISOString().slice(0, 10),
+    clean: 0,
+    broken: 0,
+  }));
+  for (const t of trades) {
+    const day = days.find((d) => d.date === dateIn(t.closedAt, zone));
+    if (day) day[isBroken(t) ? "broken" : "clean"] += 1;
+  }
+
+  return {
+    groups: checked,
+    students: groups.reduce((n, g) => n + g.students.length, 0),
+    finished: all.filter((x) => x.progress.standing === "done").length,
+    needs: all
+      .filter((x) => needsMentor(x.progress.standing))
+      .sort((x, y) => brokenIn(y.progress) - brokenIn(x.progress)),
+    worst: classMistakes(all.map((x) => x.progress)).at(0),
+    trades: trades.length,
+    clean: trades.filter((t) => !isBroken(t)).length,
+    days,
+  };
+}

@@ -8,7 +8,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { classProgress, type Standing } from "../class-rules";
-import type { exampleClass } from "../example-class";
+import type { ClassGroup } from "../mentor-dashboard";
 import { HowItWorks, LIFTED_CARD } from "./how-it-works";
 import { StudentSummary } from "./student-progress";
 
@@ -21,7 +21,7 @@ export function MentorWelcome({
   onStart,
   onExample,
 }: {
-  sample: ReturnType<typeof exampleClass>;
+  sample: ClassGroup;
   now: number;
   onStart: () => void;
   onExample: () => void;

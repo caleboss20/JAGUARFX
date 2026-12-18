@@ -27,11 +27,12 @@ export function useClasses() {
     save(classes.map((c) => (c.id === id ? how(c) : c)));
   return {
     classes,
-    create: (d: ClassDraft) =>
-      save([
-        { ...d, ...newCode(), id: crypto.randomUUID(), createdAt: Date.now(), assignments: [] },
-        ...classes,
-      ]),
+    /** Gives back the new class's id, to open it. */
+    create: (d: ClassDraft): string => {
+      const id = crypto.randomUUID();
+      save([{ ...d, ...newCode(), id, createdAt: Date.now(), assignments: [] }, ...classes]);
+      return id;
+    },
     update: (id: string, d: ClassDraft) => change(id, (c) => ({ ...c, ...d })),
     /** For a link that reached the wrong people: the old code stops, students inside stay. */
     renewCode: (id: string) => change(id, (c) => ({ ...c, ...newCode() })),

@@ -36,7 +36,6 @@ export function ClassEditor({
   form,
   onChange,
   onSave,
-  onBack,
 }: {
   title: string;
   intro: string;
@@ -45,7 +44,6 @@ export function ClassEditor({
   form: ClassForm;
   onChange: (form: ClassForm) => void;
   onSave: (d: ClassDraft) => void;
-  onBack: () => void;
 }) {
   const [tried, setTried] = useState(false);
   const draft = draftOf(form);
@@ -58,14 +56,7 @@ export function ClassEditor({
 
   return (
     <div className="@container mx-auto max-w-5xl py-2">
-      <button
-        type="button"
-        onClick={onBack}
-        className="text-muted hover:text-foreground text-[13.5px] font-medium"
-      >
-        Back
-      </button>
-      <h1 className="font-display mt-3 text-3xl font-semibold tracking-tight @2xl:text-[38px]">
+      <h1 className="font-display text-3xl font-semibold tracking-tight @2xl:text-[38px]">
         {title}
       </h1>
       <p className="text-muted mt-2 text-[15px]">{intro}</p>

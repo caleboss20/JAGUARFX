@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+import { addressOf, placeOf, type Place } from "./class-places";
+
+const read = (address: string) => placeOf(new URLSearchParams(address.split("?")[1]));
+
+it("gives every place an address that leads back to it", () => {
+  const places: Place[] = [
+    { at: "dashboard", example: false },
+    { at: "dashboard", example: true },
+    { at: "new" },
+    { at: "class", classId: "a b&c", student: "Ama Serwaa", example: true },
+    { at: "class", classId: "x", student: undefined, example: false },
+    { at: "settings", classId: "x" },
+  ];
+  for (const place of places) expect(read(addressOf(place))).toEqual(place);
+});
+
+it("sends an odd address to the dashboard, and never opens settings for an example", () => {
+  expect(read("/class?view=nonsense")).toEqual({ at: "dashboard", example: false });
+  expect(read("/class?view=settings")).toEqual({ at: "dashboard", example: false });
+  expect(read("/class?class=x&view=settings&example=1").at).toBe("class");
+});
