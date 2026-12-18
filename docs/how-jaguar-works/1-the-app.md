@@ -48,6 +48,10 @@ Most traders don't fail a prop-firm challenge because their strategy is bad: the
 
 It shows as a dashed "Your stop" tile on the Trade screen's challenge strip (dashed, so it never reads as one of the firm's rules), and as a card on the challenge page with how much of each stop is used and how far the firm's own limit still is. The firm's rules still apply on top, unchanged.
 
+### Analysis mode can't touch your trades (18 Dec 2026)
+
+In Analysis mode your open trades' stops and targets still show on the chart, but they're locked, so a slip of the mouse while you study can't change a trade. They still work: price reaching one closes the trade. Switch to Trade mode to move them. Price alerts can still be moved.
+
 ### Indicator alerts (18 Dec 2026)
 
 The bell in the top bar has three tabs: Price, Indicators and Sounds. Under Indicators you pick something to watch on the chart's market: RSI crossing a level, price crossing an EMA, two EMAs crossing, or MACD crossing its signal line. You choose the timeframe, and whether it rings once or every time. The form explains each one for a beginner. An alert rings when a candle **closes**, because a moving candle can cross a line and come back. The message says what happened and the price; it never says to buy or sell. With phone alerts on, it reaches your phone even with Jaguar closed.

@@ -496,6 +496,34 @@ await check("analysis mode: only the chart, and trading still works underneath",
     : "the stop didn't close the trade";
 });
 
+await check("analysis mode: a trade's stop and target can't be dragged", async () => {
+  const live = fakePrice(Date.now());
+  await fresh({
+    "jaguar-work-mode": "analysis",
+    "jaguar-paper-v1": account([
+      position({
+        entry: live,
+        stopLoss: live - 150,
+        initialStopLoss: live - 150,
+        takeProfit: live + 900,
+        openedAt: Date.now() - 5000,
+      }),
+    ]),
+  });
+  await go("/trade");
+  if (!(await until(CHART))) return "the chart didn't load";
+  await sleep(2500);
+  // The same scan that finds the stop in Trade mode ("stop loss can be dragged").
+  for (let y = 120; y < 860; y += 3) {
+    await mouse("mouseMoved", 700, y);
+    const over = await js(
+      `return [...document.querySelectorAll("[data-jaguar-chart] *, [data-jaguar-chart]")].some(e=>e.style?.cursor==="ns-resize")`,
+    );
+    if (over) return `a line can be grabbed at ${y}px`;
+  }
+  return "";
+});
+
 await check("a long position box shows the trade's path (dashed line from the entry)", async () => {
   const now = Date.now();
   const start = now - 3 * 36e5;

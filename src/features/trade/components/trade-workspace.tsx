@@ -73,6 +73,7 @@ import {
 import { useOpenPnl } from "../use-open-pnl";
 import { AccountBar } from "./account-bar";
 import { MarketPicker } from "./market-picker";
+import { analysisLines } from "../analysis-lines";
 import { ModeNotice, useWorkMode, WorkModeSwitch } from "./work-mode";
 import { ConfirmHost, confirmAction } from "./confirm-dialog";
 import { EngineToasts } from "./engine-toasts";
@@ -1226,11 +1227,7 @@ export function TradeWorkspace({
                             showLegend={count > 1}
                             interval={interval}
                             onIntervalChange={setInterval}
-                            lines={
-                              analysis
-                                ? chartLines.filter((l) => !l.id.startsWith("ticket-"))
-                                : chartLines
-                            }
+                            lines={analysis ? analysisLines(chartLines) : chartLines}
                             markers={chartMarkers}
                             focusRange={focusOnChart}
                             placeMode={placeMode}

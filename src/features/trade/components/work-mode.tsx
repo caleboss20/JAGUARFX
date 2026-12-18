@@ -3,7 +3,8 @@
  * Trade or Analysis. Analysis is for people who come to read charts, not to
  * paper trade: no balance, equity, order panel or trades list, just the chart
  * with one row of tools above it, like TradingView. Trading carries on
- * underneath (stops and targets still fire); switch back any time.
+ * underneath (stops and targets still fire, and can't be dragged here:
+ * analysis-lines.ts); switch back any time.
  */
 import { CandlestickChart, LineChart } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -33,7 +34,7 @@ export function useWorkMode(): [WorkMode, (m: WorkMode) => void] {
 const SAID: Record<WorkMode, { title: string; text: string }> = {
   analysis: {
     title: "Analysis mode",
-    text: "just the chart; your trades keep running",
+    text: "just the chart; your trades keep running, with their stops and targets locked",
   },
   trade: {
     title: "Trade mode",

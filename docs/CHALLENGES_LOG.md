@@ -236,6 +236,10 @@ and trust is gone.
 
 - **Problem:** the automatic backtest charged commission but no spread, so results came out too good. **Fix:** the spread is charged by default, wider at big news and the rollover, and the report warns when it's switched off. **Found on the way:** with the spread on, the first version took over 6 seconds for a test that now takes a fraction of one, because a time-zone formatter was built again for every candle; one shared formatter, and news days worked out once, fixed it. **Guard:** `auto-engine.test.ts` (no preset ever does better with the spread than without).
 
+### A trade's stop could be dragged in Analysis mode (18 Dec 2026)
+
+- **Problem:** found by the founder: Analysis mode hid the order panel, but an open trade's stop and target could still be dragged on the chart, so studying could change a real trade. **Fix:** Analysis mode shows those lines locked (`analysis-lines.ts`); price alerts stay movable. **Guard:** `analysis-lines.test.ts`, and a smoke check that looks for any line it can grab.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |
