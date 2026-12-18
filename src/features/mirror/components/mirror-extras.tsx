@@ -69,7 +69,7 @@ function Hours({ trades, now }: { trades: MirrorTrade[]; now: number }) {
   const max = Math.max(1, ...stats.map((s) => Math.abs(s.pnl)));
   const hourNow = new Date(now).getHours();
   return (
-    <section className="mt-8">
+    <section id="your-hours" className="mt-8 scroll-mt-4">
       <h2 className="text-[17px] font-semibold tracking-tight">Your hours</h2>
       <p className="text-muted mt-0.5 mb-3 text-[12.5px]">
         Results by the hour you opened the trade, in your own time. Green made money, red lost it.

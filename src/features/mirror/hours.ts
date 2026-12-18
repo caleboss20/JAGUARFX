@@ -39,6 +39,9 @@ export function bestWorst(stats: HourStat[], min = 3) {
 
 export const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
+/** "12:00–13:00": the hour a trade was opened in, as a span (23 ends at 00:00). */
+export const hourRange = (h: number) => `${hourLabel(h)}–${hourLabel((h + 1) % 24)}`;
+
 const money = (n: number) =>
   `${n < 0 ? "−" : "+"}$${Math.abs(Math.round(n)).toLocaleString("en-US")}`;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestWorst, hourStats, secondOpinion } from "./hours";
+import { bestWorst, hourRange, hourStats, secondOpinion } from "./hours";
 
 const at = (h: number) => new Date(2026, 11, 1, h, 10).getTime();
 const t = (h: number, pnl: number, side: "buy" | "sell" = "buy") => ({
@@ -23,5 +23,13 @@ describe("hours", () => {
     expect(secondOpinion(many, { symbol: "EUR_USD", side: "buy", now: at(9) })).toContain(
       "2 of 5 won",
     );
+  });
+});
+
+describe("hourRange", () => {
+  it("names the hour a trade was opened in as a span", () => {
+    expect(hourRange(12)).toBe("12:00–13:00");
+    expect(hourRange(9)).toBe("09:00–10:00");
+    expect(hourRange(23)).toBe("23:00–00:00");
   });
 });

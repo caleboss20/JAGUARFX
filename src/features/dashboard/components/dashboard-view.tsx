@@ -20,6 +20,7 @@ import { executionGap, type ExecutionGap } from "@/features/mirror/adjustments";
 import type { MirrorTrade } from "@/features/mirror/mirror";
 import { TimeSpentCard } from "./time-spent-card";
 import { SideCard } from "./side-card";
+import { BestHoursCard } from "./best-hours-card";
 import { ChallengeStrip } from "@/features/challenge/components/challenge-strip";
 import { LevelBanner } from "./level-banner";
 import { setFocus, useFocus } from "@/features/challenge/focus";
@@ -355,7 +356,11 @@ export function DashboardView() {
         <RecentTrades trades={inPeriod} />
       </div>
 
-      <SideCard trades={inPeriod} />
+      <div className="grid gap-4 lg:grid-cols-[1fr_minmax(300px,380px)]">
+        <SideCard trades={inPeriod} />
+        {/* All trades, not the period: the same numbers as Mirror's hours. */}
+        <BestHoursCard trades={account.closed} />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
