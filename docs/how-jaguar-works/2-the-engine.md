@@ -20,7 +20,8 @@ code, `src/app` only holds thin page and route files.
 2. **Copied to your account.** When you're signed in, `cloud-sync.ts` copies
    each of those keys to Supabase's `user_data` table, one row per key. On
    another device it pulls them back: when Jaguar opens, when you come back
-   to its tab, and every 10 seconds while it's in view (18 Dec 2026: before,
+   to its tab or window, when you click or tap in it (at most once every 3
+   seconds), and every 10 seconds while it's in view (18 Dec 2026: before,
    two devices open side by side never saw each other's changes, such as a
    moved take profit). A trading account that changed elsewhere goes straight
    into the open screen (`live-keys.ts`: the engine re-reads it); anything

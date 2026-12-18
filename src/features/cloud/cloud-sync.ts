@@ -2,8 +2,9 @@
 /**
  * Cloud save: keeps this browser's Jaguar data and your account in step.
  *
- *   pull       when Jaguar opens, when you come back to the tab, and every few
- *              seconds while it's in view: anything newer in your account
+ *   pull       when Jaguar opens, when you come back to the tab or window,
+ *              when you click or tap in it (at most every few seconds), and
+ *              every few seconds while it's in view: anything newer in your account
  *              (another device, or the minute watcher closing a trade while
  *              you were away) comes into this browser. Trading accounts are
  *              taken in live (live-keys.ts); anything else reloads the page
@@ -56,6 +57,17 @@ const HEARTBEAT_MS = 60_000;
  * newer than the last pull); none while the tab is hidden.
  */
 const LIVE_PULL_MS = 10_000;
+/**
+ * A click, a tap or coming back to the window also checks at once (you just
+ * picked this device up), but not more often than this: a burst of clicks
+ * sends one query, not one each.
+ */
+export const TOUCH_PULL_GAP_MS = 3000;
+
+/** Should a click or focus check now? Pure (tested). */
+export function touchPullDue(now: number, lastPullAt: number): boolean {
+  return now - lastPullAt >= TOUCH_PULL_GAP_MS;
+}
 
 /** A quick fingerprint (FNV-1a), enough to notice a change. */
 export function fingerprint(s: string): string {
@@ -152,6 +164,7 @@ let running: string | null = null;
 let pushing = false;
 let stopFns: (() => void)[] = [];
 let pullPromise: Promise<boolean> | null = null;
+let lastPullAt = 0;
 
 /** Who this browser's data belongs to right now (must match the account). */
 const owner = () => {
@@ -169,6 +182,7 @@ const owner = () => {
  */
 export function pullNow(): Promise<boolean> {
   if (!running || owner() !== running) return Promise.resolve(false);
+  lastPullAt = Date.now();
   pullPromise ??= inTurn(async () => {
     const sb = supabase();
     if (!sb || !running) return false;
@@ -317,6 +331,12 @@ export function runCloudSync(accountId: string | null) {
     } else void pushNow();
   };
   const onLeave = () => void pushNow();
+  const onTouch = () => {
+    if (touchPullDue(Date.now(), lastPullAt)) void pullNow();
+  };
+  // Capture: a click that a screen stops from bubbling still counts.
+  window.addEventListener("pointerdown", onTouch, { capture: true, passive: true });
+  window.addEventListener("focus", onTouch);
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("pagehide", onLeave);
   stopFns.push(() => {
@@ -325,5 +345,7 @@ export function runCloudSync(accountId: string | null) {
     window.clearInterval(live);
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pagehide", onLeave);
+    window.removeEventListener("pointerdown", onTouch, { capture: true });
+    window.removeEventListener("focus", onTouch);
   });
 }

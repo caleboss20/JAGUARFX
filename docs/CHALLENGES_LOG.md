@@ -210,7 +210,7 @@ and trust is gone.
 
 ### Two devices side by side (18 Dec 2026)
 
-- **Problem:** the founder moved a take profit on one laptop; the other laptop, open on the same trade, never showed it. **Cause:** a device only looked for changes when Jaguar opened or its tab was shown again; with both in view, it never looked. **Fix:** while the tab is in view it checks every 10 seconds (one small query, none while hidden), and a trading account that changed elsewhere goes straight into the open screen without a reload (`live-keys.ts`). **Guard:** `live-keys.test.ts`, an engine test that re-reads the account, and section 3b of `docs/CROSS_DEVICE_TEST.md`. **Later, if wanted:** Supabase Realtime for instant updates (a database change: the founder decides).
+- **Problem:** the founder moved a take profit on one laptop; the other laptop, open on the same trade, never showed it. **Cause:** a device only looked for changes when Jaguar opened or its tab was shown again; with both in view, it never looked. **Fix:** while the tab is in view it checks every 10 seconds (one small query, none while hidden), and at once when you click, tap or come back to the window (at most every 3 seconds), and a trading account that changed elsewhere goes straight into the open screen without a reload (`live-keys.ts`). **Guard:** `live-keys.test.ts`, an engine test that re-reads the account, and section 3b of `docs/CROSS_DEVICE_TEST.md`. **Later, if wanted:** Supabase Realtime for instant updates (a database change: the founder decides).
 
 ## Open items (could not fix yet, or not fixed yet)
 

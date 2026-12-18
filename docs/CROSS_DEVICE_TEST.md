@@ -38,6 +38,7 @@ For a trading account, the version in the cloud always wins (the server may have
 2. On **A**: move the trade's take profit (or stop).
 3. Watch **B** without touching it.
    - Within about 15 seconds, B shows the new take profit, without the page reloading. ✅ / ❌
+   - Or click anywhere on B: it checks at once and shows it within a second or two. ✅ / ❌
 4. On **B**: close the trade.
    - Within about 15 seconds, it's gone from A's open positions and in A's closed ones. ✅ / ❌
 

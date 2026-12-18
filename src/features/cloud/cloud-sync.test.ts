@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CONFLICT_PREFIX, fingerprint, pullDecision, pushDecision, syncable } from "./cloud-sync";
+import {
+  CONFLICT_PREFIX,
+  fingerprint,
+  pullDecision,
+  pushDecision,
+  syncable,
+  TOUCH_PULL_GAP_MS,
+  touchPullDue,
+} from "./cloud-sync";
 
 describe("cloud save: what a pull does", () => {
   it("brings in a change made elsewhere (another device or the watcher)", () => {
@@ -53,5 +61,15 @@ describe("cloud save: what a push does", () => {
 
   it("doesn't copy the copies", () => {
     expect(pushDecision("a", "b", base, CONFLICT_PREFIX + "jaguar-notes")).toBe("push");
+  });
+});
+
+describe("touchPullDue (a click or coming back checks at once)", () => {
+  it("checks when the last check was at least the gap ago", () => {
+    expect(touchPullDue(10_000, 10_000 - TOUCH_PULL_GAP_MS)).toBe(true);
+    expect(touchPullDue(10_000, 0)).toBe(true);
+  });
+  it("a burst of clicks sends one check, not one each", () => {
+    expect(touchPullDue(10_000, 10_000 - 500)).toBe(false);
   });
 });
