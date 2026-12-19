@@ -186,3 +186,18 @@ Never use a well-known mentor's name, face or words in Jaguar without their writ
 4. **Watch me think:** the mentor plays a past chart and says each thought on its candle, also "I'd do nothing here".
 5. **Day 1 box:** the first trade and the reason for it, kept closed and opened on day 90.
 6. **Family tree:** a graduate who becomes a mentor can show who taught them, if both agree.
+
+## Closer mentor and student (ideas, 19 Dec 2026; not started)
+
+1. **Know my student:** why they trade, their biggest fear, the time they have. The student writes it and can change
+   or hide it; the mentor sees it beside their trades.
+2. **The promise:** each writes one line when the class starts ("I'll answer within 2 days", "I'll risk 1%"). Both see it.
+3. **I'm stuck:** one press sends the chart and one question. The student sees "seen" and when an answer is likely.
+4. **Proud of you:** Jaguar tells the mentor about a real step ("first week with every rule kept"); the mentor writes
+   the words, never Jaguar in their name.
+5. **Trade beside me:** mentor and student each mark the same chart alone, then both open at once and compare.
+6. **Ten minutes together:** the student books one of the mentor's free slots and brings one trade.
+7. **Teach me back:** the student rates a lesson clear or not, privately. The mentor learns too.
+
+Keep it safe: talk stays inside Jaguar, with report and block; the mentor sets quiet hours; no money talk or broker
+details; decide the youngest age before any private messages.
