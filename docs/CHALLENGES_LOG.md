@@ -400,6 +400,12 @@ and trust is gone.
 
 - **Found by the founder,** scrolling the student's class page at a middle width: the class card covered "Next lessons" and "Your levels". **Cause:** the column was itself the sticky grid item, and a sticky grid item isn't held to its row, so it followed into the row below. Wide screens hid it, since everything is one row there. **Fix:** the column is a plain box and what sticks is inside it, so it stops where the column ends. The same for the right side.
 
+### Trust: replies, registered mentors and reports written, not applied (19 Dec 2026)
+
+- **Asked (the founder):** mentors must be able to answer, people must be told things, privacy and terms, and not just anyone a mentor. **Written:** the database change (`docs/CLASS_TRUST_PLAN.md`), a brief for a lawyer (`docs/legal/`), and the way to licensed prices and gold (`docs/PRICE_FEEDS.md`).
+- **Found:** Ghana asks whoever handles personal data to register, and not doing so is an offence. Open for the founder and a lawyer.
+- **A check that couldn't see:** breaking the draft on purpose, an inner function left callable wasn't noticed, because a second lock hid it. The check now looks at that lock itself.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

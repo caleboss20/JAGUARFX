@@ -28,7 +28,7 @@ await db.exec(`
   grant usage on schema public, auth, extensions to anon, authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant execute on functions to anon, authenticated;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   create table vault.secrets (name text unique, secret text);
@@ -62,7 +62,14 @@ const check = (name, got, want) => {
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [MENTOR, OTHER, AMA, KOFI, YAW, STRANGER] = [1, 2, 3, 4, 5, 6].map(id);
 const [CLASS, THEIRS, MARK, TRADE, LATER, DONE] = [100, 200, 301, 302, 303, 304].map(id);
+// A later file on top (drafts/class_trust.sql): teaching then needs a registration.
+if (process.argv[4]) await db.exec(readFileSync(new URL(process.argv[4], import.meta.url), "utf8"));
 for (const n of [1, 2, 3, 4, 5, 6]) await db.query("insert into auth.users values ($1)", [id(n)]);
+if (process.argv[4])
+  await db.query(
+    "insert into private.mentors (person, standing, about, proof) select unnest($1::uuid[]), 'verified', '{}', 'x'",
+    [[MENTOR, OTHER]],
+  );
 const WHO = new Map([
   [MENTOR, "the mentor"],
   [OTHER, "another mentor"],

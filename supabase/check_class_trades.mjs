@@ -5,7 +5,7 @@
  *
  *   node supabase/check_class_trades.mjs <folder where @electric-sql/pglite is installed>
  *
- * Add a later migration as a second argument (migrations/20261219140000_class_lessons.sql) to see that
+ * Add later files as more arguments (migrations/20261219140000_class_lessons.sql) to see that
  * everything here still holds with it on top.
  *
  * PGlite is one connection, so two people asking at the very same moment can't
@@ -29,7 +29,7 @@ await db.exec(`
   grant usage on schema public, auth, extensions to anon, authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant execute on functions to anon, authenticated;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   create table vault.secrets (name text unique, secret text);
@@ -43,8 +43,10 @@ for (const file of [
   "20261219090000_class_trades",
 ])
   await db.exec(readFileSync(new URL(`./migrations/${file}.sql`, import.meta.url), "utf8"));
-// A later file on top, to see that it breaks nothing here: a path from this folder.
-if (process.argv[3]) await db.exec(readFileSync(new URL(process.argv[3], import.meta.url), "utf8"));
+// Later files on top, to see that they break nothing here: paths from this folder.
+for (const later of process.argv.slice(3))
+  await db.exec(readFileSync(new URL(later, import.meta.url), "utf8"));
+const needsMentors = process.argv.slice(3).some((file) => file.includes("class_trust"));
 
 let failed = 0;
 let checks = 0;
@@ -59,6 +61,12 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [MENTOR, OTHER, AMA, KOFI, YAW, STRANGER] = [1, 2, 3, 4, 5, 6].map(id);
 const [CLASS, THEIRS, TASK, SOON, OLD, THEIR_TASK] = [100, 200, 301, 302, 303, 304].map(id);
 for (const n of [1, 2, 3, 4, 5, 6]) await db.query("insert into auth.users values ($1)", [id(n)]);
+// Teaching needs a registration since class_trust: both mentors here are verified.
+if (needsMentors)
+  await db.query(
+    "insert into private.mentors (person, standing, about, proof) select unnest($1::uuid[]), 'verified', '{}', 'x'",
+    [[MENTOR, OTHER]],
+  );
 const WHO = new Map([
   [MENTOR, "the mentor"],
   [OTHER, "another mentor"],
