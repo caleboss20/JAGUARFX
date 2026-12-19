@@ -13,6 +13,7 @@
 import { asList, asRecord } from "@/lib/stored";
 import type { ClassDraft, MentorClass } from "../rules/class-rules";
 import { photoOf, readPhoto } from "./faces";
+import { readStanding, type Standing } from "./mentors";
 import { readSettings } from "../rules/read-classes";
 
 const MEMBER_STATUSES = ["waiting", "in", "refused", "left"] as const;
@@ -37,13 +38,19 @@ export type Member = {
 };
 
 /** A class as its link shows it. `status` is null for someone who never asked to join. */
-export type ClassCard = { settings: ClassDraft; isMine: boolean; status: MemberStatus | null };
+export type ClassCard = {
+  settings: ClassDraft;
+  isMine: boolean;
+  status: MemberStatus | null;
+  teacher: Standing;
+};
 /** A class from the student's side. There is no word of the other students in it. */
 export type JoinedClass = {
   id: string;
   status: MemberStatus;
   settings: ClassDraft;
   mentorPhoto?: string;
+  teacher: Standing;
 };
 
 /** The secret part of a link, as the database makes it: 16 random bytes written as 32 characters. */
@@ -112,6 +119,7 @@ export function readCard(v: unknown, zone: string): ClassCard | null {
     settings,
     isMine: saved.mine === true,
     status: isStatus(saved.status) ? saved.status : null,
+    teacher: readStanding(saved.teacher),
   };
 }
 
@@ -120,7 +128,15 @@ export const readJoined = (rows: unknown, zone: string): JoinedClass[] =>
   asList<Record<string, unknown>>(rows).flatMap((r) => {
     const settings = readSettings(r.card, zone);
     return typeof r.class_id === "string" && isStatus(r.status) && settings
-      ? [{ id: r.class_id, status: r.status, settings, mentorPhoto: readPhoto(r.photo) }]
+      ? [
+          {
+            id: r.class_id,
+            status: r.status,
+            settings,
+            mentorPhoto: readPhoto(r.photo),
+            teacher: readStanding(r.teacher),
+          },
+        ]
       : [];
   });
 

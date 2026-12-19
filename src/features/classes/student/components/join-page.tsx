@@ -25,6 +25,7 @@ import { accountsOn } from "@/lib/supabase";
 import { LIMITS } from "../../shared/rules/class-rules";
 import { askToJoin, lookAt, wordsOf } from "../../shared/server/class-server";
 import { joinProblem, type ClassCard } from "../../shared/server/joining";
+import { STANDING_TEXT } from "../../shared/server/mentors";
 import { useLookAgain } from "../../shared/server/use-look-again";
 import { ClassPreview } from "../../shared/components/class-preview";
 import { Field } from "../../shared/components/form-field";
@@ -204,7 +205,7 @@ function Standing({
         text="The mentor said no, or removed you. If you think it's a mistake, talk to them: they can still let you in."
       />
     );
-  return <AskToJoin link={link} accountName={name} onAsked={onAsked} />;
+  return <AskToJoin link={link} accountName={name} teacher={card.teacher} onAsked={onAsked} />;
 }
 
 /**
@@ -214,10 +215,12 @@ function Standing({
 function AskToJoin({
   link,
   accountName,
+  teacher,
   onAsked,
 }: {
   link: string;
   accountName: string;
+  teacher: ClassCard["teacher"];
   onAsked: () => Promise<void>;
 }) {
   const [name, setName] = useState(accountName.slice(0, LIMITS.name.max));
@@ -240,6 +243,8 @@ function AskToJoin({
       title="Join this class"
       text="Check the class and its rules, then type the code your mentor gave you."
     >
+      {/* Who is teaching, before they join: nobody should join blind. */}
+      <p className="mt-3 text-[13.5px] leading-relaxed font-medium">{STANDING_TEXT[teacher]}</p>
       <form
         noValidate
         className="mt-6 max-w-sm space-y-5"

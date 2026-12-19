@@ -37,6 +37,8 @@ import {
   type Member,
 } from "./joining";
 import type { LevelMove } from "../rules/levels";
+import { readMentor, registerProblem, type MentorMe, type Registration } from "./mentors";
+import { putReplies, readReviews, type ReplyAnswer, type Talk } from "./talk";
 
 /** A failed call whose message was written for the person at the screen. */
 class ServerProblem extends Error {}
@@ -53,7 +55,9 @@ const problemFor = (message: string) =>
       ? "You have reached the most classes for one mentor."
       : /too many assignments/.test(message)
         ? "This class has reached the most assignments. Copy the class to start a new group."
-        : "Jaguar couldn't reach the class. Check your connection and try again.";
+        : /register first/.test(message)
+          ? "Register as a mentor first. It takes two minutes."
+          : "Jaguar couldn't reach the class. Check your connection and try again.";
 
 /**
  * Runs one of the database's functions. Every failure leaves here as a ServerProblem in plain
@@ -133,6 +137,8 @@ export async function newInvite(classId: string): Promise<Invite> {
  */
 export async function decide(classId: string, student: string, letIn: boolean) {
   const answer = await call("class_decide", { class: classId, who: student, let_in: letIn });
+  if (answer === "starter")
+    return "You have 5 students, the most for a starter mentor. They stay on the waiting list until you are verified.";
   if (answer === "full")
     return "The class is full. Raise the number of students in Class settings.";
   return answer === "ok" ? null : "They are no longer waiting.";
@@ -197,7 +203,84 @@ export async function tradesOf(me: string, classId: string): Promise<ClassTrade[
 export const showPhoto = (classId: string, show: boolean) =>
   call("class_show_photo", { class: classId, show });
 
+// ---------------------------------------------------- what the mentor wrote --
+
+/** The most replies the database gives for one question. */
+const REPLIES_PAGE = 1000;
+/** Asked again each time, for a change that was still being saved during the last look. */
+const OVERLAP_MS = 60_000;
+/** Where to look for news when a class has more replies than fit in one answer. */
+const RECENT_MS = 30 * 86_400_000;
+
+/** What changed in a class's replies and "seen" marks, on top of what is known. */
+export async function readTalk(classId: string, known: Talk): Promise<Talk> {
+  const changes = [
+    ...known.replies.flatMap((r) => [r.madeAt, r.seenAt ?? 0]),
+    ...known.reviewed.values(),
+  ];
+  const isFirst = changes.length === 0;
+  const newest = changes.reduce((a, b) => Math.max(a, b), 0);
+  const since = (at: number) => ({ class: classId, since: new Date(at).toISOString() });
+  const from = isFirst ? { class: classId } : since(newest - OVERLAP_MS);
+  const [rows, marks] = await Promise.all([
+    call("class_replies_read", from),
+    call("class_reviews_read", from),
+  ]);
+  let replies = putReplies(known.replies, rows);
+  // The answer starts with the oldest, so a full one can miss the news: ask for that too.
+  if (Array.isArray(rows) && rows.length >= REPLIES_PAGE)
+    replies = putReplies(replies, await call("class_replies_read", since(Date.now() - RECENT_MS)));
+  return { replies, reviewed: new Map([...known.reviewed, ...readReviews(marks)]) };
+}
+
+const REPLY_PROBLEMS = new Map<unknown, string>([
+  ["text", "That can't be sent. Use plain words, without web addresses."],
+  ["full", "This trade has 20 replies, the most there can be."],
+  ["gone", "This student is no longer in the class."],
+]);
+/** The mentor writes on a trade. Gives back a problem in words, or null. */
+export async function sendReply(trade: string, words: string): Promise<string | null> {
+  const answer = await call("class_reply_send", { trade, words });
+  return answer === "ok"
+    ? null
+    : (REPLY_PROBLEMS.get(answer) ?? "That didn't work. Please try again.");
+}
+
+const GONE = "Your mentor took this back.";
+/** The mentor takes a reply back. One that is already gone is fine. */
+export const removeReply = async (reply: string) => {
+  await call("class_reply_remove", { reply });
+  return null;
+};
+/** The student read a reply, and may answer it. */
+export const answerReply = async (reply: string, word: ReplyAnswer | null) =>
+  (await call("class_reply_seen", { reply, my_answer: word })) === true ? null : GONE;
+/** "Your mentor saw this." */
+export const markSeen = async (classId: string, trades: string[]) => {
+  await call("class_trades_review", { class: classId, trades });
+  return null;
+};
+
+// ------------------------------------------------------ registering to teach --
+
+/** This person's own registration; null when they never registered. */
+export const myRegistration = async (): Promise<MentorMe | null> =>
+  readMentor(await call("mentor_me"));
+
+/** Gives back a problem in words, or null. */
+export const registerMentor = async (answers: Registration) =>
+  registerProblem(await call("mentor_register", { answers }));
+
 // -------------------------------------------------------------- the student --
+
+/** Reports the mentor of a class to Jaguar. The mentor is never told. */
+export async function reportMentor(classId: string, reason: string, words: string) {
+  const answer = await call("class_report", { class: classId, reason, words });
+  if (answer === "ok") return null;
+  return answer === "today"
+    ? "You sent five reports today, the most in a day. We will read them."
+    : "That can't be sent. Shorten it, and use plain text.";
+}
 
 /**
  * The class behind a link; null when it ended, was replaced or never existed.

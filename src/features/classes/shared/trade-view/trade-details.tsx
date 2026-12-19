@@ -28,11 +28,13 @@ export function TradeDetails({
   replay,
   now,
   viewer,
+  talk,
 }: {
   found: OneTrade;
   replay: ReplayTrade | null;
   now: number;
   viewer: Viewer;
+  talk?: ReactNode;
 }) {
   const words = VIEW_WORDS[viewer];
   const { trade, task, breaks } = found;
@@ -74,6 +76,7 @@ export function TradeDetails({
           ))}
         </dl>
       </section>
+      {talk}
       <Part title={words.rules}>
         <Rules found={found} setBy={words.set} />
       </Part>

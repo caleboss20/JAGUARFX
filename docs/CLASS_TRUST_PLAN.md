@@ -1,7 +1,20 @@
 # Trust: replies, registered mentors, reports (the fourth class change)
 
-**Status, 19 Dec 2026: written and checked, NOT applied.** It waits for the founder's clear yes. File:
-`supabase/drafts/class_trust.sql`. Screens come after it.
+**Status, 19 Dec 2026: applied, after the founder's clear yes.** File: `supabase/migrations/20261219160000_class_trust.sql`.
+Read back from the real database: the four tables closed to everyone (row security on), no inner function callable, nothing
+callable without signing in, 0 mentors and 0 staff.
+
+**Screens built the same day:** registering (`/class?view=register`, asked before the first invite, not before: a mentor
+may build a class first), writing on a trade, "Only say I saw it", taking back, the student's two answers, "wrote about a
+trade" on the student's page, "questions about what you wrote" on the mentor's Today, who teaches on the join page, and
+"Report this mentor". Tried with two made-up people on a practice server.
+
+**Not built yet:**
+
+- A page for staff to check mentors and read reports. Until then nobody can be verified, so every mentor has 5 students.
+- Picking the exact spot on the chart (the database is ready for it), and marking many trades as seen at once.
+- A class with more than 1,000 replies: the first look gets the oldest 1,000 and those of the last 30 days. The next
+  database change should give them page by page.
 
 ## What it makes possible
 

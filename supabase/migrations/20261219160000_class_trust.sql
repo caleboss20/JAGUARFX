@@ -1,5 +1,3 @@
--- DRAFT, NOT APPLIED. Waits for the founder's yes, then moves to supabase/migrations.
---
 -- Mentors answer, mentors register, students can report (docs/CLASS_TRUST_PLAN.md).
 -- Comes after 20261219140000_class_lessons.sql. Checked by supabase/check_class_trust.mjs.
 --

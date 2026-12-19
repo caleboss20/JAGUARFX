@@ -40,6 +40,7 @@ export function ClassPage() {
     place.at === "new" ||
     place.at === "library" ||
     place.at === "teach" ||
+    place.at === "register" ||
     ("example" in place && place.example);
   if (!teaches && !isForMentors) {
     if (learning.joined.length > 0)

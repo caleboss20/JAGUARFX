@@ -37,6 +37,8 @@ import { LevelsCard } from "./levels-card";
 import { openNow } from "../../shared/results/open-now";
 import { OpenNowCard } from "./open-now-card";
 import { PawTrail } from "./paw-trail";
+import { QuestionsCard } from "./questions-card";
+import { exampleTalk } from "../../shared/example/example-talk";
 import { RuleList } from "./rule-list";
 import { StudentProgress } from "./student-progress";
 import { shortDay, studentCount, taskLine } from "../../shared/components/words";
@@ -100,6 +102,13 @@ export function ClassHome({
   return (
     <div className="@container space-y-5">
       {waiting > 0 && joining}
+      {students.length > 0 && (
+        <QuestionsCard
+          classId={cls.id}
+          students={students}
+          sample={example ? exampleTalk(students) : undefined}
+        />
+      )}
       {openTasks.length > 1 && (
         <nav aria-label="Open assignments" className="flex flex-wrap gap-1.5">
           {openTasks.map((a) => (

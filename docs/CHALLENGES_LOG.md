@@ -406,6 +406,14 @@ and trust is gone.
 - **Found:** Ghana asks whoever handles personal data to register, and not doing so is an offence. Open for the founder and a lawyer.
 - **A check that couldn't see:** breaking the draft on purpose, an inner function left callable wasn't noticed, because a second lock hid it. The check now looks at that lock itself.
 
+### Mentors answer, register and can be reported (19 Dec 2026)
+
+- **Applied** after the founder's yes, then read back: tables closed, functions only for signed-in people. 134 checks, and the 257 before it, passed on the final file.
+- **Tried with two people:** a new mentor registered, wrote on a trade (a web address was refused), the student asked a question, the mentor's page showed it, a report arrived.
+- **Found while trying:** the example student's page never showed the mentor's reply, because the made-up reply was already answered. Fixed.
+- **Found while building:** replies come oldest first, at most 1,000 at once, so a very busy class could miss new ones. The app also asks for the last 30 days; the real fix is in the next database change.
+- **Open:** no page for staff yet, so no mentor can be verified.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

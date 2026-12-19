@@ -42,6 +42,11 @@ import { StudentHome, type StudentTab } from "./student-home";
 import { Opening } from "../../shared/components/opening";
 import { oneTrade } from "../../shared/results/one-trade";
 import { TradePage } from "../../shared/trade-view/trade-page";
+import { TradeTalk } from "../../shared/trade-view/trade-talk";
+import { exampleTalk } from "../../shared/example/example-talk";
+import { STANDING_TEXT } from "../../shared/server/mentors";
+import { MentorWrote } from "./mentor-wrote";
+import { ReportMentor } from "./report-mentor";
 
 const DASHBOARD = addressOf({ at: "dashboard", example: false });
 
@@ -108,6 +113,8 @@ export function LearningPage({
   if (!open) return isKnown || problem ? <ClassChoice problem={problem} /> : <Opening />;
   const { cls } = open;
   const classHref = addressOf({ at: "learning", classId: cls.id, tab: "class", example });
+  const sample = example ? exampleTalk([open.me]) : undefined;
+  const teacher = joined.find((c) => c.id === cls.id)?.teacher;
   if (trade) {
     // The same screen the mentor sees, with the student's own words (shared/trade-view).
     const found = oneTrade({ cls, students: [open.me] }, open.me.id, trade, now);
@@ -118,6 +125,16 @@ export function LearningPage({
           now={now}
           example={example}
           viewer="student"
+          talk={
+            <TradeTalk
+              key={trade}
+              classId={cls.id}
+              tradeId={trade}
+              studentName={open.me.name}
+              viewer="student"
+              sample={sample}
+            />
+          }
           hrefOf={(id) =>
             addressOf({ at: "learning", classId: cls.id, tab: "class", trade: id, example })
           }
@@ -186,7 +203,24 @@ export function LearningPage({
           example={example}
           picture={picture}
           onTrade={example || open.isWaiting ? undefined : tradeForClass}
-          notice={!example && <PhotoPrompt key={cls.id} {...photo} />}
+          notice={
+            <>
+              {teacher === "stopped" && (
+                <p role="status" className="text-brand-ink text-[14px] font-medium">
+                  {STANDING_TEXT.stopped}
+                </p>
+              )}
+              {!example && <PhotoPrompt key={cls.id} {...photo} />}
+              {!open.isWaiting && tab === "class" && (
+                <MentorWrote
+                  classId={cls.id}
+                  mentorName={cls.mentorName}
+                  me={open.me}
+                  sample={sample}
+                />
+              )}
+            </>
+          }
           before={
             listHidden && <PaneButton side="left" name="classes" isHidden onHide={setListHidden} />
           }
@@ -216,7 +250,11 @@ export function LearningPage({
           )}
           {!example && (
             <div className="border-border flex flex-wrap items-center justify-end gap-5 border-t pt-5">
+              {teacher === "verified" && (
+                <p className="text-muted mr-auto text-[13px]">{STANDING_TEXT.verified}</p>
+              )}
               <PhotoSwitch {...photo} />
+              <ReportMentor classId={cls.id} mentorName={cls.mentorName} />
               <AskFirst
                 action="Leave this class"
                 title={`Leave ${cls.name}?`}

@@ -4,6 +4,7 @@
  * (class-places.ts), and each page is one `if` below:
  *
  *   new        make a class
+ *   register   who this mentor is, needed before the first invite
  *   dashboard  all classes together (also where an old or broken address lands, and
  *              the old Library page: saved assignments are on each class's Assignments tab)
  *   students   everyone in every class, as cards; with a class, that class's Students tab
@@ -49,6 +50,9 @@ import { MentorWelcome } from "./mentor-welcome";
 import { oneTrade } from "../../shared/results/one-trade";
 import { StudentsPage } from "./students-page";
 import { TradePage } from "../../shared/trade-view/trade-page";
+import { TradeTalk } from "../../shared/trade-view/trade-talk";
+import { exampleTalk } from "../../shared/example/example-talk";
+import { RegisterPage } from "./register-page";
 import type { Place } from "../../shared/class-places";
 import type { JoinedClass } from "../../shared/server/joining";
 import { ClassSettings, NewClass } from "./class-forms";
@@ -103,6 +107,7 @@ export function MentorPages({
     [classes, members, trades],
   );
 
+  if (place.at === "register") return <RegisterPage />;
   if (place.at === "new")
     return (
       <NewClass
@@ -235,6 +240,16 @@ export function MentorPages({
           now={now}
           example={example}
           hrefOf={(trade) => addressOf({ ...place, trade })}
+          talk={
+            <TradeTalk
+              key={place.trade}
+              classId={cls.id}
+              tradeId={place.trade}
+              studentName={found.student.name}
+              viewer="mentor"
+              sample={example ? exampleTalk(students) : undefined}
+            />
+          }
           backHref={addressOf({
             at: "class",
             classId: cls.id,

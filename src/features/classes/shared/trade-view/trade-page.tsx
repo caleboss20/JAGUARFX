@@ -43,12 +43,15 @@ export function TradePage({
   hrefOf,
   backHref,
   viewer = "mentor",
+  talk,
 }: {
   found: OneTrade;
   now: number;
   example: boolean;
   /** The mentor about a student's trade, or the student about their own. */
   viewer?: Viewer;
+  /** What the mentor wrote about it (trade-talk.tsx). */
+  talk?: ReactNode;
   hrefOf: (tradeId: string) => string;
   /** The student in their class. */
   backHref: string;
@@ -164,7 +167,7 @@ export function TradePage({
             aria-label="Details"
             className="border-border w-[300px] shrink-0 overflow-y-auto border-l"
           >
-            <TradeDetails found={found} replay={replay} now={now} viewer={viewer} />
+            <TradeDetails found={found} replay={replay} now={now} viewer={viewer} talk={talk} />
           </aside>
         )}
       </div>

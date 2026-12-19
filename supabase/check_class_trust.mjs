@@ -1,5 +1,5 @@
 /**
- * Runs the draft for replies, registered mentors and reports on a throwaway database in
+ * Runs the migration for replies, registered mentors and reports on a throwaway database in
  * memory, on top of the files it needs, and plays each person in turn: mentors, students,
  * strangers, staff. It never connects to anything.
  *
@@ -43,7 +43,7 @@ for (const file of [
   await db.exec(readFileSync(new URL(`./migrations/${file}.sql`, import.meta.url), "utf8"));
 for (const file of [
   "./migrations/20261219140000_class_lessons.sql",
-  process.argv[3] ?? "./drafts/class_trust.sql",
+  process.argv[3] ?? "./migrations/20261219160000_class_trust.sql",
 ])
   await db.exec(readFileSync(new URL(file, import.meta.url), "utf8"));
 

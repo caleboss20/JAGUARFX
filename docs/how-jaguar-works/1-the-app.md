@@ -178,6 +178,13 @@ words ("Risked too much: the limit is 1%"). A row opens the trade on its full ch
 screen, students the same screen about their own trade (`shared/trade-view`, worded by `viewer.ts`: "Your mentor's
 rules", "What you wrote before it"). A student's trade has its own address (`&trade=ID` on their class page).
 
+**Mentors answer, register and can be reported (19 Dec 2026).** On a trade's screen the mentor writes to the student, or
+only says they saw it (`shared/trade-view/trade-talk.tsx`, kept fresh by `shared/server/use-talk.ts`). The student finds
+it on their class page (`mentor-wrote.tsx`) and answers "Got it" or "I have a question"; a question shows on the mentor's
+Today (`questions-card.tsx`) until they write on that trade again. It isn't a chat. Before the first invite a mentor
+registers (`register-page.tsx`, rules in `shared/server/mentors.ts`) and starts with 5 students. Students see who was
+checked before joining, and can report a mentor without the mentor knowing (`report-mentor.tsx`).
+
 **Draft assignments (19 Dec 2026).** A mentor can save an assignment as a draft, half finished or not, and see a
 preview of what students will read. Drafts stay in the mentor's own save (`jaguar-class-drafts`) and never reach the
 class. "Post to students" first asks, naming the class and how many students it goes to.

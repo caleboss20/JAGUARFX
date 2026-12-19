@@ -18,6 +18,7 @@
  *   /class?view=learning           a class they joined; &class=ID picks one, &tab=messages,
  *                                  &trade=ID opens one of their own trades on its chart
  *   /class?view=teach              what a class does for a mentor, before their first one
+ *   /class?view=register           registering as a mentor, and how to be verified
  *   ...&example=1                  the same places with the made-up classes
  */
 export type Place =
@@ -41,6 +42,7 @@ export type Place =
   | { at: "trade"; classId: string; student: string; trade: string; example: boolean }
   | { at: "library" }
   | { at: "teach" }
+  | { at: "register" }
   | { at: "students"; classId?: string; example: boolean }
   | {
       at: "learning";
@@ -62,6 +64,7 @@ export function placeOf(params: URLSearchParams): Place {
   const example = params.get("example") === "1";
   if (view === "library") return { at: "library" };
   if (view === "teach") return { at: "teach" };
+  if (view === "register") return { at: "register" };
   if (view === "students") return { at: "students", classId: classId ?? undefined, example };
   if (view === "learning") {
     const tab = params.get("tab") === "messages" ? "messages" : "class";

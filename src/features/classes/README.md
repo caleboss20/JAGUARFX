@@ -12,6 +12,7 @@ classes/
     use-classes.ts      their own classes, saved in the browser
     task-drafts.ts      assignments saved as drafts, seen by nobody else until posted
     components/class-frame.tsx   the side menu beside every page in a class, and its one button
+    use-registration.ts who this mentor is, needed before the first invite
     use-members.ts      their students and the students' trades, from the database
     components/         mentor-pages.tsx is the way in; one file for each part of a page
     tests/
@@ -24,7 +25,8 @@ classes/
     tests/
 
   shared/             Both sides use this, so both sides always agree
-    trade-view/         one trade on its chart, for the mentor and for the student (viewer.ts)
+    trade-view/         one trade on its chart, for the mentor and for the student (viewer.ts),
+                        and what the mentor wrote about it (trade-talk.tsx)
     class-places.ts     every page's web address
     rules/              what a class, an assignment, a rule and a level are, and how they are checked
     results/            the figures: dashboard, progress over time, trades running now

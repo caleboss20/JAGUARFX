@@ -62,7 +62,7 @@ const check = (name, got, want) => {
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [MENTOR, OTHER, AMA, KOFI, YAW, STRANGER] = [1, 2, 3, 4, 5, 6].map(id);
 const [CLASS, THEIRS, MARK, TRADE, LATER, DONE] = [100, 200, 301, 302, 303, 304].map(id);
-// A later file on top (drafts/class_trust.sql): teaching then needs a registration.
+// A later file on top (migrations/20261219160000_class_trust.sql): teaching then needs a registration.
 if (process.argv[4]) await db.exec(readFileSync(new URL(process.argv[4], import.meta.url), "utf8"));
 for (const n of [1, 2, 3, 4, 5, 6]) await db.query("insert into auth.users values ($1)", [id(n)]);
 if (process.argv[4])

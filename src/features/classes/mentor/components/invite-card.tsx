@@ -10,13 +10,19 @@
  * database whether they still work before anyone sends them out.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { joinLink } from "../../shared/class-places";
+import { addressOf, joinLink } from "../../shared/class-places";
 import { lookAt } from "../../shared/server/class-server";
 import { inviteEndsAt, type MentorClass } from "../../shared/rules/class-rules";
 import type { Invite } from "../../shared/server/invites";
 import { shortDay, studentCount } from "../../shared/components/words";
+import { useRegistration } from "../use-registration";
+
+const REGISTER = addressOf({ at: "register" });
+/** The same limit as in the database (private.starter_students). */
+const STARTER_STUDENTS = 5;
 
 const never = () => () => {};
 /** This site's address, known only in the browser. */
@@ -49,6 +55,11 @@ export function InviteCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Only once we know they didn't register: the database says no to an invite then.
+  const { mentor } = useRegistration(canInvite && !!onNewInvite);
+  const mustRegister = mentor === null;
+  const isStarter = mentor?.standing === "starter";
+  const most = isStarter ? Math.min(cls.maxStudents, STARTER_STUDENTS) : cls.maxStudents;
   const make = async () => {
     if (!onNewInvite) return;
     setBusy(true);
@@ -113,7 +124,7 @@ export function InviteCard({
               ? "Both work until you change them"
               : `${ended ? "Both ended" : "Both work until"} ${shortDay(endsAt, cls.timeZone)}`}
             . {cls.approveStudents ? "You approve each student." : "Anyone with both gets in."} Up
-            to {studentCount(cls.maxStudents)}.
+            to {studentCount(most)}.
           </p>
         )}
         {onNewInvite && !canInvite && (
@@ -121,7 +132,16 @@ export function InviteCard({
         )}
         {onNewInvite &&
           canInvite &&
-          (invite ? (
+          (mustRegister ? (
+            <>
+              <p className="mb-3 text-[13px] leading-snug font-medium">
+                First tell us who you are. It takes two minutes, and students are safer for it.
+              </p>
+              <ButtonLink href={REGISTER} variant="secondary">
+                Register as a mentor
+              </ButtonLink>
+            </>
+          ) : invite ? (
             <NewInvite onNewInvite={make} />
           ) : (
             <>
@@ -133,6 +153,14 @@ export function InviteCard({
               </p>
             </>
           ))}
+        {isStarter && (
+          <p className="mt-3 text-[13px] leading-snug font-medium">
+            Starter mentors have up to {STARTER_STUDENTS} students.{" "}
+            <Link href={REGISTER} className="underline underline-offset-2">
+              Get verified for more
+            </Link>
+          </p>
+        )}
         {problem && (
           <p role="alert" className="mt-3 text-[13px] leading-snug font-bold">
             {problem}
