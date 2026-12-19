@@ -29,7 +29,12 @@ const NOTHING: Loaded = { bars: [], interval: "", barMs: 0 };
 
 type When = Pick<ReplayTrade, "symbol" | "openedAt" | "closedAt">;
 
-async function loadStep(trade: When, step: Step, before: number, signal: AbortSignal) {
+async function loadStep(
+  trade: When,
+  step: Step,
+  { before, after }: { before: number; after: number },
+  signal: AbortSignal,
+) {
   // Merged candles need several of the source's for each one of ours.
   const sourceMs = step.ms / step.factor;
   const sourceBefore = Math.min(before * step.factor, MOST_CANDLES / 2);
@@ -37,7 +42,7 @@ async function loadStep(trade: When, step: Step, before: number, signal: AbortSi
     limit: MOST_CANDLES,
     // Before 1970 there is nothing to ask for, and monthly candles would get there.
     startTime: Math.max(0, trade.openedAt - sourceBefore * sourceMs),
-    endTime: Math.min((trade.closedAt ?? Infinity) + BARS_AFTER * step.ms, Date.now()),
+    endTime: Math.min((trade.closedAt ?? Infinity) + after * step.ms, Date.now()),
   });
   const rows = await fetchKlines<Row>(url, signal);
   const bars = rows.map(([t, o, h, l, c, v]) => ({
@@ -69,11 +74,14 @@ export function useTradeCandles(
   {
     interval,
     barsBefore,
+    barsAfter = BARS_AFTER,
     opensOn,
   }: {
     interval: string;
     /** Candles to load before the entry. */
     barsBefore: number;
+    /** Candles to load after the exit. */
+    barsAfter?: number;
     /** Where it opens: at the entry, with what came next hidden, or with everything showing. */
     opensOn: "entry" | "end";
   },
@@ -108,6 +116,7 @@ export function useTradeCandles(
     if (!known) return;
     const controller = new AbortController();
     const when = { symbol, openedAt, closedAt };
+    const room = { before: barsBefore, after: barsAfter };
     let again: number | undefined;
     const open = (next: Loaded) => {
       const upTo = (time: number) =>
@@ -128,7 +137,7 @@ export function useTradeCandles(
     /** New candles for a running trade. Someone replaying it stays where they are. */
     const follow = (step: Step, had: number) => {
       again = window.setTimeout(async () => {
-        const next = await loadStep(when, step, barsBefore, controller.signal).catch(() => []);
+        const next = await loadStep(when, step, room, controller.signal).catch(() => []);
         if (controller.signal.aborted) return;
         // A failed or shorter answer changes nothing: the next one will do.
         if (next.length >= had) {
@@ -141,7 +150,7 @@ export function useTradeCandles(
     const load = async () => {
       if (madeUp) return open(madeUpCandles(madeUp, interval));
       for (const step of stepsFor(interval, endsAt - openedAt)) {
-        const next = await loadStep(when, step, barsBefore, controller.signal);
+        const next = await loadStep(when, step, room, controller.signal);
         if (!next.length) continue;
         open({ bars: next, interval: step.value, barMs: step.ms });
         if (running) follow(step, next.length);
@@ -160,7 +169,19 @@ export function useTradeCandles(
       window.clearTimeout(start);
       window.clearTimeout(again);
     };
-  }, [known, running, symbol, openedAt, closedAt, madeUp, endsAt, interval, barsBefore, opensOn]);
+  }, [
+    known,
+    running,
+    symbol,
+    openedAt,
+    closedAt,
+    madeUp,
+    endsAt,
+    interval,
+    barsBefore,
+    barsAfter,
+    opensOn,
+  ]);
 
   // ---- Replay timer ----
   useEffect(() => {

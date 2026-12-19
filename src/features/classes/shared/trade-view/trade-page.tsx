@@ -35,6 +35,8 @@ import { ReviewChart } from "./review-chart";
 import type { Talk } from "../server/talk";
 import { useTalk } from "../server/use-talk";
 import { HowItStands, TradeDetails } from "./trade-details";
+import type { FixRow } from "../fixes/fix";
+import { TradeFixes } from "./trade-fixes";
 import { TradeTalk } from "./trade-talk";
 import { TradesDrawer } from "./trades-drawer";
 import { useReplyPins } from "./use-reply-pins";
@@ -48,6 +50,7 @@ export function TradePage({
   backHref,
   viewer = "mentor",
   talk,
+  fixes,
 }: {
   found: OneTrade;
   now: number;
@@ -56,6 +59,8 @@ export function TradePage({
   viewer?: Viewer;
   /** The class whose mentor writes about it. `sample` is for the example class. */
   talk: { classId: string; sample?: Talk };
+  /** Its corrected versions: how to open one, and whether the mentor has one in the making. */
+  fixes: { hrefOf: (fix: string) => string; hasDraft?: boolean; sample?: FixRow[] };
   hrefOf: (tradeId: string) => string;
   /** The student in their class. */
   backHref: string;
@@ -181,17 +186,30 @@ export function TradePage({
               now={now}
               viewer={viewer}
               talk={
-                <TradeTalk
-                  // Words typed about one trade never end up under another.
-                  key={trade.id}
-                  talking={talking}
-                  replies={replies}
-                  tradeId={trade.id}
-                  studentName={student.name}
-                  viewer={viewer}
-                  isExample={example}
-                  pins={replay ? pins : undefined}
-                />
+                <>
+                  <TradeTalk
+                    // Words typed about one trade never end up under another.
+                    key={trade.id}
+                    talking={talking}
+                    replies={replies}
+                    tradeId={trade.id}
+                    studentName={student.name}
+                    viewer={viewer}
+                    isExample={example}
+                    pins={replay ? pins : undefined}
+                  />
+                  {/* Only about the past: a better version of a running trade would be telling them to trade. */}
+                  {!found.running && replay && (
+                    <TradeFixes
+                      classId={talk.classId}
+                      tradeId={trade.id}
+                      viewer={viewer}
+                      hasDraft={!!fixes.hasDraft}
+                      hrefOf={fixes.hrefOf}
+                      sample={fixes.sample}
+                    />
+                  )}
+                </>
               }
             />
           </aside>

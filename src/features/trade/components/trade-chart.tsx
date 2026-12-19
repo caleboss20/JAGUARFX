@@ -2006,7 +2006,8 @@ function Chart({
             magnet={magnet}
             // While one of Vela's tools is in hand (text, lines...), our drawings let
             // the click through: text can go straight on top of a zone.
-            locked={drawLocked || ownTool !== drawTool}
+            // So is the click that places a pin.
+            locked={drawLocked || ownTool !== drawTool || isPlacingPin}
             hidden={drawHidden}
             interval={interval}
             selectedId={selectedDrawing}

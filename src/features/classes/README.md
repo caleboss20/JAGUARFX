@@ -30,6 +30,8 @@ classes/
     class-places.ts     every page's web address
     rules/              what a class, an assignment, a rule and a level are, and how they are checked
     results/            the figures: dashboard, progress over time, trades running now
+    fixes/              corrected charts: the mentor's better version of a closed trade, and comparing
+                        it with the student's (fix-page.tsx); made in mentor/components/fix-editor.tsx
     posts/              posts to the whole class: reading, checking, the card and the library
     server/             every call to the database, and reading its answers safely
     example/            the made-up classes
@@ -49,7 +51,7 @@ classes/
 1. The student opens a trade in the order form. `use-class-desk.ts` has already checked it
    (`order-check.ts`) and hangs the assignment and the answers on it (`forClass`).
 2. `trade-reporter.tsx` sees it in the student's account and sends it (`class-server.ts`). If the student
-   chose "After I close it", only then (`live-choice.ts`).
+   chose "After I close it", only then (`live-choice.ts`). What they had drawn goes along (`keepChart`).
 3. The database checks who is asking, the assignment and the times, then keeps it
    (`supabase/migrations/20261219090000_class_trades.sql`).
 4. The mentor's page asks for news every 30 seconds (`use-members.ts`). A running trade shows under

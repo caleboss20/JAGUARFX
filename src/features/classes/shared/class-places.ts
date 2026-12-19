@@ -13,12 +13,14 @@
  *   /class?class=ID&view=students  its Students tab (without a class: every student)
  *   /class?view=library            saved assignments (now on each class's Assignments tab)
  *   /class?class=ID&view=settings  that class's settings
- *   /class?view=trade&class=ID&student=ID&trade=ID   one trade on its chart
+ *   /class?view=trade&class=ID&student=ID&trade=ID   one trade on its chart; &fix=new makes its
+ *                                  corrected version, &fix=ID opens one that was sent
  *   /class?view=progress           students over time; &class and &student narrow it
  *   /class?view=students           every student of every class
  *   /class?view=learning           a class they joined; &class=ID picks one, &tab=posts or
  *                                  &tab=messages,
- *                                  &trade=ID opens one of their own trades on its chart
+ *                                  &trade=ID opens one of their own trades on its chart,
+ *                                  &fix=ID a corrected chart
  *   /class?view=teach              what a class does for a mentor, before their first one
  *   /class?view=register           registering as a mentor, and how to be verified
  *   ...&example=1                  the same places with the made-up classes
@@ -41,7 +43,15 @@ export type Place =
       example: boolean;
     }
   | { at: "settings"; classId: string }
-  | { at: "trade"; classId: string; student: string; trade: string; example: boolean }
+  | {
+      at: "trade";
+      classId: string;
+      student: string;
+      trade: string;
+      /** A corrected version of it, or NEW_FIX to make one. */
+      fix?: string;
+      example: boolean;
+    }
   | { at: "library" }
   | { at: "teach" }
   | { at: "register" }
@@ -52,6 +62,8 @@ export type Place =
       tab?: "class" | "posts" | "messages";
       /** One of their own trades, on its chart. */
       trade?: string;
+      /** A corrected chart the mentor sent. */
+      fix?: string;
       example: boolean;
     }
   | { at: "progress"; classId?: string; student?: string; example: boolean };
@@ -64,6 +76,7 @@ export function placeOf(params: URLSearchParams): Place {
   const view = params.get("view");
   const student = params.get("student") ?? undefined;
   const example = params.get("example") === "1";
+  const fix = params.get("fix");
   if (view === "library") return { at: "library" };
   if (view === "teach") return { at: "teach" };
   if (view === "register") return { at: "register" };
@@ -74,11 +87,12 @@ export function placeOf(params: URLSearchParams): Place {
     const place: Place = { at: "learning", classId: classId ?? undefined, tab, example };
     const trade = params.get("trade");
     if (trade && classId) place.trade = trade;
+    if (fix && classId) place.fix = fix;
     return place;
   }
   const trade = params.get("trade");
   if (view === "trade" && classId && student && trade)
-    return { at: "trade", classId, student, trade, example };
+    return { at: "trade", classId, student, trade, example, ...(fix && { fix }) };
   if (view === "progress")
     return { at: "progress", classId: classId ?? undefined, student, example };
   if (classId && view === "settings" && !example) return { at: "settings", classId };
@@ -103,6 +117,7 @@ export function addressOf(place: Place): string {
   if ("student" in place && place.student) params.set("student", place.student);
   if (place.at === "trade") params.set("trade", place.trade);
   if (place.at === "learning" && place.trade) params.set("trade", place.trade);
+  if ((place.at === "learning" || place.at === "trade") && place.fix) params.set("fix", place.fix);
   if (place.at === "class" && place.task) params.set("task", place.task);
   if (place.at === "class" && place.use) params.set("use", place.use);
   if (place.at === "class" && place.draft) params.set("draft", place.draft);

@@ -46,6 +46,8 @@ const ROOM = 45;
 const CARD_WIDTH = 248;
 /** Above or below its pin, the card leaves the pin itself free (px). */
 const PIN_ROOM = 56;
+/** One hidden pin is as bad as this many hidden candles. */
+const PIN_COUNTS_AS = 8;
 
 /** A pin near a candle's low hangs under it, so it never covers the candle it is about. */
 const hangsBelow = ({ high, low }: Candle, price: number) => price < (high + low) / 2;
@@ -116,6 +118,16 @@ export function PinLayer({
         return x === null || top === null || bottom === null ? [] : [{ x, top, bottom }];
       });
     };
+    /** The other pins, each counting as many candles: covering one hides a whole note. */
+    const otherPins = (card: HTMLElement) =>
+      list.flatMap((p, n) => {
+        const on = places?.[n];
+        const x = on && chart.timeScale().logicalToCoordinate(on.i);
+        const y = candles.priceToCoordinate(p.price);
+        if (!on || typeof x !== "number" || y === null || p.id === card.dataset.pin) return [];
+        const [top, bottom] = on.isBelow ? [y, y + PIN_ROOM] : [y - PIN_ROOM, y];
+        return Array.from({ length: PIN_COUNTS_AS }, () => ({ x, top, bottom }));
+      });
     /** Puts a pin or its card at its spot, or hides it when that is off the chart. */
     const put = (part: HTMLElement, x: number | null, y: number | null) => {
       const width = el.clientWidth - chart.axisWidth();
@@ -136,7 +148,7 @@ export function PinLayer({
           top: Math.max(EDGE, Math.min(top, height - card.height - EDGE)),
         })),
       );
-      cardAt = clearestBox(places, columns(), cardAt);
+      cardAt = clearestBox(places, [...columns(), ...otherPins(part)], cardAt);
       const { left, top } = places[cardAt];
       part.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     };

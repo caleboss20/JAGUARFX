@@ -113,6 +113,20 @@ export function MentorShowcase() {
             </figure>
           ))}
         </div>
+        <figure className="mx-auto mt-14 max-w-6xl">
+          <Screenshot
+            src="/home/app/class-compare.webp"
+            alt="A student comparing their losing EUR/USD trade with their mentor's corrected version on one chart: minus 1R against plus 2R"
+            sizes="(min-width: 1152px) 1150px, 92vw"
+          />
+          <figcaption className="text-muted mt-4 text-[15px] leading-relaxed">
+            <span className="text-foreground font-semibold">
+              Then see the trade you could have taken.
+            </span>{" "}
+            Your mentor redraws it on your chart. Switch between yours, theirs and both, and see
+            what each one would have made.
+          </figcaption>
+        </figure>
         <p className="text-muted mt-6 text-center text-[13px]">
           Screens from Jaguar&apos;s example class. The people in it are made up.
         </p>

@@ -40,11 +40,16 @@ import { PhotoPrompt, PhotoSwitch } from "../../shared/components/photo-choice";
 import { LookSettings } from "./look-settings";
 import { StudentHome, type StudentTab } from "./student-home";
 import { Opening } from "../../shared/components/opening";
-import { oneTrade } from "../../shared/results/one-trade";
+import { oneTrade, replayOfClassTrade } from "../../shared/results/one-trade";
 import { TradePage } from "../../shared/trade-view/trade-page";
 import { exampleTalk } from "../../shared/example/example-talk";
 import { STANDING_TEXT } from "../../shared/server/mentors";
+import { exampleFix } from "../../shared/example/example-fix";
+import { exampleReplay } from "../../shared/example/example-replay";
+import { FixPage } from "../../shared/fixes/fix-page";
+import { resultR } from "../../shared/rules/trade-rules";
 import { MentorWrote } from "./mentor-wrote";
+import { NewFixes } from "./new-fixes";
 import { NewPosts } from "./new-posts";
 import { ReportMentor } from "./report-mentor";
 
@@ -69,6 +74,7 @@ export function LearningPage({
   classId,
   tab = "class",
   trade,
+  fix,
   example,
   teaches,
   now,
@@ -79,6 +85,8 @@ export function LearningPage({
   tab?: StudentTab;
   /** One of their own trades to show on its chart, from the web address. */
   trade?: string;
+  /** A corrected chart to show, from the web address. */
+  fix?: string;
   example: boolean;
   /** They have classes of their own too, so there is a dashboard to go back to. */
   teaches: boolean;
@@ -115,6 +123,26 @@ export function LearningPage({
   const classHref = addressOf({ at: "learning", classId: cls.id, tab: "class", example });
   const sample = example ? exampleTalk([open.me]) : undefined;
   const teacher = joined.find((c) => c.id === cls.id)?.teacher;
+  const sampleFix = example ? exampleFix([open.me]) : null;
+  const sampleRows = example ? (sampleFix ? [sampleFix.row] : []) : undefined;
+  if (fix)
+    return (
+      <FixPage
+        key={fix}
+        fixId={fix}
+        viewer="student"
+        ownTrade={(id) => {
+          const found = oneTrade({ cls, students: [open.me] }, open.me.id, id, now);
+          if (!found || found.running) return null;
+          const replay = example
+            ? exampleReplay(found.trade, now)
+            : replayOfClassTrade(found.trade);
+          return replay && { replay, r: resultR(found.trade) };
+        }}
+        backHref={classHref}
+        sample={sampleFix ?? undefined}
+      />
+    );
   if (trade) {
     // The same screen the mentor sees, with the student's own words (shared/trade-view).
     const found = oneTrade({ cls, students: [open.me] }, open.me.id, trade, now);
@@ -127,6 +155,11 @@ export function LearningPage({
           example={example}
           viewer="student"
           talk={{ classId: cls.id, sample }}
+          fixes={{
+            hrefOf: (id) =>
+              addressOf({ at: "learning", classId: cls.id, tab: "class", fix: id, example }),
+            sample: sampleRows,
+          }}
           hrefOf={(id) =>
             addressOf({ at: "learning", classId: cls.id, tab: "class", trade: id, example })
           }
@@ -205,6 +238,14 @@ export function LearningPage({
               {!example && <PhotoPrompt key={cls.id} {...photo} />}
               {!open.isWaiting && !example && tab === "class" && (
                 <NewPosts key={`posts ${cls.id}`} classId={cls.id} mentorName={cls.mentorName} />
+              )}
+              {!open.isWaiting && tab === "class" && (
+                <NewFixes
+                  key={`fixes ${cls.id}`}
+                  classId={cls.id}
+                  mentorName={cls.mentorName}
+                  sample={sampleRows}
+                />
               )}
               {!open.isWaiting && tab === "class" && (
                 <MentorWrote

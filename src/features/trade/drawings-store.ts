@@ -256,9 +256,13 @@ const KEY = (symbol: string) => `jaguar-drawings-${symbol}`;
 const EMPTY: Drawing[] = [];
 const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; list: Drawing[] }>();
-const memory = new Map<string, string>(); // fallback if storage is blocked
+const memory = new Map<string, string>(); // for charts only looked at, and if storage is blocked
+
+/** Drawings that are only looked at (a corrected chart of a class) never reach the storage. */
+const isOnlyViewed = (symbol: string) => symbol.startsWith("view:");
 
 function readRaw(symbol: string): string | null {
+  if (isOnlyViewed(symbol)) return memory.get(symbol) ?? null;
   try {
     return localStorage.getItem(KEY(symbol));
   } catch {
@@ -295,7 +299,8 @@ export function getDrawings(symbol: string): Drawing[] {
 
 function writeRaw(symbol: string, raw: string) {
   try {
-    localStorage.setItem(KEY(symbol), raw);
+    if (isOnlyViewed(symbol)) memory.set(symbol, raw);
+    else localStorage.setItem(KEY(symbol), raw);
   } catch {
     memory.set(symbol, raw);
   }

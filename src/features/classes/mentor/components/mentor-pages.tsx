@@ -24,7 +24,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { addressOf } from "../../shared/class-places";
-import type { AssignmentDraft } from "../../shared/rules/class-rules";
+import type { AssignmentDraft, Student } from "../../shared/rules/class-rules";
 import { studentsOf } from "../../shared/server/class-trades";
 import { newInvite, saveClass, wordsOf } from "../../shared/server/class-server";
 import { exampleInvite } from "../../shared/example/example-class";
@@ -49,10 +49,17 @@ import { PostsTab } from "./posts-tab";
 import { PhotoPrompt, PhotoSwitch } from "../../shared/components/photo-choice";
 import { MentorMenu } from "./mentor-menu";
 import { MentorWelcome } from "./mentor-welcome";
-import { oneTrade } from "../../shared/results/one-trade";
+import { oneTrade, replayOfClassTrade } from "../../shared/results/one-trade";
+import { resultR } from "../../shared/rules/trade-rules";
 import { StudentsPage } from "./students-page";
 import { TradePage } from "../../shared/trade-view/trade-page";
 import { exampleTalk } from "../../shared/example/example-talk";
+import { exampleFix } from "../../shared/example/example-fix";
+import { exampleReplay } from "../../shared/example/example-replay";
+import { FixPage } from "../../shared/fixes/fix-page";
+import { NEW_FIX } from "../../shared/trade-view/trade-fixes";
+import { useFixDrafts } from "../use-fix-draft";
+import { FixEditor } from "./fix-editor";
 import { RegisterPage } from "./register-page";
 import type { Place } from "../../shared/class-places";
 import type { JoinedClass } from "../../shared/server/joining";
@@ -60,6 +67,12 @@ import { ClassSettings, NewClass } from "./class-forms";
 
 const DASHBOARD = addressOf({ at: "dashboard", example: false });
 const EXAMPLE = addressOf({ at: "dashboard", example: true });
+
+/** What the example's mentor already sent about this student's trades. */
+const sampleRows = (student: Student) => {
+  const sample = exampleFix([student]);
+  return sample ? [sample.row] : [];
+};
 
 /** For the example class, where moves are tried out and never saved. */
 const moveNow = (studentId: string, to: string | null): LevelMove => ({
@@ -88,6 +101,7 @@ export function MentorPages({
     useMembers(classes);
   const { library, isFull, keep, remove } = useLibrary();
   const drafts = useDrafts();
+  const fixDrafts = useFixDrafts();
   const router = useRouter();
   // Moves in the example can be tried, but go when the page reloads.
   const [tried, setTried] = useState<Record<string, LevelMove[]>>({});
@@ -235,6 +249,36 @@ export function MentorPages({
   if (place.at === "trade") {
     const found = oneTrade(open, place.student, place.trade, now);
     // It has a screen of its own, without the class's tabs: the chart gets the room.
+    if (found && place.fix && !found.running) {
+      const tradeHref = addressOf({ ...place, fix: undefined });
+      const replay = example ? exampleReplay(found.trade, now) : replayOfClassTrade(found.trade);
+      const sample = example ? exampleFix([found.student]) : null;
+      if (replay && place.fix === NEW_FIX)
+        return (
+          <FixEditor
+            key={found.trade.id}
+            trade={found.trade}
+            replay={replay}
+            student={found.student}
+            students={students}
+            example={example}
+            sampleDrawings={example ? (sample?.drawings ?? []) : undefined}
+            backHref={tradeHref}
+          />
+        );
+      if (replay && place.fix !== NEW_FIX)
+        return (
+          <FixPage
+            key={place.fix}
+            fixId={place.fix}
+            viewer="mentor"
+            ownTrade={(id) => (id === found.trade.id ? { replay, r: resultR(found.trade) } : null)}
+            names={new Map(students.map((s) => [s.id, s.name]))}
+            backHref={tradeHref}
+            sample={sample ?? undefined}
+          />
+        );
+    }
     if (found)
       return (
         <TradePage
@@ -242,8 +286,13 @@ export function MentorPages({
           found={found}
           now={now}
           example={example}
-          hrefOf={(trade) => addressOf({ ...place, trade })}
+          hrefOf={(trade) => addressOf({ ...place, trade, fix: undefined })}
           talk={{ classId: cls.id, sample: example ? exampleTalk(students) : undefined }}
+          fixes={{
+            hrefOf: (fix) => addressOf({ ...place, fix }),
+            hasDraft: fixDrafts.has(place.trade),
+            sample: example ? sampleRows(found.student) : undefined,
+          }}
           backHref={addressOf({
             at: "class",
             classId: cls.id,

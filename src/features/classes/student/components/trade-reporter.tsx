@@ -9,7 +9,10 @@ import { useEffect } from "react";
 import { useAccount } from "@/features/auth/auth-store";
 import { riskAtStopUsd } from "@/features/trade/order-math";
 import { classAccounts, notify, onEngineEvent } from "@/features/trade/paper-engine";
+import { getDrawings } from "@/features/trade/drawings-store";
+import { intervalSpec } from "@/features/market/symbols";
 import { tellClosed, tellOpened } from "../../shared/server/class-server";
+import { keepChart } from "../../shared/server/fixes-server";
 import { WAIT_KEY, waitsForClose } from "../live-choice";
 import {
   afterAnswer,
@@ -41,6 +44,27 @@ function refused(answer: unknown): "refused" {
   return "refused";
 }
 
+/** The timeframe the Trade page was left on (trade-workspace.tsx). */
+const TIMEFRAME_KEY = "jaguar-chart-interval";
+
+/**
+ * Keeps what the student has drawn on this market with the trade, so a corrected version can be
+ * compared with it. Once the trade has closed the database keeps the first one. Never in the way
+ * of the trade itself: without it, the mentor's version is compared with the levels alone.
+ */
+async function sendChart(account: string, { id, symbol }: Report["trade"]) {
+  try {
+    const saved = localStorage.getItem(TIMEFRAME_KEY) ?? "";
+    const interval = intervalSpec(saved) ? saved : "5m";
+    await keepChart(account, id, {
+      symbol,
+      interval,
+      until: Date.now(),
+      drawings: getDrawings(symbol),
+    });
+  } catch {}
+}
+
 /** Sends one trade as far as it got. Gives back how far, or null to try again later. */
 async function send({ trade, account, tellOpen }: Report): Promise<Sent[string] | null> {
   const tag = trade.forClass;
@@ -69,6 +93,8 @@ async function send({ trade, account, tellOpen }: Report): Promise<Sent[string] 
     if (next === "refused") return refused(answer);
     if (next === "later") return null;
   }
+  // When it opens, and as it is at the close: what they drew while it ran counts too.
+  await sendChart(account, trade);
   if (!isClosed(trade)) return "open";
   const answer = await tellClosed({
     account,

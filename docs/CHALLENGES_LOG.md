@@ -469,6 +469,13 @@ refused.
   and the scrollbar was white in dark mode.
 - **Limit:** Firefox and older Safari show their own list, in our colours.
 
+### Corrected charts (19 Dec 2026)
+
+- **What:** the mentor redraws a student's closed trade on the student's own chart; the student compares both and sees what
+  each would have made. Plan, rules and tests: `docs/CLASS_CORRECTED_CHARTS_PLAN.md`.
+- **Caught:** a note placed on top of a drawn line selected the line instead; now the click goes through to the candle.
+- **Open:** the student's indicators aren't sent along yet, and the mentor's choice of pin isn't seen by the student.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

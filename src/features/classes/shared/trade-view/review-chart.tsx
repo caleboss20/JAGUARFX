@@ -53,6 +53,12 @@ const PHASES: Record<Phase, string> = {
 export function ReviewChart({
   tradeId,
   trade,
+  drawingsFor,
+  startsOn,
+  onTimeframe,
+  candlesAfter,
+  lines: ownLines,
+  showsTrade = true,
   pins,
   toolbarStart,
   toolbarEnd,
@@ -60,6 +66,17 @@ export function ReviewChart({
   tradeId: string;
   /** Keep the same object between renders: a new one loads its candles again. */
   trade: ReplayTrade;
+  /** Where its drawings are kept. Left out: the mentor's own, under this trade. */
+  drawingsFor?: string;
+  /** The timeframe it opens on. Left out: the one where this trade reads best. */
+  startsOn?: string;
+  onTimeframe?: (interval: string) => void;
+  /** More candles after the exit than usual. */
+  candlesAfter?: number;
+  /** Other levels than the trade's own (a corrected version). */
+  lines?: ChartLine[];
+  /** Off: its entry, exit and shading aren't drawn. */
+  showsTrade?: boolean;
   /** The mentor's words on exact spots (use-reply-pins.ts). */
   pins?: PinBoard;
   toolbarStart?: ReactNode;
@@ -68,20 +85,21 @@ export function ReviewChart({
   const [openedPageAt] = useState(() => Date.now());
   const lasted = (trade.closedAt ?? openedPageAt) - trade.openedAt;
   // Picked by the mentor; until then the one where this trade reads best.
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(startsOn ?? null);
   const wanted = picked ?? timeframesFor(lasted).setup.api;
   const replay = useTradeCandles(trade, {
     interval: wanted,
     barsBefore: BARS_BEFORE,
+    barsAfter: candlesAfter,
     opensOn: "end",
   });
   const { bars, shown, entryAt, status, interval } = replay;
 
   const given = useMemo(() => bars.map((b) => ({ ...b, time: b.time / 1000 })), [bars]);
-  const lines = useMemo(() => linesOf(trade), [trade]);
+  const tradeLines = useMemo(() => linesOf(trade), [trade]);
   const lastShown = bars[Math.min(shown, bars.length) - 1]?.time ?? 0;
   // A mark for something that hasn't happened yet would give the replay away.
-  const markers = marksOf(trade).filter(
+  const markers = (showsTrade ? marksOf(trade) : []).filter(
     (m) => (bars.findLast((b) => b.time <= m.time)?.time ?? 0) <= lastShown,
   );
 
@@ -114,8 +132,11 @@ export function ReviewChart({
           symbol={trade.symbol}
           displayName={marketName(trade.symbol)}
           interval={interval || wanted}
-          onIntervalChange={setPicked}
-          drawingsFor={`review-${tradeId}`}
+          onIntervalChange={(next) => {
+            setPicked(next);
+            onTimeframe?.(next);
+          }}
+          drawingsFor={drawingsFor ?? `review-${tradeId}`}
           backtest={{
             bars: given,
             shown,
@@ -127,8 +148,8 @@ export function ReviewChart({
                     to: shown + RIGHT_SPACE,
                   },
           }}
-          zones={trade}
-          lines={lines}
+          zones={showsTrade ? trade : undefined}
+          lines={ownLines ?? tradeLines}
           markers={markers}
           pins={pins}
           toolbarStart={toolbarStart}

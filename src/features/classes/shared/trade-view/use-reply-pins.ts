@@ -15,11 +15,15 @@ import type { Viewer } from "./viewer";
 /** The pin of the reply that is still being written. */
 const DRAFT = "draft";
 /** The look this person picked last, for every pin they see or make. */
-const LOOK_KEY = "jaguar-pin-look";
+export const LOOK_KEY = "jaguar-pin-look";
+
+export function usePinLook() {
+  const [saved, save] = useLocalPref<string>(LOOK_KEY, "");
+  return { look: readLook(saved), setLook: (next: PinLook) => save(lookName(next)) };
+}
 
 export function useReplyPins(tradeId: string, replies: Reply[], viewer: Viewer) {
-  const [savedLook, saveLook] = useLocalPref<string>(LOOK_KEY, "");
-  const look = readLook(savedLook);
+  const { look, setLook } = usePinLook();
   const [openedPageAt] = useState(() => Date.now());
   const [chosen, setChosen] = useState<string | null>(null);
   /** The one that opened by itself and was closed: it doesn't come back. */
@@ -72,7 +76,7 @@ export function useReplyPins(tradeId: string, replies: Reply[], viewer: Viewer) 
     numberOf: (id: string) => pinned.find((r) => r.id === id)?.number ?? null,
     show,
     look,
-    setLook: (next: PinLook) => saveLook(lookName(next)),
+    setLook,
     /** The spot for the reply being written, and the ways to change it. */
     draft: {
       spot,

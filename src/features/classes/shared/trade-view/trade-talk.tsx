@@ -10,12 +10,11 @@ import { Button } from "@/components/ui/button";
 import { AskFirst } from "../components/ask-first";
 import { TextArea } from "../components/form-field";
 import { clockTime, shortDay } from "../components/words";
-import { PIN_COLOURS, PIN_SHAPES } from "@/features/charting/pin-look";
-import { PinDrawing } from "@/features/trade/components/pin-shape";
 import { formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Talking } from "../server/use-talk";
 import { wordsProblem, type Reply } from "../server/talk";
+import { LookPicker } from "./look-picker";
 import type { ReplyPins } from "./use-reply-pins";
 import type { Viewer } from "./viewer";
 
@@ -169,7 +168,7 @@ export function ReplyAnswers({
   reply,
   onAnswer,
 }: {
-  reply: Reply;
+  reply: Pick<Reply, "answer">;
   onAnswer: (word: "got it" | "question") => void;
 }) {
   if (reply.answer)
@@ -269,7 +268,7 @@ function SpotPicker({ pins }: { pins: ReplyPins }) {
     return (
       <div className="mt-2">
         <p className="text-brand-ink text-[12.5px] font-medium">Now click the candle you mean.</p>
-        <LookPicker pins={pins} />
+        <LookPicker look={pins.look} onPick={pins.setLook} />
       </div>
     );
   if (!draft.spot)
@@ -292,50 +291,7 @@ function SpotPicker({ pins }: { pins: ReplyPins }) {
           Remove
         </button>
       </p>
-      <LookPicker pins={pins} />
-    </div>
-  );
-}
-
-/** The pin the mentor likes: its shape, then its colour. The chart shows it at once. */
-function LookPicker({ pins: { look, setLook } }: { pins: ReplyPins }) {
-  return (
-    <div className="mt-2.5 space-y-2">
-      <div role="group" aria-label="Pin shape" className="flex gap-1.5">
-        {PIN_SHAPES.map(({ id, name }) => (
-          <button
-            key={id}
-            type="button"
-            title={name}
-            aria-label={name}
-            aria-pressed={look.shape === id}
-            onClick={() => setLook({ ...look, shape: id })}
-            className={cn(
-              "border-border bg-surface grid h-13 w-14 place-items-center rounded-lg border",
-              look.shape === id && "border-foreground",
-            )}
-          >
-            <PinDrawing look={{ ...look, shape: id }} className="h-10 w-auto" />
-          </button>
-        ))}
-      </div>
-      <div role="group" aria-label="Pin colour" className="flex gap-2">
-        {PIN_COLOURS.map(({ id, name, fill }) => (
-          <button
-            key={id}
-            type="button"
-            title={name}
-            aria-label={name}
-            aria-pressed={look.colour === id}
-            onClick={() => setLook({ ...look, colour: id })}
-            style={{ backgroundColor: fill }}
-            className={cn(
-              "outline-foreground size-6 rounded-full outline-offset-2",
-              look.colour === id && "outline-2",
-            )}
-          />
-        ))}
-      </div>
+      <LookPicker look={pins.look} onPick={pins.setLook} />
     </div>
   );
 }

@@ -48,11 +48,28 @@ everyone, nothing callable without signing in.** File: `supabase/migrations/2026
 ## Order
 
 1. This database change (done).
-2. Keep the student's chart with each class trade.
-3. The mentor's screen: copy, change, type, send to one.
-4. The student's screen: Mine, Mentor's, Both, and the differences in words and R.
-5. Sending to several or to the whole class.
+2. Keep the student's chart with each class trade (built 19 Dec 2026; drawings only, indicators later).
+3. The mentor's screen: copy, change, type, send to one (built).
+4. The student's screen: Mine, Mentor's, Both, and the differences in words and R (built).
+5. Sending to several or to the whole class (built).
 6. Then "Walk me through it": the pinned notes played one by one over the replay.
+
+## How "what each one made" is worked out
+
+From the moment the student's trade opened, on the candles that really came: the corrected trade fills when the price first
+touches its entry, then ends at its stop or target (`fixes/play-out.ts`). If one candle touches both, the stop counts. No
+costs. It says "The price never came to this entry" when that is so. In a corrected chart `until` is the moment the trade began.
+
+## The screens, tried (19 Dec 2026)
+
+A made-up mentor and two students on the practice server: a trade placed on the Trade page with a line drawn, the chart kept
+with it, corrected, a draft kept over a reload, sent to the whole class, compared by its student, opened by the other one
+without the name, answered, and counted for the mentor.
+
+- **Caught:** placing a note by clicking on a drawn line selected the line instead.
+- **Caught before it could happen:** a line with a web address in its label would have made the database refuse the whole
+  chart; only that line stays behind.
+- **Nothing left behind:** comparing a chart saves nothing in the student's browser.
 
 ## How it was checked (19 Dec 2026)
 
