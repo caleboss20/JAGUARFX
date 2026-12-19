@@ -369,6 +369,10 @@ and trust is gone.
 
 - **Asked (the founder):** a WhatsApp-like online sign on students. **Built** without a database change: a student with a class trade open shows a dot and "Trading now", from the open trades the mentor already sees. **Trade-off, said openly:** green normally means profit in Jaguar; the founder asked for green, so the words "Trading now" always stand beside it. A true "online" (app open without a trade) needs a heartbeat and a database change, not built.
 
+### The trade panel looked unfinished (19 Dec 2026)
+
+- **Problem (the founder):** the panel beside a trade was a plain list of text. **Fix:** a summary card (result, a status tag, risked / aimed for / held for), then soft cards with small headings, rules as rows with Kept, Broken or Not known yet tags, and prices as a grid. Checked in light and dark. Students see "Broke 1 of your mentor's rules".
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)
