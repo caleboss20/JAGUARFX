@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from "react";
 import { useNow } from "@/features/plan/use-now";
-import type { ClassTag, ClosedTrade, PaperState } from "@/features/trade/paper-engine";
+import type { ClassTag, ClosedTrade, EntryType, PaperState } from "@/features/trade/paper-engine";
 import { ANY_MARKET, type Assignment } from "../shared/rules/class-rules";
 import { cleanText, hasLink } from "../shared/rules/class-text";
 import { checkOrder, type OrderCheck } from "./order-check";
@@ -23,6 +23,7 @@ export const PRACTICE = "practice";
 export type Draft = {
   symbol: string;
   side: "buy" | "sell";
+  orderType: EntryType;
   entry: number | undefined;
   stop: number | undefined;
   target: number | undefined;
@@ -85,6 +86,7 @@ export function useClassDesk(classId: string | undefined, account: PaperState, d
   const plan = {
     symbol: draft.symbol,
     side: draft.side,
+    orderType: draft.orderType,
     riskPct: distance > 0 ? round((draft.loss / account.balance) * 100) : null,
     reward:
       distance > 0 && draft.target !== undefined && draft.entry !== undefined

@@ -12,6 +12,7 @@ import type { Invite } from "../server/invites";
 import { SUGGESTED_LEVELS, type Level } from "../rules/levels";
 import type { ClassGroup } from "../results/mentor-dashboard";
 import {
+  ORDER_TYPES,
   ownBreaks,
   SESSIONS,
   type OpenTrade,
@@ -27,6 +28,7 @@ const RULES: TradeRules = {
   maxRiskPct: 1,
   needStop: true,
   minReward: null,
+  orderTypes: null,
   maxTradesPerDay: 3,
   maxDailyLossPct: null,
   hours: [SESSIONS.london.window],
@@ -359,6 +361,7 @@ function build(e: Example, now: number): ClassGroup {
           id: `${name}-${i}`,
           symbol,
           side,
+          orderType: ORDER_TYPES[(person + i) % 3],
           strategy: e.draft.strategies[i % 2],
           riskPct,
           reward: 2,

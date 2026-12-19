@@ -5,6 +5,7 @@
  * the mentor decides whether a marked trade still counts. Any rule can also be
  * made strict: then the trade isn't allowed at all, and never counts.
  */
+import type { EntryType } from "@/features/trade/paper-engine";
 import { typedNumber } from "./class-text";
 import { cityOf, clockIn, dateIn, isClockTime, isTimeZone } from "./class-time";
 
@@ -23,6 +24,7 @@ export const STRICT_RULES = [
   "tooMany",
   "dayLoss",
   "hours",
+  "order",
 ] as const;
 /** The rules a mentor can make a must. */
 export type StrictRule = (typeof STRICT_RULES)[number];
@@ -42,6 +44,8 @@ export type TradeRules = {
   hours: TradingWindow[] | null;
   /** Only buys, or only sells; null means both are fine. */
   side: TradeSide | null;
+  /** The kinds of order a trade may open with: ["limit"] is limit orders only. Null: any. */
+  orderTypes: EntryType[] | null;
   /** The rules a student must follow. One that isn't switched on means nothing here. */
   strict: StrictRule[];
   /** Does a trade that broke a rule still count towards the number to do? */
@@ -143,6 +147,12 @@ export const hoursText = (windows: TradingWindow[]) =>
     }),
   );
 
+/** Every kind of order, in the order the screens show them. */
+export const ORDER_TYPES = ["market", "limit", "stop"] as const satisfies readonly EntryType[];
+/** "limit orders only", "limit or stop orders only" */
+export const orderTypesText = (types: EntryType[]) =>
+  `${new Intl.ListFormat("en-GB", { type: "disjunction" }).format(types)} orders only`;
+
 export const SIDE_TEXT: Record<TradeSide, string> = { buy: "buys only", sell: "sells only" };
 
 /** Only the rules that are on: ["up to 1% risk a trade", "a stop loss on every trade"]. */
@@ -153,6 +163,7 @@ export function rulesText(r: TradeRules): string[] {
   if (r.maxRiskPct !== null) add("risk", `up to ${r.maxRiskPct}% risk a trade`);
   if (r.needStop) add("noStop", "a stop loss on every trade");
   if (r.side) add("side", SIDE_TEXT[r.side]);
+  if (r.orderTypes) add("order", orderTypesText(r.orderTypes));
   if (r.minReward !== null) add("reward", `risk to reward of 1:${r.minReward} or better`);
   if (r.maxTradesPerDay !== null)
     add(
@@ -195,6 +206,8 @@ export type StudentTrade = {
   record?: TradeRecord;
   symbol: string;
   side: TradeSide;
+  /** How it opened, when that was recorded. The student's word, like the stop. */
+  orderType?: EntryType;
   /** One of the class's strategies, as the student tagged it. */
   strategy: string | null;
   openedAt: number;
@@ -242,6 +255,7 @@ export const BREAK_TEXT: Record<Break, string> = {
   market: "Traded another market",
   record: "Doesn't match Jaguar's own record",
   side: "Traded the wrong way",
+  order: "Used another kind of order",
   hours: "Traded outside the hours",
   reward: "Aimed for too little",
   tooMany: "Too many trades in a day",
@@ -256,6 +270,7 @@ export function breakDetail(b: Break, r: TradeRules, market: string): string {
     market: `this one is for ${market}`,
     record: "",
     side: r.side ? SIDE_TEXT[r.side] : "",
+    order: r.orderTypes ? orderTypesText(r.orderTypes) : "",
     hours: `only in ${hoursText(r.hours ?? [])}`,
     reward: `risk to reward should be 1:${r.minReward} or better`,
     tooMany: `the limit is ${r.maxTradesPerDay}`,
@@ -286,6 +301,8 @@ export function ownBreaks(t: OpenTrade, r: TradeRules): Break[] {
     out.push("risk");
   if (r.minReward !== null && (t.reward ?? 0) < r.minReward - REWARD_ROUNDING) out.push("reward");
   if (r.side && t.side !== r.side) out.push("side");
+  // Trades from before order types were recorded don't say, so they aren't judged by it.
+  if (r.orderTypes && t.orderType && !r.orderTypes.includes(t.orderType)) out.push("order");
   if (r.hours && !r.hours.some((w) => inWindow(t.openedAt, w))) out.push("hours");
   return out;
 }

@@ -9,6 +9,7 @@
 import { formatMoney } from "@/lib/format";
 import { cityOf, clockIn, dateIn, momentIn } from "../shared/rules/class-time";
 import {
+  orderTypesText,
   SESSIONS,
   sessionOf,
   type StrictRule,
@@ -68,6 +69,17 @@ export function explainRules(r: TradeRules, { balance, now, zone }: Place): Expl
       "One direction",
       `You practise one thing at a time. ${r.side === "buy" ? "Sells" : "Buys"} break this rule.`,
     );
+  if (r.orderTypes) {
+    const only = orderTypesText(r.orderTypes);
+    add(
+      "order",
+      only[0].toUpperCase() + only.slice(1),
+      "How you get in",
+      r.orderTypes.includes("market")
+        ? "Pick this kind of order in the order panel before you place the trade."
+        : "You set your price first and wait for the market to come to you, so you don't chase it.",
+    );
+  }
   if (r.minReward !== null)
     add(
       "reward",

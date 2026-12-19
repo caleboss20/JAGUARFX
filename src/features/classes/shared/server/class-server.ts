@@ -11,6 +11,7 @@
  * Answers are untrusted until joining.ts has read them, and errors become plain
  * words here, so no screen ever shows a database message.
  */
+import type { EntryType } from "@/features/trade/paper-engine";
 import { supabase } from "@/lib/supabase";
 import type { Assignment, MentorClass } from "../rules/class-rules";
 import { deviceTimeZone } from "../rules/class-time";
@@ -234,6 +235,8 @@ export const tellOpened = (t: {
   balance: number;
   opened: string;
   replies: string[];
+  /** Market, limit or stop; null for a trade from before that was recorded. */
+  kind: EntryType | null;
 }) => call("class_trade_open", t);
 
 /** And how it ended, once. `result` is the money won or lost. */

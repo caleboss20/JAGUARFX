@@ -11,11 +11,10 @@ import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
 import { DataTable } from "../components/data-table";
 import { Result } from "../components/trade-list";
-import { clockTime, shortDay } from "../components/words";
+import { clockTime, shortDay, tradeText } from "../components/words";
 import { nthText } from "../results/day-order";
 import type { OneTrade } from "../results/one-trade";
 import { lengthText, sessionText } from "../results/trade-facts";
-import { marketName } from "../rules/class-rules";
 import { BREAK_TEXT, resultR } from "../rules/trade-rules";
 import { placesOf } from "./trade-details";
 import { VIEW_WORDS, type Viewer } from "./viewer";
@@ -110,7 +109,7 @@ function Trades({
           href: hrefOf(f.trade.id),
           current: f.trade.id === found.trade.id,
           cells: [
-            `${f.trade.side === "buy" ? "Buy" : "Sell"} ${marketName(f.trade.symbol)}`,
+            tradeText(f.trade),
             `${shortDay(f.trade.openedAt)}, ${clockTime(f.trade.openedAt)}`,
             nthText(places.get(f.trade.id)?.nth ?? 1),
             sessionText(f.trade.openedAt),

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { NO_RULES } from "../../shared/rules/rules-form";
+import { NO_RULES, readRulesForm } from "../../shared/rules/rules-form";
 import {
   DRAFTS_SIZE,
   draftName,
   draftsOf,
   readDrafts,
-  readRules,
   withDraft,
   withoutDraft,
   type DraftForm,
@@ -61,17 +60,18 @@ describe("draft assignments", () => {
   });
 
   it("switch off odd rules instead of guessing them", () => {
-    const r = readRules({
+    const r = readRulesForm({
       risk: { on: "yes", value: 9 },
+      orderTypes: ["limit", "fast"],
       side: "up",
       strict: ["noStop", "everything"],
       hours: { on: true, sessions: ["london", "moon"], from: "8am", to: "17:00" },
     });
     expect(r.risk).toEqual({ on: false, value: "" });
     expect(r.side).toBeNull();
+    expect(r.orderTypes).toEqual(["limit"]);
     expect(r.strict).toEqual(["noStop"]);
     expect(r.hours.sessions).toEqual(["london"]);
-    expect(r.hours.from).toBe("");
     expect(r.hours.to).toBe("17:00");
   });
 

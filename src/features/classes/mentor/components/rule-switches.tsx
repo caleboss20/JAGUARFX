@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import type { RuleBox, RulesForm } from "../../shared/rules/rules-form";
 import { cityOf } from "../../shared/rules/class-time";
 import {
+  ORDER_TYPES,
   SESSION_IDS,
   SESSIONS,
   type Problems,
@@ -170,6 +171,40 @@ export function RuleSwitches({
           </div>
           {rules.side && <div className="w-full">{strictness("side", "Buys or sells")}</div>}
         </li>
+        {!onChart && (
+          <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4">
+            <RuleText
+              title="Kinds of order"
+              text="Limit orders teach waiting for a price. Pick one or two, or leave it on any."
+            />
+            <div role="group" aria-label="Kinds of order" className="flex gap-1.5">
+              <Pill on={rules.orderTypes.length === 0} onClick={() => set({ orderTypes: [] })}>
+                Any
+              </Pill>
+              {ORDER_TYPES.map((type) => {
+                const on = rules.orderTypes.includes(type);
+                const next = on
+                  ? rules.orderTypes.filter((x) => x !== type)
+                  : [...rules.orderTypes, type];
+                return (
+                  <Pill
+                    key={type}
+                    on={on}
+                    // All three is the same as any.
+                    onClick={() =>
+                      set({ orderTypes: next.length === ORDER_TYPES.length ? [] : next })
+                    }
+                  >
+                    {type[0].toUpperCase() + type.slice(1)}
+                  </Pill>
+                );
+              })}
+            </div>
+            {rules.orderTypes.length > 0 && (
+              <div className="w-full">{strictness("order", "Kinds of order")}</div>
+            )}
+          </li>
+        )}
         {!onChart && (
           <>
             <HoursRule

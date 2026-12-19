@@ -17,7 +17,7 @@ import { marketName } from "../rules/class-rules";
 import { BREAK_TEXT, breakDetail, resultR } from "../rules/trade-rules";
 import { Result } from "./trade-list";
 import { TradeBars, type TradeBar } from "./trade-bars";
-import { clockTime, shortDay } from "./words";
+import { clockTime, shortDay, tradeText } from "./words";
 
 export function BarTrades({
   label,
@@ -74,7 +74,7 @@ function Row({ item, showWho, href }: { item: BarTrade; showWho: boolean; href: 
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-medium">
           {showWho && <bdi className="font-semibold">{student.name} · </bdi>}
-          {trade.side === "buy" ? "Buy" : "Sell"} {marketName(trade.symbol)}
+          {tradeText(trade)}
         </p>
         <p className="text-muted tabular text-[12px]">
           {shortDay(trade.closedAt)}, closed {clockTime(trade.closedAt)}

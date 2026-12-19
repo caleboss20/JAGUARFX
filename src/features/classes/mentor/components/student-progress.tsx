@@ -4,6 +4,7 @@
  * trade by trade. Green and red appear only on a trade's result; a broken
  * limit is amber, with words.
  */
+import { tradeText } from "../../shared/components/words";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -220,8 +221,7 @@ function StudentDetail({
             <span className="text-[12.5px] underline underline-offset-2">Watch it</span>
           </span>
           <span className="text-muted tabular mt-1 block text-[12.5px]">
-            {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)},{" "}
-            {t.riskPct === null ? "no stop loss" : `${t.riskPct}% at risk`}
+            {tradeText(t)}, {t.riskPct === null ? "no stop loss" : `${t.riskPct}% at risk`}
           </span>
           {breaks.map((b) => (
             <span key={b} className="text-brand-ink mt-0.5 block text-[12.5px] font-medium">

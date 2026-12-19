@@ -70,6 +70,11 @@ describe("assignments", () => {
     expect(back).toEqual([task]);
   });
 
+  it("say nothing about order types unless there is a rule, as before it existed", () => {
+    expect("orderTypes" in settingsOfTask({ ...task, orderTypes: null })).toBe(false);
+    expect(settingsOfTask({ ...task, orderTypes: ["limit"] }).orderTypes).toEqual(["limit"]);
+  });
+
   it("leaves out an odd one, and keeps the rest", () => {
     const good = { id: task.id, settings: settingsOfTask(task), made_at: "2026-12-01T00:00:00Z" };
     expect(readTasks([null, { id: 5 }, { id: "x", settings: {} }, good], "UTC")).toHaveLength(1);
@@ -92,6 +97,13 @@ describe("trades", () => {
   it("are rounded to what people can read, so 1.0000000002% is 1%", () => {
     const trade = bookOf(row()).trades.get("t1")?.trade;
     expect(trade).toMatchObject({ riskPct: 0.5, reward: 2, resultPct: 1, record: "proven" });
+  });
+
+  it("know how they opened, and never guess it", () => {
+    const typeOf = (order_type?: unknown) =>
+      bookOf(row({ order_type })).trades.get("t1")?.trade?.orderType;
+    expect(typeOf("limit")).toBe("limit");
+    for (const odd of [undefined, null, "fast", 7]) expect(typeOf(odd)).toBeUndefined();
   });
 
   it("skips a damaged row and keeps the others", () => {

@@ -3,6 +3,7 @@
  * show. Made up, but the same on every visit: the "random" numbers come from a
  * fixed seed. Each student has a story: getting better, slipping, or steady.
  */
+import { ORDER_TYPES } from "../rules/trade-rules";
 import type { Assignment } from "../rules/class-rules";
 import type { StudentTrade, TradeRules } from "../rules/trade-rules";
 
@@ -75,6 +76,8 @@ export function pastTrades(
         id: `past-${seed}-${trades.length}`,
         symbol,
         side: random() < 0.5 ? "buy" : "sell",
+        // By position, not by chance: another roll would change every trade after it.
+        orderType: ORDER_TYPES[(seed + trades.length) % ORDER_TYPES.length],
         strategy: strategies[random() < 0.6 ? 0 : 1],
         riskPct,
         reward: 2.2,

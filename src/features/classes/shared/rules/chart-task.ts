@@ -158,6 +158,8 @@ export function tradeOf(chart: ChartMoment, symbol: string, a: ChartAnswer): Stu
 /** Rules about the clock mean nothing for one trade on a past chart. */
 export const chartRules = <R extends TradeRules>(r: R): R => ({
   ...r,
+  // There are no orders on a past chart, only the moment the student steps in.
+  orderTypes: null,
   hours: null,
   maxTradesPerDay: null,
   maxDailyLossPct: null,

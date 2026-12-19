@@ -11,6 +11,7 @@ const all: TradeRules = {
   maxTradesPerDay: 1,
   needStop: true,
   minReward: 2,
+  orderTypes: ["limit"],
   hours: [SESSIONS.newYork.window],
   side: "buy",
   strict: ["reward"],

@@ -389,6 +389,17 @@ and trust is gone.
 
 - See `docs/CLASS_LESSONS_PLAN.md`: 105 checks, the 152 earlier ones still hold on top, seven deliberate breaks caught. Four checks first failed only because the database keeps an object's fields in its own order; the comparison was wrong, not the draft. Applied on the founder's yes after a dry run showed only this file; permissions then read back from the real database.
 
+### Mentors see and set order types (19 Dec 2026)
+
+- **Built** on the applied change: how each trade opened shows on every class screen ("Buy limit EUR/USD"), a rule "Kinds of order" (any, or one or two of market, limit, stop; a mark or a must), and an "Order type" view in Analytics. **Guard:** tests for the rule, the order check before placing, reading odd values, and the words; two older tests failed until the new rule was explained to students, as they should. An older trade is "Not recorded" and never judged.
+- **A trap avoided:** the database refuses an assignment sent again with any difference, so a new empty setting would have made every old assignment "not allowed". It is left out unless there is a rule (tested).
+- **Tried from student to mentor** on the local stand-in: with "limit orders only" as a must, the market order couldn't be placed and said why; a limit order went through, and the mentor's data said "limit", with no balance in it.
+- **Tidied:** drafts had their own copy of the rule reader; they now use the form's.
+
+### The class column slid over the page (19 Dec 2026)
+
+- **Found by the founder,** scrolling the student's class page at a middle width: the class card covered "Next lessons" and "Your levels". **Cause:** the column was itself the sticky grid item, and a sticky grid item isn't held to its row, so it followed into the row below. Wide screens hid it, since everything is one row there. **Fix:** the column is a plain box and what sticks is inside it, so it stops where the column ends. The same for the right side.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

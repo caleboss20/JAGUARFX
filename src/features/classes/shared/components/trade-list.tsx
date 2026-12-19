@@ -14,7 +14,7 @@ import type { JudgedTrade } from "../results/performance";
 import { marketName } from "../rules/class-rules";
 import { breakDetail, RECORD_TEXT, resultR } from "../rules/trade-rules";
 import { Replies } from "./replies";
-import { resultColour, rText, shortDay } from "./words";
+import { resultColour, rText, shortDay, tradeText } from "./words";
 
 /** Enough to see how it's going; the rest comes in steps, so hundreds of trades stay quick to open. */
 const TRADES_SHOWN = 10;
@@ -37,9 +37,7 @@ export function TradeList({
         {latest.slice(0, shown).map(({ trade: t, task }) => (
           <li key={`${task.id} ${t.id}`} className="flex items-start justify-between gap-3 py-3">
             <div className="min-w-0">
-              <p className="text-[13.5px] font-medium">
-                {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)}
-              </p>
+              <p className="text-[13.5px] font-medium">{tradeText(t)}</p>
               <p className="text-muted tabular text-[12.5px]">
                 {shortDay(t.closedAt)},{" "}
                 {t.riskPct === null ? "risk unknown" : `${t.riskPct}% risked`}

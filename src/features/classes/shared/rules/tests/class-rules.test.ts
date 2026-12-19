@@ -22,6 +22,7 @@ const FREE: TradeRules = {
   maxTradesPerDay: null,
   needStop: false,
   minReward: null,
+  orderTypes: null,
   hours: null,
   side: null,
   strict: [],
@@ -154,7 +155,7 @@ describe("forms", () => {
       inviteDays: 9999,
     };
     // The yes-or-no settings and the choices can't be wrong.
-    const yesNo = ["approveStudents", "needStop", "countBroken", "side", "strict"];
+    const yesNo = ["approveStudents", "needStop", "countBroken", "side", "orderTypes", "strict"];
     const checked = Object.keys(bad).filter((key) => !yesNo.includes(key));
     expect(Object.keys(classProblems(bad)).sort()).toEqual(checked.sort());
   });

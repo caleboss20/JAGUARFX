@@ -14,6 +14,7 @@ import { standingMove, type Level, type LevelMove } from "../rules/levels";
 import { readAssignment } from "../rules/read-classes";
 import { newestFirst } from "../rules/task-dates";
 import {
+  ORDER_TYPES,
   TRADE_RECORDS,
   type OpenTrade,
   type StudentTrade,
@@ -31,6 +32,9 @@ export function settingsOfTask(task: Assignment): Omit<Assignment, "id" | "creat
   const settings: Partial<Assignment> = { ...task };
   delete settings.id;
   delete settings.createdAt;
+  // Left out when it isn't set, as before the rule existed: the database compares an
+  // assignment sent again with the first one, and refuses any difference.
+  if (!settings.orderTypes) delete settings.orderTypes;
   return settings as Omit<Assignment, "id" | "createdAt">;
 }
 
@@ -100,6 +104,7 @@ function readTrade(r: Row): ClassTrade | null {
     taskId: typeof r.task_id === "string" ? r.task_id : undefined,
     symbol: r.symbol,
     side: r.side,
+    orderType: ORDER_TYPES.find((type) => type === r.order_type),
     strategy: typeof r.strategy === "string" ? r.strategy : null,
     openedAt,
     riskPct: orNull(r.risk_pct),

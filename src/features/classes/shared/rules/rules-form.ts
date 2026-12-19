@@ -5,9 +5,11 @@
  * by levels with rules of their own.
  */
 import { asList, asRecord, asValues } from "@/lib/stored";
+import type { EntryType } from "@/features/trade/paper-engine";
 import { isTimeZone } from "./class-time";
 import {
   isWindow,
+  ORDER_TYPES,
   ruleValue,
   SESSION_IDS,
   sessionOf,
@@ -40,6 +42,8 @@ export type RulesForm = {
   };
   /** null is both: buys and sells. */
   side: TradeSide | null;
+  /** The kinds of order allowed; none picked, or all of them, is any. */
+  orderTypes: EntryType[];
   /** Rules the student must follow, also while their switch is off. */
   strict: StrictRule[];
   countBroken: boolean;
@@ -56,8 +60,17 @@ export const NO_RULES: RulesForm = {
   dayLoss: OFF,
   hours: { on: false, sessions: [], own: false, from: "", to: "" },
   side: null,
+  orderTypes: [],
   strict: [],
   countBroken: true,
+};
+
+/** Some kinds of order, not none and not all: only then is there a rule. */
+const limitsOrders = (types: EntryType[]) => types.length > 0 && types.length < ORDER_TYPES.length;
+/** Known kinds only, in one fixed order. */
+const readOrderTypes = (v: unknown): EntryType[] => {
+  const picked = asValues(v);
+  return ORDER_TYPES.filter((type) => picked.includes(type));
 };
 
 /** The rules that are switched on. */
@@ -69,6 +82,7 @@ const isOn = (f: RulesForm): Record<StrictRule, boolean> => ({
   dayLoss: f.dayLoss.on,
   hours: f.hours.on,
   side: f.side !== null,
+  order: limitsOrders(f.orderTypes),
 });
 
 /** In one fixed order, so the same choice always saves the same. */
@@ -91,6 +105,7 @@ export const rulesOf = (f: RulesForm, timeZone: string): TradeRules => ({
       ]
     : null,
   side: f.side,
+  orderTypes: limitsOrders(f.orderTypes) ? readOrderTypes(f.orderTypes) : null,
   strict: STRICT_RULES.filter((rule) => f.strict.includes(rule) && isOn(f)[rule]),
   countBroken: f.countBroken,
   timeZone,
@@ -117,6 +132,7 @@ export function rulesFormOf(r: TradeRules): RulesForm {
       to: own?.to ?? "",
     },
     side: r.side,
+    orderTypes: r.orderTypes ?? [],
     strict: r.strict,
     countBroken: r.countBroken,
   };
@@ -148,6 +164,7 @@ export const readRules = (v: Partial<TradeRules>, zone: string): TradeRules => (
   minReward: numberOrNull(v.minReward),
   hours: readHours(v.hours),
   side: readSide(v.side),
+  orderTypes: limitsOrders(readOrderTypes(v.orderTypes)) ? readOrderTypes(v.orderTypes) : null,
   strict: readStrict(v.strict),
   countBroken: v.countBroken !== false,
   maxTradesPerDay: numberOrNull(v.maxTradesPerDay),
@@ -174,6 +191,7 @@ export function readRulesForm(v: unknown): RulesForm {
       to: textIn(hours.to),
     },
     side: readSide(saved.side),
+    orderTypes: readOrderTypes(saved.orderTypes),
     strict: readStrict(saved.strict),
     countBroken: saved.countBroken !== false,
   };

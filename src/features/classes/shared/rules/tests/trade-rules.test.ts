@@ -12,6 +12,8 @@ import {
   type TradeRules,
 } from "../trade-rules";
 
+import { readRules } from "../rules-form";
+
 const HOUR = 3_600_000;
 const noon = Date.parse("2026-12-18T12:00Z");
 const FREE: TradeRules = {
@@ -20,6 +22,7 @@ const FREE: TradeRules = {
   maxTradesPerDay: null,
   needStop: false,
   minReward: null,
+  orderTypes: null,
   hours: null,
   side: null,
   strict: [],
@@ -179,4 +182,30 @@ it("marks a sell when the mentor asked for buys only, and nothing when both are 
   expect(breaks({}, ...trades)).toEqual([[], []]);
   expect(rulesText({ ...FREE, side: "buy" })).toEqual(["buys only"]);
   expect(breakDetail("side", { ...FREE, side: "buy" }, "")).toBe("Traded the wrong way: buys only");
+});
+
+describe("kinds of order", () => {
+  const limitOnly: Partial<TradeRules> = { orderTypes: ["limit"] };
+  it("marks another kind, and never a trade that doesn't say", () => {
+    expect(
+      breaks(limitOnly, trade({ orderType: "limit" }), trade({ orderType: "market" }), trade()),
+    ).toEqual([[], ["order"], []]);
+  });
+  it("is said in words, with what was asked for", () => {
+    const rules = { ...FREE, orderTypes: ["limit", "stop"] as const, strict: ["order"] as const };
+    const r: TradeRules = {
+      ...rules,
+      orderTypes: [...rules.orderTypes],
+      strict: [...rules.strict],
+    };
+    expect(rulesText(r)).toEqual(["limit or stop orders only (must follow)"]);
+    expect(breakDetail("order", r, "")).toContain("limit or stop orders only");
+  });
+  it("is no rule when none or all are picked", () => {
+    for (const orderTypes of [[], ["market", "limit", "stop"]])
+      expect(readRules({ orderTypes } as Partial<TradeRules>, "UTC").orderTypes).toBeNull();
+    expect(
+      readRules({ orderTypes: ["limit", "fast"] } as unknown as TradeRules, "UTC").orderTypes,
+    ).toEqual(["limit"]);
+  });
 });

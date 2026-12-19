@@ -18,6 +18,7 @@ import {
   type OpenTrade,
   type StudentTrade,
   type TradePrices,
+  orderTypesText,
 } from "../rules/trade-rules";
 
 // ----------------------------------------------------------- rule by rule --
@@ -86,6 +87,14 @@ export function ruleRows(
     );
   if (task.side)
     add("side", "Direction", sentence(SIDE_TEXT[task.side]), t.side === "buy" ? "Buy" : "Sell");
+  if (task.orderTypes)
+    add(
+      "order",
+      "Kind of order",
+      sentence(orderTypesText(task.orderTypes)),
+      t.orderType ? sentence(`${t.orderType} order`) : "Not recorded",
+      !!t.orderType,
+    );
   if (task.hours)
     add("hours", "Trading hours", sentence(hoursText(task.hours)), sessionText(t.openedAt));
   if (task.maxTradesPerDay !== null)

@@ -251,3 +251,33 @@ let them see both together if they want.
   shown for each account apart.
 
 Trades already say which class they were made for (`forClass`), so this should need no database change.
+
+## Registering as a mentor (the founder's idea, 19 Dec 2026; not started)
+
+Being a mentor should be a registration, not a switch, so the word carries weight. It answers "anyone can become a
+mentor at once" (GAP_REVIEW.md, number 4).
+
+**The founder's flow**
+
+1. **A place of its own** ("Register as a mentor"), apart from the student sign-up.
+2. **A few questions:** full name and academy; where they teach (Telegram, X, Instagram, YouTube); years trading and
+   teaching; how many students now; what they teach.
+3. **Starter mentor at once,** for up to 5 to 10 students, so nobody waits days to try it.
+4. **Verified mentor** after one check: more students and a badge.
+
+**Suggested changes**
+
+- **One account, not two logins.** A mentor also practises and may learn from another mentor. The mentor right is kept in
+  the database and checked there on every class function; the app's screens only follow it.
+- **Never a column the person can change themselves,** such as a role in their own profile. A closed table that only the
+  founder's review writes to.
+- **Starter means 5 students,** with "Not verified yet" shown to anyone who opens the invite. Otherwise a fake mentor still
+  reaches ten people with Jaguar's name behind them.
+- **Prove the channel is theirs:** Jaguar gives a short code to put in the channel's bio for a minute, then a person looks.
+  Links are shown as text to the reviewer, never opened by the server.
+- **Verified means "this is who they say they are",** never "a good trader". The badge says so in words.
+- **First:** email confirmation must be on (SECURITY S9), and students need "Report this mentor".
+- Phone checks cost money for each message; leave them until needed.
+
+Needs: a database change (shown first), the questions page, a review page only the founder can open, and the 5-student
+limit inside the database.

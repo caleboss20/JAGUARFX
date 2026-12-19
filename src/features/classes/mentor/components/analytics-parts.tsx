@@ -121,13 +121,14 @@ export function KeyNumbers({
   );
 }
 
-type View = "rules" | "market" | "session" | "weekday" | "strategy" | "nth";
+type View = "rules" | "order" | "market" | "session" | "weekday" | "strategy" | "nth";
 const VIEWS: { view: View; label: string }[] = [
   { view: "rules", label: "Rules broken" },
   { view: "market", label: "Market" },
   { view: "session", label: "Session" },
   { view: "weekday", label: "Weekday" },
   { view: "strategy", label: "Strategy" },
+  { view: "order", label: "Order type" },
   { view: "nth", label: "Trade of the day" },
 ];
 
@@ -146,6 +147,7 @@ export function Breakdown({
     market: a.byMarket,
     session: a.bySession,
     weekday: a.byWeekday,
+    order: a.byOrder,
     strategy: strategies,
     nth: byDayOrder,
   };

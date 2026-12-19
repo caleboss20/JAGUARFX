@@ -6,6 +6,7 @@
  * Uses the same rules as the mentor's page (trade-rules.ts). The database takes
  * every trade and marks it, so this is help for the student and not a lock.
  */
+import type { EntryType } from "@/features/trade/paper-engine";
 import { breaksAtOpening, type Assignment } from "../shared/rules/class-rules";
 import { dateIn } from "../shared/rules/class-time";
 import { STRICT_RULES, type Break, type StudentTrade } from "../shared/rules/trade-rules";
@@ -14,6 +15,7 @@ import { STRICT_RULES, type Break, type StudentTrade } from "../shared/rules/tra
 export type PlannedTrade = {
   symbol: string;
   side: "buy" | "sell";
+  orderType: EntryType;
   riskPct: number | null;
   reward: number | null;
 };

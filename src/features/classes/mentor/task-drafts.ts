@@ -12,13 +12,7 @@
  */
 import { asRecord, parseStored } from "@/lib/stored";
 import { readChart, type ChartMoment } from "../shared/rules/chart-task";
-import type { RuleBox, RulesForm } from "../shared/rules/rules-form";
-import {
-  SESSION_IDS,
-  STRICT_RULES,
-  type SessionId,
-  type StrictRule,
-} from "../shared/rules/trade-rules";
+import { readRulesForm, type RulesForm } from "../shared/rules/rules-form";
 
 /** The assignment form as it is on screen. Numbers stay text, as typed. */
 export type DraftForm = {
@@ -48,43 +42,11 @@ export const DRAFTS_SIZE = 100;
 const LONGEST_TEXT = 2000;
 const MOST_QUESTIONS = 20;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const CLOCK = /^\d{2}:\d{2}$/;
 
 const text = (v: unknown, longest = LONGEST_TEXT) =>
   typeof v === "string" ? v.slice(0, longest) : "";
 const yes = (v: unknown) => v === true;
 const day = (v: unknown) => (typeof v === "string" && DAY.test(v) ? v : "");
-const clock = (v: unknown) => (typeof v === "string" && CLOCK.test(v) ? v : "");
-
-function box(v: unknown): RuleBox {
-  const r = asRecord<Record<string, unknown>>(v);
-  return { on: yes(r?.on), value: text(r?.value, 20) };
-}
-
-/** Rules as saved, with anything odd switched off rather than guessed. */
-export function readRules(v: unknown): RulesForm {
-  const r = asRecord<Record<string, unknown>>(v) ?? {};
-  const h = asRecord<Record<string, unknown>>(r.hours) ?? {};
-  const sessions = Array.isArray(h.sessions) ? h.sessions : [];
-  const strict = Array.isArray(r.strict) ? r.strict : [];
-  return {
-    risk: box(r.risk),
-    stop: yes(r.stop),
-    reward: box(r.reward),
-    dayTrades: box(r.dayTrades),
-    dayLoss: box(r.dayLoss),
-    hours: {
-      on: yes(h.on),
-      sessions: SESSION_IDS.filter((id: SessionId) => sessions.includes(id)),
-      own: yes(h.own),
-      from: clock(h.from),
-      to: clock(h.to),
-    },
-    side: r.side === "buy" || r.side === "sell" ? r.side : null,
-    strict: STRICT_RULES.filter((rule: StrictRule) => strict.includes(rule)),
-    countBroken: r.countBroken === undefined ? true : yes(r.countBroken),
-  };
-}
 
 /** One saved form, or null when it isn't one. */
 export function readForm(v: unknown): DraftForm | null {
@@ -97,7 +59,7 @@ export function readForm(v: unknown): DraftForm | null {
     title: text(f.title),
     symbol: text(f.symbol, 40),
     trades: text(f.trades, 10),
-    rules: readRules(f.rules),
+    rules: readRulesForm(f.rules),
     questions: (Array.isArray(f.questions) ? f.questions : [])
       .filter((q): q is string => typeof q === "string")
       .slice(0, MOST_QUESTIONS)

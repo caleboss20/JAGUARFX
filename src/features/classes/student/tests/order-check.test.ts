@@ -25,6 +25,7 @@ const task = (more: Partial<Assignment> = {}): Assignment => ({
 const plan = (more: Partial<PlannedTrade> = {}): PlannedTrade => ({
   symbol: "EUR_USD",
   side: "buy",
+  orderType: "market",
   riskPct: 1,
   reward: 2,
   ...more,
@@ -79,4 +80,10 @@ describe("an order checked before it is placed", () => {
     expect(checkOrder(plan(), t, [], 0, NOW).blocks).toEqual(["hours"]);
     expect(checkOrder(plan(), t, [], 0, NOW - 2 * 3_600_000).blocks).toEqual([]);
   });
+});
+
+it("stops a market order when the mentor wants limit orders only", () => {
+  const t = task({ orderTypes: ["limit"], strict: ["order"] });
+  expect(checkOrder(plan(), t, [], 0, NOW).blocks).toEqual(["order"]);
+  expect(checkOrder(plan({ orderType: "limit" }), t, [], 0, NOW).blocks).toEqual([]);
 });

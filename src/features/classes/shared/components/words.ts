@@ -1,5 +1,6 @@
 /** Small bits of wording the class screens share. */
 import { CHART_INTERVALS } from "../rules/chart-task";
+import type { StudentTrade } from "../rules/trade-rules";
 import { marketName, type Assignment, type MentorClass } from "../rules/class-rules";
 import { cityOf, deviceTimeZone, nextLesson } from "../rules/class-time";
 
@@ -11,6 +12,17 @@ export const shortDay = (t: number, timeZone?: string) =>
     month: "short",
     timeZone,
   });
+
+/**
+ * A trade in a few words: "Buy limit EUR/USD", "Sell EUR/USD at market", or only "Buy
+ * EUR/USD" when how it opened wasn't recorded. The same on every class screen.
+ */
+export const tradeText = (t: Pick<StudentTrade, "side" | "symbol" | "orderType">) => {
+  const verb = t.side === "buy" ? "Buy" : "Sell";
+  const market = marketName(t.symbol);
+  if (t.orderType === "market") return `${verb} ${market} at market`;
+  return [verb, t.orderType, market].filter(Boolean).join(" ");
+};
 
 /** "18:00", on this device's clock or the class's. */
 export const clockTime = (t: number, timeZone?: string) =>

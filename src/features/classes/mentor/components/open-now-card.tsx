@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { addressOf } from "../../shared/class-places";
 import { Face } from "../../shared/components/face";
 import { FLAT_CARD } from "../../shared/components/figures";
-import { sinceText } from "../../shared/components/words";
+import { sinceText, tradeText } from "../../shared/components/words";
 import type { ClassGroup } from "../../shared/results/mentor-dashboard";
 import { openNow } from "../../shared/results/open-now";
 import { marketName } from "../../shared/rules/class-rules";
@@ -71,7 +71,7 @@ export function OpenNowCard({
                       {student.name}
                     </span>
                     <span className="text-muted tabular block text-[12.5px]">
-                      {t.side === "buy" ? "Buy" : "Sell"} {marketName(t.symbol)},{" "}
+                      {tradeText(t)},{" "}
                       {t.riskPct === null ? "no stop loss" : `${t.riskPct}% at risk`}, opened{" "}
                       {sinceText(t.openedAt, now)}
                     </span>

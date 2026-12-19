@@ -52,6 +52,8 @@ export type Analytics = {
   byMarket: Slice[];
   bySession: Slice[];
   byWeekday: Slice[];
+  /** Market, limit and stop orders; older trades are "Not recorded". */
+  byOrder: Slice[];
   table: StudentRow[];
 };
 
@@ -137,6 +139,11 @@ export function analyticsOf(groups: ClassGroup[], filter: Filter, now: number): 
     byMarket: slices(current, (j) => marketName(j.trade.symbol)),
     bySession: slices(current, (j) => sessionText(j.trade.openedAt)),
     byWeekday: slices(current, weekdayOf),
+    byOrder: slices(current, (j) =>
+      j.trade.orderType
+        ? `${j.trade.orderType[0].toUpperCase()}${j.trade.orderType.slice(1)} order`
+        : "Not recorded",
+    ),
     table,
   };
 }

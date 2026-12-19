@@ -63,6 +63,7 @@ async function send({ trade, account, tellOpen }: Report): Promise<Sent[string] 
       balance: trade.balanceAtOpen,
       opened: iso(trade.openedAt),
       replies: tag.replies,
+      kind: trade.entryType ?? null,
     });
     const next = afterAnswer(answer);
     if (next === "refused") return refused(answer);

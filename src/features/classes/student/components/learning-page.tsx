@@ -156,19 +156,25 @@ export function LearningPage({
           !listHidden && !comingHidden && "@6xl:grid-cols-[270px_minmax(0,1fr)_250px]",
         )}
       >
-        {/* Stays in view beside the open class; a long list scrolls by itself. */}
+        {/*
+          Both sides stay in view beside the open class; a long one scrolls by itself. The
+          outer box is the column and the inner one sticks, so it stops at the column's end.
+          Sticking the grid item itself let it slide over the row below (19 Dec 2026).
+        */}
         {!listHidden && (
-          <div className="min-w-0 @4xl:sticky @4xl:top-6 @4xl:max-h-[calc(100dvh-1.5rem)] @4xl:self-start @4xl:overflow-y-auto">
-            <MyClasses
-              mine={mine}
-              openId={cls.id}
-              now={now}
-              example={example}
-              tab={tab}
-              onHide={setListHidden}
-            >
-              {!example && <JoinByLink />}
-            </MyClasses>
+          <div className="min-w-0">
+            <div className="@4xl:sticky @4xl:top-6 @4xl:max-h-[calc(100dvh-3rem)] @4xl:overflow-y-auto">
+              <MyClasses
+                mine={mine}
+                openId={cls.id}
+                now={now}
+                example={example}
+                tab={tab}
+                onHide={setListHidden}
+              >
+                {!example && <JoinByLink />}
+              </MyClasses>
+            </div>
           </div>
         )}
         <StudentHome
@@ -224,17 +230,18 @@ export function LearningPage({
         </StudentHome>
         {/* In its own column it follows the page down, so that side is never left empty. */}
         {!comingHidden && (
-          <div
-            className={cn(
-              "min-w-0",
-              listHidden
-                ? "@4xl:sticky @4xl:top-6 @4xl:max-h-[calc(100dvh-1.5rem)] @4xl:self-start @4xl:overflow-y-auto"
-                : "@4xl:col-span-2 @6xl:sticky @6xl:top-6 @6xl:col-span-1 @6xl:max-h-[calc(100dvh-1.5rem)] @6xl:self-start @6xl:overflow-y-auto",
-            )}
-          >
-            <ClassAgenda mine={mine} now={now} example={example} onHide={setComingHidden}>
-              <MyLevels open={open} now={now} />
-            </ClassAgenda>
+          <div className={cn("min-w-0", !listHidden && "@4xl:col-span-2 @6xl:col-span-1")}>
+            <div
+              className={
+                listHidden
+                  ? "@4xl:sticky @4xl:top-6 @4xl:max-h-[calc(100dvh-3rem)] @4xl:overflow-y-auto"
+                  : "@6xl:sticky @6xl:top-6 @6xl:max-h-[calc(100dvh-3rem)] @6xl:overflow-y-auto"
+              }
+            >
+              <ClassAgenda mine={mine} now={now} example={example} onHide={setComingHidden}>
+                <MyLevels open={open} now={now} />
+              </ClassAgenda>
+            </div>
           </div>
         )}
       </div>

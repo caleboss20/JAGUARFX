@@ -155,6 +155,10 @@ Students: Today and Messages sit at the top of their class column, Class moves i
 join, and the page after asking to join has a button onward. Refusing a student and cancelling an assignment now ask
 in a window first.
 
+**Order types in a class (19 Dec 2026).** Mentors see whether a trade came from a market, limit or stop order, can ask for
+some kinds only (marked or a must), and compare them under Analytics. The student sees the rule with the mentor's name in
+the order panel before placing anything.
+
 **Trading now (19 Dec 2026).** A student with a class trade open gets a green dot on their picture and "Trading now" beside
 their name, wherever the mentor sees them (`Face` and `TradingNow` in `shared/components/face.tsx`). It comes from the open
 trades the mentor already sees, so students who chose "After I close it" never show as trading. Green was the founder's

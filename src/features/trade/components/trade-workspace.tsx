@@ -470,6 +470,7 @@ export function TradeWorkspace({
   const desk = useClassDesk(classId, account, {
     symbol,
     side,
+    orderType,
     entry,
     stop: parse(fields.stopLoss),
     target: parse(fields.takeProfit),

@@ -28,10 +28,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
 import { Face } from "../components/face";
-import { clockTime, shortDay, sinceText } from "../components/words";
+import { clockTime, shortDay, sinceText, tradeText } from "../components/words";
 import { exampleReplay } from "../example/example-replay";
 import { replayOfClassTrade, type OneTrade } from "../results/one-trade";
-import { marketName } from "../rules/class-rules";
 import { ReviewChart } from "./review-chart";
 import { HowItStands, TradeDetails } from "./trade-details";
 import { TradesDrawer } from "./trades-drawer";
@@ -91,7 +90,7 @@ export function TradePage({
               {student.name}
             </h1>
             <p className="text-muted tabular truncate text-[12px]">
-              {trade.side === "buy" ? "Buy" : "Sell"} {marketName(trade.symbol)},{" "}
+              {tradeText(trade)},{" "}
               {found.running
                 ? `opened ${sinceText(trade.openedAt, now)}`
                 : `${shortDay(trade.openedAt)}, ${clockTime(trade.openedAt)} to ${clockTime(found.trade.closedAt)}`}
