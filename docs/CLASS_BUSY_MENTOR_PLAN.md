@@ -193,11 +193,16 @@ Never use a well-known mentor's name, face or words in Jaguar without their writ
    or hide it; the mentor sees it beside their trades.
 2. **The promise:** each writes one line when the class starts ("I'll answer within 2 days", "I'll risk 1%"). Both see it.
 3. **I'm stuck:** one press sends the chart and one question. The student sees "seen" and when an answer is likely.
-4. **Proud of you:** Jaguar tells the mentor about a real step ("first week with every rule kept"); the mentor writes
-   the words, never Jaguar in their name.
+4. **Proud of you (agreed by the founder):** Jaguar tells the mentor about a real step ("first week with every rule
+   kept") and suggests a few strong lines built on that fact. The mentor picks one, changes it or writes their own, and
+   presses send. Jaguar never sends by itself. Suggestions differ each time, so two students don't get the same words.
 5. **Trade beside me:** mentor and student each mark the same chart alone, then both open at once and compare.
 6. **Ten minutes together:** the student books one of the mentor's free slots and brings one trade.
 7. **Teach me back:** the student rates a lesson clear or not, privately. The mentor learns too.
 
-Keep it safe: talk stays inside Jaguar, with report and block; the mentor sets quiet hours; no money talk or broker
-details; decide the youngest age before any private messages.
+**Agreed by the founder (19 Dec 2026), needed before any private message between mentor and student:**
+
+- Messages stay inside Jaguar, with report and block.
+- The mentor sets quiet hours.
+- No broker passwords and no sending money: say so in the chat, and warn when a message looks like it.
+- A minimum age is decided before private messages open. The age itself is still open: ask a lawyer.
