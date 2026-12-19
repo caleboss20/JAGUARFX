@@ -358,6 +358,13 @@ and trust is gone.
 
 - **Problem (the founder):** a student saw amber "broke a rule" bars but couldn't see which rule or the chart; nor could the mentor from their charts. **Fix:** each bar is a button that lists its trades with every broken rule; each trade opens on its chart. The mentor's trade screen moved to `shared/trade-view` so students get the same screen about their own trades. **Guard:** `class-places.test.ts` (a student's trade address) and `performance.test.ts` (each bar carries its own trades). Tried in the browser on the example classes: Wednesday's two trades showed "Risked too much: the limit is 1%" and opened on the chart. A real student's own trade couldn't be tried locally: the stand-in lacks the newer database functions.
 
+### Analytics for mentors (19 Dec 2026)
+
+- **Asked (the founder):** deep, Excel-like insight into how students do over time, together or one by one. **Built:** Analytics (was Progress): key numbers against the period before, one switchable chart, a breakdown panel, a sortable, searchable student table with CSV download, and one student set against their class. **Guard:** 9 tests in `analytics.test.ts`.
+- **Found while building:** two of my own test expectations were wrong (a market name helper too simple; 10 days before Friday 18 Dec is also a Tuesday). The code was right both times. A "growth" calculation was dropped because `student-focus.ts` already compares a student's earlier and later trades.
+- **Security:** the CSV holds names students typed. A cell starting with =, +, - or @ would run as a formula when opened in Excel, so it gets a ' in front (tested with =HYPERLINK, +1+1, -2, @SUM).
+- **Rough scrolling, measured:** about 17 ms a frame on the class page with no long tasks, so the page itself is smooth. The development test server is slower than the live site; the class menu no longer scrolls on its own unless the screen is short.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

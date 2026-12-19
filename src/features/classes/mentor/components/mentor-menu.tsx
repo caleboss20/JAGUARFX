@@ -11,7 +11,7 @@ type At = "dashboard" | "students" | "progress";
 const PLACES: { at: At; label: string }[] = [
   { at: "dashboard", label: "Classes" },
   { at: "students", label: "All students" },
-  { at: "progress", label: "Progress" },
+  { at: "progress", label: "Analytics" },
 ];
 
 export function MentorMenu({ at, example = false }: { at: At; example?: boolean }) {

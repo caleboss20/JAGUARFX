@@ -155,6 +155,13 @@ Students: Today and Messages sit at the top of their class column, Class moves i
 join, and the page after asking to join has a button onward. Refusing a student and cancelling an assignment now ask
 in a window first.
 
+**Analytics for mentors (19 Dec 2026).** The Progress page became Analytics (same address). Filters at the top
+(class, student, strategy, period, bar size); four key numbers, each against the same length of time just before (or,
+for one student, against their class); one chart that switches between rules kept and results; a breakdown of which
+rules break and how trades go by market, session, weekday, strategy and trade of the day; and a table of every student
+that sorts by any column, searches, and downloads as a CSV file. Numbers from fewer than 10 trades say they may be luck.
+The maths is `shared/results/analytics.ts`, tested; a CSV cell that a spreadsheet would run as a formula gets a ' first.
+
 **Every bar opens its trades (19 Dec 2026).** On the trade charts (the student's last 7 days, the mentor's dashboard
 and Progress), pressing a bar lists that day's trades under it, broken rules first, each with the exact rule in plain
 words ("Risked too much: the limit is 1%"). A row opens the trade on its full chart with replay: mentors get their trade

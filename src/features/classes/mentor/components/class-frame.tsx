@@ -36,10 +36,11 @@ import type { MentorClass } from "../../shared/rules/class-rules";
 export type ClassTab = "today" | "assignments" | "students" | "progress" | "settings";
 
 const TABS: { tab: ClassTab; label: string }[] = [
+  // Analytics second, right after what needs the mentor today (the founder, 19 Dec 2026).
   { tab: "today", label: "Today" },
+  { tab: "progress", label: "Analytics" },
   { tab: "assignments", label: "Assignments" },
   { tab: "students", label: "Students" },
-  { tab: "progress", label: "Progress" },
   { tab: "settings", label: "Settings" },
 ];
 
@@ -91,14 +92,14 @@ export function ClassFrame({
       {!isHidden && (
         <aside
           aria-label="Class menu"
-          className="bg-surface sticky top-6 flex h-[calc(100dvh-3rem)] w-60 shrink-0 flex-col overflow-y-auto rounded-2xl p-3"
+          className="bg-surface sticky top-6 flex max-h-[calc(100dvh-3rem)] w-56 shrink-0 flex-col overflow-y-auto overscroll-auto rounded-2xl px-2.5 py-4"
         >
-          <div className="flex items-start justify-between gap-2 px-2 pt-1 pb-3">
+          <div className="flex items-start justify-between gap-2 px-2 pt-1 pb-5">
             <div className="min-w-0">
-              <p className="text-muted text-[12px] font-medium">
+              <p className="text-muted text-[11.5px] font-medium">
                 {example ? "Example class" : "Teaching"}
               </p>
-              <p dir="auto" className="truncate text-[15px] font-semibold">
+              <p dir="auto" className="truncate text-[13.5px] font-semibold">
                 {cls.name}
               </p>
             </div>
@@ -106,7 +107,7 @@ export function ClassFrame({
           </div>
 
           <nav aria-label="Class pages">
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {tabs.map((t) => (
                 <li key={t.tab}>
                   <MenuLink
@@ -121,11 +122,11 @@ export function ClassFrame({
             </ul>
           </nav>
 
-          <p className="text-muted mt-5 mb-1 px-2.5 text-[11.5px] font-semibold tracking-wide uppercase">
+          <p className="text-muted mt-7 mb-2 px-2.5 text-[10.5px] font-semibold tracking-wide uppercase">
             Your classes
           </p>
           <nav aria-label="Your classes">
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {classes.map((c) => (
                 <li key={c.id}>
                   <MenuLink
@@ -159,7 +160,7 @@ export function ClassFrame({
           </nav>
           <Link
             href={addressOf({ at: "dashboard", example })}
-            className="text-muted hover:text-foreground mt-1 px-2.5 py-1.5 text-[13px]"
+            className="text-muted hover:text-foreground mt-2 px-2.5 py-2 text-[12.5px]"
           >
             All classes
           </Link>
@@ -218,7 +219,7 @@ function MenuLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-9 items-center justify-between gap-2 rounded-lg px-2.5 text-[13.5px] transition-colors",
+        "flex h-10 items-center justify-between gap-2 rounded-xl px-2.5 text-[13px] transition-colors",
         active
           ? "bg-surface-raised text-foreground font-semibold"
           : "text-muted hover:bg-surface-raised hover:text-foreground font-medium",
@@ -226,7 +227,7 @@ function MenuLink({
     >
       {children}
       {!!count && (
-        <span className="tabular bg-foreground/10 text-foreground rounded-full px-2 py-0.5 text-[11.5px] font-semibold">
+        <span className="tabular bg-foreground/10 text-foreground rounded-full px-1.5 py-px text-[11px] font-semibold">
           {count}
         </span>
       )}
@@ -241,12 +242,12 @@ function MenuLink({
  */
 function NextCard({ step }: { step: NextStep }) {
   return (
-    <div className="from-brand/25 via-brand to-brand mt-auto rounded-2xl bg-gradient-to-b from-0% via-45% px-4 pt-14 pb-4 text-white">
-      <p className="text-[14px] font-semibold">{step.title}</p>
-      <p className="mt-1 text-[12.5px] leading-snug text-white/90">{step.text}</p>
+    <div className="from-brand/25 via-brand to-brand mt-8 rounded-2xl bg-gradient-to-b from-0% via-45% px-4 pt-14 pb-4 text-white">
+      <p className="text-[13px] font-semibold">{step.title}</p>
+      <p className="mt-1 text-[12px] leading-snug text-white/90">{step.text}</p>
       <Link
         href={step.href}
-        className="text-foreground bg-background mt-3 flex h-9 items-center justify-center rounded-lg text-[13px] font-semibold"
+        className="text-foreground bg-background mt-3 flex h-8 items-center justify-center rounded-lg text-[12.5px] font-semibold"
       >
         {step.action}
       </Link>

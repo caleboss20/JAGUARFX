@@ -134,3 +134,5 @@ in `docs/CLASS_JOINING_PLAN.md`:
 - Any AI feature: the key on the server only, a spending limit, outside text
   (news, exchange data, notes) passed as data and never as instructions, and no
   tool that can change a user's data without them.
+
+- **CSV formula injection (19 Dec 2026):** the mentor's student table downloads as CSV with names students typed. Cells starting with =, +, -, @, tab or return get a ' in front so a spreadsheet shows them as text and never runs them (`csvCell` in `classes/shared/results/analytics.ts`, tested).

@@ -161,7 +161,7 @@ const isClean = (j: Judged) => j.trade.breaks.length === 0;
 const inR = (judged: Judged[]) => judged.map((j) => resultR(j.trade)).filter((r) => r !== null);
 
 /** Works out the figures of one pile. */
-function statsOf(judged: Judged[]): Stats {
+export function statsOf(judged: Judged[]): Stats {
   const results = inR(judged);
   return {
     trades: judged.length,
@@ -230,6 +230,29 @@ function periodsOf(
   return { by, periods: newest, hidden: periods.length - newest.length };
 }
 
+/**
+ * The trades of the student and strategy picked that closed from `from` up to (not
+ * including) `to`, oldest first. Analytics uses it for the period before the one shown.
+ */
+export function judgedBetween(
+  groups: ClassGroup[],
+  filter: Pick<Filter, "studentId" | "strategy">,
+  from: number,
+  to: number,
+  now: number,
+): Judged[] {
+  return groups
+    .flatMap((g) => judgedTrades(g, now))
+    .filter(
+      ({ student, trade }) =>
+        trade.closedAt >= from &&
+        trade.closedAt < to &&
+        (filter.studentId === null || student.id === filter.studentId) &&
+        (filter.strategy === null || strategyOf(trade) === filter.strategy),
+    )
+    .sort((x, y) => x.trade.closedAt - y.trade.closedAt);
+}
+
 /** `zone` is the mentor's own: it decides which week a trade falls in. */
 export function performanceOf(
   groups: ClassGroup[],
@@ -238,15 +261,7 @@ export function performanceOf(
   zone: string,
 ): Performance {
   const since = filter.days === null ? -Infinity : now - filter.days * DAY;
-  const judged = groups
-    .flatMap((g) => judgedTrades(g, now))
-    .filter(
-      ({ student, trade }) =>
-        trade.closedAt >= since &&
-        (filter.studentId === null || student.id === filter.studentId) &&
-        (filter.strategy === null || strategyOf(trade) === filter.strategy),
-    )
-    .sort((x, y) => x.trade.closedAt - y.trade.closedAt);
+  const judged = judgedBetween(groups, filter, since, Infinity, now);
 
   const piles = byStudent(judged);
   const names = [...new Set(judged.map((j) => strategyOf(j.trade)))];

@@ -268,6 +268,7 @@ export function MentorPages({
     return inClass(
       "progress",
       <PerformancePage
+        titled={false}
         groups={groups}
         classId={cls.id}
         studentId={place.student}

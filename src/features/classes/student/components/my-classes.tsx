@@ -70,7 +70,7 @@ export function MyClasses({
               href={addressOf({ at: "learning", classId: openId, tab: p.tab, example })}
               aria-current={p.tab === tab ? "page" : undefined}
               className={cn(
-                "flex h-9 items-center rounded-lg px-2.5 text-[13.5px] transition-colors",
+                "flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors",
                 p.tab === tab
                   ? "bg-surface-raised font-semibold"
                   : "text-muted hover:bg-surface-raised hover:text-foreground font-medium",
