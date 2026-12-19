@@ -1,7 +1,7 @@
 /**
  * /join/...: where a mentor's invite link leads (features/classes). Outside the
  * platform layout, because students open it on phones and before they have an
- * account. Not on the live site yet: see CLASSES_READY.
+ * account. CLASSES_READY can switch it off.
  *
  * The address is half of the invite, so it stays out of search engines and
  * isn't passed on to other sites.

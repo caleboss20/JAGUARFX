@@ -50,7 +50,7 @@ Money maths is shared in `order-math.ts` and `paper-account.ts`.
 
 **The chart** is Vela (`@luxalgo/vela`), everywhere: Trade, backtest, Hunt and the journal replay. Only `src/features/charting` knows Vela; the rest uses our own types in `chart-api.ts`. `vela-engine.ts` has two modes: live (Vela asks `jaguar-provider.ts` for candles) and given (the page hands candles over, `given-bars.ts`, `use-given-chart.ts`). `saved-candles.ts` shows the last candles on a slow connection. `trade-chart.tsx` is the Trade and backtest chart, with our own drawings in `drawing-layer.tsx` beside Vela's. Drawings are stored per market as time and price, never pixels. Every chart must keep the visible Vela logo: its licence requires a credit.
 
-**Classes** (`features/classes`): `mentor/`, `student/` and `shared/`; the two sides never import each other (ESLint refuses it). Read `features/classes/README.md` first: it is the map. Hidden on the live site by `CLASSES_READY`.
+**Classes** (`features/classes`): `mentor/`, `student/` and `shared/`; the two sides never import each other (ESLint refuses it). Read `features/classes/README.md` first: it is the map. Live since 19 Dec 2026; `CLASSES_READY` can hide them again.
 
 **Two backtesters:** `features/backtest` (manual, candle by candle) and `features/autotest` (rules run over history). The second reuses the first's fill maths.
 

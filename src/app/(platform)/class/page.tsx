@@ -1,6 +1,6 @@
 /**
  * Class (/class): where a mentor creates a class and follows the students
- * (features/classes). Not on the live site yet: see CLASSES_READY.
+ * (features/classes). CLASSES_READY can switch it off.
  */
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";

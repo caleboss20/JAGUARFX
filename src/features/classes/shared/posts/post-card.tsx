@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 import { SOFT_CARD } from "../components/figures";
 import { Field } from "../components/form-field";
 import { clockTime, shortDay } from "../components/words";
-import { isForLater, MOST, type FlyerStyle, type Post } from "./post";
+import { isForLater, MOST, type FlyerArt, type FlyerStyle, type Post } from "./post";
+import { FlyerDrawing } from "./flyer-art";
 import { PostPicture } from "./post-picture";
 
 /** The same in light and dark: a flyer is a picture, not part of the page. */
@@ -30,11 +31,22 @@ export const FLYER_LOOKS: Record<FlyerStyle, { name: string; look: string }> = {
 /** Titles longer than this get smaller letters, so they still fit. */
 const LONG_TITLE = 34;
 
-function Flyer({ style, title, by }: { style: FlyerStyle; title: string; by: string }) {
+function Flyer({
+  style,
+  art,
+  title,
+  by,
+}: {
+  style: FlyerStyle;
+  art: FlyerArt | null;
+  title: string;
+  by: string;
+}) {
   return (
     <div
       className={cn(
-        "flex aspect-video flex-col justify-between overflow-hidden rounded-2xl p-7",
+        "flex flex-col justify-between gap-4 overflow-hidden rounded-2xl p-7",
+        art ? "aspect-[4/3]" : "aspect-video",
         FLYER_LOOKS[style].look,
       )}
     >
@@ -42,11 +54,15 @@ function Flyer({ style, title, by }: { style: FlyerStyle; title: string; by: str
         dir="auto"
         className={cn(
           "font-display font-semibold tracking-tight text-balance [overflow-wrap:anywhere]",
-          title.length > LONG_TITLE ? "text-[30px] leading-[1.06]" : "text-[42px] leading-[1.06]",
+          title.length > LONG_TITLE || art
+            ? "text-[30px] leading-[1.06]"
+            : "text-[42px] leading-[1.06]",
         )}
       >
         {title}
       </h3>
+      {/* It takes the room the title leaves, so a long title never covers it. */}
+      {art && <FlyerDrawing art={art} className="min-h-0 w-full flex-1" />}
       <p dir="auto" className="truncate text-[13px] font-medium">
         {by}
       </p>
@@ -93,7 +109,7 @@ export function PostCard({
       </div>
       <div className="space-y-4">
         {style ? (
-          <Flyer style={style} title={title} by={by} />
+          <Flyer {...{ style, title, by }} art={post.art} />
         ) : (
           title && (
             <h3

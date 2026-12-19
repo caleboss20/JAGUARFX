@@ -261,7 +261,7 @@ const EXAMPLES: Example[] = [
   },
 ];
 
-/** For the example's invite card. It leads nowhere. */
+/** For the example's invite card: always a fresh one, and it leads nowhere. */
 export const exampleInvite = (madeAt: number): Invite => ({
   link: "x7Kq2mVt9RbE4nWc",
   code: "JAGR-2026",

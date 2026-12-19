@@ -95,7 +95,7 @@ never reaches the paper engine's prices.
 ## Before students can join a class
 
 Designed 18 Dec 2026. Joining is in the
-database (`20261218150000_class_joining.sql`), checked by `supabase/check_class_joining.mjs`; the page is hidden on the live site. The browser
+database (`20261218150000_class_joining.sql`), checked by `supabase/check_class_joining.mjs`; the page has been on the live site since 19 Dec 2026, with every mentor limited to 5 students until staff can verify them. The browser
 checks in `features/classes` must be repeated by the database. The whole plan is
 in `docs/CLASS_JOINING_PLAN.md`:
 

@@ -285,7 +285,7 @@ const check = async (name, run) => {
 };
 
 const PAGES =
-  "/dashboard /trade /backtest /backtest/auto /challenges /hunt /journal /mirror /news /notes /performance /plan /reports /settings /import /guide /real".split(
+  "/dashboard /trade /backtest /backtest/auto /challenges /hunt /journal /mirror /news /notes /performance /plan /reports /settings /import /guide /real /class".split(
     " ",
   );
 /** Old addresses that lead to their new page. */

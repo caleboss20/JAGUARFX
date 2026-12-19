@@ -11,9 +11,36 @@ import { asList, asRecord, asValues, parseStored } from "@/lib/stored";
 import { cleanText, hasLink } from "../rules/class-text";
 import { cleanWords } from "../server/talk";
 
-/** The looks of a flyer Jaguar draws. The database keeps only the name. */
+/** The colours of a flyer Jaguar draws. */
 export const FLYER_STYLES = ["amber", "ink", "sky", "violet"] as const;
 export type FlyerStyle = (typeof FLYER_STYLES)[number];
+
+/** The drawings a flyer can have (flyer-art.tsx). */
+export const FLYER_ARTS = [
+  "climb",
+  "range",
+  "close",
+  "cover",
+  "pause",
+  "risk",
+  "news",
+  "review",
+  "page",
+  "paths",
+] as const;
+export type FlyerArt = (typeof FLYER_ARTS)[number];
+
+/**
+ * The database keeps a flyer as one short name: its colour, then its drawing ("amberrange"). So
+ * a new drawing needs no change there, and one this version doesn't know is simply left out.
+ */
+export const flyerName = ({ style, art }: Pick<PostDraft, "style" | "art">) =>
+  style && style + (art ?? "");
+export function readFlyer(name: unknown): Pick<PostDraft, "style" | "art"> {
+  const style = FLYER_STYLES.find((s) => typeof name === "string" && name.startsWith(s)) ?? null;
+  const art = FLYER_ARTS.find((a) => style && name === style + a) ?? null;
+  return { style, art };
+}
 
 /** One line to fill in: "Risk per trade", and an example to help. */
 export type PostLine = { label: string; hint: string };
@@ -24,6 +51,8 @@ export type PostDraft = {
   words: string;
   topic: string;
   style: FlyerStyle | null;
+  /** The drawing on the flyer. */
+  art: FlyerArt | null;
   lines: PostLine[];
   choices: string[];
   /** A small JPEG or WebP, as base64 (picture-file.ts). */
@@ -34,6 +63,7 @@ export const EMPTY_DRAFT: PostDraft = {
   words: "",
   topic: "",
   style: null,
+  art: null,
   lines: [],
   choices: [],
   picture: null,
@@ -82,7 +112,7 @@ function readPost(r: Record<string, unknown>): Post | null {
     title: textOf(r.title),
     words: textOf(r.words),
     topic: textOf(r.topic) || null,
-    style: FLYER_STYLES.find((s) => s === r.style) ?? null,
+    ...readFlyer(r.style),
     lines: asList<Record<string, unknown>>(r.lines).map((l) => ({
       label: textOf(l.label),
       hint: textOf(l.hint),
@@ -225,20 +255,25 @@ export const tidyDraft = (d: PostDraft): PostDraft => ({
   title: cleanText(d.title),
   words: cleanWords(d.words),
   topic: cleanText(d.topic),
+  art: d.style && d.art,
   lines: d.lines
     .map((l) => ({ label: cleanText(l.label), hint: cleanText(l.hint) }))
     .filter((l) => l.label),
   choices: d.choices.map(cleanText).filter(Boolean),
 });
 
-/** A half-written post from this browser. Anything odd in it becomes empty, never a crash. */
-export function readDraft(saved: string): PostDraft {
-  const d = parseStored<Record<string, unknown>>(saved, {});
+/** A half-written post from this browser. */
+export const readDraft = (saved: string): PostDraft => draftFrom(parseStored<object>(saved, {}));
+
+/** A post as it was saved. Anything odd in it becomes empty, never a crash. */
+export function draftFrom(value: unknown): PostDraft {
+  const d = asRecord<Record<string, unknown>>(value) ?? {};
   return {
     title: textOf(d.title),
     words: textOf(d.words),
     topic: textOf(d.topic),
     style: FLYER_STYLES.find((s) => s === d.style) ?? null,
+    art: FLYER_ARTS.find((a) => a === d.art) ?? null,
     lines: asList<Record<string, unknown>>(d.lines)
       .slice(0, MOST.lines)
       .map((l) => ({ label: textOf(l.label), hint: textOf(l.hint) })),
@@ -246,6 +281,10 @@ export function readDraft(saved: string): PostDraft {
     picture: null,
   };
 }
+
+/** Nothing has been written, so it can be replaced without asking. */
+export const isEmptyDraft = (d: PostDraft) =>
+  JSON.stringify(tidyDraft(d)) === JSON.stringify(EMPTY_DRAFT);
 
 /** Why a post can't be sent yet, or null. */
 export function draftProblem(draft: PostDraft): string | null {
@@ -286,6 +325,7 @@ export const draftOf = (p: Post): PostDraft => ({
   words: p.words,
   topic: p.topic ?? "",
   style: p.style,
+  art: p.art,
   lines: p.lines,
   choices: p.choices,
   picture: null,

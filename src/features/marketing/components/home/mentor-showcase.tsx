@@ -7,15 +7,17 @@
  * cards say what the app does, in our own words: no invented people, quotes or
  * numbers. Real mentors' words can take their place once they agree to it.
  *
- * Hidden with the rest of the classes until they go live (CLASSES_READY), so the
- * button never leads to a page that isn't there. Server Component.
+ * Below them, what sets Jaguar apart: feedback on the student's own chart, shown from both sides
+ * with the same trade. Real screenshots of the example class. "Within seconds" is LOOK_AGAIN_MS
+ * in classes/shared/server/use-talk.ts; keep the two true to each other.
+ * CLASSES_READY hides it together with the pages. Server Component.
  */
 import Image from "next/image";
 import { Container } from "@/components/layout/container";
 import { ButtonLink } from "@/components/ui/button";
 import { addressOf } from "@/features/classes/shared/class-places";
 import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
-import { SectionHeading } from "./parts";
+import { Screenshot, SectionHeading } from "./parts";
 
 type Point = { title: string; text: string };
 
@@ -37,6 +39,21 @@ const STUDENTS: Point[] = [
   {
     title: "Your practice, your choice",
     text: "Live prices and paper money. You decide if your mentor sees a trade while it runs, and your own practice stays private.",
+  },
+];
+
+const SCREENS = [
+  {
+    src: "/home/app/class-mentor.webp",
+    alt: "A mentor looking at a student's EUR/USD trade on its chart, with the words they wrote about it beside it",
+    who: "Your mentor writes on the trade itself.",
+    text: "The entry, the stop, the exit and every rule, on the student's own chart.",
+  },
+  {
+    src: "/home/app/class-student.webp",
+    alt: "The student's view of the same trade, with the mentor's words, and buttons to answer Got it or I have a question",
+    who: "You read it on the same chart, within seconds.",
+    text: "Answer with one tap, or say you have a question.",
   },
 ];
 
@@ -83,6 +100,22 @@ export function MentorShowcase() {
           </div>
           <Points who="For students" points={STUDENTS} />
         </div>
+        <h3 className="mt-20 text-center text-[28px] leading-tight font-semibold tracking-tight text-balance md:text-[36px]">
+          Feedback on the chart, not in a chat
+        </h3>
+        <div className="mx-auto mt-10 grid max-w-6xl gap-x-6 gap-y-10 lg:grid-cols-2">
+          {SCREENS.map((s) => (
+            <figure key={s.src}>
+              <Screenshot src={s.src} alt={s.alt} sizes="(min-width: 1024px) 570px, 92vw" />
+              <figcaption className="text-muted mt-4 text-[15px] leading-relaxed">
+                <span className="text-foreground font-semibold">{s.who}</span> {s.text}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <p className="text-muted mt-6 text-center text-[13px]">
+          Screens from Jaguar&apos;s example class. The people in it are made up.
+        </p>
       </Container>
     </section>
   );

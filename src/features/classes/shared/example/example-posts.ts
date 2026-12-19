@@ -4,22 +4,25 @@ import { previewOf } from "../posts/post";
 import { READY_POSTS } from "../posts/ready-posts";
 
 const DAY = 86_400_000;
-/** How many days ago each ready-made post was "sent", and how many students answered. */
+/** Which ready-made posts were "sent", how many days ago, and how many students tapped what. */
 const SENT = [
-  { daysAgo: 0.1, tapped: [5] },
-  { daysAgo: 34, tapped: [6, 1] },
-  { daysAgo: 96, tapped: [] },
-  { daysAgo: 270, tapped: [] },
+  { name: "Daily motivation", daysAgo: 0.1, tapped: [5] },
+  { name: "A short lesson", daysAgo: 34, tapped: [6, 1] },
+  { name: "One-page trading plan", daysAgo: 96, tapped: [] },
+  { name: "Before the week starts", daysAgo: 270, tapped: [] },
 ];
 
 /** For the mentor with counts; for the student without. */
 export const examplePosts = (now: number, viewer: "mentor" | "student", students = 8): Post[] =>
-  READY_POSTS.map(({ draft }, i) => ({
-    ...previewOf(draft, now - SENT[i].daysAgo * DAY),
-    id: `example-post-${i}`,
-    counts:
-      viewer === "mentor"
-        ? { seen: students, filled: draft.lines.length > 0 ? 6 : 0, tapped: SENT[i].tapped }
-        : null,
-    mine: { seen: true, kept: false, choice: null, page: null },
-  }));
+  SENT.map(({ name, daysAgo, tapped }, i) => {
+    const { draft } = READY_POSTS.find((r) => r.name === name)!;
+    return {
+      ...previewOf(draft, now - daysAgo * DAY),
+      id: `example-post-${i}`,
+      counts:
+        viewer === "mentor"
+          ? { seen: students, filled: draft.lines.length > 0 ? 6 : 0, tapped }
+          : null,
+      mine: { seen: true, kept: false, choice: null, page: null },
+    };
+  });

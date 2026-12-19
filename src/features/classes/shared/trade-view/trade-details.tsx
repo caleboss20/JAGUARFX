@@ -275,4 +275,4 @@ export const placesOf = ({ all, task }: OneTrade) =>
   );
 const closedOf = (all: OneTrade["all"]) => all.flatMap((f) => (f.running ? [] : [f.trade]));
 const brokenText = (n: number, viewer: Viewer) =>
-  `Broke ${n} ${viewer === "student" ? "of your mentor's" : "of your"} ${n === 1 ? "rule" : "rules"}`;
+  `Broke ${n} ${viewer === "student" ? "of your mentor's" : "of your"} rules`;

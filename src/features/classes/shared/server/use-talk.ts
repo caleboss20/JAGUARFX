@@ -9,7 +9,9 @@ import { answerReply, markSeen, readTalk, removeReply, sendReply, wordsOf } from
 import { cleanWords, NO_TALK, type Reply, type ReplyAnswer, type Talk } from "./talk";
 import { useLookAgain } from "./use-look-again";
 
-const LOOK_AGAIN_MS = 30_000;
+/** Often: feedback that arrives within seconds is what the homepage promises. Each look only
+ * asks for what is new, and only while the page is on screen. */
+const LOOK_AGAIN_MS = 10_000;
 
 /** Keep `sample` stable; give the component a key with the class, so a switch starts clean. */
 export function useTalk(classId: string, sample?: Talk) {

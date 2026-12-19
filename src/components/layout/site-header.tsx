@@ -1,7 +1,7 @@
 /**
  * Public navbar (homepage), laid out like the big prop-firm sites:
  *
- *   [Logo]        [ Platform  How it works  Plans  Pricing  FAQ ]        [Log in] [Start free]
+ *   [Logo]        [ Platform  Mentors  Plans  Pricing  FAQ ]        [Log in] [Start free]
  *
  * - The links sit together in one dark rounded "pill" in the middle.
  * - Fixed to the top: transparent over the hero, a blurred black bar after
@@ -34,7 +34,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="text-muted hover:text-foreground hover:bg-foreground/[0.06] rounded-xl px-4 py-2 text-[15px] transition-colors"
+              className="text-muted hover:text-foreground hover:bg-foreground/[0.06] rounded-xl px-2.5 py-2 text-[14px] whitespace-nowrap transition-colors xl:px-4 xl:text-[15px]"
             >
               {item.label}
             </Link>
@@ -45,7 +45,7 @@ export function SiteHeader() {
           <SiteThemeToggle className="hidden md:grid" />
           <Link
             href="/login"
-            className="text-foreground border-foreground/[0.06] bg-foreground/[0.06] hover:bg-foreground/[0.1] hidden h-11 items-center rounded-xl border px-5 text-[15px] font-semibold transition-colors md:inline-flex"
+            className="text-foreground border-foreground/[0.06] bg-foreground/[0.06] hover:bg-foreground/[0.1] hidden h-11 items-center rounded-xl border px-4 text-[15px] font-semibold whitespace-nowrap transition-colors md:inline-flex xl:px-5"
           >
             Log in
           </Link>

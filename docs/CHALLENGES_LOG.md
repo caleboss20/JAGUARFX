@@ -420,7 +420,25 @@ and trust is gone.
 - **A check that was missing:** breaking the draft on purpose, counting another student's saved posts went unnoticed. A check was added.
 - **Applied and built** the same day, after the founder's yes: the mentor's Posts page and the student's library.
 - **Bug found while trying it:** a post sent a moment ago said "Shows on 14:26" and hid how many saw it. Cause: it was compared with the time the page was opened. Fix: the time the posts were read, with a minute's room for a slow clock. Guard: a test (`post.test.ts`).
+- **Caught before it was pushed:** the template list sat inside the post's form, and its "Remove?" window holds a form too. Browsers don't allow a form in a form. The list now stands above the form.
 - **Prevented:** if telling the database "seen" failed, the page would have asked again without end. A failure is now left alone until the next visit.
+
+### Classes opened on the live site (19 Dec 2026)
+
+The founder asked for it, to try both sides online. `CLASSES_READY` is now `true`; `false` hides everything again and
+deletes nothing.
+
+- **Checked first:** all five class changes are in the real database, every function the app calls is there with the same
+  argument names, all are closed to anyone not signed in, and there were 0 classes and 0 mentors.
+- **Not checked by us:** a real mentor and a real student on the real database. All our two-person tests ran on a practice
+  server with made-up people, because only the founder types passwords. The founder's own try is that test.
+- **The homepage leads with feedback on the student's own chart** (the founder: "that is our competitive advantage"). To
+  make "within seconds" true, the app now asks for new feedback every 10 seconds instead of 30, only while the page shows.
+- **Fixed on the way:** "Broke 1 of your rule" now says "rules"; the example class showed an invite that had ended, with its code crossed out; the menu wrapped
+  onto three lines at 1,024px once it had seven links.
+- **Still open, accepted for this early time:** no one can verify mentors or read reports yet (no staff page, nobody in
+  `private.staff`), so every mentor is limited to 5 students by the database; no privacy policy or terms (GAP_REVIEW 1);
+  no minimum age (GAP_REVIEW 7); email addresses aren't confirmed (SECURITY S9). Settle these before inviting strangers.
 
 ## Open items (could not fix yet, or not fixed yet)
 

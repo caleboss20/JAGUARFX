@@ -444,7 +444,7 @@ export function MentorPages({
       now={now}
       example={example}
       {...levelActions}
-      {...(example ? { invite: exampleInvite(cls.createdAt) } : changes)}
+      {...(example ? { invite: exampleInvite(now) } : changes)}
     />,
   );
 }

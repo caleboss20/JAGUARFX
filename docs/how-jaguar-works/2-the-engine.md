@@ -536,9 +536,9 @@ never guessed. `read-classes.ts` reads saved classes: an older class gets plain
 defaults for settings it never had, and a damaged risk limit leaves the class out
 rather than lifting the limit. A rule the class never had, or trading hours that
 can't be read, are off. The mentor's classes are saved under
-`jaguar-classes`; a damaged save reads as empty. `CLASSES_READY` keeps the page,
-the menu line and the Dashboard card off the live site until real people have tried
-it and only verified mentors can teach.
+`jaguar-classes`; a damaged save reads as empty. Classes are on the live site since
+19 Dec 2026; setting `CLASSES_READY` to false hides the page, the menu line and the
+Dashboard card again. Until staff verify a mentor, the database allows 5 students.
 
 **A trade, from student to mentor.** An order made for a class carries a tag
 (`forClass`): the class, the assignment, the strategy and the answers.

@@ -29,10 +29,10 @@ import {
 } from "./trade-rules";
 
 /**
- * Classes show only while developing: students can't join until the database
- * tables and their privacy rules are approved. Then this becomes `true`.
+ * Classes are open to everyone since 19 Dec 2026. `false` takes them off the live site at
+ * once (the pages, the menu line, the Dashboard card and the homepage part) and deletes nothing.
  */
-export const CLASSES_READY = process.env.NODE_ENV !== "production";
+export const CLASSES_READY: boolean = true;
 
 /** "Any market" in an assignment. */
 export const ANY_MARKET = "any";

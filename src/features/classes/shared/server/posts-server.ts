@@ -5,6 +5,7 @@
  */
 import {
   endOfMonth,
+  flyerName,
   pictureSource,
   readAnswers,
   readPosts,
@@ -57,11 +58,12 @@ export async function sendPost(
   draft: PostDraft,
   shows: number | null,
 ): Promise<string | null> {
-  const { topic, ...d } = tidyDraft(draft);
+  const { topic, style, art, ...d } = tidyDraft(draft);
   const answer = await call("class_post_add", {
     class: classId,
     post: id,
     ...d,
+    style: flyerName({ style, art }),
     topic: topic || null,
     shows: shows === null ? null : new Date(shows).toISOString(),
   });

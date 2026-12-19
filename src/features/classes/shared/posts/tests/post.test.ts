@@ -5,6 +5,9 @@ import {
   draftProblem,
   EMPTY_DRAFT,
   endOfMonth,
+  FLYER_ARTS,
+  FLYER_STYLES,
+  flyerName,
   EVERYTHING,
   isForLater,
   MOST,
@@ -14,6 +17,7 @@ import {
   previewOf,
   readAnswers,
   readDraft,
+  readFlyer,
   readPosts,
   readShelves,
   shelvesOf,
@@ -83,6 +87,19 @@ describe("reading posts", () => {
     const [post] = readPosts([row("a")]);
     expect(isForLater(post, post.showsAt - 5_000)).toBe(false);
     expect(isForLater(post, post.showsAt - 3_600_000)).toBe(true);
+  });
+  it("keeps a flyer as one name the database takes, and reads it back", () => {
+    for (const style of FLYER_STYLES)
+      for (const art of [null, ...FLYER_ARTS]) {
+        const name = flyerName({ style, art });
+        expect(name).toMatch(/^[a-z]{1,20}$/);
+        expect(readFlyer(name)).toEqual({ style, art });
+      }
+    expect(flyerName({ style: null, art: null })).toBeNull();
+    // A drawing from a newer Jaguar: the flyer still shows, without it.
+    expect(readFlyer("inkrocket")).toEqual({ style: "ink", art: null });
+    for (const bad of [null, 4, "rocket", ""])
+      expect(readFlyer(bad)).toEqual({ style: null, art: null });
   });
   it("reads what students answered", () => {
     expect(readAnswers([{ student: "s", choice: 0, filled: ["a"] }, {}])).toEqual([

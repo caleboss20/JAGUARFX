@@ -50,7 +50,7 @@ Most traders don't fail a prop-firm challenge because their strategy is bad: the
 
 It shows as a dashed "Your stop" tile on the Trade screen's challenge strip (dashed, so it never reads as one of the firm's rules), and as a card on the challenge page with how much of each stop is used and how far the firm's own limit still is. The firm's rules still apply on top, unchanged.
 
-### Class, for mentors (18 Dec 2026, not on the live site yet)
+### Class, for mentors (18 Dec 2026, on the live site since 19 Dec)
 
 Someone with no class is first asked which they are: a student (join a class, or see an example student) or a mentor (teach a class). One person can be both. A new mentor then gets a welcome page: "See every student trade, as it happens", with photos of a mentor, a student and a trader between soft coloured cards, then what a class does for them, three example students, how it works in six steps (three to set up, three to follow every student), and what they can and can't see. Then they create a class. Only the class name, their own name and a starting balance are needed. They can also say what they teach and in which language, pick their markets, switch on the trade rules they want, choose lesson days with their time zone, and decide who can join: approve each student, a most number of students, and how long the invite works. They can name the strategies they teach. A card beside the form shows what students will see. A half-filled form is kept if the page reloads, and Class settings changes everything later. Students need two things to get in: Jaguar's own link and a code the mentor gives them separately. If either reaches the wrong people, "Get a new link and code" stops the old ones. Then they set assignments: the market, how many trades and the last day, with the class's rules or different ones just for that assignment. The class page leads with how many students need the mentor, then lists the students, the ones who broke a rule first. Picking a student shows each trade and the rule it broke. Two made-up classes, opened with "See an example", show what full ones look like. Mentors get in from a card on the Dashboard, or from Class in the menu: under Extras until they have a class, then below Challenges. The welcome photo and the example students' faces are stock photos, listed in `docs/design-refs/photo-credits.md`. The picture on an empty class, a jaguar's big paw prints with a cub's small ones following, stands for mentor and student (`paw-trail.tsx`). It stays hidden on the live site until real people have tried it with test accounts and only verified mentors can teach.
 
@@ -142,7 +142,7 @@ risk management. The homepage's title and search description say the same.
 **Classes on the homepage (19 Dec 2026).** `home/mentor-showcase.tsx` shows a mentor's photo with "Become a mentor" and
 "Join a class", and four cards: two for mentors, two for students. The founder's reference had customer reviews.
 Classes have no customers yet, so the cards say only what the app does: no invented people, quotes or numbers.
-It is hidden on the live site until classes open (`CLASSES_READY`).
+It opened with the classes on 19 Dec 2026, with a real screenshot of each side and a "Mentors" link in the top menu. `CLASSES_READY` can switch it off.
 
 **One way around a class (19 Dec 2026).** Every page inside a class sits beside the class's own side menu
 (`mentor/components/class-frame.tsx`), and Jaguar's sidebar folds to icons while it shows (`foldSidebarForMenu`), coming
@@ -181,7 +181,7 @@ rules", "What you wrote before it"). A student's trade has its own address (`&tr
 **Posts to the whole class (19 Dec 2026).** On the Posts page a mentor writes to every student at once: words, a screenshot
 or picture, the title on a flyer, buttons to tap and lines to fill in, mixed as they like, now or on a later day. Students find
 old posts by searching, going back to a month, picking a topic, or opening what they saved, instead of scrolling
-(`shared/posts/`). Pictures load when they come on screen. Nothing reaches a phone yet: students see a post when they
+(`shared/posts/`). Pictures load when they come on screen. Ten templates show as pictures, and a mentor saves their own beside them. Nothing reaches a phone yet: students see a post when they
 open Jaguar.
 
 **Mentors answer, register and can be reported (19 Dec 2026).** On a trade's screen the mentor writes to the student, or

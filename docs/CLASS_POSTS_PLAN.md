@@ -74,6 +74,20 @@ It also makes replies on trades come newest first when a class has more than 1,0
 - Shared: `shared/posts/`. A picture is drawn again in the browser (at most 1,800 pixels wide, under 300 KB) and fetched only
   when it comes on screen. A half-written post's words survive a reload; its picture has to be picked again.
 
+**Templates, as pictures (19 Dec 2026).** The founder sent two more posts from a channel they follow (mark the Asian range
+before London; stop watching your profit) and said the list of template names looked "too raw and boring". Now ten templates
+show as cards with a drawing of the idea, and the same drawing is on the flyer students get. Words and drawings are Jaguar's
+own, never the other mentor's. A mentor can change everything, pick another colour or drawing, and save any post
+as their own template (up to 60, `mentor/post-shelf.ts`), for all their classes.
+
+- The drawings are code (`shared/posts/flyer-art.tsx`): sharp at every size, no picture to download, no licence. One colour
+  each, because green and red mean real profit and loss only.
+- The database keeps a flyer as one short name, colour then drawing ("inkrange"), so no database change was needed.
+- Picking a template never loses what was typed: "Bring back what I wrote".
+
+Ideas: photos for motivation posts (free ones need choosing, and their licence written down); a button in the post that
+**does** the thing, such as "Draw the Asian range on my chart" or "Hide my money while I trade". Telegram can't do that.
+
 Not built yet: the same post to several classes at once, printing a page, and offering a plan's lines as guardrails.
 
 ## How it was checked

@@ -388,6 +388,10 @@ const FAQ = [
     a: "It was built for you. Every number has a plain-English explanation, ready-made plans show you what to look for, and guardrails stop the classic beginner mistakes before they happen.",
   },
   {
+    q: "Can I learn with my own mentor here?",
+    a: "Yes, if your mentor has a class on Jaguar. They send you a link and a code. You practise on live prices with paper money, by their rules, and they see the trades you make for the class. Your own practice stays private. Never send a mentor money or a password through Jaguar.",
+  },
+  {
     q: "Do I need to create an account?",
     a: "Yes, and it's free: a name, an email and a password, no card. Your accounts, journal and plans are saved to it, so they're there on any device you log in on.",
   },
