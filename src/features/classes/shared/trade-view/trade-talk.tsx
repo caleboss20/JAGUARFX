@@ -1,6 +1,7 @@
 "use client";
 /**
- * Under a trade's figures: what the mentor wrote about it. The mentor writes here, or
+ * Under a trade's figures: what the mentor wrote about it, some of it pinned to an exact spot
+ * on the chart (use-reply-pins.ts). The mentor writes here, or
  * only says they saw it; the student answers with one of two buttons. Not a chat on
  * purpose: free messages wait for quiet hours and a minimum age (docs/CLASS_TRUST_PLAN.md).
  */
@@ -9,29 +10,36 @@ import { Button } from "@/components/ui/button";
 import { AskFirst } from "../components/ask-first";
 import { TextArea } from "../components/form-field";
 import { clockTime, shortDay } from "../components/words";
-import { useTalk } from "../server/use-talk";
-import { wordsProblem, type Reply, type Talk } from "../server/talk";
+import { formatQuote } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { Talking } from "../server/use-talk";
+import { wordsProblem, type Reply } from "../server/talk";
+import type { ReplyPins } from "./use-reply-pins";
 import type { Viewer } from "./viewer";
 
 export function TradeTalk({
-  classId,
+  talking,
+  replies: mine,
   tradeId,
   studentName,
   viewer,
-  sample,
+  isExample,
+  pins,
 }: {
-  classId: string;
+  talking: Talking;
+  /** Those on this trade, oldest first. */
+  replies: Reply[];
   tradeId: string;
   studentName: string;
   viewer: Viewer;
-  /** For the example class: shown instead of asking the database. */
-  sample?: Talk;
+  isExample: boolean;
+  /** Their pins on the chart. Missing when the trade can't be drawn. */
+  pins?: ReplyPins;
 }) {
-  const { talk, problem, isKnown, send, remove, answer, markSeen } = useTalk(classId, sample);
-  const mine = talk.replies.filter((r) => r.trade === tradeId);
+  const { talk, problem, isKnown, send, remove, answer, markSeen } = talking;
   const seenAt = talk.reviewed.get(tradeId);
   const first = studentName.split(" ")[0];
-  useMarkRead(viewer === "student" && !sample ? mine : [], answer);
+  useMarkRead(viewer === "student" && !isExample ? mine : [], answer);
 
   return (
     <section className="bg-surface-raised rounded-xl p-4">
@@ -51,6 +59,7 @@ export function TradeTalk({
       <ul className="space-y-4">
         {mine.map((r) => (
           <li key={r.id}>
+            {pins && <PinLink id={r.id} pins={pins} />}
             <ReplyWords reply={r} />
             {viewer === "mentor" ? (
               <div className="text-muted mt-1 flex items-baseline justify-between gap-3 text-[12px]">
@@ -76,11 +85,16 @@ export function TradeTalk({
         <Writer
           first={first}
           isSeen={seenAt !== undefined}
-          onSend={(text) => send(tradeId, text)}
+          draft={pins?.draft}
+          onSend={async (text) => {
+            const isSent = await send(tradeId, text, pins?.draft.spot);
+            if (isSent) pins?.draft.clear();
+            return isSent;
+          }}
           onSeen={() => void markSeen(tradeId)}
         />
       )}
-      {sample && viewer === "mentor" && (
+      {isExample && viewer === "mentor" && (
         <p className="text-muted mt-2 text-[12px]">
           This is the example class: try it, nothing is sent.
         </p>
@@ -94,8 +108,29 @@ export function TradeTalk({
   );
 }
 
+/** The pin's number above its words. A click opens it on the chart, wherever the chart is now. */
+function PinLink({ id, pins }: { id: string; pins: ReplyPins }) {
+  const number = pins.numberOf(id);
+  if (number === null) return null;
+  const isOpen = pins.board.openId === id;
+  return (
+    <button
+      type="button"
+      onClick={() => pins.show(id)}
+      className="group mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold"
+    >
+      <span className="bg-brand tabular grid size-5 place-items-center rounded-full text-[11px] font-bold text-white">
+        {number}
+      </span>
+      <span className="underline-offset-2 group-hover:underline">
+        {isOpen ? "Open on the chart" : "Show on the chart"}
+      </span>
+    </button>
+  );
+}
+
 /** Opening the trade is reading what was written on it. Each one is told once. */
-function useMarkRead(replies: Reply[], answer: ReturnType<typeof useTalk>["answer"]) {
+function useMarkRead(replies: Reply[], answer: Talking["answer"]) {
   const unread = replies.find((r) => r.seenAt === null)?.id;
   useEffect(() => {
     if (unread) void answer(unread, null);
@@ -158,11 +193,14 @@ export function ReplyAnswers({
 function Writer({
   first,
   isSeen,
+  draft,
   onSend,
   onSeen,
 }: {
   first: string;
   isSeen: boolean;
+  /** The spot on the chart for this reply. Missing when there is no chart. */
+  draft?: ReplyPins["draft"];
   onSend: (text: string) => Promise<boolean>;
   onSeen: () => void;
 }) {
@@ -199,6 +237,7 @@ function Writer({
           setWrong(undefined);
         }}
       />
+      {draft && <SpotPicker draft={draft} />}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="submit" className="h-9" disabled={busy || !text.trim()}>
           {busy ? "Sending..." : "Send"}
@@ -216,5 +255,37 @@ function Writer({
         )}
       </div>
     </form>
+  );
+}
+
+const QUIET = "text-[12.5px] font-medium underline underline-offset-2";
+
+/** Ties the words to one candle: pick it, move it, or leave it out. */
+function SpotPicker({ draft }: { draft: ReplyPins["draft"] }) {
+  if (draft.isPlacing)
+    return (
+      <p className="text-brand-ink mt-2 text-[12.5px] font-medium">
+        Now click the candle you mean.
+      </p>
+    );
+  if (!draft.spot)
+    return (
+      <button type="button" onClick={draft.pick} className={cn(QUIET, "mt-2 block")}>
+        Pin it to a spot on the chart
+      </button>
+    );
+  return (
+    <p className="tabular mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+      <span>
+        Pinned at <span className="font-semibold">{formatQuote(draft.spot.price)}</span>,{" "}
+        {shortDay(draft.spot.at)} {clockTime(draft.spot.at)}
+      </span>
+      <button type="button" onClick={draft.pick} className={QUIET}>
+        Move
+      </button>
+      <button type="button" onClick={draft.clear} className={QUIET}>
+        Remove
+      </button>
+    </p>
   );
 }

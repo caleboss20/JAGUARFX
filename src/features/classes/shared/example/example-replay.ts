@@ -34,6 +34,9 @@ const PRICES: Record<string, { entry: number; stop: number }> = {
 };
 const OTHER = { entry: 100, stop: 0.5 };
 
+/** Where the made-up trades of a market are opened. */
+export const exampleEntry = (symbol: string) => (PRICES[symbol] ?? OTHER).entry;
+
 /** The same words always give the same number, to start the "random" candles from. */
 const seedOf = (text: string) =>
   [...text].reduce((seed, letter) => (Math.imul(seed, 31) + letter.charCodeAt(0)) | 0, 7);

@@ -5,6 +5,7 @@
  * class: everything can be tried, and nothing is sent or kept.
  */
 import { useCallback, useRef, useState } from "react";
+import type { Spot } from "@/features/charting/chart-pins";
 import { answerReply, markSeen, readTalk, removeReply, sendReply, wordsOf } from "./class-server";
 import { cleanWords, NO_TALK, type Reply, type ReplyAnswer, type Talk } from "./talk";
 import { useLookAgain } from "./use-look-again";
@@ -60,9 +61,9 @@ export function useTalk(classId: string, sample?: Talk) {
     talk,
     problem,
     isKnown,
-    send: (trade: string, text: string) =>
+    send: (trade: string, text: string, spot: Spot | null = null) =>
       change(
-        () => sendReply(trade, cleanWords(text)),
+        () => sendReply(trade, cleanWords(text), spot),
         (was) => ({
           replies: [
             ...was.replies,
@@ -73,6 +74,7 @@ export function useTalk(classId: string, sample?: Talk) {
               madeAt: Date.now(),
               seenAt: null,
               answer: null,
+              spot,
             },
           ],
           reviewed: new Map(was.reviewed).set(trade, was.reviewed.get(trade) ?? Date.now()),
@@ -96,3 +98,4 @@ export function useTalk(classId: string, sample?: Talk) {
       ),
   };
 }
+export type Talking = ReturnType<typeof useTalk>;

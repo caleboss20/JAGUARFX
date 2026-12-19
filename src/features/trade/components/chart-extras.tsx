@@ -19,7 +19,10 @@ import { cn } from "@/lib/utils";
 import { useLocalPref } from "../use-local-pref";
 
 /** The chart, fetched when needed (it changes when the chart is rebuilt: `gen`). */
-type Apis = { get: () => { chart: ChartApi | null; candles: CandleSeries | null }; gen: number };
+export type Apis = {
+  get: () => { chart: ChartApi | null; candles: CandleSeries | null };
+  gen: number;
+};
 
 /** Runs `f` whenever the view moves (scroll, zoom, new candles), at most once a frame. */
 function useViewChange(apis: Apis, f: () => void) {

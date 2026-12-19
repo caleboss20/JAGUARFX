@@ -27,7 +27,8 @@ import { DrawingLayer } from "@/features/trade/components/drawing-layer";
 import { timeframesFor, type ViewId } from "../replay-timeframes";
 import { replayOf, type ReplayTrade } from "../replay-trade";
 import type { Candle } from "../trade-story";
-import { BARS_AFTER, useTradeCandles } from "../use-trade-candles";
+import { useTradeCandles } from "../use-trade-candles";
+import { BARS_AFTER } from "../replay-timeframes";
 
 /** Candles to show before the entry, for context. */
 const BARS_BEFORE = 80;

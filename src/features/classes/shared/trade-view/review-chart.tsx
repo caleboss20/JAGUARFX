@@ -24,10 +24,11 @@ import {
   type ChartMarker,
 } from "@/features/trade/components/trade-chart";
 import { cn } from "@/lib/utils";
+import type { PinBoard } from "@/features/trade/components/pin-layer";
+import { candleOf } from "@/features/charting/chart-pins";
 import { marketName } from "../rules/class-rules";
+import { BARS_BEFORE, timeframeFor } from "./reply-pins";
 
-/** Room to scroll back and see what led to the trade. */
-const BARS_BEFORE = 300;
 /** Candles before the last one that are in view when it opens... */
 const IN_VIEW = 80;
 /** ...more when the entry is further back, with this many before it... */
@@ -36,6 +37,8 @@ const BEFORE_ENTRY = 30;
 const MOST_IN_VIEW = 260;
 /** Empty room to the right of the last candle, in candles. */
 const RIGHT_SPACE = 14;
+/** Candles on each side of a pin that is further back than the trade. */
+const ROUND_A_PIN = 45;
 /** Candles for each step of the replay clock: normal, then quicker. */
 const SPEEDS = [1, 2, 5];
 
@@ -50,12 +53,15 @@ const PHASES: Record<Phase, string> = {
 export function ReviewChart({
   tradeId,
   trade,
+  pins,
   toolbarStart,
   toolbarEnd,
 }: {
   tradeId: string;
   /** Keep the same object between renders: a new one loads its candles again. */
   trade: ReplayTrade;
+  /** The mentor's words on exact spots (use-reply-pins.ts). */
+  pins?: PinBoard;
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
 }) {
@@ -78,6 +84,19 @@ export function ReviewChart({
   const markers = marksOf(trade).filter(
     (m) => (bars.findLast((b) => b.time <= m.time)?.time ?? 0) <= lastShown,
   );
+
+  // ---- Asked to show a pin: make sure it can be seen at all ----
+  const goTo = pins?.goTo;
+  const [wentTo, setWentTo] = useState<string>();
+  if (goTo && goTo.key !== wentTo && status === "ready") {
+    setWentTo(goTo.key);
+    // Hidden by the replay, or not on these candles.
+    if (goTo.at > lastShown) replay.toEnd();
+    const showing = timeframeFor(goTo, trade, wanted);
+    if (showing !== wanted) setPicked(showing);
+  }
+  // Only for candles that just arrived: otherwise the chart keeps its view and moves by itself.
+  const pinAt = goTo ? candleOf(given, goTo.at, replay.barMs) : null;
   const withEntry = Math.min(shown - IN_VIEW, entryAt - BEFORE_ENTRY);
 
   if (status === "error")
@@ -100,14 +119,18 @@ export function ReviewChart({
           backtest={{
             bars: given,
             shown,
-            view: {
-              from: shown - withEntry <= MOST_IN_VIEW ? withEntry : shown - IN_VIEW,
-              to: shown + RIGHT_SPACE,
-            },
+            view:
+              pinAt !== null && pinAt < withEntry
+                ? { from: pinAt - ROUND_A_PIN, to: pinAt + ROUND_A_PIN }
+                : {
+                    from: shown - withEntry <= MOST_IN_VIEW ? withEntry : shown - IN_VIEW,
+                    to: shown + RIGHT_SPACE,
+                  },
           }}
           zones={trade}
           lines={lines}
           markers={markers}
+          pins={pins}
           toolbarStart={toolbarStart}
           toolbarEnd={toolbarEnd}
         />
@@ -169,9 +192,11 @@ function ReplayBar({
       <span className="text-muted ml-auto truncate pl-3">
         {madeUp
           ? "Example: the trade and its candles are made up"
-          : interval && interval !== wanted
-            ? `No ${label(wanted)} candles for this trade, so these are ${label(interval)}`
-            : ""}
+          : replay.isLoading && interval
+            ? `Loading the ${label(wanted)} candles...`
+            : interval && interval !== wanted
+              ? `No ${label(wanted)} candles for this trade, so these are ${label(interval)}`
+              : ""}
       </span>
     </div>
   );

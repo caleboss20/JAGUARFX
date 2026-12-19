@@ -1,10 +1,12 @@
 /**
  * What the example mentor wrote: one reply on each student's latest trade. The student who
  * traded last has a question, so a mentor sees how that looks. The example student's own
- * page gets one student, whose reply still waits for an answer.
+ * page gets one student, whose reply still waits for an answer. Words about an entry that was
+ * too early are pinned to that entry.
  */
 import type { Student } from "../rules/class-rules";
 import type { Reply, Talk } from "../server/talk";
+import { exampleEntry } from "./example-replay";
 
 const HOUR = 3_600_000;
 
@@ -23,6 +25,7 @@ export function exampleTalk(students: Student[]): Talk {
     madeAt: t.closedAt + HOUR,
     seenAt: asks(i) ? t.closedAt + 2 * HOUR : null,
     answer: asks(i) ? "question" : null,
+    spot: t.resultPct > 0 ? null : { at: t.openedAt, price: exampleEntry(t.symbol) },
   }));
   return { replies, reviewed: new Map(latest.map((t) => [t.id, t.closedAt + HOUR])) };
 }

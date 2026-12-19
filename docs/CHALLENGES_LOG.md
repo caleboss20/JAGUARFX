@@ -448,6 +448,18 @@ deletes nothing.
 - An assignment with an empty number said so only at the bottom of a long form. It now goes to the first such box, as the
   class form already did (one shared function, `goToFirstProblem`).
 
+### Pins on the chart (19 Dec 2026)
+
+Tried on the practice server as mentor and student: place, drag while placing, send, open, live arrival after 10 seconds, a
+spot 72 hours back (5m switched to 15m by itself), other timeframes, replay, Esc, light and dark. A spot in the future was
+refused.
+
+- **Caught:** a pin on a low covered the candle it was about. It now hangs under it and points up.
+- **Caught:** the words beside a pin covered the trade itself. They now go where they hide the fewest candles.
+- **Caught:** a pin arriving live would have moved the student's chart. It only appears.
+- **Caught:** on slow internet the review chart said "No 15m candles for this trade" while they were still loading. It now
+  says that they are loading.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

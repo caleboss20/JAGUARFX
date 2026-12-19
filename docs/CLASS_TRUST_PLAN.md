@@ -12,9 +12,24 @@ trade" on the student's page, "questions about what you wrote" on the mentor's T
 **Not built yet:**
 
 - A page for staff to check mentors and read reports. Until then nobody can be verified, so every mentor has 5 students.
-- Picking the exact spot on the chart (the database is ready for it), and marking many trades as seen at once.
+- Marking many trades as seen at once. (Picking the exact spot on the chart was built on 19 Dec 2026: see below.)
 - A class with more than 1,000 replies: the first look gets the oldest 1,000 and those of the last 30 days. The next
   database change should give them page by page.
+
+## Pins: words on the exact candle (19 Dec 2026, built)
+
+"Pin it to a spot on the chart" under the mentor's words, then a click on the candle. A click near a candle's high, low,
+open or close lands exactly on it; dragging still moves the chart; Esc stops. The pin has a number, the same as beside the
+words, and opens them on the chart. The student's chart opens on the newest pin they haven't answered.
+
+- **Kept as time and price,** never pixels, so a pin stays on its candle on every timeframe. A spot further back than the
+  open candles switches to the smallest timeframe that reaches it.
+- **A replay gives nothing away:** a pin shows only once its candle does.
+- **A pin that arrives live** appears where it is, and never moves a chart the student is looking at.
+- **No database change:** `spot_at` and `spot_price` were there. It refuses a spot in the future, or half of one.
+- Code: `charting/chart-pins.ts` (maths), `trade/components/pin-layer.tsx` (drawing and placing),
+  `classes/shared/trade-view/reply-pins.ts` and `use-reply-pins.ts` (replies to pins).
+- Not in it: pins in the saved picture of a chart, and placing one with the keyboard only.
 
 ## What it makes possible
 

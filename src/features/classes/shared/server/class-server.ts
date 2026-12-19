@@ -11,6 +11,7 @@
  * Answers are untrusted until joining.ts has read them, and errors become plain
  * words here, so no screen ever shows a database message.
  */
+import type { Spot } from "@/features/charting/chart-pins";
 import type { EntryType } from "@/features/trade/paper-engine";
 import { supabase } from "@/lib/supabase";
 import type { Assignment, MentorClass } from "../rules/class-rules";
@@ -237,10 +238,20 @@ const REPLY_PROBLEMS = new Map<unknown, string>([
   ["text", "That can't be sent. Use plain words, without web addresses."],
   ["full", "This trade has 20 replies, the most there can be."],
   ["gone", "This student is no longer in the class."],
+  ["odd", "That spot on the chart can't be used. Pick it again, or send without it."],
 ]);
-/** The mentor writes on a trade. Gives back a problem in words, or null. */
-export async function sendReply(trade: string, words: string): Promise<string | null> {
-  const answer = await call("class_reply_send", { trade, words });
+/** The mentor writes on a trade, about one spot on its chart if they picked one. Gives back a problem in words, or null. */
+export async function sendReply(
+  trade: string,
+  words: string,
+  spot: Spot | null,
+): Promise<string | null> {
+  const answer = await call("class_reply_send", {
+    trade,
+    words,
+    spot_at: spot && new Date(spot.at).toISOString(),
+    spot_price: spot && spot.price,
+  });
   return answer === "ok"
     ? null
     : (REPLY_PROBLEMS.get(answer) ?? "That didn't work. Please try again.");

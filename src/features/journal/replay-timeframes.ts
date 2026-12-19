@@ -28,6 +28,9 @@ export function timeframesFor(durationMs: number): Record<ViewId, Timeframe> {
   return { entry: at(i), setup: at(i + 1), big: at(i + 3) };
 }
 
+/** Candles after the exit, for context. */
+export const BARS_AFTER = 30;
+
 const DAY_MS = 86_400_000;
 /** Months differ in length; this is near enough to know how far back to ask. */
 const MONTH_MS = 30 * DAY_MS;

@@ -13,11 +13,9 @@ import { mergeBars, type VelaBar } from "@/features/charting/bars";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { useLiveTick } from "@/features/market/live-store";
 import { intervalSpec, marketInfo } from "@/features/market/symbols";
-import { stepsFor, type Step } from "./replay-timeframes";
+import { BARS_AFTER, stepsFor, type Step } from "./replay-timeframes";
 import { withLivePrice, type ReplayTrade } from "./replay-trade";
 
-/** Candles after the exit, for context. */
-export const BARS_AFTER = 30;
 /** Replay speed 1: one candle every REPLAY_MS. */
 const REPLAY_MS = 350;
 /** How often a running trade asks for new candles; the live price moves the newest one in between. */
@@ -87,6 +85,8 @@ export function useTradeCandles(
   const endsAt = closedAt ?? openedPageAt;
   const livePrice = useLiveTick(symbol)?.price;
   const [loaded, setLoaded] = useState(NOTHING);
+  /** Which candles the last answer was for; the ones asked for now may still be on their way. */
+  const [answeredFor, setAnsweredFor] = useState("");
   const bars = useMemo(
     () => (running && !madeUp ? withLivePrice(loaded.bars, livePrice) : loaded.bars),
     [loaded, running, madeUp, livePrice],
@@ -114,6 +114,7 @@ export function useTradeCandles(
         Math.max(1, next.bars.findLastIndex((b) => b.time <= time) + 1);
       const stopped = stoppedAt.current;
       setLoaded(next);
+      setAnsweredFor(interval);
       setShown(
         opensOn === "entry" && !running
           ? upTo(openedAt)
@@ -200,6 +201,7 @@ export function useTradeCandles(
     /** The candles on screen: bigger than asked for when small ones aren't kept, or can't hold the trade. */
     interval: loaded.interval,
     barMs: loaded.barMs,
+    isLoading: answeredFor !== interval,
     known,
     status,
     shown,

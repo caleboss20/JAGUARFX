@@ -54,7 +54,7 @@ export function MentorWrote({
                     })}
                     className="text-foreground font-semibold underline underline-offset-2"
                   >
-                    See the chart
+                    {r.spot ? "See the spot on the chart" : "See the chart"}
                   </Link>
                 </p>
               )}

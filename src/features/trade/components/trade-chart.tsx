@@ -48,6 +48,7 @@ import {
   WatermarkMenu,
 } from "./chart-extras";
 import { nextBars, type Revealed } from "@/features/charting/given-bars";
+import { PinLayer, type PinBoard } from "./pin-layer";
 import { HoursShade, type HourBands } from "./hours-shade";
 import { SessionBands } from "./session-bands";
 import {
@@ -226,6 +227,8 @@ type ChartProps = {
   onPlace?: (kind: PlaceKind, price: number) => void;
   /** Arrows / dots on candles, e.g. where a trade was entered and exited. */
   markers?: ChartMarker[];
+  /** Numbered notes on exact spots, such as a mentor's words on a student's trade. */
+  pins?: PinBoard;
   /** Scroll the chart to show this time span (ms); re-applied when `key` changes. */
   focusRange?: { key: string; from: number; to: number };
   /** A position box's "Use in order": fill the order panel with its levels. */
@@ -326,6 +329,7 @@ function Chart({
   onPlaceModeChange,
   onPlace,
   markers,
+  pins,
   focusRange,
   onUseLevels,
   riskAmount,
@@ -377,6 +381,13 @@ function Chart({
 
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<ChartTool>("cursor");
+  // A click that places a pin can't also draw: the tool in hand is put down first.
+  const isPlacingPin = !!pins?.isPlacing;
+  const [wasPlacingPin, setWasPlacingPin] = useState(false);
+  if (isPlacingPin !== wasPlacingPin) {
+    setWasPlacingPin(isPlacingPin);
+    if (isPlacingPin) setDrawTool("cursor");
+  }
   const history = useDrawingHistory(drawn);
 
   // ---- Bar replay (like TradingView): cut the chart at a past candle, then
@@ -1853,6 +1864,14 @@ function Chart({
                 />
               )}
             </>
+          )}
+          {status === "ready" && pins && (
+            <PinLayer
+              board={pins}
+              apis={extras}
+              box={containerRef}
+              barMs={intervalSpec(interval)?.ms ?? 0}
+            />
           )}
           {/* Zoom sits on the chart and only shows while the mouse is over it, so
               the bar above stays short. */}

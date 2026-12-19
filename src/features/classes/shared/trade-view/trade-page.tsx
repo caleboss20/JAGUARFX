@@ -32,8 +32,12 @@ import { clockTime, shortDay, sinceText, tradeText } from "../components/words";
 import { exampleReplay } from "../example/example-replay";
 import { replayOfClassTrade, type OneTrade } from "../results/one-trade";
 import { ReviewChart } from "./review-chart";
+import type { Talk } from "../server/talk";
+import { useTalk } from "../server/use-talk";
 import { HowItStands, TradeDetails } from "./trade-details";
+import { TradeTalk } from "./trade-talk";
 import { TradesDrawer } from "./trades-drawer";
+import { useReplyPins } from "./use-reply-pins";
 import { VIEW_WORDS, type Viewer } from "./viewer";
 
 export function TradePage({
@@ -50,8 +54,8 @@ export function TradePage({
   example: boolean;
   /** The mentor about a student's trade, or the student about their own. */
   viewer?: Viewer;
-  /** What the mentor wrote about it (trade-talk.tsx). */
-  talk?: ReactNode;
+  /** The class whose mentor writes about it. `sample` is for the example class. */
+  talk: { classId: string; sample?: Talk };
   hrefOf: (tradeId: string) => string;
   /** The student in their class. */
   backHref: string;
@@ -59,6 +63,9 @@ export function TradePage({
   const { student, trade } = found;
   // The example's candles are made once, so they don't change while the mentor looks.
   const [openedPageAt] = useState(now);
+  const talking = useTalk(talk.classId, talk.sample);
+  const replies = talking.talk.replies.filter((r) => r.trade === trade.id);
+  const pins = useReplyPins(trade.id, replies, viewer);
   const [details, setDetails] = useLocalPref<boolean>("jaguar-review-details", true);
   const [topFolded, setTopFolded] = useLocalPref<boolean>("jaguar-review-top-folded", false);
   useNoPageScroll();
@@ -140,6 +147,7 @@ export function TradePage({
               key={`${trade.id} ${found.running}`}
               tradeId={trade.id}
               trade={replay}
+              pins={pins.board}
               toolbarStart={
                 !showTop && (
                   <button
@@ -167,7 +175,25 @@ export function TradePage({
             aria-label="Details"
             className="border-border w-[300px] shrink-0 overflow-y-auto border-l"
           >
-            <TradeDetails found={found} replay={replay} now={now} viewer={viewer} talk={talk} />
+            <TradeDetails
+              found={found}
+              replay={replay}
+              now={now}
+              viewer={viewer}
+              talk={
+                <TradeTalk
+                  // Words typed about one trade never end up under another.
+                  key={trade.id}
+                  talking={talking}
+                  replies={replies}
+                  tradeId={trade.id}
+                  studentName={student.name}
+                  viewer={viewer}
+                  isExample={example}
+                  pins={replay ? pins : undefined}
+                />
+              }
+            />
           </aside>
         )}
       </div>

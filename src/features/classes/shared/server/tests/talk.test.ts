@@ -33,6 +33,22 @@ describe("replies on trades", () => {
     expect(first.map((r) => r.id)).toEqual(["a"]);
     expect(putReplies(first, [row("a", 1, { removed: true, words: "" })])).toEqual([]);
   });
+  it("reads a spot only when it has both its moment and a real price", () => {
+    const spotOf = (more: object) => talk([row("a", 1, more)]).replies[0].spot;
+    expect(spotOf({ spot_at: at(0), spot_price: 1.1 })).toEqual({
+      at: Date.parse(at(0)),
+      price: 1.1,
+    });
+    for (const bad of [
+      {},
+      { spot_at: at(0), spot_price: null },
+      { spot_at: null, spot_price: 1.1 },
+      { spot_at: "soon", spot_price: 1.1 },
+      { spot_at: at(0), spot_price: -1 },
+      { spot_at: at(0), spot_price: "1.1" },
+    ])
+      expect(spotOf(bad)).toBeNull();
+  });
   it("reads an answer it doesn't know as none", () => {
     expect(talk([row("a", 1, { answer: "call me" })]).replies[0].answer).toBeNull();
   });

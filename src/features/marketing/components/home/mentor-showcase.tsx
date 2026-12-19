@@ -45,9 +45,9 @@ const STUDENTS: Point[] = [
 const SCREENS = [
   {
     src: "/home/app/class-mentor.webp",
-    alt: "A mentor looking at a student's EUR/USD trade on its chart, with the words they wrote about it beside it",
-    who: "Your mentor writes on the trade itself.",
-    text: "The entry, the stop, the exit and every rule, on the student's own chart.",
+    alt: "A mentor looking at a student's EUR/USD trade on its chart, with a numbered pin on the entry and the words they wrote about it",
+    who: "Your mentor pins words to the exact candle.",
+    text: "Not a screenshot: your own chart, with your entry, stop, exit and every rule.",
   },
   {
     src: "/home/app/class-student.webp",

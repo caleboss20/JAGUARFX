@@ -6,6 +6,7 @@
  * It is not a chat: the mentor writes on a trade, the student answers with one of two
  * buttons. The rules are in the database (migrations/20261219160000_class_trust.sql).
  */
+import type { Spot } from "@/features/charting/chart-pins";
 import { asList } from "@/lib/stored";
 import { cleanText, hasLink } from "../rules/class-text";
 
@@ -20,6 +21,8 @@ export type Reply = {
   madeAt: number;
   seenAt: number | null;
   answer: ReplyAnswer | null;
+  /** The exact spot on the chart it is about, when the mentor picked one. */
+  spot: Spot | null;
 };
 
 /** Everything said about the trades of one class, as far as this person may see it. */
@@ -40,6 +43,14 @@ const momentOf = (v: unknown) => {
   return Number.isFinite(at) ? at : null;
 };
 
+/** A spot needs both its moment and a price; half of one is none. */
+function spotOf(at: unknown, price: unknown): Spot | null {
+  const moment = momentOf(at);
+  return moment !== null && typeof price === "number" && Number.isFinite(price) && price > 0
+    ? { at: moment, price }
+    : null;
+}
+
 /** Puts one answer on top of what is known. A reply that was taken back goes. */
 export function putReplies(known: Reply[], rows: unknown): Reply[] {
   const byId = new Map(known.map((r) => [r.id, r]));
@@ -55,6 +66,7 @@ export function putReplies(known: Reply[], rows: unknown): Reply[] {
         madeAt,
         seenAt: momentOf(r.seen_at),
         answer: r.answer === "got it" || r.answer === "question" ? r.answer : null,
+        spot: spotOf(r.spot_at, r.spot_price),
       });
   }
   return [...byId.values()].sort((a, b) => a.madeAt - b.madeAt);

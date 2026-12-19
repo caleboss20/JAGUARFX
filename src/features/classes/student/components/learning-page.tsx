@@ -42,7 +42,6 @@ import { StudentHome, type StudentTab } from "./student-home";
 import { Opening } from "../../shared/components/opening";
 import { oneTrade } from "../../shared/results/one-trade";
 import { TradePage } from "../../shared/trade-view/trade-page";
-import { TradeTalk } from "../../shared/trade-view/trade-talk";
 import { exampleTalk } from "../../shared/example/example-talk";
 import { STANDING_TEXT } from "../../shared/server/mentors";
 import { MentorWrote } from "./mentor-wrote";
@@ -122,20 +121,12 @@ export function LearningPage({
     if (found)
       return (
         <TradePage
+          key={cls.id}
           found={found}
           now={now}
           example={example}
           viewer="student"
-          talk={
-            <TradeTalk
-              key={trade}
-              classId={cls.id}
-              tradeId={trade}
-              studentName={open.me.name}
-              viewer="student"
-              sample={sample}
-            />
-          }
+          talk={{ classId: cls.id, sample }}
           hrefOf={(id) =>
             addressOf({ at: "learning", classId: cls.id, tab: "class", trade: id, example })
           }
