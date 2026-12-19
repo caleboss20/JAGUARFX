@@ -18,7 +18,7 @@ import {
 } from "../../shared/rules/class-rules";
 import { breakDetail, resultR } from "../../shared/rules/trade-rules";
 import type { OpenNow } from "../../shared/results/open-now";
-import { Face } from "../../shared/components/face";
+import { Face, TradingNow } from "../../shared/components/face";
 import { Result, TradeList } from "../../shared/components/trade-list";
 
 type Show = "all" | "needs" | "done";
@@ -127,7 +127,7 @@ export function StudentSummary({ progress: p, needed }: { progress: Progress; ne
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14.5px] font-semibold">{p.student.name}</span>
         <span className="text-muted tabular block text-[12.5px]">
-          {p.counted} of {needed} trades
+          {p.counted} of {needed} trades <TradingNow student={p.student} className="ml-1.5" />
         </span>
       </span>
       <span
@@ -203,7 +203,8 @@ function StudentDetail({
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[18px] font-semibold">{p.student.name}</h3>
           <p className="text-muted tabular text-[13px]">
-            {p.counted} of {task.trades} trades
+            {p.counted} of {task.trades} trades{" "}
+            <TradingNow student={p.student} className="ml-1.5" />
           </p>
         </div>
       </div>

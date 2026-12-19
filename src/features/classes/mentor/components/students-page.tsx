@@ -21,7 +21,7 @@ import type { ClassGroup } from "../../shared/results/mentor-dashboard";
 import { hasWords, isFinished, isNeeding, studentCards, type StudentCard } from "../students-list";
 import { useDecide } from "../use-decide";
 import { SOFT_CARD } from "../../shared/components/figures";
-import { Face } from "../../shared/components/face";
+import { Face, TradingNow } from "../../shared/components/face";
 import { shortDay, studentCount } from "../../shared/components/words";
 
 /** Fills a large screen; the rest come in steps of the same size. */
@@ -315,7 +315,8 @@ function InsideCard({
       <Who name={student.name} note={cls.name}>
         <Face student={student} className="size-12" />
       </Who>
-      <span className="mt-3.5 flex flex-wrap gap-1.5">
+      <span className="mt-3.5 flex flex-wrap items-center gap-1.5">
+        <TradingNow student={student} className="mr-1" />
         {level && <Tag className="bg-brand/15 text-brand-ink">{level}</Tag>}
         {progress && !needs && (
           <Tag className="bg-foreground/8">{STANDING_TEXT[progress.standing]}</Tag>

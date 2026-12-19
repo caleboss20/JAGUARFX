@@ -22,7 +22,7 @@ import {
 } from "../../shared/results/analytics";
 import type { Stats } from "../../shared/results/performance";
 import { deviceTimeZone } from "../../shared/rules/class-time";
-import { Face } from "../../shared/components/face";
+import { Face, TradingNow } from "../../shared/components/face";
 import { FLAT_CARD } from "../../shared/components/figures";
 import { resultColour, rText, shortDay } from "../../shared/components/words";
 
@@ -382,7 +382,7 @@ export function StudentTable({
                           {r.student.name}
                         </span>
                         <span dir="auto" className="text-muted block text-[12px]">
-                          {r.cls.name}
+                          {r.cls.name} <TradingNow student={r.student} className="ml-1" />
                         </span>
                       </span>
                     </button>

@@ -155,6 +155,12 @@ Students: Today and Messages sit at the top of their class column, Class moves i
 join, and the page after asking to join has a button onward. Refusing a student and cancelling an assignment now ask
 in a window first.
 
+**Trading now (19 Dec 2026).** A student with a class trade open gets a green dot on their picture and "Trading now" beside
+their name, wherever the mentor sees them (`Face` and `TradingNow` in `shared/components/face.tsx`). It comes from the open
+trades the mentor already sees, so students who chose "After I close it" never show as trading. Green was the founder's
+choice, like a chat app; the words always stand beside it so it isn't read as profit. A real "online" (app open, no trade)
+would need a database change.
+
 **Analytics for mentors (19 Dec 2026).** The Progress page became Analytics (same address). Filters at the top
 (class, student, strategy, period, bar size); four key numbers, each against the same length of time just before (or,
 for one student, against their class); one chart that switches between rules kept and results; a breakdown of which

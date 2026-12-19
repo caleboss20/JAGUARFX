@@ -365,6 +365,10 @@ and trust is gone.
 - **Security:** the CSV holds names students typed. A cell starting with =, +, - or @ would run as a formula when opened in Excel, so it gets a ' in front (tested with =HYPERLINK, +1+1, -2, @SUM).
 - **Rough scrolling, measured:** about 17 ms a frame on the class page with no long tasks, so the page itself is smooth. The development test server is slower than the live site; the class menu no longer scrolls on its own unless the screen is short.
 
+### "Trading now" for mentors (19 Dec 2026)
+
+- **Asked (the founder):** a WhatsApp-like online sign on students. **Built** without a database change: a student with a class trade open shows a dot and "Trading now", from the open trades the mentor already sees. **Trade-off, said openly:** green normally means profit in Jaguar; the founder asked for green, so the words "Trading now" always stand beside it. A true "online" (app open without a trade) needs a heartbeat and a database change, not built.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

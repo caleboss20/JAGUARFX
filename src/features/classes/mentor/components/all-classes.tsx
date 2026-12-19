@@ -21,7 +21,7 @@ import { BREAK_TEXT } from "../../shared/rules/trade-rules";
 import { Figures, FLAT_CARD } from "../../shared/components/figures";
 import { OpenNowCard } from "./open-now-card";
 import { RuleList } from "./rule-list";
-import { Face } from "../../shared/components/face";
+import { Face, TradingNow } from "../../shared/components/face";
 import { BarsWithTrades } from "../../shared/components/bar-trades";
 import {
   clockTime,
@@ -217,7 +217,7 @@ function SeeFirst({ d, example }: { d: Dashboard; example: boolean }) {
                   {p.student.name}
                 </span>
                 <span dir="auto" className="text-muted block truncate text-[12.5px]">
-                  {cls.name}
+                  {cls.name} <TradingNow student={p.student} className="ml-1" />
                 </span>
               </span>
               <span className="text-brand-ink shrink-0 text-[12.5px] font-medium">
