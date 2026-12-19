@@ -28,6 +28,8 @@ import type { Invite } from "../../shared/server/invites";
 import { studentLevels } from "../../shared/results/performance";
 import { currentTask } from "../../shared/rules/task-dates";
 import { isInLibrary, type TaskTemplate } from "../task-library";
+import { draftName, draftsOf, type DraftForm, type TaskDraft } from "../task-drafts";
+import { AskFirst } from "../../shared/components/ask-first";
 import { AssignmentForm } from "./assignment-form";
 import { ChartAnswers } from "./chart-answers";
 import { InviteCard } from "./invite-card";
@@ -49,6 +51,9 @@ export function ClassHome({
   taskId,
   use,
   library = [],
+  drafts = [],
+  onKeepDraft,
+  onRemoveDraft,
   now,
   onAssign,
   onCancelTask,
@@ -72,6 +77,10 @@ export function ClassHome({
   /** A saved assignment to set here, which opens the form. */
   use?: string;
   library?: TaskTemplate[];
+  /** Every class's drafts; this page shows its own. Left out for the example class. */
+  drafts?: TaskDraft[];
+  onKeepDraft?: (classId: string, form: DraftForm, id?: string) => string;
+  onRemoveDraft?: (id: string) => void;
   now: number;
   /** Left out for the example class, which can't be changed. */
   onAssign?: (drafts: AssignmentDraft[]) => void;
@@ -89,6 +98,14 @@ export function ClassHome({
 } & LevelActions) {
   const from = library.find((t) => t.id === use);
   const [setting, setSetting] = useState(!!from);
+  const mine = draftsOf(drafts, cls.id);
+  // The draft open in the form, if the form holds one.
+  const [draftId, setDraftId] = useState<string>();
+  const openDraft = mine.find((d) => d.id === draftId);
+  const closeForm = () => {
+    setSetting(false);
+    setDraftId(undefined);
+  };
   // With nothing started yet, the first one to come is worth showing.
   const task =
     cls.assignments.find((a) => a.id === taskId) ?? currentTask(cls, now) ?? cls.assignments.at(-1);
@@ -140,6 +157,53 @@ export function ClassHome({
         </div>
       </header>
 
+      {mine.length > 0 && !setting && onAssign && (
+        <section aria-labelledby="drafts-title" className="bg-surface rounded-2xl p-5">
+          <h2 id="drafts-title" className="text-[15px] font-semibold">
+            Drafts <span className="text-muted font-normal">· only you see them</span>
+          </h2>
+          <ul className="mt-3 space-y-2">
+            {mine.map((d) => (
+              <li
+                key={d.id}
+                className="bg-surface-raised flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p dir="auto" className="truncate text-[14px] font-medium">
+                    {draftName(d)}
+                  </p>
+                  <p className="text-muted text-[12.5px]">
+                    Saved {shortDay(d.savedAt, cls.timeZone)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="secondary"
+                    className="h-9"
+                    onClick={() => {
+                      setDraftId(d.id);
+                      setSetting(true);
+                    }}
+                  >
+                    Open
+                  </Button>
+                  {onRemoveDraft && (
+                    <AskFirst
+                      action="Delete"
+                      title={`Delete the draft "${draftName(d)}"?`}
+                      text="It was never posted, so no student has seen it. This can't be undone."
+                      yes="Delete it"
+                      no="Keep it"
+                      onYes={() => onRemoveDraft(d.id)}
+                    />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {openTasks.length > 1 && !setting && (
         <nav aria-label="Open assignments" className="flex flex-wrap gap-1.5">
           {openTasks.map((a) => (
@@ -174,10 +238,19 @@ export function ClassHome({
             from={from}
             library={library}
             now={now}
-            onCancel={() => setSetting(false)}
-            onSave={(drafts) => {
-              onAssign(drafts);
-              setSetting(false);
+            key={draftId ?? "new"}
+            draft={openDraft}
+            studentCount={students.length}
+            onCancel={closeForm}
+            onKeepDraft={(form, id) => {
+              onKeepDraft?.(cls.id, form, id);
+              closeForm();
+            }}
+            onSave={(made) => {
+              onAssign(made);
+              // Posted, so it is no longer a draft.
+              if (openDraft) onRemoveDraft?.(openDraft.id);
+              closeForm();
             }}
           />
         ) : task ? (

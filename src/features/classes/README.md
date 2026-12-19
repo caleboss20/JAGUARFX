@@ -10,6 +10,7 @@ classes/
 
   mentor/             Only the mentor sees this
     use-classes.ts      their own classes, saved in the browser
+    task-drafts.ts      assignments saved as drafts, seen by nobody else until posted
     use-members.ts      their students and the students' trades, from the database
     components/         mentor-pages.tsx is the way in; one file for each part of a page
     tests/

@@ -22,7 +22,11 @@ Found by walking a new mentor and a new student through the app (all 12 findings
 | "1 : 2" is told it isn't at least "1 : 2"                                                           | Compare the same rounded number that is shown, and suggest a target that passes        | No       |
 | The mentor can watch a trade but not answer it                                                      | Notes and a corrected chart (part 4)                                                   | Yes      |
 
-## 2. Drafts (asked for by the founder; first to build)
+## 2. Drafts (asked for by the founder) — BUILT 19 Dec 2026
+
+Built in `mentor/task-drafts.ts` (tests beside it), `use-drafts.ts` and the assignment form. Tried in the browser:
+saved half finished, kept after a reload, nothing reached the class, then posted after the question, and the draft
+was gone.
 
 Today an assignment goes to students when it is set, or on its first day, and can't be taken back once it started.
 

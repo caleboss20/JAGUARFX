@@ -27,6 +27,7 @@ import { useInvites } from "../../shared/server/invites";
 import { undoMove as withoutLast, type LevelMove } from "../../shared/rules/levels";
 import { useClasses } from "../use-classes";
 import { useLibrary } from "../use-library";
+import { useDrafts } from "../use-drafts";
 import { useMembers } from "../use-members";
 import type { ClassGroup } from "../../shared/results/mentor-dashboard";
 import { AllClasses } from "./all-classes";
@@ -76,6 +77,7 @@ export function MentorPages({
   const { members, openIds, photoIds, trades, problem, isKnown, signedIn, look, sharePhoto } =
     useMembers(classes);
   const { library, isFull, keep, remove } = useLibrary();
+  const drafts = useDrafts();
   const router = useRouter();
   // Moves in the example can be tried, but go when the page reloads.
   const [tried, setTried] = useState<Record<string, LevelMove[]>>({});
@@ -274,6 +276,9 @@ export function MentorPages({
     onCancelTask: (taskId: string) => cancelTask(cls.id, taskId),
     onSaveTask: isFull ? undefined : keep,
     library,
+    drafts: drafts.drafts,
+    onKeepDraft: drafts.keep,
+    onRemoveDraft: drafts.remove,
     onChangeClass: () => router.push(addressOf({ at: "settings", classId: cls.id })),
     onNewInvite: makeInvite,
     canInvite: signedIn,

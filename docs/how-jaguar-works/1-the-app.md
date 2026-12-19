@@ -144,6 +144,10 @@ risk management. The homepage's title and search description say the same.
 Classes have no customers yet, so the cards say only what the app does: no invented people, quotes or numbers.
 It is hidden on the live site until classes open (`CLASSES_READY`).
 
+**Draft assignments (19 Dec 2026).** A mentor can save an assignment as a draft, half finished or not, and see a
+preview of what students will read. Drafts stay in the mentor's own save (`jaguar-class-drafts`) and never reach the
+class. "Post to students" first asks, naming the class and how many students it goes to.
+
 The hero plays a slow, muted jaguar clip in the background
 (`home/hero-video.tsx`): "Majestic Jaguar Resting in Lush Jungle Habitat" from Pexels (awake, looking at you; the sleeping clip used first sent the wrong message), free under the
 Pexels licence (commercial use, no credit required), stored in the project

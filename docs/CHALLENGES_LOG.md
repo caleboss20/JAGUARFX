@@ -342,6 +342,11 @@ and trust is gone.
 
 - **Symptom:** "the daily record wasn't due after trading", once, in a run around 00:00. **Cause:** the check's made-up trade closed "10 minutes ago", which was the day before. The app was right. **Fix:** it now closes a second ago. The other 31 of 32 checks passed in the same run.
 
+### Mentors posted assignments the moment they were set (19 Dec 2026)
+
+- **Problem:** "Set assignment" sent it to students at once (or on its first day), and once started it couldn't be taken back. The library only kept assignments already set. **Fix:** drafts that only the mentor sees, a preview, and a question before posting that names the class and the number of students. **Guard:** 9 tests in `mentor/tests/task-drafts.test.ts` (damaged saves, odd rules switched off, a damaged past chart dropped, at most 100 drafts). Tried in the browser on the local stand-in.
+- **Found while testing:** the first test used the rule name "stop"; the real one is "noStop", and the reader rightly dropped the unknown name.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)
