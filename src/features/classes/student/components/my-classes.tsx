@@ -3,10 +3,15 @@
  * founder's reference, 18 Dec 2026): whose class it is, its name, what it wants
  * from them now, how far they are, and the next lesson. The open one
  * has its arrow filled and a panel in the class's own colour, and is in full beside the list.
+ *
+ * Above the cards, the open class's two pages, Today and Messages: the student's side
+ * menu, like the mentor's (the founder, 19 Dec 2026). While it shows, Jaguar's own
+ * sidebar folds to icons so the two menus don't crowd the page.
  */
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { foldSidebarForMenu } from "@/components/layout/platform-sidebar";
 import { cn } from "@/lib/utils";
 import { addressOf } from "../../shared/class-places";
 import { inColour } from "../class-look";
@@ -14,9 +19,10 @@ import type { MentorClass, Student } from "../../shared/rules/class-rules";
 import { headlineOf, studentTask, tradesAsked, type StudentTask } from "../student-view";
 import { rulesText } from "../../shared/rules/trade-rules";
 import { SOFT_CARD } from "../../shared/components/figures";
-import { PaneButton } from "./pane-button";
+import { PaneButton } from "../../shared/components/pane-button";
 import { Face } from "../../shared/components/face";
 import { TradeMarks } from "./trade-marks";
+import type { StudentTab } from "./student-home";
 import { lessonWhen, shortDay, taskLine } from "../../shared/components/words";
 
 /** One class, with the student as they are in it. */
@@ -29,25 +35,52 @@ export type MyClass = {
   colour: string;
 };
 
+const PAGES: { tab: StudentTab; label: string }[] = [
+  { tab: "class", label: "Today" },
+  { tab: "messages", label: "Messages" },
+];
+
 /** The whole column, with the way to join another class. */
 export function MyClasses({
   mine,
   openId,
   now,
   example,
+  tab,
   onHide,
   children,
 }: {
   mine: MyClass[];
   openId: string;
+  /** The open class's page, Today or Messages. */
+  tab: StudentTab;
   now: number;
   example: boolean;
   onHide: (isHidden: boolean) => void;
   /** Under the cards: joining another class. */
   children?: ReactNode;
 }) {
+  useEffect(() => foldSidebarForMenu(), []);
   return (
     <nav aria-label="Your classes" className="@container">
+      <ul aria-label="Class pages" className="mb-5 space-y-0.5">
+        {PAGES.map((p) => (
+          <li key={p.tab}>
+            <Link
+              href={addressOf({ at: "learning", classId: openId, tab: p.tab, example })}
+              aria-current={p.tab === tab ? "page" : undefined}
+              className={cn(
+                "flex h-9 items-center rounded-lg px-2.5 text-[13.5px] transition-colors",
+                p.tab === tab
+                  ? "bg-surface-raised font-semibold"
+                  : "text-muted hover:bg-surface-raised hover:text-foreground font-medium",
+              )}
+            >
+              {p.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-semibold">
           {mine.length === 1 ? "Your class" : `Your ${mine.length} classes`}

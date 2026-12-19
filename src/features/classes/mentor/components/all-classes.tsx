@@ -22,7 +22,7 @@ import { Figures, FLAT_CARD } from "../../shared/components/figures";
 import { OpenNowCard } from "./open-now-card";
 import { RuleList } from "./rule-list";
 import { Face } from "../../shared/components/face";
-import { TradeBars } from "../../shared/components/trade-bars";
+import { BarsWithTrades } from "../../shared/components/bar-trades";
 import {
   clockTime,
   lessonLine,
@@ -53,7 +53,7 @@ export function AllClasses({
       <header className="flex flex-wrap items-end justify-between gap-4 pb-1">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight">
-            Mentor dashboard
+            Your classes
           </h1>
           <p className="text-muted tabular mt-1 text-[14px]">
             {groups.length} {groups.length === 1 ? "class" : "classes"}, {studentCount(d.students)}
@@ -101,8 +101,18 @@ export function AllClasses({
             <section className={cn(FLAT_CARD, "p-6")}>
               <h2 className="text-[15px] font-semibold">Trades students made in the last 7 days</h2>
               <div className="mt-8">
-                <TradeBars
+                <BarsWithTrades
                   bars={d.days.map((x) => ({ ...x, key: x.date, label: weekday(x.date) }))}
+                  showWho
+                  hrefOf={(t) =>
+                    addressOf({
+                      at: "trade",
+                      classId: t.cls.id,
+                      student: t.student.id,
+                      trade: t.trade.id,
+                      example,
+                    })
+                  }
                 />
               </div>
             </section>

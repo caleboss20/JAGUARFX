@@ -7,7 +7,8 @@
  * others are folded away, so a class of 200 doesn't push the page down.
  * Removing asks first: the student stops seeing the class at once.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AskDialog } from "@/components/ui/ask-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { wrongCodes } from "../../shared/server/class-server";
@@ -65,20 +66,13 @@ export function MembersCard({
           Nobody is waiting. Students who ask show up here by themselves.
         </p>
       )}
-      <ul className="divide-border divide-y">
+      <ul className="space-y-1">
         {waiting.map((m) => (
           <Row key={m.id} member={m} note={`Asked ${shortDay(m.askedAt)}`}>
             <Button className="h-9" disabled={busy} onClick={() => choose(m, true)}>
               Let in
             </Button>
-            <Button
-              variant="secondary"
-              className="h-9"
-              disabled={busy}
-              onClick={() => choose(m, false)}
-            >
-              Refuse
-            </Button>
+            <RefuseButton name={m.name} disabled={busy} onYes={() => choose(m, false)} />
           </Row>
         ))}
       </ul>
@@ -134,7 +128,7 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="border-border mt-4 border-t pt-4">
       <summary className="tabular cursor-pointer text-[13.5px] font-medium">{title}</summary>
-      <ul className="divide-border mt-1 divide-y">{children}</ul>
+      <ul className="mt-1 space-y-1">{children}</ul>
     </details>
   );
 }
@@ -153,5 +147,41 @@ function Row({ member, note, children }: { member: Member; note?: string; childr
       </div>
       <div className="flex items-center gap-2">{children}</div>
     </li>
+  );
+}
+
+/**
+ * Refusing asks first, like removing (the founder, 19 Dec 2026: a slip of the finger
+ * shouldn't turn a student away). It keeps the look of a button beside "Let in".
+ */
+function RefuseButton({
+  name,
+  disabled,
+  onYes,
+}: {
+  name: string;
+  disabled: boolean;
+  onYes: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        className="h-9"
+        disabled={disabled}
+        onClick={() => dialog.current?.showModal()}
+      >
+        Refuse
+      </Button>
+      <AskDialog
+        ref={dialog}
+        title={`Refuse ${name}?`}
+        text="They won't get into the class. You can let them in later from the refused list."
+        yes="Yes, refuse"
+        no="Keep waiting"
+        onYes={onYes}
+      />
+    </>
   );
 }

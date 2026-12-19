@@ -91,6 +91,26 @@ export function slimSidebar(): (() => void) | undefined {
   };
 }
 
+/**
+ * Icons only while a page with its own side menu is open, such as a class
+ * (the founder, 19 Dec 2026: Jaguar's sidebar folds so the class's menu shows).
+ * Unlike slimSidebar it doesn't wait for a size picked before, because two wide
+ * menus side by side leave too little room; it changes nothing saved, and it
+ * leaves a hidden sidebar hidden. Returns the undo, which puts back what was
+ * there unless the trader changed it meanwhile.
+ */
+export function foldSidebarForMenu(): (() => void) | undefined {
+  const html = document.documentElement;
+  const before = html.dataset.sidebar;
+  if (before === "collapsed" || before === "hidden") return;
+  html.dataset.sidebar = "collapsed";
+  return () => {
+    if (html.dataset.sidebar !== "collapsed") return;
+    if (before === undefined) delete html.dataset.sidebar;
+    else html.dataset.sidebar = before;
+  };
+}
+
 export function PlatformSidebar() {
   const state = useSyncExternalStore(subscribe, getState, getServerState);
   const hidden = state === "hidden";

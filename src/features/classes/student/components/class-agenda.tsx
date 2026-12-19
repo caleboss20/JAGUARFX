@@ -13,7 +13,7 @@ import { nextLesson, soonestLesson } from "../../shared/rules/class-time";
 import { studentTask, tradesAsked, type StudentTask } from "../student-view";
 import { SOFT_CARD } from "../../shared/components/figures";
 import type { MyClass } from "./my-classes";
-import { PaneButton } from "./pane-button";
+import { PaneButton } from "../../shared/components/pane-button";
 import { clockTime, shortDay } from "../../shared/components/words";
 
 const INSET = "bg-surface-raised dark:bg-surface rounded-2xl";

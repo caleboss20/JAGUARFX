@@ -177,8 +177,13 @@ function Standing({
     return (
       <Message
         title="Your mentor has your request"
-        text="You're in as soon as they say yes. You can close this page and come back to it."
-      />
+        text="You're in as soon as they say yes. Your class page shows when, and you can practise on your own account while you wait."
+      >
+        {/* The next step, so the page never ends in a dead end (found 19 Dec 2026). */}
+        <ButtonLink href="/class" className="mt-6 hidden h-11 px-6 md:inline-flex">
+          Go to your class page
+        </ButtonLink>
+      </Message>
     );
   if (card.status === "in")
     return (

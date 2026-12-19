@@ -27,14 +27,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
-import { Face } from "../../shared/components/face";
-import { clockTime, shortDay, sinceText } from "../../shared/components/words";
-import { exampleReplay } from "../../shared/example/example-replay";
-import { replayOfClassTrade, type OneTrade } from "../../shared/results/one-trade";
-import { marketName } from "../../shared/rules/class-rules";
+import { Face } from "../components/face";
+import { clockTime, shortDay, sinceText } from "../components/words";
+import { exampleReplay } from "../example/example-replay";
+import { replayOfClassTrade, type OneTrade } from "../results/one-trade";
+import { marketName } from "../rules/class-rules";
 import { ReviewChart } from "./review-chart";
 import { HowItStands, TradeDetails } from "./trade-details";
 import { TradesDrawer } from "./trades-drawer";
+import { VIEW_WORDS, type Viewer } from "./viewer";
 
 export function TradePage({
   found,
@@ -42,10 +43,13 @@ export function TradePage({
   example,
   hrefOf,
   backHref,
+  viewer = "mentor",
 }: {
   found: OneTrade;
   now: number;
   example: boolean;
+  /** The mentor about a student's trade, or the student about their own. */
+  viewer?: Viewer;
   hrefOf: (tradeId: string) => string;
   /** The student in their class. */
   backHref: string;
@@ -78,7 +82,7 @@ export function TradePage({
     <div className="bg-background fixed inset-0 z-50 flex flex-col">
       {showTop && (
         <header className="border-border flex h-13 shrink-0 items-center gap-2.5 border-b px-2">
-          <IconLink href={backHref} label="Back to the student">
+          <IconLink href={backHref} label={VIEW_WORDS[viewer].back}>
             <ArrowLeft className="size-4" />
           </IconLink>
           <Face student={student} className="size-8 text-[11px]" />
@@ -161,12 +165,12 @@ export function TradePage({
             aria-label="Details"
             className="border-border w-[300px] shrink-0 overflow-y-auto border-l"
           >
-            <TradeDetails found={found} replay={replay} now={now} />
+            <TradeDetails found={found} replay={replay} now={now} viewer={viewer} />
           </aside>
         )}
       </div>
 
-      <TradesDrawer found={found} hrefOf={hrefOf} />
+      <TradesDrawer found={found} hrefOf={hrefOf} viewer={viewer} />
     </div>
   );
 }

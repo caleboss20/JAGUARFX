@@ -4,13 +4,16 @@
  * (class-places.ts), and each page is one `if` below:
  *
  *   new        make a class
- *   library    assignments kept to use again
- *   students   everyone in every class, as cards
- *   progress   how one student, or a whole class, does over time
+ *   dashboard  all classes together (also where an old or broken address lands, and
+ *              the old Library page: saved assignments are on each class's Assignments tab)
+ *   students   everyone in every class, as cards; with a class, that class's Students tab
+ *   progress   over time, across classes; with a class, its Progress tab
+ *   class      one class, on its Today tab, or its Assignments tab (assignments-tab.tsx)
  *   settings   change a class, or copy it for a new group
- *   trade      one student's trade on its chart
- *   class      one class: its assignment, who needs the mentor, who wants to join
- *   dashboard  all classes together (also where an old or broken address lands)
+ *   trade      one student's trade on its chart, on a screen of its own
+ *
+ * Every page inside one class has the same top (class-frame.tsx): the class name to
+ * switch class, five tabs and one main button.
  *
  * The mentor's own classes live in this browser (use-classes.ts) and their students
  * in the database (use-members.ts); here the two are put together. The example
@@ -31,11 +34,13 @@ import { useDrafts } from "../use-drafts";
 import { useMembers } from "../use-members";
 import type { ClassGroup } from "../../shared/results/mentor-dashboard";
 import { AllClasses } from "./all-classes";
+import { AssignmentsTab } from "./assignments-tab";
+import { ClassFrame, type ClassTab, type NextStep } from "./class-frame";
+import { draftsOf } from "../task-drafts";
 import { ClassHome } from "./class-home";
 import { ClassTrail } from "../../shared/components/class-trail";
 import { CopyClass } from "./copy-class";
 import { JoinedClasses } from "./joined-classes";
-import { LibraryPage } from "./library-page";
 import { MembersCard } from "./members-card";
 import { PerformancePage } from "./performance-page";
 import { PhotoPrompt, PhotoSwitch } from "../../shared/components/photo-choice";
@@ -43,7 +48,7 @@ import { MentorMenu } from "./mentor-menu";
 import { MentorWelcome } from "./mentor-welcome";
 import { oneTrade } from "../../shared/results/one-trade";
 import { StudentsPage } from "./students-page";
-import { TradePage } from "./trade-page";
+import { TradePage } from "../../shared/trade-view/trade-page";
 import type { Place } from "../../shared/class-places";
 import type { JoinedClass } from "../../shared/server/joining";
 import { ClassSettings, NewClass } from "./class-forms";
@@ -109,15 +114,6 @@ export function MentorPages({
       />
     );
 
-  if (place.at === "library")
-    return (
-      <div className="space-y-6">
-        <MentorMenu at="library" />
-        <ClassTrail back={[{ label: "Mentor dashboard", href: DASHBOARD }]} here="Library" />
-        <LibraryPage library={library} classes={classes} onRemove={remove} />
-      </div>
-    );
-
   const example = "example" in place && place.example;
   const groups = example ? samples : own;
   if (groups.length === 0)
@@ -134,54 +130,40 @@ export function MentorPages({
     );
 
   const open = "classId" in place ? groups.find((g) => g.cls.id === place.classId) : undefined;
-  const top = { label: "Mentor dashboard", href: example ? EXAMPLE : DASHBOARD };
-  if (place.at === "students")
-    return (
-      <div className="space-y-6">
-        <MentorMenu at="students" example={example} />
-        <ClassTrail back={[top]} here="Students" />
-        <StudentsPage
-          groups={groups}
-          members={example ? [] : members}
-          now={now}
-          example={example}
-          problem={example ? null : problem}
-          onChanged={look}
-        />
-      </div>
-    );
-  if (place.at === "progress")
-    return (
-      <div className="space-y-6">
-        <MentorMenu at="progress" example={example} />
-        <ClassTrail
-          back={[
-            top,
-            ...(open
-              ? [
-                  {
-                    label: open.cls.name,
-                    href: addressOf({ at: "class", classId: open.cls.id, example }),
-                  },
-                ]
-              : []),
-          ]}
-          here="Student progress"
-        />
-        <PerformancePage
-          groups={groups}
-          classId={open?.cls.id}
-          studentId={place.student}
-          example={example}
-          now={now}
-          onPick={(classId, student) =>
-            router.push(addressOf({ at: "progress", classId, student, example }), { scroll: false })
-          }
-        />
-      </div>
-    );
-  // An address to a class that isn't there (an old link) lands on the dashboard.
-  if (!open || place.at === "dashboard" || place.at === "teach")
+  // Every page outside one class: the classes, every student, progress across classes.
+  if (!open) {
+    if (place.at === "students")
+      return (
+        <div className="space-y-6">
+          <MentorMenu at="students" example={example} />
+          <StudentsPage
+            groups={groups}
+            members={example ? [] : members}
+            now={now}
+            example={example}
+            problem={example ? null : problem}
+            onChanged={look}
+          />
+        </div>
+      );
+    if (place.at === "progress")
+      return (
+        <div className="space-y-6">
+          <MentorMenu at="progress" example={example} />
+          <PerformancePage
+            groups={groups}
+            studentId={place.student}
+            example={example}
+            now={now}
+            onPick={(classId, student) =>
+              router.push(addressOf({ at: "progress", classId, student, example }), {
+                scroll: false,
+              })
+            }
+          />
+        </div>
+      );
+    // The dashboard, and where an old address or a class that isn't there lands.
     return (
       <div className="space-y-6">
         <MentorMenu at="dashboard" example={example} />
@@ -189,12 +171,63 @@ export function MentorPages({
         <AllClasses groups={groups} now={now} example={example} />
       </div>
     );
+  }
 
   const { cls, students } = open;
   const classHref = addressOf({ at: "class", classId: cls.id, example });
+  const assignmentsHref = addressOf({ at: "class", classId: cls.id, tab: "assignments", example });
+  const classMembers = members.filter((m) => m.classId === cls.id);
+  const waiting = classMembers.filter((m) => m.status === "waiting").length;
+  const classDrafts = example ? [] : draftsOf(drafts.drafts, cls.id);
+  /** The one next step the menu's card suggests, most useful first. */
+  const next: NextStep | undefined = example
+    ? undefined
+    : classDrafts.length > 0
+      ? {
+          title: `${classDrafts.length} ${classDrafts.length === 1 ? "draft" : "drafts"} not posted`,
+          text: "Only you can see them until you post.",
+          action: "Open drafts",
+          href: assignmentsHref,
+        }
+      : !invites[cls.id]
+        ? {
+            title: "Invite your students",
+            text: "One link and one code. They need both to get in.",
+            action: "Get the link and code",
+            href: classHref,
+          }
+        : cls.assignments.length === 0
+          ? {
+              title: "Set the first assignment",
+              text: "Your students see it straight away, or on the day you pick.",
+              action: "New assignment",
+              href: addressOf({
+                at: "class",
+                classId: cls.id,
+                tab: "assignments",
+                adding: true,
+                example,
+              }),
+            }
+          : undefined;
+  /** One page inside this class, beside the class's own menu. */
+  const inClass = (tab: ClassTab, page: React.ReactNode) => (
+    <ClassFrame
+      cls={cls}
+      classes={groups.map((g) => g.cls)}
+      tab={tab}
+      example={example}
+      canAssign={!example}
+      counts={{ today: waiting, assignments: classDrafts.length, students: students.length }}
+      next={next}
+    >
+      {page}
+    </ClassFrame>
+  );
+
   if (place.at === "trade") {
     const found = oneTrade(open, place.student, place.trade, now);
-    // It has a screen of its own, without the mentor's menu: the chart gets the room.
+    // It has a screen of its own, without the class's tabs: the chart gets the room.
     if (found)
       return (
         <TradePage
@@ -210,23 +243,45 @@ export function MentorPages({
           })}
         />
       );
-    return (
-      <div className="space-y-6">
-        <MentorMenu at="dashboard" example={example} />
-        <ClassTrail back={[top, { label: cls.name, href: classHref }]} here="Trade" />
-        <p className="text-muted py-16 text-center text-[14px]">
-          {example || isKnown
-            ? "This trade isn't in the class. The student may have left, or the link is old."
-            : "Loading the trade…"}
-        </p>
-      </div>
+    return inClass(
+      "today",
+      <p className="text-muted py-16 text-center text-[14px]">
+        {example || isKnown
+          ? "This trade isn't in the class. The student may have left, or the link is old."
+          : "Loading the trade…"}
+      </p>,
     );
   }
+  if (place.at === "students")
+    return inClass(
+      "students",
+      <StudentsPage
+        groups={[open]}
+        members={example ? [] : members.filter((m) => m.classId === cls.id)}
+        now={now}
+        example={example}
+        problem={example ? null : problem}
+        onChanged={look}
+      />,
+    );
+  if (place.at === "progress")
+    return inClass(
+      "progress",
+      <PerformancePage
+        groups={groups}
+        classId={cls.id}
+        studentId={place.student}
+        example={example}
+        now={now}
+        onPick={(classId, student) =>
+          router.push(addressOf({ at: "progress", classId, student, example }), { scroll: false })
+        }
+      />,
+    );
   if (place.at === "settings")
-    return (
+    return inClass(
+      "settings",
       <div className="space-y-5">
-        <MentorMenu at="dashboard" />
-        <ClassTrail back={[top, { label: cls.name, href: classHref }]} here="Settings" />
         <ClassSettings
           key={cls.id}
           cls={cls}
@@ -244,7 +299,38 @@ export function MentorPages({
             )
           }
         />
-      </div>
+      </div>,
+    );
+  if (place.at !== "class") return null;
+
+  if (place.tab === "assignments" || place.adding)
+    return inClass(
+      "assignments",
+      <AssignmentsTab
+        cls={cls}
+        students={students}
+        now={now}
+        example={example}
+        adding={!!place.adding}
+        draftId={place.draft}
+        use={place.use}
+        library={example ? [] : library}
+        drafts={example ? [] : drafts.drafts}
+        onAssign={
+          example
+            ? undefined
+            : (made: AssignmentDraft[]) => {
+                assign(cls.id, made);
+                // The new one shows on Today, whichever was open before.
+                router.replace(classHref);
+              }
+        }
+        onKeepDraft={drafts.keep}
+        onRemoveDraft={drafts.remove}
+        onCancelTask={example ? undefined : (taskId: string) => cancelTask(cls.id, taskId)}
+        onRemoveSaved={remove}
+        onCloseForm={() => router.replace(assignmentsHref)}
+      />,
     );
 
   /**
@@ -268,32 +354,23 @@ export function MentorPages({
     onChoose: (show: boolean) => sharePhoto(cls.id, show),
   };
   const changes = {
-    onAssign: (drafts: AssignmentDraft[]) => {
-      assign(cls.id, drafts);
-      // The new one shows, whichever was open before.
+    onAssign: (made: AssignmentDraft[]) => {
+      assign(cls.id, made);
       router.replace(classHref);
     },
-    onCancelTask: (taskId: string) => cancelTask(cls.id, taskId),
     onSaveTask: isFull ? undefined : keep,
     library,
-    drafts: drafts.drafts,
-    onKeepDraft: drafts.keep,
-    onRemoveDraft: drafts.remove,
-    onChangeClass: () => router.push(addressOf({ at: "settings", classId: cls.id })),
     onNewInvite: makeInvite,
     canInvite: signedIn,
     invite: invites[cls.id],
     // A mentor who isn't signed in has no students anywhere.
     studentsKnown: isKnown || !signedIn,
+    // Someone waiting to be let in comes first: it was easy to miss further down.
+    waiting,
     joining: openIds.has(cls.id) ? (
       <>
         <PhotoPrompt {...photo} />
-        <MembersCard
-          classId={cls.id}
-          members={members.filter((m) => m.classId === cls.id)}
-          problem={problem}
-          onChanged={look}
-        />
+        <MembersCard classId={cls.id} members={classMembers} problem={problem} onChanged={look} />
         <PhotoSwitch {...photo} />
       </>
     ) : (
@@ -315,29 +392,18 @@ export function MentorPages({
         onMove: (studentId: string, to: string | null) => moveStudent(cls.id, studentId, to),
         onUndoMove: (studentId: string) => undoMove(cls.id, studentId),
       };
-  return (
-    <div className="space-y-6">
-      <MentorMenu at="dashboard" example={example} />
-      <ClassTrail
-        back={[top]}
-        here={cls.name}
-        classes={groups.map((g) => g.cls)}
-        openId={cls.id}
-        example={example}
-      />
-      <ClassHome
-        // So a half-filled form never follows you to another class.
-        key={`${cls.id} ${place.student ?? ""} ${place.use ?? ""}`}
-        cls={cls}
-        students={students}
-        firstStudent={place.student}
-        taskId={place.task}
-        use={place.use}
-        now={now}
-        example={example}
-        {...levelActions}
-        {...(example ? { invite: exampleInvite(cls.createdAt) } : changes)}
-      />
-    </div>
+  return inClass(
+    "today",
+    <ClassHome
+      key={`${cls.id} ${place.student ?? ""}`}
+      cls={cls}
+      students={students}
+      firstStudent={place.student}
+      taskId={place.task}
+      now={now}
+      example={example}
+      {...levelActions}
+      {...(example ? { invite: exampleInvite(cls.createdAt) } : changes)}
+    />,
   );
 }

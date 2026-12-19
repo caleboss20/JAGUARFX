@@ -16,6 +16,8 @@ import { extrasNav, platformNav, realNav } from "@/config/site";
 import { cn } from "@/lib/utils";
 import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
 import { useClasses } from "@/features/classes/mentor/use-classes";
+import { IN_A_CLASS_KEY } from "@/features/classes/student/use-joined";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import { EMPTY_REVIEW, reviewProgress, useReviews } from "@/features/journal/journal-store";
 import { useAccounts, usePaperAccount } from "@/features/trade/paper-engine";
 
@@ -39,14 +41,17 @@ function useIsActive() {
 }
 
 /**
- * Class: under Extras until you have one, then in the main list below
- * Challenges, so it takes no room from people who don't teach.
+ * Class: under Extras until you teach one or join one, then in the main list below
+ * Challenges, so it takes no room from people who use neither. Students joined a
+ * class too: before 19 Dec 2026 only mentors got it in the main list.
  */
 const CLASS_ITEM = { label: "Class", href: "/class", icon: Users };
 function useNavWithClass() {
   const { classes } = useClasses();
+  const [inAClass] = useLocalPref<boolean>(IN_A_CLASS_KEY, false);
   if (!CLASSES_READY) return { main: platformNav, extras: extrasNav };
-  if (classes.length === 0) return { main: platformNav, extras: [CLASS_ITEM, ...extrasNav] };
+  if (classes.length === 0 && !inAClass)
+    return { main: platformNav, extras: [CLASS_ITEM, ...extrasNav] };
   const main = platformNav.flatMap((x) => (x.href === "/challenges" ? [x, CLASS_ITEM] : [x]));
   return { main, extras: extrasNav };
 }

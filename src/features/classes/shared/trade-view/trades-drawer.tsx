@@ -9,15 +9,16 @@ import { useState } from "react";
 import { ResizeEdge } from "@/components/resize-edge";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
-import { DataTable } from "../../shared/components/data-table";
-import { Result } from "../../shared/components/trade-list";
-import { clockTime, shortDay } from "../../shared/components/words";
-import { nthText } from "../../shared/results/day-order";
-import type { OneTrade } from "../../shared/results/one-trade";
-import { lengthText, sessionText } from "../../shared/results/trade-facts";
-import { marketName } from "../../shared/rules/class-rules";
-import { BREAK_TEXT, resultR } from "../../shared/rules/trade-rules";
+import { DataTable } from "../components/data-table";
+import { Result } from "../components/trade-list";
+import { clockTime, shortDay } from "../components/words";
+import { nthText } from "../results/day-order";
+import type { OneTrade } from "../results/one-trade";
+import { lengthText, sessionText } from "../results/trade-facts";
+import { marketName } from "../rules/class-rules";
+import { BREAK_TEXT, resultR } from "../rules/trade-rules";
 import { placesOf } from "./trade-details";
+import { VIEW_WORDS, type Viewer } from "./viewer";
 
 const STRIP_HEIGHT = 36;
 const FIRST_HEIGHT = 260;
@@ -27,15 +28,18 @@ const MOST_OF_WINDOW = 0.7;
 export function TradesDrawer({
   found,
   hrefOf,
+  viewer,
 }: {
   found: OneTrade;
   hrefOf: (tradeId: string) => string;
+  viewer: Viewer;
 }) {
+  const words = VIEW_WORDS[viewer];
   const [open, setOpen] = useLocalPref<boolean>("jaguar-review-trades-open", false);
   const [height, setHeight] = useLocalPref<number>("jaguar-review-trades-height", FIRST_HEIGHT);
   return (
     <section
-      aria-label="All their trades in this class"
+      aria-label={words.allLong}
       className="border-border bg-background relative flex shrink-0 flex-col border-t"
       // A height dragged on a taller screen must not push the chart off this one.
       style={{ height: open ? `min(${height}px, ${MOST_OF_WINDOW * 100}vh)` : STRIP_HEIGHT }}
@@ -53,7 +57,7 @@ export function TradesDrawer({
         className="hover:bg-foreground/5 flex shrink-0 items-center gap-2 px-4 text-[12px] font-medium transition-colors"
         style={{ height: STRIP_HEIGHT - 1 }}
       >
-        All their trades
+        {words.all}
         <span className="text-muted tabular font-normal">{found.count}</span>
         <ChevronUp
           aria-hidden
@@ -62,7 +66,7 @@ export function TradesDrawer({
       </button>
       {open && (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          <Trades found={found} hrefOf={hrefOf} />
+          <Trades found={found} hrefOf={hrefOf} label={words.allLong} />
         </div>
       )}
     </section>
@@ -73,7 +77,15 @@ const TRADES_SHOWN = 20;
 const TRADES_MORE = 50;
 
 /** The latest first, to jump to any of them. */
-function Trades({ found, hrefOf }: { found: OneTrade; hrefOf: (tradeId: string) => string }) {
+function Trades({
+  found,
+  hrefOf,
+  label,
+}: {
+  found: OneTrade;
+  hrefOf: (tradeId: string) => string;
+  label: string;
+}) {
   const [shown, setShown] = useState(TRADES_SHOWN);
   const latest = [...found.all].reverse();
   const places = placesOf(found);
@@ -81,7 +93,7 @@ function Trades({ found, hrefOf }: { found: OneTrade; hrefOf: (tradeId: string) 
     <>
       <DataTable
         dense
-        label="All their trades in this class"
+        label={label}
         columns={[
           { name: "Trade" },
           { name: "Opened" },

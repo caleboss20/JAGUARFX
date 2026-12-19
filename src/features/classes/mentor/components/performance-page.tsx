@@ -26,7 +26,7 @@ import { Select } from "../../shared/components/form-field";
 import { ResultLine } from "./result-line";
 import { StudentFocus, StudentPlaces } from "./student-focus";
 import { Face } from "../../shared/components/face";
-import { TradeBars } from "../../shared/components/trade-bars";
+import { BarsWithTrades } from "../../shared/components/bar-trades";
 import { rText, resultColour } from "../../shared/components/words";
 
 const PERIODS = [
@@ -184,6 +184,7 @@ export function PerformancePage({
           places={byDayOrder(shown, p.trades)}
           who={who}
           onPick={onPick}
+          example={example}
           hrefOf={({ trade, task }) => {
             // The student may be in several classes: the trade's assignment tells which one.
             const its = shown.find(
@@ -214,8 +215,10 @@ function Results({
   who,
   onPick,
   hrefOf,
+  example,
 }: {
   p: Performance;
+  example: boolean;
   /** Their 1st, 2nd, 3rd trade of a day. */
   places: ReturnType<typeof byDayOrder>;
   hrefOf: (trade: JudgedTrade) => string;
@@ -247,7 +250,19 @@ function Results({
       />
       <div className="grid gap-5 @2xl:grid-cols-2">
         <Panel title={`Are they keeping the rules? Trades each ${p.by}`}>
-          <TradeBars bars={periods} />
+          <BarsWithTrades
+            bars={periods}
+            showWho
+            hrefOf={(t) =>
+              addressOf({
+                at: "trade",
+                classId: t.cls.id,
+                student: t.student.id,
+                trade: t.trade.id,
+                example,
+              })
+            }
+          />
           {p.hidden > 0 && (
             <p className="text-muted mt-2 text-[12.5px]">
               The newest {periods.length} {p.by}s. The totals count every trade.

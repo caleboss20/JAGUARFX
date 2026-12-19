@@ -50,7 +50,7 @@ export function OpenNowCard({
           checked.
         </p>
       ) : (
-        <ul className="divide-border mt-3 divide-y">
+        <ul className="mt-3 space-y-1">
           {trades
             .slice(0, all ? undefined : SHOWN)
             .map(({ cls, student, trade: t, task, breaks }) => (

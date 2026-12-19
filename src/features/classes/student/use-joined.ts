@@ -5,7 +5,8 @@
  * page, not the mentor's), so it also says whether it knows the answer yet:
  * guessing would flash the wrong page. The order form uses it too (class-desk.tsx).
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import { useAccount } from "@/features/auth/auth-store";
 import type { Assignment } from "../shared/rules/class-rules";
 import {
@@ -20,6 +21,12 @@ import {
 import type { JoinedClass, Member } from "../shared/server/joining";
 import type { StudentTrade } from "../shared/rules/trade-rules";
 import { useLookAgain } from "../shared/server/use-look-again";
+
+/**
+ * True once this person is in a class or waiting for one, so the sidebar can show
+ * Class in its main list (platform-nav.tsx) without asking the database on every page.
+ */
+export const IN_A_CLASS_KEY = "jaguar-class-member";
 
 /** While a mentor still has to answer, look this often. */
 const WAITING_MS = 20_000;
@@ -76,6 +83,12 @@ export function useJoined(isWanted = true) {
       setProblem(wordsOf(e)); // and keep the classes already on screen
     }
   }, [me]);
+  const [, setInAClass] = useLocalPref<boolean>(IN_A_CLASS_KEY, false);
+  const count = classes?.length;
+  // Only once the answer is known: a guess would move the sidebar about.
+  useEffect(() => {
+    if (count !== undefined) setInAClass(count > 0);
+  }, [count, setInAClass]);
   const has = (status: JoinedClass["status"]) => classes?.some((c) => c.status === status);
   useLookAgain(look, has("waiting") ? WAITING_MS : has("in") ? INSIDE_MS : null);
 

@@ -144,6 +144,23 @@ risk management. The homepage's title and search description say the same.
 Classes have no customers yet, so the cards say only what the app does: no invented people, quotes or numbers.
 It is hidden on the live site until classes open (`CLASSES_READY`).
 
+**One way around a class (19 Dec 2026).** Every page inside a class sits beside the class's own side menu
+(`mentor/components/class-frame.tsx`), and Jaguar's sidebar folds to icons while it shows (`foldSidebarForMenu`), coming
+back on other pages. The menu lists the class's pages (Today, Assignments, Students, Progress, Settings) with a number
+for what waits there, then all the mentor's classes, and at its foot a card fading into amber with the one next step
+(post drafts, invite students, or set a first assignment). New assignment is the one main button, top right. The
+menu can be hidden and stays hidden on that device. Today shows what needs the mentor, with anyone waiting to join
+first; Assignments holds drafts, posted and saved ones; the Library page is gone and its address opens the class list.
+Students: Today and Messages sit at the top of their class column, Class moves into the main sidebar list once they
+join, and the page after asking to join has a button onward. Refusing a student and cancelling an assignment now ask
+in a window first.
+
+**Every bar opens its trades (19 Dec 2026).** On the trade charts (the student's last 7 days, the mentor's dashboard
+and Progress), pressing a bar lists that day's trades under it, broken rules first, each with the exact rule in plain
+words ("Risked too much: the limit is 1%"). A row opens the trade on its full chart with replay: mentors get their trade
+screen, students the same screen about their own trade (`shared/trade-view`, worded by `viewer.ts`: "Your mentor's
+rules", "What you wrote before it"). A student's trade has its own address (`&trade=ID` on their class page).
+
 **Draft assignments (19 Dec 2026).** A mentor can save an assignment as a draft, half finished or not, and see a
 preview of what students will read. Drafts stay in the mentor's own save (`jaguar-class-drafts`) and never reach the
 class. "Post to students" first asks, naming the class and how many students it goes to.

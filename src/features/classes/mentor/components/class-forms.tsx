@@ -22,7 +22,7 @@ export function NewClass({ first, onSave }: { first: boolean; onSave: (d: ClassD
   return (
     <div className="space-y-5">
       <ClassTrail
-        back={[{ label: first ? "Class" : "Mentor dashboard", href: DASHBOARD }]}
+        back={[{ label: first ? "Class" : "Your classes", href: DASHBOARD }]}
         here="New class"
       />
       <ClassEditor

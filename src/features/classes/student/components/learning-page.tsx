@@ -34,11 +34,13 @@ import { ClassTrail } from "../../shared/components/class-trail";
 import { JoinByLink } from "./join-by-link";
 import { MyClasses, type MyClass } from "./my-classes";
 import { MyLevels } from "./my-levels";
-import { PaneButton } from "./pane-button";
+import { PaneButton } from "../../shared/components/pane-button";
 import { PhotoPrompt, PhotoSwitch } from "../../shared/components/photo-choice";
 import { LookSettings } from "./look-settings";
 import { StudentHome, type StudentTab } from "./student-home";
 import { Opening } from "../../shared/components/opening";
+import { oneTrade } from "../../shared/results/one-trade";
+import { TradePage } from "../../shared/trade-view/trade-page";
 
 const DASHBOARD = addressOf({ at: "dashboard", example: false });
 
@@ -60,6 +62,7 @@ export function LearningPage({
   samples,
   classId,
   tab = "class",
+  trade,
   example,
   teaches,
   now,
@@ -68,6 +71,8 @@ export function LearningPage({
   /** The class that is open, from the web address; the first one when it names none. */
   classId?: string;
   tab?: StudentTab;
+  /** One of their own trades to show on its chart, from the web address. */
+  trade?: string;
   example: boolean;
   /** They have classes of their own too, so there is a dashboard to go back to. */
   teaches: boolean;
@@ -81,7 +86,7 @@ export function LearningPage({
   const [savedColours, setSavedColours] = useLocalPref<string>(COLOURS_KEY, "");
   const router = useRouter();
   const picked = useMemo(() => readPicked(savedColours), [savedColours]);
-  const top = { label: teaches ? "Mentor dashboard" : "Class", href: DASHBOARD };
+  const top = { label: teaches ? "Classes you teach" : "Class", href: DASHBOARD };
   const mine: MyClass[] = example
     ? samples.map(({ cls, students }, i) => ({
         cls,
@@ -101,6 +106,24 @@ export function LearningPage({
   const picture = useMemo(() => readPicture(savedPicture), [savedPicture]);
   if (!open) return isKnown || problem ? <ClassChoice problem={problem} /> : <Opening />;
   const { cls } = open;
+  const classHref = addressOf({ at: "learning", classId: cls.id, tab: "class", example });
+  if (trade) {
+    // The same screen the mentor sees, with the student's own words (shared/trade-view).
+    const found = oneTrade({ cls, students: [open.me] }, open.me.id, trade, now);
+    if (found)
+      return (
+        <TradePage
+          found={found}
+          now={now}
+          example={example}
+          viewer="student"
+          hrefOf={(id) =>
+            addressOf({ at: "learning", classId: cls.id, tab: "class", trade: id, example })
+          }
+          backHref={classHref}
+        />
+      );
+  }
   const look = inColour(open.colour);
   const photo = {
     classId: cls.id,
@@ -138,6 +161,7 @@ export function LearningPage({
               openId={cls.id}
               now={now}
               example={example}
+              tab={tab}
               onHide={setListHidden}
             >
               {!example && <JoinByLink />}
@@ -149,6 +173,7 @@ export function LearningPage({
           {...open}
           now={now}
           tab={tab}
+          showTabs={listHidden}
           example={example}
           picture={picture}
           onTrade={example || open.isWaiting ? undefined : tradeForClass}

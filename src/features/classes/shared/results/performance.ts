@@ -51,6 +51,8 @@ export type Period = {
   broken: number;
   /** Everything made or lost up to its end, in R. */
   runningR: number;
+  /** The trades in it, so its bar can list them. */
+  trades: Judged[];
 };
 
 /** Is a student keeping the rules more often than before? */
@@ -222,7 +224,7 @@ function periodsOf(
     const mine = piles.get(from) ?? [];
     const clean = mine.filter(isClean).length;
     runningR += sum(inR(mine));
-    periods.push({ from, clean, broken: mine.length - clean, runningR });
+    periods.push({ from, clean, broken: mine.length - clean, runningR, trades: mine });
   }
   const newest = periods.slice(-MOST_BARS[by]);
   return { by, periods: newest, hidden: periods.length - newest.length };

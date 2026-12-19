@@ -1,6 +1,8 @@
 "use client";
 /**
- * The mentor's class:
+ * A class's Today tab: what needs the mentor now. Its name, tabs and main button are
+ * in class-frame.tsx; assignments, drafts and saved ones are on the Assignments tab
+ * (assignments-tab.tsx).
  *
  *   [ who needs you ]             [ invite code, on amber ]
  *   [ the students, worst first ] [ the one you picked ]
@@ -9,9 +11,9 @@
  * the sidebar can be wide, narrow or hidden. Every figure comes from class-rules.ts.
  */
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import {
   classMistakes,
   classProgress,
@@ -28,9 +30,6 @@ import type { Invite } from "../../shared/server/invites";
 import { studentLevels } from "../../shared/results/performance";
 import { currentTask } from "../../shared/rules/task-dates";
 import { isInLibrary, type TaskTemplate } from "../task-library";
-import { draftName, draftsOf, type DraftForm, type TaskDraft } from "../task-drafts";
-import { AskFirst } from "../../shared/components/ask-first";
-import { AssignmentForm } from "./assignment-form";
 import { ChartAnswers } from "./chart-answers";
 import { InviteCard } from "./invite-card";
 import { LevelMove, type LevelActions } from "./level-move";
@@ -40,8 +39,7 @@ import { OpenNowCard } from "./open-now-card";
 import { PawTrail } from "./paw-trail";
 import { RuleList } from "./rule-list";
 import { StudentProgress } from "./student-progress";
-import { TaskList } from "./task-list";
-import { lessonLine, shortDay, studentCount, taskLine } from "../../shared/components/words";
+import { shortDay, studentCount, taskLine } from "../../shared/components/words";
 
 /** The same page for the example class; the actions it isn't given simply don't show. */
 export function ClassHome({
@@ -49,20 +47,15 @@ export function ClassHome({
   students,
   firstStudent,
   taskId,
-  use,
   library = [],
-  drafts = [],
-  onKeepDraft,
-  onRemoveDraft,
   now,
   onAssign,
-  onCancelTask,
   onSaveTask,
-  onChangeClass,
   invite,
   canInvite = false,
   onNewInvite,
   joining,
+  waiting = 0,
   studentsKnown = true,
   onMove,
   onUndoMove,
@@ -74,38 +67,22 @@ export function ClassHome({
   firstStudent?: string;
   /** The assignment to show; the current one when left out. */
   taskId?: string;
-  /** A saved assignment to set here, which opens the form. */
-  use?: string;
   library?: TaskTemplate[];
-  /** Every class's drafts; this page shows its own. Left out for the example class. */
-  drafts?: TaskDraft[];
-  onKeepDraft?: (classId: string, form: DraftForm, id?: string) => string;
-  onRemoveDraft?: (id: string) => void;
   now: number;
   /** Left out for the example class, which can't be changed. */
   onAssign?: (drafts: AssignmentDraft[]) => void;
-  onCancelTask?: (taskId: string) => void;
   onSaveTask?: (task: Assignment) => void;
-  onChangeClass?: () => void;
   invite?: Invite;
   canInvite?: boolean;
   onNewInvite?: () => Promise<string | null>;
   /** Who wants to join and who is in, once there has been an invite. */
   joining?: ReactNode;
+  /** How many wait to be let in; then joining comes first, where it can't be missed. */
+  waiting?: number;
   /** False while we can't tell who is in, so the page never claims there is nobody. */
   studentsKnown?: boolean;
   example?: boolean;
 } & LevelActions) {
-  const from = library.find((t) => t.id === use);
-  const [setting, setSetting] = useState(!!from);
-  const mine = draftsOf(drafts, cls.id);
-  // The draft open in the form, if the form holds one.
-  const [draftId, setDraftId] = useState<string>();
-  const openDraft = mine.find((d) => d.id === draftId);
-  const closeForm = () => {
-    setSetting(false);
-    setDraftId(undefined);
-  };
   // With nothing started yet, the first one to come is worth showing.
   const task =
     cls.assignments.find((a) => a.id === taskId) ?? currentTask(cls, now) ?? cls.assignments.at(-1);
@@ -122,89 +99,8 @@ export function ClassHome({
 
   return (
     <div className="@container space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1
-            dir="auto"
-            className="font-display truncate text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight"
-          >
-            {cls.name}
-          </h1>
-          <p className="text-muted tabular mt-1 text-[14px]">
-            {[studentsKnown && studentCount(students.length), lessonLine(cls, now)]
-              .filter(Boolean)
-              .join(". ")}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <ButtonLink
-            href={addressOf({ at: "progress", classId: cls.id, example })}
-            variant="secondary"
-            className="h-10"
-          >
-            Student progress
-          </ButtonLink>
-          {onChangeClass && (
-            <Button variant="secondary" onClick={onChangeClass} className="h-10">
-              Class settings
-            </Button>
-          )}
-          {onAssign && task && !setting && (
-            <Button variant="secondary" onClick={() => setSetting(true)} className="h-10">
-              New assignment
-            </Button>
-          )}
-        </div>
-      </header>
-
-      {mine.length > 0 && !setting && onAssign && (
-        <section aria-labelledby="drafts-title" className="bg-surface rounded-2xl p-5">
-          <h2 id="drafts-title" className="text-[15px] font-semibold">
-            Drafts <span className="text-muted font-normal">· only you see them</span>
-          </h2>
-          <ul className="mt-3 space-y-2">
-            {mine.map((d) => (
-              <li
-                key={d.id}
-                className="bg-surface-raised flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p dir="auto" className="truncate text-[14px] font-medium">
-                    {draftName(d)}
-                  </p>
-                  <p className="text-muted text-[12.5px]">
-                    Saved {shortDay(d.savedAt, cls.timeZone)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Button
-                    variant="secondary"
-                    className="h-9"
-                    onClick={() => {
-                      setDraftId(d.id);
-                      setSetting(true);
-                    }}
-                  >
-                    Open
-                  </Button>
-                  {onRemoveDraft && (
-                    <AskFirst
-                      action="Delete"
-                      title={`Delete the draft "${draftName(d)}"?`}
-                      text="It was never posted, so no student has seen it. This can't be undone."
-                      yes="Delete it"
-                      no="Keep it"
-                      onYes={() => onRemoveDraft(d.id)}
-                    />
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {openTasks.length > 1 && !setting && (
+      {waiting > 0 && joining}
+      {openTasks.length > 1 && (
         <nav aria-label="Open assignments" className="flex flex-wrap gap-1.5">
           {openTasks.map((a) => (
             <Link
@@ -225,35 +121,8 @@ export function ClassHome({
         </nav>
       )}
 
-      <div
-        className={cn(
-          "grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]",
-          // The assignment form can be long; the invite card shouldn't stretch beside it.
-          setting && "items-start",
-        )}
-      >
-        {setting && onAssign ? (
-          <AssignmentForm
-            cls={cls}
-            from={from}
-            library={library}
-            now={now}
-            key={draftId ?? "new"}
-            draft={openDraft}
-            studentCount={students.length}
-            onCancel={closeForm}
-            onKeepDraft={(form, id) => {
-              onKeepDraft?.(cls.id, form, id);
-              closeForm();
-            }}
-            onSave={(made) => {
-              onAssign(made);
-              // Posted, so it is no longer a draft.
-              if (openDraft) onRemoveDraft?.(openDraft.id);
-              closeForm();
-            }}
-          />
-        ) : task ? (
+      <div className={cn("grid gap-5 @2xl:grid-cols-[1fr_260px] @4xl:grid-cols-[1fr_320px]")}>
+        {task ? (
           <TaskCard
             task={task}
             progress={progress}
@@ -273,9 +142,18 @@ export function ClassHome({
               <RuleList rules={cls} />
             </div>
             {onAssign && (
-              <Button onClick={() => setSetting(true)} className="mt-5 h-11 px-6 font-semibold">
+              <ButtonLink
+                href={addressOf({
+                  at: "class",
+                  classId: cls.id,
+                  tab: "assignments",
+                  adding: true,
+                  example,
+                })}
+                className="mt-5 h-11 px-6 font-semibold"
+              >
                 Set an assignment
-              </Button>
+              </ButtonLink>
             )}
           </div>
         )}
@@ -294,7 +172,7 @@ export function ClassHome({
         </p>
       )}
 
-      {joining}
+      {waiting === 0 && joining}
 
       {students.length > 0 && (
         <OpenNowCard groups={[{ cls, students }]} now={now} example={example} />
@@ -333,16 +211,6 @@ export function ClassHome({
           tradeHref={(student, trade) =>
             addressOf({ at: "trade", classId: cls.id, student, trade, example })
           }
-        />
-      )}
-      {cls.assignments.length > 0 && (
-        <TaskList
-          cls={cls}
-          students={students}
-          openId={task?.id}
-          now={now}
-          example={example}
-          onCancel={onCancelTask}
         />
       )}
       {cls.levels.length > 0 && <LevelsCard students={students} at={at} {...path} />}

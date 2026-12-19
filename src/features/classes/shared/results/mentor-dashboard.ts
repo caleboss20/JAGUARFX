@@ -7,6 +7,7 @@ import {
   classProgress,
   needsMentor,
   type Assignment,
+  type CheckedTrade,
   type MentorClass,
   type Progress,
   type Student,
@@ -21,8 +22,17 @@ export type ClassGroup = { cls: MentorClass; students: Student[] };
 /** The same, checked against the assignment that is on now. */
 export type GroupProgress = ClassGroup & { task: Assignment | undefined; progress: Progress[] };
 
-/** Assignment trades that closed on one day. */
-export type TradeDay = { date: string; clean: number; broken: number };
+/** One trade behind a bar: what it was, whose, in which class. */
+export type BarTrade = {
+  trade: CheckedTrade;
+  student: Student;
+  cls: MentorClass;
+  /** Its assignment, for the rules it was checked against. */
+  task?: Assignment;
+};
+
+/** Assignment trades that closed on one day, and the trades themselves, so a bar can list them. */
+export type TradeDay = { date: string; clean: number; broken: number; trades: BarTrade[] };
 
 /** Every figure on the mentor's dashboard. */
 export type Dashboard = {
@@ -52,7 +62,9 @@ export function dashboardOf(groups: ClassGroup[], now: number, zone: string): Da
     const task = currentTask(g.cls, now);
     return { ...g, task, progress: task ? classProgress(g.students, task, now) : [] };
   });
-  const all = checked.flatMap((g) => g.progress.map((progress) => ({ cls: g.cls, progress })));
+  const all = checked.flatMap((g) =>
+    g.progress.map((progress) => ({ cls: g.cls, task: g.task, progress })),
+  );
   const trades = all.flatMap((x) => x.progress.trades);
 
   // Counted back by date, not by 24 hours, so a clock change can't skip or repeat a day.
@@ -61,11 +73,15 @@ export function dashboardOf(groups: ClassGroup[], now: number, zone: string): Da
     date: new Date(today - (DAYS_SHOWN - 1 - i) * DAY).toISOString().slice(0, 10),
     clean: 0,
     broken: 0,
+    trades: [],
   }));
-  for (const t of trades) {
-    const day = days.find((d) => d.date === dateIn(t.closedAt, zone));
-    if (day) day[isBroken(t) ? "broken" : "clean"] += 1;
-  }
+  for (const { cls, task, progress } of all)
+    for (const t of progress.trades) {
+      const day = days.find((d) => d.date === dateIn(t.closedAt, zone));
+      if (!day) continue;
+      day[isBroken(t) ? "broken" : "clean"] += 1;
+      day.trades.push({ trade: t, student: progress.student, cls, task });
+    }
 
   return {
     groups: checked,

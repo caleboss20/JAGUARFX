@@ -15,7 +15,7 @@ export function JoinedClasses({ joined }: { joined: JoinedClass[] }) {
   return (
     <section className={cn(FLAT_CARD, "p-6")}>
       <h2 className="text-[17px] font-semibold">Classes you joined</h2>
-      <ul className="divide-border divide-y">
+      <ul className="space-y-1">
         {joined.map(({ id, status, settings }) => (
           <li key={id} className="flex items-center justify-between gap-4 py-3">
             <div className="min-w-0">

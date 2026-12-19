@@ -27,7 +27,7 @@ import { greeting, headlineOf, studentTask, tradesAsked, type StudentTask } from
 import { SOFT_CARD } from "../../shared/components/figures";
 import { RuleBoard } from "./rule-board";
 import { TradeList } from "../../shared/components/trade-list";
-import { TradeBars } from "../../shared/components/trade-bars";
+import { BarsWithTrades } from "../../shared/components/bar-trades";
 import { TradeMarks } from "./trade-marks";
 import { shortDay, taskLine } from "../../shared/components/words";
 
@@ -47,6 +47,7 @@ export function StudentHome({
   after,
   onTrade,
   notice,
+  showTabs = true,
   children,
 }: {
   cls: MentorClass;
@@ -64,6 +65,8 @@ export function StudentHome({
   onTrade?: () => void;
   /** Something to answer, above everything else. */
   notice?: ReactNode;
+  /** Today and Messages up here too: only while the side menu that has them is hidden. */
+  showTabs?: boolean;
   /** Under everything else: leaving the class, joining another. */
   children?: ReactNode;
 }) {
@@ -86,7 +89,7 @@ export function StudentHome({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Tabs classId={cls.id} tab={tab} example={example} />
+          {showTabs && <Tabs classId={cls.id} tab={tab} example={example} />}
           {after}
         </div>
       </header>
@@ -94,14 +97,15 @@ export function StudentHome({
       {tab === "messages" ? (
         <Messages mentorName={cls.mentorName} />
       ) : (
-        <Overview {...{ cls, me, now, isWaiting, picture, onTrade }} />
+        <Overview {...{ cls, me, now, isWaiting, picture, onTrade, example }} />
       )}
       {children}
     </div>
   );
 }
 
-const TAB_NAMES: Record<StudentTab, string> = { class: "My class", messages: "Messages" };
+// "Today", the same word as the mentor's first tab: what to do now.
+const TAB_NAMES: Record<StudentTab, string> = { class: "Today", messages: "Messages" };
 
 /** Links, so Back works and a tab can be opened by its address. */
 function Tabs({ classId, tab, example }: { classId: string; tab: StudentTab; example: boolean }) {
@@ -147,6 +151,7 @@ function Overview({
   isWaiting,
   picture,
   onTrade,
+  example,
 }: {
   cls: MentorClass;
   me: Student;
@@ -154,6 +159,7 @@ function Overview({
   isWaiting: boolean;
   picture: BannerPicture;
   onTrade?: () => void;
+  example: boolean;
 }) {
   const open = useMemo(() => studentTask(cls, me, now), [cls, me, now]);
   const zone = deviceTimeZone();
@@ -168,7 +174,11 @@ function Overview({
       <Banner {...{ open, me, now, isWaiting, picture, onTrade }} />
       <div className="grid gap-5 @2xl:grid-cols-2">
         {open && <TaskCard open={open} now={now} />}
-        {trades.length > 0 ? <Week days={week.days} /> : <HowItWorks mentorName={cls.mentorName} />}
+        {trades.length > 0 ? (
+          <Week days={week.days} classId={cls.id} example={example} />
+        ) : (
+          <HowItWorks mentorName={cls.mentorName} />
+        )}
         {trades.length === 0 && questions.length > 0 && <Questions questions={questions} />}
       </div>
       <RuleBoard
@@ -278,20 +288,31 @@ function TaskCard({ open: { task, progress }, now }: { open: StudentTask; now: n
 }
 
 /** The last seven days: trades that kept the rules, and trades that broke one. */
-function Week({ days }: { days: Dashboard["days"] }) {
+function Week({
+  days,
+  classId,
+  example,
+}: {
+  days: Dashboard["days"];
+  classId: string;
+  example: boolean;
+}) {
+  const labelOf = (date: string) =>
+    new Date(date).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
   return (
     <section className={cn(SOFT_CARD, "p-6")}>
       <h2 className="text-[15px] font-semibold">Your trades in the last 7 days</h2>
       <div className="mt-8">
-        <TradeBars
-          bars={days.map((d) => ({
-            ...d,
-            key: d.date,
-            label: new Date(d.date).toLocaleDateString("en-GB", {
-              weekday: "short",
-              timeZone: "UTC",
-            }),
-          }))}
+        <BarsWithTrades
+          bars={days.map((d) => ({ ...d, key: d.date, label: labelOf(d.date) }))}
+          showWho={false}
+          // Their own trade on its chart, with every rule. A real one needs its prices to be
+          // drawn; the example's made-up trades get made-up candles, as on the mentor's side.
+          hrefOf={(t) =>
+            t.trade.prices || example
+              ? addressOf({ at: "learning", classId, tab: "class", trade: t.trade.id, example })
+              : null
+          }
         />
       </div>
     </section>

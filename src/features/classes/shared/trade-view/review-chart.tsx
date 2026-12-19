@@ -24,7 +24,7 @@ import {
   type ChartMarker,
 } from "@/features/trade/components/trade-chart";
 import { cn } from "@/lib/utils";
-import { marketName } from "../../shared/rules/class-rules";
+import { marketName } from "../rules/class-rules";
 
 /** Room to scroll back and see what led to the trade. */
 const BARS_BEFORE = 300;

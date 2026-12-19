@@ -347,6 +347,17 @@ and trust is gone.
 - **Problem:** "Set assignment" sent it to students at once (or on its first day), and once started it couldn't be taken back. The library only kept assignments already set. **Fix:** drafts that only the mentor sees, a preview, and a question before posting that names the class and the number of students. **Guard:** 9 tests in `mentor/tests/task-drafts.test.ts` (damaged saves, odd rules switched off, a damaged past chart dropped, at most 100 drafts). Tried in the browser on the local stand-in.
 - **Found while testing:** the first test used the rule name "stop"; the real one is "noStop", and the reader rightly dropped the unknown name.
 
+### Class navigation made people stop and think (19 Dec 2026)
+
+- **Problem (the founder):** moving between pages, drafts and assignments was confusing. **Cause, counted:** a mentor's class page stacked five kinds of navigation: the app sidebar, a mentor menu, a Back button with a trail, buttons on the class, and one long page. Three things were called "dashboard", two ways led to progress and three led back; drafts, assignments and saved ones sat in three places. **Fix:** first one class bar with five tabs; then, on the founder's idea, a side menu for each class instead (Jaguar's sidebar folds to icons beside it), with counts, the mentor's classes and a next-step card. An Assignments page holds everything about assignments, and Today what needs the mentor. Old addresses still work. **Guard:** `class-places.test.ts` checks that every new address leads back to its place.
+- **Also fixed, found by the founder while testing:** Refuse turned a student away with one click. It now asks, like Remove. Cancelling an assignment used a second click ("Yes, cancel it"), which the founder had rejected before; it now asks in a window too. The divider lines under these lists are gone.
+- **Found while testing:** the first next-step card put white words on its pale part; the fade now reaches solid amber before the words. The local stand-in can't load a student's real classes (it lacks the newer database functions), so the student menu was tried on the example student.
+- **Still open:** the Students and Settings pages repeat their name as a big heading under the page title; "Nobody here yet" on a class's Students tab offers "See your classes". The student side has no "My trades" tab yet.
+
+### "Broke a rule" bars led nowhere (19 Dec 2026)
+
+- **Problem (the founder):** a student saw amber "broke a rule" bars but couldn't see which rule or the chart; nor could the mentor from their charts. **Fix:** each bar is a button that lists its trades with every broken rule; each trade opens on its chart. The mentor's trade screen moved to `shared/trade-view` so students get the same screen about their own trades. **Guard:** `class-places.test.ts` (a student's trade address) and `performance.test.ts` (each bar carries its own trades). Tried in the browser on the example classes: Wednesday's two trades showed "Risked too much: the limit is 1%" and opened on the chart. A real student's own trade couldn't be tried locally: the stand-in lacks the newer database functions.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

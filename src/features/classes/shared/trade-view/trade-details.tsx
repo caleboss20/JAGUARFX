@@ -8,30 +8,28 @@ import { priceInR, type ReplayTrade } from "@/features/journal/replay-trade";
 import { useLiveTick } from "@/features/market/live-store";
 import { formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Replies } from "../../shared/components/replies";
-import { Result } from "../../shared/components/trade-list";
-import { resultColour, rText } from "../../shared/components/words";
-import { dayOrder, nthText } from "../../shared/results/day-order";
-import type { OneTrade } from "../../shared/results/one-trade";
-import {
-  endedAt,
-  lengthText,
-  ruleRows,
-  sessionText,
-  tradeBefore,
-} from "../../shared/results/trade-facts";
-import { BREAK_TEXT, RECORD_TEXT, resultR } from "../../shared/rules/trade-rules";
+import { Replies } from "../components/replies";
+import { Result } from "../components/trade-list";
+import { resultColour, rText } from "../components/words";
+import { dayOrder, nthText } from "../results/day-order";
+import type { OneTrade } from "../results/one-trade";
+import { endedAt, lengthText, ruleRows, sessionText, tradeBefore } from "../results/trade-facts";
+import { BREAK_TEXT, RECORD_TEXT, resultR } from "../rules/trade-rules";
 import { useFurthest } from "./use-furthest";
+import { VIEW_WORDS, type Viewer } from "./viewer";
 
 export function TradeDetails({
   found,
   replay,
   now,
+  viewer,
 }: {
   found: OneTrade;
   replay: ReplayTrade | null;
   now: number;
+  viewer: Viewer;
 }) {
+  const words = VIEW_WORDS[viewer];
   const { trade, task, breaks } = found;
   const record = !found.running && found.trade.record && RECORD_TEXT[found.trade.record];
   return (
@@ -41,17 +39,17 @@ export function TradeDetails({
           <HowItStands found={found} replay={replay} />
         </p>
         <p className={cn("mt-2 font-medium", breaks.length > 0 && "text-brand-ink")}>
-          {breaks.length === 0 ? "Follows your rules" : brokenText(breaks.length)}
+          {breaks.length === 0 ? words.follows : brokenText(breaks.length)}
         </p>
         {record && <p className="text-muted mt-1 text-[12px]">{record}</p>}
         {breaks.includes("record") && (
           <p className="text-brand-ink mt-1 text-[12px]">{BREAK_TEXT.record}</p>
         )}
       </section>
-      <Part title="Your rules">
-        <Rules found={found} />
+      <Part title={words.rules}>
+        <Rules found={found} setBy={words.set} />
       </Part>
-      <Part title="What they wrote before it">
+      <Part title={words.wrote}>
         {task.questions.length > 0 && trade.replies?.length ? (
           <Replies questions={task.questions} replies={trade.replies} plain />
         ) : (
@@ -90,7 +88,7 @@ function RunningResult({ replay }: { replay: ReplayTrade }) {
 }
 
 /** Each rule the mentor set, beside what the student did. */
-function Rules({ found }: { found: OneTrade }) {
+function Rules({ found, setBy }: { found: OneTrade; setBy: string }) {
   const { trade, task, breaks, all } = found;
   const sameTask = closedOf(all.filter((f) => f.task.id === task.id));
   const rows = ruleRows(trade, task, breaks, sameTask);
@@ -110,7 +108,7 @@ function Rules({ found }: { found: OneTrade }) {
             )}
           </p>
           <p className="text-muted mt-0.5 text-[12px]">
-            {row.did}. You set: {row.set}
+            {row.did}. {setBy}: {row.set}
           </p>
         </li>
       ))}

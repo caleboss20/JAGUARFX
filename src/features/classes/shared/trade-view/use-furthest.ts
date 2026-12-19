@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { timeframesFor } from "@/features/journal/replay-timeframes";
 import type { ReplayTrade } from "@/features/journal/replay-trade";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
-import { furthest } from "../../shared/results/trade-facts";
+import { furthest } from "../results/trade-facts";
 
 type Row = [number, string, string, string, string, string];
 type Answer = ReturnType<typeof furthest>;

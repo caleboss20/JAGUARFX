@@ -94,11 +94,13 @@ describe("the figures", () => {
   it("show every week, the quiet ones too, with a running total", () => {
     const { by, periods } = look(g, { days: 30 });
     expect(by).toBe("week");
-    expect(periods).toEqual([
-      { from: "2026-11-30", clean: 1, broken: 0, runningR: -1 },
-      { from: "2026-12-07", clean: 0, broken: 0, runningR: -1 },
-      { from: "2026-12-14", clean: 1, broken: 0, runningR: 1 },
+    expect(periods.map(({ trades, ...p }) => ({ ...p, trades: trades.length }))).toEqual([
+      { from: "2026-11-30", clean: 1, broken: 0, runningR: -1, trades: 1 },
+      { from: "2026-12-07", clean: 0, broken: 0, runningR: -1, trades: 0 },
+      { from: "2026-12-14", clean: 1, broken: 0, runningR: 1, trades: 1 },
     ]);
+    // Each bar carries its own trades, so it can list them when pressed.
+    expect(periods[0].trades[0].trade.closedAt).toBeLessThan(Date.parse(periods[1].from));
   });
   it("show the newest days when the mentor asks for days, and still count every trade", () => {
     const { by, periods, hidden } = look(g, { by: "day" });

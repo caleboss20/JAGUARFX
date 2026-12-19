@@ -10,6 +10,7 @@ import {
   type MentorClass,
   type Student,
 } from "../../shared/rules/class-rules";
+import { AskFirst } from "../../shared/components/ask-first";
 import { FLAT_CARD } from "../../shared/components/figures";
 import { shortDay, taskLine } from "../../shared/components/words";
 
@@ -81,7 +82,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode[] 
   return (
     <div className="mt-4">
       <h3 className="text-muted text-[12.5px] font-medium">{title}</h3>
-      <ul className="divide-border border-border mt-1.5 divide-y border-t">{children}</ul>
+      <ul className="mt-1.5 space-y-0.5">{children}</ul>
     </div>
   );
 }
@@ -101,7 +102,6 @@ function TaskRow({
   finished?: string;
   onCancel?: () => void;
 }) {
-  const [asking, setAsking] = useState(false);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-[13.5px]">
       <Link
@@ -119,14 +119,15 @@ function TaskRow({
         {finished && <span className="text-muted block">{finished}</span>}
       </span>
       {onCancel && (
-        <button
-          type="button"
-          onClick={() => (asking ? onCancel() : setAsking(true))}
-          onBlur={() => setAsking(false)}
-          className="text-[13px] font-medium underline underline-offset-2"
-        >
-          {asking ? "Yes, cancel it" : "Cancel"}
-        </button>
+        // A window that asks, not a second click: a slip shouldn't cancel a lesson.
+        <AskFirst
+          action="Cancel"
+          title={`Cancel "${task.title}"?`}
+          text="It hasn't started, so no student has seen it. This can't be undone."
+          yes="Yes, cancel it"
+          no="Keep it"
+          onYes={onCancel}
+        />
       )}
     </li>
   );
