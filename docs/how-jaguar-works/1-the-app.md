@@ -139,6 +139,11 @@ Trade it, with your risk managed." ("Analyse" replaced "Test", 18 Dec 2026), and
 (`home/what-jaguar-is.tsx`) explains charting, analytics, paper trading and
 risk management. The homepage's title and search description say the same.
 
+**Classes on the homepage (19 Dec 2026).** `home/mentor-showcase.tsx` shows a mentor's photo with "Become a mentor" and
+"Join a class", and four cards: two for mentors, two for students. The founder's reference had customer reviews.
+Classes have no customers yet, so the cards say only what the app does: no invented people, quotes or numbers.
+It is hidden on the live site until classes open (`CLASSES_READY`).
+
 The hero plays a slow, muted jaguar clip in the background
 (`home/hero-video.tsx`): "Majestic Jaguar Resting in Lush Jungle Habitat" from Pexels (awake, looking at you; the sleeping clip used first sent the wrong message), free under the
 Pexels licence (commercial use, no credit required), stored in the project

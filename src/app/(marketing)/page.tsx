@@ -21,6 +21,7 @@ import { LevelsShowcase } from "@/features/marketing/components/home/levels-show
 import { ChallengesShowcase } from "@/features/marketing/components/home/challenges-showcase";
 import { Hero } from "@/features/marketing/components/home/hero";
 import { LiveNewsSection } from "@/features/marketing/components/home/live-news";
+import { MentorShowcase } from "@/features/marketing/components/home/mentor-showcase";
 import { ProductTour } from "@/features/marketing/components/home/product-tour";
 import { WhyJaguar } from "@/features/marketing/components/home/why-jaguar";
 import { WhatJaguarIs } from "@/features/marketing/components/home/what-jaguar-is";
@@ -52,6 +53,7 @@ export default function HomePage() {
       <WhatJaguarIs />
       <ForWho />
       <ProductTour />
+      <MentorShowcase />
       <HuntShowcase />
       <TakeProfitParts />
       <LevelsShowcase />
