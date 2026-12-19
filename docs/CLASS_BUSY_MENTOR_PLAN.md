@@ -161,3 +161,18 @@ proof: he hasn't picked one, tried one or said what he would pay.
    a way to report one who asks.
 6. **Study partners:** two students who agree see each other's kept rules, never their money.
 7. **After the class:** a graduate keeps the record and lessons, and can come back for a monthly check.
+
+## Learn from my mistakes (the founder's own story, 19 Dec 2026; not started)
+
+The founder learned from a mentor's free videos, where he told his own mistakes from years before and what changed.
+Hearing them early kept the founder on the right path and led to building Jaguar.
+
+1. **My mistake, so you skip it:** the mentor saves a mistake in four parts: what I did, what it cost me, what
+   changed, the rule I trade by now. Their own losing chart can go beside it.
+2. **At the right moment:** when a student is about to do the same, or just did, the mentor's story shows once. It
+   advises; the student can go on.
+3. **The rule has a reason:** each class rule can carry the story behind it.
+4. **Students' turn:** a student writes their own in the same four parts. Shared only if they choose.
+5. **How far you are:** the mentor's path with its hard months, so a beginner knows that struggling is normal.
+
+Never use a well-known mentor's name, face or words in Jaguar without their written yes.
