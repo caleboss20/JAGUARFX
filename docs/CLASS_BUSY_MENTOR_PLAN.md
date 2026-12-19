@@ -99,3 +99,24 @@ reason and can be undone, messages wait for the mentor's yes at first, and time 
 
 **Before charging:** licensed prices, checked mentors, the outside security test, and 3 to 5 mentors using it weekly
 who say what they would pay. Nobody has been asked yet.
+
+## Students who grow, and mentors who earn trust (ideas, 19 Dec 2026; not started)
+
+**The loop:** a student improves, can see it, and the mentor has honest proof to show the next student.
+
+1. **One thing to fix this week:** the costliest habit in their own class trades, in plain words, with one step.
+2. **You then and now:** first 10 class trades beside the last 10: rules kept, risk, losses cut on time.
+3. **Your mentor saw this:** a short reply on a trade, and "seen" when there is no reply.
+4. **Think like your mentor:** decide on a past chart first, then see what the mentor did and why.
+5. **Waiting counts:** streaks reward kept rules and days with no good setup. Never reward trading every day.
+6. **A hard day plan:** after a bad day, what happened, half the risk, and the next small step.
+7. **Skill record:** "kept every rule in 46 of 50 trades", checked by Jaguar, shared only if the student chooses.
+8. **The mentor's public class record:** how many students started, finished and kept the rules better by the end.
+   Includes those who left, needs at least 10 students, shows no names without a yes, and never shows profit.
+
+**Avoid:** profit leaderboards (they reward big risks), daily-trade streaks, invented praise, income claims.
+First: 2, 1, then 3. Both 1 and 2 use trades Jaguar already has; 3 needs the database change for replies.
+
+**Setup card:** a mentor's entry range, leverage, targets and stop on every student's chart, with "in the range",
+"not there yet" or "you missed it". Paper only. Live setups can look like trade signals: legal advice before
+charging for them.
