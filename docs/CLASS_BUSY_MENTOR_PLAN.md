@@ -176,3 +176,13 @@ Hearing them early kept the founder on the right path and led to building Jaguar
 5. **How far you are:** the mentor's path with its hard months, so a beginner knows that struggling is normal.
 
 Never use a well-known mentor's name, face or words in Jaguar without their written yes.
+
+## The right lesson at the right moment (ideas, 19 Dec 2026; not started)
+
+1. **The mistake map:** which mistake students usually meet in which week, learned from past groups, so the mentor
+   teaches it the week before. Needs several groups first; shows no names.
+2. **Letter to myself:** written on a calm day, shown to the student after losses, in their own words.
+3. **The storm room:** the class plays a famous wild market day together, candle by candle, hidden until the end.
+4. **Watch me think:** the mentor plays a past chart and says each thought on its candle, also "I'd do nothing here".
+5. **Day 1 box:** the first trade and the reason for it, kept closed and opened on day 90.
+6. **Family tree:** a graduate who becomes a mentor can show who taught them, if both agree.
