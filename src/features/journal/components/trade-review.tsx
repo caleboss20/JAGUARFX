@@ -11,6 +11,7 @@
  * go (nothing is lost if you leave), and a Save button confirms it and takes
  * you to the next trade still waiting for a review.
  */
+import { orderText } from "@/features/trade/entry-text";
 import { useScope } from "@/features/real/scope";
 import { VoiceButton } from "@/components/ui/voice-button";
 import { lotsText } from "@/features/trade/order-math";
@@ -173,7 +174,7 @@ function TradeReviewBody({
           <span className="text-muted">·</span>
           <span className={cn("flex items-center gap-1", buy ? "text-profit" : "text-loss")}>
             {buy ? <ArrowUp className="size-5" /> : <ArrowDown className="size-5" />}
-            {buy ? "Buy" : "Sell"}
+            {orderText(trade.side, trade.entryType)}
           </span>
           <span className="text-muted">·</span>
           <span className="text-muted font-medium">{dateLabel(trade.openedAt)}</span>

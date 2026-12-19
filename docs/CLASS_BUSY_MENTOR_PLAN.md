@@ -10,6 +10,8 @@ clear yes.
 
 ## 1. Fix the first day
 
+**BUILT 19 Dec 2026**, except the last row (it needs the database).
+
 Found by walking a new mentor and a new student through the app (all 12 findings: `CHALLENGES_LOG.md`).
 
 | Problem                                                                                             | Fix                                                                                    | Database |
@@ -210,3 +212,42 @@ Never use a well-known mentor's name, face or words in Jaguar without their writ
 - The mentor sets quiet hours.
 - No broker passwords and no sending money: say so in the chat, and warn when a message looks like it.
 - A minimum age is decided before private messages open. The age itself is still open: ask a lawyer.
+
+## Why a mentor would never go back (ideas pasted by the founder, 19 Dec 2026; not started)
+
+Three headaches to remove: checking the same things again and again, teaching the same setup by copy and paste, and
+students leaving. "Have" says what Jaguar already does.
+
+| Idea                                                                                                              | Have                                                                                          | Missing                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Needs attention queue:** only trades that broke a rule or failed an assignment; the good ones marked as checked | Rules checked on every trade; broken ones first when a bar is opened; "Needs you" on students | One list of trades, marking them as seen, and trades opened during big news as a reason |
+| **Pin and voice note on a candle,** or a quick tag ("Chased candle", "Moved stop")                                | The trade on the full chart                                                                   | Pins, voice, tags, and sending them back                                                |
+| **Mentor against student on one chart:** the mentor's setup over the student's trade                              | Full chart with drawing tools for the mentor                                                  | Sending the marked chart to the student                                                 |
+| **Copy my setup in one link:** checklist, indicators, rules and limits ready when a student joins                 | Rules, questions, balance and markets come with the class                                     | Indicators, chart layout and drawings; the student sees what changes and can say no     |
+| **Graduation and certificate:** a goal such as 5 assignments and 20 trades with no broken rule                    | Levels with goals                                                                             | The certificate, the mentor's logo, a page that proves it is real                       |
+| **Class board ranked by discipline:** rules kept, then average R                                                  | Both numbers, in Analytics                                                                    | The board; students choose to appear, and a minimum number of trades                    |
+| **Five-minute phone view for mentors**                                                                            | Nothing: the platform asks for a bigger screen                                                | A small phone page: who waits, broken rules, a reply                                    |
+| **Academy seats:** free for learners, mentors pay past 10 active students                                         | Nothing, on purpose                                                                           | No payments until the founder asks; the earlier table said free up to 5, so choose one  |
+
+Watch for: "auto-verified" must not promise more than was checked (the stop and the balance are still the student's
+word); a certificate says rules were kept, never that the holder will profit; average R in a ranking can still reward
+luck, so rules come first.
+
+The paste asks what to specify first. Suggested: the queue with tags and pins, because it needs the same database
+change as order types and lessons. Then copy my setup. Then recruiting the first 5 to 10 mentors, with those two to show.
+
+## One journal, two kinds of practice (the founder's own idea, 19 Dec 2026; not started)
+
+A student practises alone on Jaguar and also trades for a class. The journal should show which trades are which, and
+let them see both together if they want.
+
+- **Three views:** My practice, Class (one for each class), and Both together.
+- **Each day's box in Both** shows the total and where it came from. The founder's example: 4 losses in own practice and
+  3 wins, 1 loss in class on the same day reads "8 trades, 3 won, 5 lost", then "Practice 0 of 4" and "Class 3 of 4".
+- **Together is only a view.** Nothing is moved or joined in the saved trades, so switching back is always possible.
+- **What it can teach:** "You keep the rules in class but not alone" may be the most useful line in the journal.
+- **Privacy:** the mentor still sees class trades only, also when the student looks at both.
+- **Care with money:** the accounts can have different balances, so together the day adds up in R and wins; dollars are
+  shown for each account apart.
+
+Trades already say which class they were made for (`forClass`), so this should need no database change.

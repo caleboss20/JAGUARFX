@@ -87,6 +87,7 @@ import { formatDuration } from "@/features/journal/trade-story";
 import {
   clearTicks,
   getActivePlan,
+  getPlanState,
   planSnapshot,
   usePlans,
   type PlanSnapshot,
@@ -116,12 +117,21 @@ import {
 } from "@/features/challenge/safety-stop";
 import { takeLive } from "@/features/cloud/live-keys";
 
+/**
+ * How a trade opened: at the market price, or when price reached a waiting limit or
+ * stop order. Recorded from 19 Dec 2026 (the founder: mentors teach order types);
+ * older trades leave it out and say "Not recorded".
+ */
+export type EntryType = "market" | "limit" | "stop";
+
 export type Position = {
   id: string;
   symbol: string;
   side: Side;
   size: number;
   entry: number;
+  /** Market, limit or stop. Set where it opens: here, and in server-watch.ts. */
+  entryType?: EntryType;
   stopLoss: number;
   /** The stop when the trade opened (the stop may be moved later). Sets what 1R is. */
   initialStopLoss?: number;
@@ -1418,6 +1428,11 @@ export function notify(event: Omit<EngineEvent, "id">) {
   emit(event);
 }
 
+/** Why an order wasn't placed, in the same message box as everything else the engine says. */
+export function sayNotPlaced(reason: string) {
+  emit({ tone: "loss", title: "Order not placed", detail: reason });
+}
+
 function emit(event: Omit<EngineEvent, "id">) {
   const e = { ...event, id: uid() };
   eventListeners.forEach((l) => l(e));
@@ -1509,8 +1524,27 @@ const isToday = (ms: number) => new Date(ms).toDateString() === new Date().toDat
 export function dailyLimits(startingBalance: number) {
   const c = activeAccountInfo()?.challenge;
   if (c) return challengeLimits(startingBalance, c);
+  if (activeAccountInfo()?.mentorClass && getPlanState().riskSetAt === undefined)
+    return MENTOR_ONLY_LIMITS;
   return limitsFor(startingBalance, getActivePlan()?.risk);
 }
+
+/**
+ * On a class account the mentor's rules apply (checked in classes/student/order-check.ts).
+ * A student who never chose guardrails of their own has none here: Jaguar's starting
+ * numbers would lock them after 3 trades when the mentor allows 5. Guardrails they did
+ * choose still count on this account too.
+ */
+const MENTOR_ONLY_LIMITS = {
+  maxTrades: Infinity,
+  lossPercent: 0,
+  lossLimit: Infinity,
+  maxRiskPercent: 100,
+  locks: false,
+  profitTarget: Infinity,
+  profitLocks: false,
+  fromPlan: false,
+};
 
 /**
  * In a challenge only the firm's rules count: its daily loss for the panels,
@@ -1564,12 +1598,14 @@ function limitsFor(startingBalance: number, risk: RiskControls | undefined) {
 export function useDailyLimits() {
   // Read the plan from the store snapshot (not storage directly), so the first
   // render matches the server's and hydration doesn't break.
-  const { plans, activeId } = usePlans();
+  const { plans, activeId, riskSetAt } = usePlans();
   const accounts = useAccounts();
   const start = usePaperAccount().startingBalance;
   const risk = plans.find((p) => p.id === activeId)?.risk;
-  const c = accounts.list.find((x) => x.id === accounts.active)?.challenge;
-  return c ? challengeLimits(start, c) : limitsFor(start, risk);
+  const active = accounts.list.find((x) => x.id === accounts.active);
+  if (active?.challenge) return challengeLimits(start, active.challenge);
+  if (active?.mentorClass && riskSetAt === undefined) return MENTOR_ONLY_LIMITS;
+  return limitsFor(start, risk);
 }
 
 /** Today's numbers for the guardrails. Pure: pass the state in. */
@@ -1713,6 +1749,7 @@ function openMarket(req: OrderRequest) {
         side: req.side,
         size: req.size,
         entry: req.price,
+        entryType: "market",
         stopLoss: req.stopLoss,
         initialStopLoss: req.stopLoss,
         takeProfit: req.takeProfit,
@@ -2253,6 +2290,7 @@ function fillPendingIn(s: PaperState, o: PendingOrder, fill: number, at = Date.n
         side: o.side,
         size: o.size,
         entry: fill,
+        entryType: o.type,
         stopLoss: o.stopLoss,
         initialStopLoss: o.stopLoss,
         takeProfit: o.takeProfit,

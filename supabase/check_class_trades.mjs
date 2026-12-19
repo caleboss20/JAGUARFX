@@ -5,6 +5,9 @@
  *
  *   node supabase/check_class_trades.mjs <folder where @electric-sql/pglite is installed>
  *
+ * Add a later migration as a second argument (migrations/20261219140000_class_lessons.sql) to see that
+ * everything here still holds with it on top.
+ *
  * PGlite is one connection, so two people asking at the very same moment can't
  * be tried here. Supabase's own parts (sign-in, the vault) are small stand-ins.
  */
@@ -40,6 +43,8 @@ for (const file of [
   "20261219090000_class_trades",
 ])
   await db.exec(readFileSync(new URL(`./migrations/${file}.sql`, import.meta.url), "utf8"));
+// A later file on top, to see that it breaks nothing here: a path from this folder.
+if (process.argv[3]) await db.exec(readFileSync(new URL(process.argv[3], import.meta.url), "utf8"));
 
 let failed = 0;
 let checks = 0;

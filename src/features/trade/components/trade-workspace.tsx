@@ -51,6 +51,7 @@ import {
   notify,
   onPrice,
   placeOrder,
+  sayNotPlaced,
   settleApexDeposits,
   settleSwaps,
   todayStats,
@@ -1021,7 +1022,7 @@ export function TradeWorkspace({
         getLiveTick(symbol)?.price,
       );
       if ("error" in fill) {
-        window.alert(fill.error);
+        sayNotPlaced(fill.error);
         return;
       }
       fillAt = fill.price;
@@ -1049,7 +1050,7 @@ export function TradeWorkspace({
       forClass: desk?.tag,
     });
     if (error) {
-      window.alert(error);
+      sayNotPlaced(error);
       return;
     }
     setWrongIf(""); // the sentence belongs to this trade
@@ -1418,6 +1419,8 @@ export function TradeWorkspace({
               onLeverageChange={setLeverage}
               classDesk={desk && <ClassDesk desk={desk} />}
               classBlocked={desk?.isBlocked}
+              // While the class is being fetched, don't flash the student's own setup.
+              classRules={!!desk && (!!desk.task || (!desk.isKnown && !desk.problem))}
               challenge={
                 challenge && {
                   firm: challenge.preset.firmName,

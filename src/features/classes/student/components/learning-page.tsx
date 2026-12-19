@@ -11,6 +11,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { readFocus, setFocus } from "@/features/challenge/focus";
 import { openClassAccount } from "@/features/trade/paper-engine";
 import { useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
@@ -135,6 +136,8 @@ export function LearningPage({
   const tradeForClass = () => {
     const symbol = studentTask(cls, open.me, now)?.task.symbol;
     openClassAccount(cls);
+    // They came for a class: the Trade page shouldn't ask what brings them to Jaguar.
+    if (readFocus() === null) setFocus("everything");
     router.push(symbol && symbol !== ANY_MARKET ? `/trade?symbol=${symbol}` : "/trade");
   };
   return (

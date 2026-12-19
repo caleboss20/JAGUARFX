@@ -136,3 +136,5 @@ in `docs/CLASS_JOINING_PLAN.md`:
   tool that can change a user's data without them.
 
 - **CSV formula injection (19 Dec 2026):** the mentor's student table downloads as CSV with names students typed. Cells starting with =, +, -, @, tab or return get a ' in front so a spreadsheet shows them as text and never runs them (`csvCell` in `classes/shared/results/analytics.ts`, tested).
+
+- **Lessons and marks (19 Dec 2026):** two more closed tables behind functions (`20261219140000_class_lessons.sql`). Students never see each other's marks, and see the mentor's answer only after sending theirs, enforced in the database. Text inside drawings is checked there, and the app must still treat drawings as untrusted. 105 checks, seven deliberate breaks caught. Permissions read back from the real database after applying.

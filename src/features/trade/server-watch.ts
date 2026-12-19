@@ -132,6 +132,8 @@ export function watchMarket(
           side: o.side,
           size: o.size,
           entry: e.price,
+          // The same as the engine's fillPendingIn: the three copies of the rules agree.
+          entryType: o.type,
           stopLoss: o.stopLoss,
           initialStopLoss: o.stopLoss,
           takeProfit: o.takeProfit,

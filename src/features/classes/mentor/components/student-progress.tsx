@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import {
   marketName,
   needsMentor,
-  STANDING_TEXT,
+  standingText,
   type Assignment,
   type Progress,
   type Standing,
@@ -136,7 +136,7 @@ export function StudentSummary({ progress: p, needed }: { progress: Progress; ne
           PILL[p.standing],
         )}
       >
-        {STANDING_TEXT[p.standing]}
+        {standingText(p)}
       </span>
     </>
   );

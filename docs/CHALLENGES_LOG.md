@@ -373,13 +373,30 @@ and trust is gone.
 
 - **Problem (the founder):** the panel beside a trade was a plain list of text. **Fix:** a summary card (result, a status tag, risked / aimed for / held for), then soft cards with small headings, rules as rows with Kept, Broken or Not known yet tags, and prices as a grid. Checked in light and dark. Students see "Broke 1 of your mentor's rules".
 
+### Order types recorded, and the first-day problems fixed (19 Dec 2026)
+
+- **Order types (agreed by the founder), steps 1 and 2.** A trade forgot whether it came from a market, limit or stop order. Now it is recorded where trades open: the engine (market orders and filled waiting orders, which catch-up also uses) and the server watch. It shows in the positions table and the journal ("Buy limit", "Sell stop", "Buy at market"). Older trades say only Buy or Sell. **Guard:** 5 tests in `entry-type.test.ts`; taking the line out of the server copy made one fail, so the copies can't drift apart unseen. **Not yet:** the mentor's side, a rule and Analytics, which need a database change.
+- **First day, from the walk above.** Fixed: the welcome question has "A class" and isn't asked on class pages (1); Gold is off the mentors' page (2); a class account uses the mentor's rules and doesn't ask for your own guardrails first (6); reward : risk is judged by the number shown, so 1.996 counts as 1 : 2 (7); a student in their first trade is "In progress", not "Not started" (8); a refused order shows in Jaguar's own message, not a browser pop-up (9). Fixed earlier the same day: waiting students come first (3), a button after asking to join (4), Class in the student's main menu (5).
+- **Checked in the browser** with a new made-up person: the class page didn't ask, the question showed four choices, and a market order showed "Market" and "Buy at market". (6) was then checked with a real class on the improved stand-in; (8) only by its test.
+
+### Whose rules count on a class account (19 Dec 2026)
+
+- **Asked (the founder):** skipping the guardrail step on a class account must be clear to the student. **Built:** the order panel starts with "Rules set by Kojo Asante, your mentor", every rule, and why Jaguar didn't ask for their own.
+- **A bug of my own, found before it was pushed:** with the step skipped, Jaguar's starting guardrails still applied unseen, and would have locked a student for the day though the mentor allowed more trades. **Fix:** guardrails nobody chose don't count on a class account; guardrails the student did choose still do (`dailyLimits`). The server takes its lock from the same function. **Guard:** `class-limits.test.ts`; without the fix it fails ("You've taken 5 trades today, your daily max").
+- **The local test server can load real classes now:** it has the class trades functions. Tried as a student with no guardrails: class page, "Trade for this class", the mentor's rules, no questions on the way.
+
+### Order types and lessons: database change applied (19 Dec 2026)
+
+- See `docs/CLASS_LESSONS_PLAN.md`: 105 checks, the 152 earlier ones still hold on top, seven deliberate breaks caught. Four checks first failed only because the database keeps an object's fields in its own order; the comparison was wrong, not the draft. Applied on the founder's yes after a dry run showed only this file; permissions then read back from the real database.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)
 
 Walked in the browser on the local stand-in, with two made-up people and no earlier data. **It works from start to
 finish:** homepage, account, class, invite, assignment, ask to join, let in, trade, and the mentor watching that
-trade live on the chart with three rules checked. Sign-up itself was shown, not submitted. Not fixed yet:
+trade live on the chart with three rules checked. Sign-up itself was shown, not submitted. Numbers 1 to 9 were
+fixed later the same day; 10 to 12 are open:
 
 1. **"What brings you to Jaguar?" interrupts both of them** and has no answer for teaching or for learning with a
    mentor. Choosing "Prop-firm challenges first" also takes them away from the class page (`focus-choice.tsx`).

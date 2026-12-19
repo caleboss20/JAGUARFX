@@ -1,10 +1,13 @@
 "use client";
 /**
  * First visit: "What brings you to Jaguar?" Prop-firm challenges, chart
- * analysis only (the Trade page in Analysis mode), or everything. Asked once;
- * change it any time in Settings, or with the switch on the Trade page.
+ * analysis only (the Trade page in Analysis mode), a class, or everything. Asked
+ * once; change it any time in Settings, or with the switch on the Trade page.
+ * Not asked on the class pages: whoever opened one has already said why they came.
  */
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { CLASSES_READY } from "@/features/classes/shared/rules/class-rules";
+import { cn } from "@/lib/utils";
 import { ArrowRight } from "lucide-react";
 import { WORK_MODE_KEY } from "@/features/trade/components/work-mode";
 import { setFocus, useFocus, type Focus } from "../focus";
@@ -12,8 +15,13 @@ import { setFocus, useFocus, type Focus } from "../focus";
 export function FocusChoice() {
   const focus = useFocus();
   const router = useRouter();
-  if (focus !== null) return null;
-  const pick = (f: Focus | "analysis") => {
+  const pathname = usePathname();
+  if (focus !== null || pathname.startsWith("/class")) return null;
+  const pick = (f: Focus | "analysis" | "class") => {
+    if (f === "class") {
+      setFocus("everything");
+      return router.push("/class");
+    }
     if (f === "analysis") {
       try {
         localStorage.setItem(WORK_MODE_KEY, "analysis");
@@ -39,7 +47,7 @@ export function FocusChoice() {
           We&apos;ll put that first. Nothing is locked: everything else stays one click away, and
           you can change this any time in Settings.
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <div className={cn("mt-6 grid gap-4", CLASSES_READY ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
           <Choice
             title="Prop-firm challenges first"
             text="Practise Equity Edge and FTMO challenges with their exact rules, until you pass them."
@@ -55,6 +63,13 @@ export function FocusChoice() {
             text="Learn and practise trading step by step: Cub, Wild and Apex, Hunt, journal and challenges."
             onClick={() => pick("everything")}
           />
+          {CLASSES_READY && (
+            <Choice
+              title="A class"
+              text="Learn with a mentor who sent you a link, or teach your own students."
+              onClick={() => pick("class")}
+            />
+          )}
         </div>
       </div>
     </div>

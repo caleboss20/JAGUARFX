@@ -119,6 +119,7 @@ export function OrderPanel({
   onLeverageChange,
   challenge,
   classDesk,
+  classRules = false,
   classBlocked = false,
 }: {
   symbol: string;
@@ -148,6 +149,8 @@ export function OrderPanel({
   onLeverageChange: (leverage: number) => void;
   /** On a class's account: the assignment, its questions and rules (features/classes). */
   classDesk?: React.ReactNode;
+  /** The next trade is for an assignment, so the mentor's rules apply to it. */
+  classRules?: boolean;
   /** A rule the mentor made a must is broken: no order until it is put right. */
   classBlocked?: boolean;
   /**
@@ -167,7 +170,11 @@ export function OrderPanel({
   const panelTab = panelTabRaw === "dom" ? "dom" : "order";
   const limits = useDailyLimits(); // your active plan's limits, or the safe defaults
   const storedRiskSet = useRiskSet(); // everyone chooses their guardrails once, before the first trade
-  const riskSet = challenge ? true : storedRiskSet;
+  // A challenge has the firm's rules and a class has the mentor's, so neither asks a
+  // trader to set their own first. Their own practice still asks, once.
+  const riskSet = challenge || classRules ? true : storedRiskSet;
+  /** Only the mentor's rules count: this student never chose guardrails of their own. */
+  const mentorOnly = classRules && storedRiskSet === false;
   const market = marketInfo(symbol)!;
   const asset = market.displayName.split("/")[0];
   // Forex counts size in lots (1 lot = 100,000 units; gold: 100 ounces).
@@ -237,6 +244,9 @@ export function OrderPanel({
       ) : (
         <>
           <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto p-3">
+            {/* A class comes first: whose rules count, before anything else. */}
+            {classDesk}
+
             {/* ---- First trade: choose your guardrails (once, required) ---- */}
             {riskSet === false && <GuardrailSetup balance={balance} />}
 
@@ -256,7 +266,11 @@ export function OrderPanel({
                   </span>
                   <span className="text-muted flex items-center gap-1">
                     <Check className="size-3.5" />{" "}
-                    {challenge ? `${challenge.firm} rules apply` : "Within guardrails"}
+                    {challenge
+                      ? `${challenge.firm} rules apply`
+                      : mentorOnly
+                        ? "Your mentor's rules apply"
+                        : "Within guardrails"}
                   </span>
                 </span>
               )}
@@ -357,7 +371,7 @@ export function OrderPanel({
             )}
 
             {/* ---- Your active plan: checklist + rule warnings (not in a challenge) ---- */}
-            {!challenge && (
+            {!challenge && !mentorOnly && (
               <PlanPanel
                 symbol={symbol}
                 riskPercent={parseLevel(fields.riskPercent) ?? 0}
@@ -365,8 +379,6 @@ export function OrderPanel({
                 hasStop={Number(fields.stopLoss) > 0}
               />
             )}
-
-            {classDesk}
 
             {/* ---- Market ---- */}
             <MarketPicker symbol={symbol} onChange={onSymbolChange} />

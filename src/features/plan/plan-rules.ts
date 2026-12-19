@@ -269,7 +269,8 @@ export function checkOrder(risk: RiskControls, o: OrderContext): RuleIssue[] {
   if (
     risk.minRewardRisk > 0 &&
     o.rewardRisk !== undefined &&
-    o.rewardRisk < risk.minRewardRisk - 1e-9
+    // The number shown is the number judged: 1.996 reads "1 : 2", so it counts as 2.
+    round(o.rewardRisk) < risk.minRewardRisk
   )
     issues.push({
       id: "rr",

@@ -56,6 +56,11 @@ describe("checkOrder", () => {
     expect(ids).toEqual(["stop", "rr", "session"]);
   });
 
+  it("judges reward : risk by the number it shows, so 1 : 2 is never told to be 1 : 2", () => {
+    expect(checkOrder(DEFAULT_RISK, { ...ok, rewardRisk: 1.996 })).toEqual([]);
+    expect(checkOrder(DEFAULT_RISK, { ...ok, rewardRisk: 1.99 })[0].text).toContain("1 : 1.99");
+  });
+
   it("stops trading at the daily limits", () => {
     const issues = checkOrder(DEFAULT_RISK, { ...ok, tradesToday: 3, lossToday: 300 });
     expect(issues.map((i) => [i.id, i.level])).toEqual([

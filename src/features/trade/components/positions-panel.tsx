@@ -38,6 +38,7 @@ import {
   type PendingOrder,
   type Position,
   sideFee,
+  type EntryType,
 } from "../paper-engine";
 
 export type PositionsTab = "open" | "pending" | "closed";
@@ -350,7 +351,8 @@ function MarketCell({ symbol }: { symbol: string }) {
   );
 }
 
-function SideCell({ side }: { side: "buy" | "sell" }) {
+/** BUY or SELL, and under it how it opened (Market, Limit, Stop) when that was recorded. */
+function SideCell({ side, entryType }: { side: "buy" | "sell"; entryType?: EntryType }) {
   return (
     <td className={cell}>
       <span
@@ -361,6 +363,7 @@ function SideCell({ side }: { side: "buy" | "sell" }) {
       >
         {side}
       </span>
+      {entryType && <span className="text-muted ml-1.5 text-[11px] capitalize">{entryType}</span>}
     </td>
   );
 }
@@ -465,7 +468,7 @@ function PositionRow({
         aria-selected={selected}
       >
         <MarketCell symbol={p.symbol} />
-        <SideCell side={p.side} />
+        <SideCell side={p.side} entryType={p.entryType} />
         <td className={cell}>{sizeText(p.size)}</td>
         <td className={cell}>{formatQuote(p.entry)}</td>
         {/* The price it would close at now (longs sell at the bid, shorts buy at the ask),
@@ -718,7 +721,7 @@ function ClosedRow({
       aria-selected={selected}
     >
       <MarketCell symbol={t.symbol} />
-      <SideCell side={t.side} />
+      <SideCell side={t.side} entryType={t.entryType} />
       <td className={cell}>{sizeText(t.size)}</td>
       <td className={cell}>{formatQuote(t.entry)}</td>
       <td className={cell}>{formatQuote(t.exit)}</td>

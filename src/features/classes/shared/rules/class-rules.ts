@@ -194,6 +194,12 @@ export const STANDING_TEXT: Record<Standing, string> = {
   going: "In progress",
   done: "Finished",
 };
+/**
+ * Where a student stands, in words. Their first trade counts only once it closes, so
+ * someone in it now is "In progress", never "Not started".
+ */
+export const standingText = ({ standing, student }: Pick<Progress, "standing" | "student">) =>
+  STANDING_TEXT[standing === "idle" && student.open?.length ? "going" : standing];
 /** Who a mentor should see first. */
 const STANDING_ORDER: Standing[] = ["look", "missed", "idle", "going", "done"];
 /** The ones worth a message from the mentor. */

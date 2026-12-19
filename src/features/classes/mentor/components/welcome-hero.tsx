@@ -17,8 +17,11 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** What a class can be about. Each of these really is in Jaguar (market/symbols.ts, trade-rules.ts). */
-const TEACH = ["Forex", "Gold", "Crypto", "London", "New York", "Asia"];
+/**
+ * What a class can be about. Each of these really is in Jaguar (market/symbols.ts,
+ * trade-rules.ts). Gold is left out while it is switched off there.
+ */
+const TEACH = ["Forex", "Crypto", "London", "New York", "Asia"];
 
 export function WelcomeHero({
   onStart,

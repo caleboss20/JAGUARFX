@@ -624,3 +624,12 @@ summary sheet. New exports only need to build a table.
   ways Jaguar could fail: damaged data on every page, no chart, unknown
   drawings, no connection, dragging a stop.
 - **`npm run build`** also checks the caching rules.
+
+## How a trade opened (19 Dec 2026)
+
+Every trade records `entryType`: market, limit or stop. It is set where trades open: `placeOrder` and `fillPendingIn` in
+`paper-engine.ts` (catch-up hands its fills to the second), and `server-watch.ts` while no tab is open. `entry-text.ts`
+turns it into words ("Buy limit"). Trades from before that date leave it out, and nothing guesses.
+
+**On a class account** the mentor's rules apply. Jaguar's starting guardrails count there only if the student chose
+guardrails themselves (`dailyLimits`), so nobody is locked by a limit they never set.

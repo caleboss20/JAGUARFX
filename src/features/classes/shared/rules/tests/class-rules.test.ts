@@ -7,6 +7,7 @@ import {
   classProgress,
   progressOf,
   inviteEndsAt,
+  standingText,
   type Assignment,
   type ClassDraft,
   type Student,
@@ -173,4 +174,12 @@ describe("forms", () => {
 it("ends a code after its days, or never", () => {
   expect(inviteEndsAt(5, 7)).toBe(5 + 7 * 86_400_000);
   expect(inviteEndsAt(5, null)).toBeNull();
+});
+
+it("says In progress, not Not started, for a student whose first trade is still open", () => {
+  const student = { id: "a", name: "Ama", trades: [] };
+  expect(standingText({ standing: "idle", student })).toBe("Not started");
+  const open = [{}] as unknown as Student["open"];
+  expect(standingText({ standing: "idle", student: { ...student, open } })).toBe("In progress");
+  expect(standingText({ standing: "look", student: { ...student, open } })).toBe("Broke a rule");
 });

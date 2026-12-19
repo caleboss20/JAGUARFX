@@ -1,6 +1,8 @@
 "use client";
 /**
- * The class's part of the order form: which assignment this trade is for, the
+ * The class's part of the order form: which assignment this trade is for, the rules
+ * the mentor set for it (always in view, with the mentor's name, so a student knows
+ * whose rules they are and why Jaguar didn't ask for their own), the
  * mentor's questions, and any rule it would break, said before the order is
  * placed. A rule the mentor made a must stops the order and says what to change;
  * the others only tell.
@@ -8,7 +10,9 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { marketName } from "../../shared/rules/class-rules";
-import { breakDetail, type Break } from "../../shared/rules/trade-rules";
+import { useRiskSet } from "@/features/plan/plan-store";
+import type { Assignment } from "../../shared/rules/class-rules";
+import { breakDetail, rulesText, type Break } from "../../shared/rules/trade-rules";
 import { MOST_LETTERS, PRACTICE, type Desk } from "../use-class-desk";
 import { shortDay } from "../../shared/components/words";
 
@@ -69,6 +73,8 @@ export function ClassDesk({ desk }: { desk: Desk }) {
           </p>
         </>
       )}
+
+      {task && <MentorRules task={task} mentorName={cls.settings.mentorName} />}
 
       {task && cls.settings.strategies.length > 0 && (
         <div role="group" aria-label="Strategy">
@@ -136,6 +142,32 @@ export function ClassDesk({ desk }: { desk: Desk }) {
         </div>
       )}
     </Frame>
+  );
+}
+
+/** Whose rules count for this trade, and what they are. */
+function MentorRules({ task, mentorName }: { task: Assignment; mentorName: string }) {
+  const hasOwn = useRiskSet();
+  const rules = rulesText(task);
+  return (
+    <div className="bg-surface-raised rounded-lg px-3 py-2.5">
+      <p className="text-[11.5px] font-semibold">
+        Rules set by <bdi>{mentorName}</bdi>, your mentor
+      </p>
+      <ul className="tabular mt-1.5 space-y-1 text-[11px]">
+        {rules.length === 0 && <li>No rules for this assignment.</li>}
+        {rules.map((rule) => (
+          <li key={rule} className="first-letter:uppercase">
+            {rule}
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted mt-2 leading-relaxed">
+        {hasOwn
+          ? "Your own guardrails count here too."
+          : "You don't need to set guardrails for this trade. Jaguar asks for yours when you practise on your own."}
+      </p>
+    </div>
   );
 }
 

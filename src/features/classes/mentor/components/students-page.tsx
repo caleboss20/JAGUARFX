@@ -15,7 +15,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { addressOf } from "../../shared/class-places";
-import { needsMentor, STANDING_TEXT } from "../../shared/rules/class-rules";
+import { needsMentor, standingText } from "../../shared/rules/class-rules";
 import type { Member } from "../../shared/server/joining";
 import type { ClassGroup } from "../../shared/results/mentor-dashboard";
 import { hasWords, isFinished, isNeeding, studentCards, type StudentCard } from "../students-list";
@@ -318,9 +318,7 @@ function InsideCard({
       <span className="mt-3.5 flex flex-wrap items-center gap-1.5">
         <TradingNow student={student} className="mr-1" />
         {level && <Tag className="bg-brand/15 text-brand-ink">{level}</Tag>}
-        {progress && !needs && (
-          <Tag className="bg-foreground/8">{STANDING_TEXT[progress.standing]}</Tag>
-        )}
+        {progress && !needs && <Tag className="bg-foreground/8">{standingText(progress)}</Tag>}
       </span>
       <span className="border-border mt-4 block space-y-2 border-t pt-4 text-[13px]">
         <Fact name="Assignment">
@@ -330,9 +328,7 @@ function InsideCard({
           {trades > 0 ? `${kept} of ${trades} trades` : "No trades yet"}
         </Fact>
         {needs && (
-          <span className="text-brand-ink block font-semibold">
-            {STANDING_TEXT[progress.standing]}
-          </span>
+          <span className="text-brand-ink block font-semibold">{standingText(progress)}</span>
         )}
       </span>
     </Link>
