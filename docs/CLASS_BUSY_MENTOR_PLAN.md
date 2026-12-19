@@ -70,3 +70,32 @@ to the student before they join, with the reason and when it ends.
 
 Both mentors who answered our questions check work by hand, through screenshots or screen recordings
 (`MENTOR_RESEARCH.md`). Time a real mentor before and after, to see if 10 minutes a day is true.
+
+## What mentors might pay for one day (thinking only, 19 Dec 2026)
+
+**No payment features until the founder asks.** Prices below are guesses to test, not decisions.
+
+**The rule: charge for the mentor's time, never for a student's safety.** Students are always free. Checking rules,
+must-follow rules and the pause after losses stay in every plan.
+
+| Plan    | For              | Price idea   | Automation inside                                                          |
+| ------- | ---------------- | ------------ | -------------------------------------------------------------------------- |
+| Start   | Up to 5 students | Free         | Drafts, rules checked, one class                                           |
+| Mentor  | Up to 15         | $45 a month  | Sorted trades, saved replies, reminders                                    |
+| Pro     | Up to 40         | $99 to $149  | Course that posts itself, one answer to many, early warning, Sunday report |
+| Academy | Up to 100        | $199 or more | Helpers with their own logins, own logo, progress report for each student  |
+
+The founder's idea was $45, $149 and $199. $149 and $199 are close together, so one would be ignored; $45, $99, $199
+gives clearer steps. Per student that is $3, about $2.50 and $2. AlgoBars asked $3 per active student (read
+18 Dec 2026).
+
+**What is worth most:** sorted trades (time), early warning when a student goes quiet (a kept student pays again), a
+course that can be sold again, and access that ends on its date. The last one was the first mentor's biggest pain; a
+date that ends access moves no money.
+
+**How it could fail:** a wrong automatic message in the mentor's name; automation nobody switches on; charging before
+anyone proved it saves time; selling on price data we have no licence for. Guards: every automatic step shows its
+reason and can be undone, messages wait for the mentor's yes at first, and time saved is measured with real mentors.
+
+**Before charging:** licensed prices, checked mentors, the outside security test, and 3 to 5 mentors using it weekly
+who say what they would pay. Nobody has been asked yet.
