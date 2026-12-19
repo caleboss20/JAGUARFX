@@ -414,6 +414,11 @@ and trust is gone.
 - **Found while building:** replies come oldest first, at most 1,000 at once, so a very busy class could miss new ones. The app also asks for the last 30 days; the real fix is in the next database change.
 - **Open:** no page for staff yet, so no mentor can be verified.
 
+### Class posts and a library of them written, not applied (19 Dec 2026)
+
+- **Asked (the founder):** mentors post lessons, flyers and a one-page plan to the whole class, with room to do what they want; and students find a post from nine months ago without scrolling, unlike on Telegram. **Written:** `docs/CLASS_POSTS_PLAN.md`.
+- **A check that was missing:** breaking the draft on purpose, counting another student's saved posts went unnoticed. A check was added.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

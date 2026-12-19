@@ -2,11 +2,12 @@
 --
 -- A mentor posts to the whole class (docs/CLASS_POSTS_PLAN.md). A post is made of blocks they
 -- mix as they like: a title, words, a flyer or picture, lines each student fills in, and
--- buttons students tap. Any one of them is enough. Comes after 20261219160000_class_trust.sql. Checked by
+-- buttons students tap. Any one of them is enough. Old posts are a library, not a chat to
+-- scroll: search by words, topic, month, or what a student saved. Comes after 20261219160000_class_trust.sql. Checked by
 -- supabase/check_class_posts.mjs.
 --
 --   private.class_posts      what the mentor posted, now or for a later day
---   private.class_post_seen  for each student: that they saw it, what they tapped and filled in
+--   private.class_post_seen  for each student: that they saw or saved it, what they tapped and filled in
 --
 -- Nobody reads or writes these tables from the app. Students never see each other here.
 
@@ -15,6 +16,8 @@ create table private.class_posts (
   class_id uuid not null references public.classes (id) on delete cascade,
   title text not null,
   words text not null,
+  -- The mentor's own heading for posts like this one: "Entries", "Mindset". Null for none.
+  topic text,
   -- The look of a flyer Jaguar draws from the title and words; null for none.
   style text,
   -- Lines to fill in: [{"label": "Risk per trade", "hint": "1% of my account"}]
@@ -26,7 +29,12 @@ create table private.class_posts (
   shows_at timestamptz not null,
   made_at timestamptz not null default now(),
   -- Taken back by the mentor. Kept, because a report may be about it.
-  removed_at timestamptz
+  removed_at timestamptz,
+  -- For the search: each word as typed, and its English root (closing finds close).
+  found_by tsvector generated always as (
+    to_tsvector('simple'::regconfig, title || ' ' || words || ' ' || coalesce(topic, ''))
+    || to_tsvector('english'::regconfig, title || ' ' || words || ' ' || coalesce(topic, ''))
+  ) stored
 );
 create index class_posts_class on private.class_posts (class_id, shows_at desc);
 
@@ -34,6 +42,8 @@ create table private.class_post_seen (
   post uuid not null references private.class_posts (id) on delete cascade,
   student uuid not null references auth.users (id) on delete cascade,
   seen_at timestamptz not null default now(),
+  -- When they saved it to find it again; null when they didn't.
+  kept_at timestamptz,
   -- Which button they tapped, counted from 0.
   choice int,
   -- One text for each line; null until they save them.
@@ -105,13 +115,15 @@ $$;
 create function public.class_post_add(
   class uuid, post uuid, title text default '', words text default '',
   style text default null, lines jsonb default '[]', choices jsonb default '[]',
-  picture text default null,
+  picture text default null, topic text default null,
   shows timestamptz default null
 ) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   most_a_day constant int := 20;
-  most_posts constant int := 1000; -- in one class
+  -- In one class. Years of mornings; fewer pictures, because they take the room.
+  most_posts constant int := 5000;
+  most_pictures constant int := 1000;
   bytes bytea;
   starts timestamptz := greatest(coalesce(shows, now()), now());
 begin
@@ -125,6 +137,7 @@ begin
   if post is null then raise exception 'not allowed'; end if;
   if not private.class_text_ok(title, 0, 80) or not private.class_words_ok(words, 0, 2000)
     then return 'text'; end if;
+  if topic is not null and not private.class_text_ok(topic, 1, 30) then return 'text'; end if;
   if not private.class_lines_ok(lines) then return 'lines'; end if;
   if not private.class_choices_ok(choices) then return 'choices'; end if;
   if style !~ '^[a-z]{1,20}$' then return 'picture'; end if;
@@ -143,8 +156,11 @@ begin
   ) >= most_a_day then return 'today'; end if;
   if (select count(*) from private.class_posts p where p.class_id = class) >= most_posts
     then return 'full'; end if;
-  insert into private.class_posts (id, class_id, title, words, style, lines, choices, picture, shows_at)
-    values (post, class, btrim(title), btrim(words), style, lines, choices, bytes, starts);
+  if bytes is not null and (
+    select count(*) from private.class_posts p where p.class_id = class and p.picture is not null
+  ) >= most_pictures then return 'full'; end if;
+  insert into private.class_posts (id, class_id, title, words, style, lines, choices, picture, topic, shows_at)
+    values (post, class, btrim(title), btrim(words), style, lines, choices, bytes, btrim(topic), starts);
   return 'ok';
 end $$;
 
@@ -179,25 +195,40 @@ end $$;
 
 -- --------------------------------------------------------------- both sides --
 
+-- What somebody typed, as a search: every word must be there, and the start of a word is
+-- enough. Only letters and numbers get through, so nothing typed can break it.
+create function private.class_search(typed text, language regconfig) returns tsquery
+language sql immutable set search_path = '' as $$
+  select to_tsquery(language, coalesce(string_agg(w || ':*', ' & '), ''))
+  from (
+    select w from regexp_split_to_table(lower(left(typed, 100)), '[^[:alnum:]]+') w
+    where w <> '' limit 8
+  ) words
+$$;
+
 -- The newest 100, or the 100 before a moment. The mentor also sees what shows later, and how
 -- many saw each, tapped each button and filled it in; a student sees what shows now, and
--- their own answers.
-create function public.class_posts_read(class uuid, before timestamptz default 'infinity')
+-- their own answers. `find`, `about` (a topic) and `kept` narrow it down; together they all count.
+-- Nine months ago is `before` the end of that month.
+create function public.class_posts_read(class uuid, before timestamptz default 'infinity',
+  find text default null, about text default null, kept boolean default false)
 returns table (
-  id uuid, title text, words text, style text, lines jsonb, choices jsonb, has_picture boolean,
+  id uuid, title text, words text, topic text, style text, lines jsonb, choices jsonb, has_picture boolean,
   shows_at timestamptz, seen bigint, filled bigint, tapped jsonb,
-  my_seen_at timestamptz, my_choice int, my_page jsonb
+  my_seen_at timestamptz, my_kept_at timestamptz, my_choice int, my_page jsonb
 )
 language plpgsql stable security definer set search_path = '' as $$
 declare
   me uuid := (select auth.uid());
   teacher uuid := (select c.owner from public.classes c where c.id = class);
   is_mentor boolean := coalesce(teacher = me, false);
+  as_typed tsquery := private.class_search(find, 'simple');
+  by_root tsquery := private.class_search(find, 'english');
 begin
   if not is_mentor and not private.in_class(class) then raise exception 'not allowed'; end if;
   if not is_mentor and private.mentor_standing(teacher) = 'stopped' then return; end if;
   return query
-    select p.id, p.title, p.words, p.style, p.lines, p.choices, p.picture is not null, p.shows_at,
+    select p.id, p.title, p.words, p.topic, p.style, p.lines, p.choices, p.picture is not null, p.shows_at,
       case when is_mentor then
         (select count(*) from private.class_post_seen s where s.post = p.id) end,
       case when is_mentor then
@@ -208,14 +239,45 @@ begin
           select count(*) from private.class_post_seen s where s.post = p.id and s.choice = n.i
         ) order by n.i), '[]') from generate_series(0, jsonb_array_length(p.choices) - 1) n(i)
       ) end,
-      mine.seen_at, mine.choice, mine.filled
+      mine.seen_at, mine.kept_at, mine.choice, mine.filled
     from private.class_posts p
     left join private.class_post_seen mine on mine.post = p.id and mine.student = me
     where p.class_id = class and p.removed_at is null
       and (is_mentor or p.shows_at <= now())
       and p.shows_at < coalesce(before, 'infinity')
+      and (coalesce(btrim(find), '') = '' or p.found_by @@ as_typed or p.found_by @@ by_root)
+      and (about is null or p.topic = about)
+      and (kept is not true or mine.kept_at is not null)
     order by p.shows_at desc, p.id
     limit 100;
+end $$;
+
+-- The shelves of the library: how many posts in each month ("2026-03") and topic, and how
+-- many this person saved. The app makes "jump to March" from it without reading any post.
+create function public.class_posts_shelves(class uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := (select auth.uid());
+  teacher uuid := (select c.owner from public.classes c where c.id = class);
+  is_mentor boolean := coalesce(teacher = me, false);
+begin
+  if not is_mentor and not private.in_class(class) then raise exception 'not allowed'; end if;
+  if not is_mentor and private.mentor_standing(teacher) = 'stopped' then return '{}'; end if;
+  return (
+    with mine as (
+      select p.id, p.topic, to_char(p.shows_at at time zone 'UTC', 'YYYY-MM') as month
+      from private.class_posts p
+      where p.class_id = class and p.removed_at is null and (is_mentor or p.shows_at <= now())
+    )
+    select jsonb_build_object(
+      'months', (select coalesce(jsonb_object_agg(m.month, m.n), '{}')
+        from (select month, count(*) n from mine group by month) m),
+      'topics', (select coalesce(jsonb_object_agg(t.topic, t.n), '{}')
+        from (select topic, count(*) n from mine where topic is not null group by topic) t),
+      'kept', (select count(*) from mine join private.class_post_seen s
+        on s.post = mine.id and s.student = me and s.kept_at is not null)
+    )
+  );
 end $$;
 
 -- The picture of one post, as base64. Asked for when it comes on screen, not with the list.
@@ -239,6 +301,20 @@ begin
   insert into private.class_post_seen (post, student) values (p.id, (select auth.uid()))
     on conflict do nothing;
   return found;
+end $$;
+
+-- Saves a post to find it again, or takes it off.
+create function public.class_post_keep(post uuid, keep boolean) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  p private.class_posts := private.class_post_for_me(post);
+begin
+  if p.id is null or not private.in_class(p.class_id) then raise exception 'not allowed'; end if;
+  insert into private.class_post_seen as s (post, student, kept_at)
+    values (p.id, (select auth.uid()), case when keep then now() end)
+    on conflict on constraint class_post_seen_pkey do update
+      set kept_at = case when keep then coalesce(s.kept_at, now()) end;
+  return coalesce(keep, false);
 end $$;
 
 -- Taps a button, or another one later. 'not allowed' for one that isn't there.
@@ -311,18 +387,20 @@ end $$;
 
 revoke all on function
   private.class_lines_ok(jsonb), private.class_choices_ok(jsonb), private.class_picture_ok(bytea),
-  private.class_post_for_me(uuid),
-  public.class_post_add(uuid, uuid, text, text, text, jsonb, jsonb, text, timestamptz),
+  private.class_post_for_me(uuid), private.class_search(text, regconfig),
+  public.class_post_add(uuid, uuid, text, text, text, jsonb, jsonb, text, text, timestamptz),
   public.class_post_remove(uuid), public.class_post_pages(uuid),
-  public.class_posts_read(uuid, timestamptz), public.class_post_picture(uuid),
+  public.class_posts_read(uuid, timestamptz, text, text, boolean),
+  public.class_posts_shelves(uuid), public.class_post_keep(uuid, boolean), public.class_post_picture(uuid),
   public.class_post_saw(uuid), public.class_post_tap(uuid, int),
   public.class_post_fill(uuid, jsonb)
 from public, anon, authenticated;
 
 grant execute on function
-  public.class_post_add(uuid, uuid, text, text, text, jsonb, jsonb, text, timestamptz),
+  public.class_post_add(uuid, uuid, text, text, text, jsonb, jsonb, text, text, timestamptz),
   public.class_post_remove(uuid), public.class_post_pages(uuid),
-  public.class_posts_read(uuid, timestamptz), public.class_post_picture(uuid),
+  public.class_posts_read(uuid, timestamptz, text, text, boolean),
+  public.class_posts_shelves(uuid), public.class_post_keep(uuid, boolean), public.class_post_picture(uuid),
   public.class_post_saw(uuid), public.class_post_tap(uuid, int),
   public.class_post_fill(uuid, jsonb)
 to authenticated;

@@ -128,7 +128,7 @@ const LINES = [
   { label: "Risk per trade", hint: "1% of my account" },
 ];
 const post = (who, cls, p) =>
-  one(who, "select public.class_post_add($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
+  one(who, "select public.class_post_add($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [
     cls,
     p.id,
     p.title ?? "Good morning",
@@ -137,6 +137,7 @@ const post = (who, cls, p) =>
     JSON.stringify(p.lines ?? []),
     JSON.stringify(p.choices ?? []),
     p.picture ?? null,
+    p.topic ?? null,
     p.shows ?? null,
   ]);
 const read = (who, cls = CLASS, before = "infinity") =>
@@ -288,6 +289,96 @@ for (const [what, who, p, n] of [
 ])
   check(`refuses a tap: ${what}`, refused(await tap(who, p, n)), true);
 
+// ------------------------------------------------------------- the library of old posts
+const [MARCH, APRIL] = [507, 508].map(id);
+await post(MENTOR, CLASS, {
+  id: MARCH,
+  title: "Risk small",
+  words: "Closing early costs you.",
+  topic: "Mindset",
+});
+await post(MENTOR, CLASS, {
+  id: APRIL,
+  title: "R\u00e9sum\u00e9 of the week",
+  words: "Wicks and XAUUSD.",
+  topic: "Entries",
+});
+await db.query("update private.class_posts set shows_at = '2026-03-10T09:00Z' where id = $1", [
+  MARCH,
+]);
+await db.query("update private.class_posts set shows_at = '2026-04-10T09:00Z' where id = $1", [
+  APRIL,
+]);
+const library = async (who, { before = "infinity", find = null, about = null, kept = false }) =>
+  (
+    await as(who, "select * from public.class_posts_read($1,$2,$3,$4,$5)", [
+      CLASS,
+      before,
+      find,
+      about,
+      kept,
+    ])
+  ).map((p) => p.id);
+check("March, nine months ago, without scrolling", await library(AMA, { before: "2026-04-01" }), [
+  MARCH,
+]);
+check("a word finds its other forms: close, closing", await library(AMA, { find: "close early" }), [
+  MARCH,
+]);
+check("the start of a word is enough, in capitals too", await library(AMA, { find: "XAU" }), [
+  APRIL,
+]);
+check("wick finds wicks, the newest first", await library(AMA, { find: "wick" }), [WICK, APRIL]);
+check("every word has to be there", await library(AMA, { find: "wick march" }), []);
+check("accents work", await library(AMA, { find: "r\u00e9sum" }), [APRIL]);
+check("a topic", await library(AMA, { about: "Mindset" }), [MARCH]);
+check("search and topic together", await library(AMA, { find: "wick", about: "Mindset" }), []);
+check(
+  "tomorrow's post isn't found",
+  (await library(AMA, { find: "count" })).includes(LATER),
+  false,
+);
+for (const odd of ["' | !! & ( :*", "a' or 1=1 --", "\\", "\u{1F525}", "x".repeat(5000)])
+  check(`an odd search breaks nothing: ${odd.slice(0, 14)}`, await library(AMA, { find: odd }), []);
+check("an empty search is no search", (await library(AMA, { find: "  " })).length > 3, true);
+const keep = (who, p, on) => one(who, "select public.class_post_keep($1, $2)", [p, on]);
+check("a student saves one", await keep(AMA, MARCH, true), true);
+check("and finds it under saved", await library(AMA, { kept: true }), [MARCH]);
+check("another student's saved stays empty", await library(KOFI, { kept: true }), []);
+const shelves = (who) => one(who, "select public.class_posts_shelves($1)", [CLASS]);
+const shelf = await shelves(AMA);
+check(
+  "the shelves: months, topics, saved",
+  [shelf.months["2026-03"], shelf.topics, shelf.kept],
+  [1, { Mindset: 1, Entries: 1 }, 1],
+);
+check(
+  "tomorrow's isn't counted for a student",
+  Object.values((await shelves(MENTOR)).months).reduce((a, b) => a + b) -
+    Object.values(shelf.months).reduce((a, b) => a + b),
+  1,
+);
+check("another student's count of saved ones stays 0", (await shelves(KOFI)).kept, 0);
+check(
+  "taking it off",
+  [await keep(AMA, MARCH, false), await library(AMA, { kept: true })],
+  [false, []],
+);
+for (const who of [YAW, OTHER, STRANGER, null]) {
+  check(
+    `${WHO.get(who)} can't search`,
+    refused(await as(who, "select * from public.class_posts_read($1,'infinity','wick')", [CLASS])),
+    true,
+  );
+  check(`${WHO.get(who)} can't see the shelves`, refused(await shelves(who)), true);
+  check(`${WHO.get(who)} can't save`, refused(await keep(who, MARCH, true)), true);
+}
+check(
+  "a topic can't be a web address",
+  await post(MENTOR, CLASS, { id: id(602), topic: "evil.com" }),
+  "text",
+);
+
 // -------------------------------------------------------------------- taking it back
 const remove = (who, p) => one(who, "select public.class_post_remove($1)", [p]);
 for (const who of [AMA, OTHER, null])
@@ -305,7 +396,7 @@ check(
     .n,
   1,
 );
-for (let i = 0; i < 14; i++) await post(MENTOR, CLASS, { id: id(700 + i) });
+for (let i = 0; i < 12; i++) await post(MENTOR, CLASS, { id: id(700 + i) });
 check("20 a day, and no more", await post(MENTOR, CLASS, { id: id(730) }), "today");
 
 // ---------------------------------------------------------- leaving, stopping, closed tables
