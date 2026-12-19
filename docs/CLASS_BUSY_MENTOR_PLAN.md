@@ -120,3 +120,30 @@ First: 2, 1, then 3. Both 1 and 2 use trades Jaguar already has; 3 needs the dat
 **Setup card:** a mentor's entry range, leverage, targets and stop on every student's chart, with "in the range",
 "not there yet" or "you missed it". Paper only. Live setups can look like trade signals: legal advice before
 charging for them.
+
+## If you were the king of mentors (ideas, 19 Dec 2026; not started)
+
+The problem: there is only one of you. First to build: 4. Hardest to copy: 2.
+
+1. **Teach it my eye:** the mentor marks charts "take" or "skip" with a reason; students are asked the same before
+   they trade. Starts as the mentor's own written checks; AI only after the security work.
+2. **Do my rules work?** Which rules go with better results in this class. Says "not enough trades yet" when few,
+   and that a link is not proof of a cause.
+3. **Class radar:** how many students hold the same trade, and one message to all before big news.
+4. **This week's mistakes as Monday's lesson:** five real trades with one mistake, names hidden, in order.
+5. **Ready for real money?** For example 50 trades, rules kept and a bad week survived, then the mentor signs.
+   It says good habits, never future profit.
+6. **Grow my own teachers:** a student who mastered one skill helps two beginners with it, if both agree.
+7. **Answer once:** a repeated question shows the mentor's own earlier answer first.
+
+Second round:
+
+8. **Two-minute check-in:** before the session each student says what they wait for and when they stay out; the
+   mentor sees the class's plans in one list.
+9. **Trade it again:** a losing trade comes back days later as a past chart, with the market hidden.
+10. **Explain it back:** after a lesson, the student marks the idea on a fresh chart; the mentor sees who didn't get it.
+11. **The same trade, 40 ways:** everyone's entry and stop for one setup on one chart, names hidden.
+12. **The quiet student:** who stopped asking, trading or opening lessons, with a kind first message ready to send.
+13. **What I said, what they did:** a lesson's main point, and how many did it in their trades that week.
+14. **A lesson that fits the student:** each gets the practice for their own weakest rule, chosen by the mentor's list.
+15. **The handover:** a mentor who is ill or travelling lends the class to a trusted mentor for set dates.
