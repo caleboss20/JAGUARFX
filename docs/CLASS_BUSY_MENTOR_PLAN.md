@@ -1,0 +1,72 @@
+# The busy mentor, and a smooth first day: the plan
+
+**Status, 19 Dec 2026: agreed with the founder and saved. Nothing here is built yet.** Update a line when it ships.
+
+The mentor we build for has 40 students, a job and their own trades. **Goal: a class looked after in about 10 minutes
+a day.** Everything automatic is off until the mentor switches it on.
+
+"Database: yes" means a new change that is written, checked and shown to the founder first, and applied only on a
+clear yes.
+
+## 1. Fix the first day
+
+Found by walking a new mentor and a new student through the app (all 12 findings: `CHALLENGES_LOG.md`).
+
+| Problem                                                                                             | Fix                                                                                    | Database |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------- |
+| "What brings you to Jaguar?" interrupts both, with no answer for teaching or learning with a mentor | Add both answers; don't ask someone who came through a class link or "Become a mentor" | No       |
+| The mentors' page promises gold, which is switched off                                              | Take gold off that page until it is back                                               | No       |
+| A student waiting to join shows only further down the page                                          | Say it at the top, with "Let in" there                                                 | No       |
+| The student sets guardrails before the first class trade, though the mentor set rules               | Start from the class rules on a class account; the student can still make them tighter | No       |
+| "Not started" beside a student who is in a trade                                                    | Say "In a trade"                                                                       | No       |
+| "1 : 2" is told it isn't at least "1 : 2"                                                           | Compare the same rounded number that is shown, and suggest a target that passes        | No       |
+| The mentor can watch a trade but not answer it                                                      | Notes and a corrected chart (part 4)                                                   | Yes      |
+
+## 2. Drafts (asked for by the founder; first to build)
+
+Today an assignment goes to students when it is set, or on its first day, and can't be taken back once it started.
+
+- Two buttons: **Save as draft** and **Post to students**.
+- A draft can be half finished. Only the mentor sees it.
+- **See it as a student** shows exactly what they will get.
+- Posting asks first: "Post to 24 students in London Morning Class?"
+
+Drafts stay in the mentor's own save, so no database change. Check before shipping: a draft never reaches the class,
+survives a reload and another laptop, and an old or damaged one doesn't break the page.
+
+## 3. Setting work faster
+
+- **One assignment, many classes:** write it once and tick the classes it goes to.
+- **A whole course in order:** prepare 8 weeks once; each week posts itself on its day.
+- **From the chart:** on a good setup, press "Make this an assignment".
+
+Database: not expected for the first two; check the third when it is designed.
+
+## 4. Checking trades faster
+
+- **Today page:** who wants to join, who broke a rule, which trades to look at, what is due. Empty means done.
+- **Trades already sorted:** "Kept every rule", "Broke a rule", "Worth a look". Mark the good ones as seen all at
+  once and open only the few that matter. "Worth a look" needs a plain, written rule, so a mentor can trust it.
+- **Answer many at once:** "9 students risked too much" gets one reply that reaches all nine. Often-used replies can
+  be saved.
+- **Notes and a corrected chart** on one trade, sent back to the student.
+
+Database: yes for anything a student receives. The Today page and the sorting can start without one.
+
+## 5. Jaguar does it, if the mentor allows it
+
+- **Reminders:** students who haven't started get one two days before the due date.
+- **Automatic steps:** for example a pause after three losses, or the next level when a student meets the goal.
+- **Sunday report:** the most common mistake, who improved and who went quiet, ready for Monday's lesson.
+
+Database: yes for reminders and steps. The report can be made from what the mentor already sees. A pause must be shown
+to the student before they join, with the reason and when it ends.
+
+## Order
+
+1. Drafts. 2. The first-day fixes that need no database change. 3. Today page and sorted trades. 4. Many classes and
+   the course. 5. One database change for notes, replies and corrected charts. 6. Reminders, pause and levels. 7. Sunday
+   report and assignments from the chart.
+
+Both mentors who answered our questions check work by hand, through screenshots or screen recordings
+(`MENTOR_RESEARCH.md`). Time a real mentor before and after, to see if 10 minutes a day is true.
