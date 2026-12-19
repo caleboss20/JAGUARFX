@@ -274,6 +274,7 @@ export function MentorPages({
     return inClass(
       "students",
       <StudentsPage
+        titled={false}
         groups={[open]}
         members={example ? [] : members.filter((m) => m.classId === cls.id)}
         now={now}

@@ -38,6 +38,12 @@ function Note({ id, hint, problem }: Pick<FieldText, "id" | "hint" | "problem">)
   );
 }
 
+/** Takes the person to the first answer that needs another look, once the problems are drawn. */
+export const goToFirstProblem = (form: HTMLFormElement) =>
+  requestAnimationFrame(() =>
+    form.querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')?.focus(),
+  );
+
 /** What every box shares: its look, and what a screen reader is told when it's wrong. */
 const boxProps = ({ id, hint, problem }: FieldText, look: string) => ({
   id,

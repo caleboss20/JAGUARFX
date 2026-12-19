@@ -31,7 +31,7 @@ import { marketName } from "../../shared/rules/class-rules";
 import { shortDay } from "../../shared/components/words";
 import { ruleAdvice, ruleProblems, rulesText, type Problems } from "../../shared/rules/trade-rules";
 import { ChartPicker } from "./chart-picker";
-import { Choice, Field, Select } from "../../shared/components/form-field";
+import { Choice, Field, goToFirstProblem, Select } from "../../shared/components/form-field";
 import { QuestionList } from "./question-list";
 import { RuleSwitches } from "./rule-switches";
 
@@ -162,6 +162,7 @@ function Body({
           e.preventDefault();
           setTried(true);
           if (Object.keys(found).length === 0) asking.current?.showModal();
+          else goToFirstProblem(e.currentTarget);
         }}
       >
         <div className="mt-5 grid gap-4 sm:grid-cols-2">

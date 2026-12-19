@@ -440,6 +440,14 @@ deletes nothing.
   `private.staff`), so every mentor is limited to 5 students by the database; no privacy policy or terms (GAP_REVIEW 1);
   no minimum age (GAP_REVIEW 7); email addresses aren't confirmed (SECURITY S9). Settle these before inviting strangers.
 
+### Found while walking the founder through both sides (19 Dec 2026)
+
+- A trade closed within seconds still said "Trade open" under its chart: its exit is in the newest candle, and the replay
+  waited for one after it. At the end of a finished trade it now says "After their exit".
+- The Students page inside a class showed its title twice. The frame says it; the page no longer does.
+- An assignment with an empty number said so only at the bottom of a long form. It now goes to the first such box, as the
+  class form already did (one shared function, `goToFirstProblem`).
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

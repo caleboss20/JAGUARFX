@@ -186,7 +186,8 @@ export function useTradeCandles(
       ? "before"
       : running && atEnd
         ? "now"
-        : running || current.time <= endsAt
+        : // A finished trade whose exit is in the newest candle has no candle after it.
+          running || (!atEnd && current.time <= endsAt)
           ? "open"
           : "after";
   const jump = (n: number) => {

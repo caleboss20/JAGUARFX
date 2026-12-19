@@ -20,7 +20,15 @@ import { allTimeZones, cityOf, WEEKDAYS } from "../../shared/rules/class-time";
 import { LANGUAGES } from "../../shared/rules/languages";
 import { ruleAdvice, type Problems } from "../../shared/rules/trade-rules";
 import { ClassPreview } from "../../shared/components/class-preview";
-import { Choice, Field, Group, Pill, Select, TextArea } from "../../shared/components/form-field";
+import {
+  Choice,
+  Field,
+  goToFirstProblem,
+  Group,
+  Pill,
+  Select,
+  TextArea,
+} from "../../shared/components/form-field";
 import { LIFTED_CARD } from "./how-it-works";
 import { LevelsEditor } from "./levels-editor";
 import { QuestionList } from "./question-list";
@@ -80,13 +88,7 @@ export function ClassEditor({
             e.preventDefault();
             if (Object.keys(problems).length === 0) return onSave(draft);
             setTried(true);
-            // After the problems are drawn: take the mentor to the first one.
-            const formElement = e.currentTarget;
-            requestAnimationFrame(() =>
-              formElement
-                .querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')
-                ?.focus(),
-            );
+            goToFirstProblem(e.currentTarget);
           }}
           className="@container space-y-5"
         >

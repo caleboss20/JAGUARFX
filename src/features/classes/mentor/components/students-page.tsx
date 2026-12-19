@@ -58,6 +58,7 @@ export function StudentsPage({
   example,
   problem,
   onChanged,
+  titled = true,
 }: {
   groups: ClassGroup[];
   /** Everyone who asked to join, let in or not. Empty for the example. */
@@ -67,6 +68,8 @@ export function StudentsPage({
   /** What went wrong the last time Jaguar looked for students. */
   problem: string | null;
   onChanged: () => Promise<void>;
+  /** Off inside a class, where the frame around it already says "Students". */
+  titled?: boolean;
 }) {
   const [show, setShow] = useState<Show>("all");
   const [typed, setTyped] = useState("");
@@ -113,12 +116,14 @@ export function StudentsPage({
   return (
     <div className={"@container space-y-5"}>
       <header>
-        <h1 className="font-display text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight">
-          Students
-        </h1>
+        {titled && (
+          <h1 className="font-display text-3xl font-semibold tracking-tight md:text-[38px] md:leading-tight">
+            Students
+          </h1>
+        )}
         <p className="text-muted tabular mt-1 text-[14px]">
-          {studentCount(cards.length)} in {groups.length}{" "}
-          {groups.length === 1 ? "class" : "classes"}
+          {studentCount(cards.length)}
+          {titled && ` in ${groups.length} ${groups.length === 1 ? "class" : "classes"}`}
           {example && ". An example: the people and trades are made up"}
         </p>
       </header>
