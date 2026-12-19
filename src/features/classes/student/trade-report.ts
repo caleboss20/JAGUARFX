@@ -34,16 +34,22 @@ const TOO_OLD_MS = 30 * DAY;
 /** Open and closed trades are kept in two lists; only a closed one has `closedAt`. */
 export const isClosed = (t: Position | ClosedTrade): t is ClosedTrade => "closedAt" in t;
 
-/** Everything still to send. A refused trade is never tried again. */
+/**
+ * Everything still to send. A refused trade is never tried again.
+ * `waits` says for which classes a running trade is kept back until it closes
+ * (live-choice.ts). One the mentor already saw can't be unseen.
+ */
 export function reportsFor(
   accounts: { key: string; state: Pick<PaperState, "positions" | "closed"> }[],
   sent: Sent,
   now: number,
+  waits: (classId: string) => boolean,
 ): Report[] {
   return accounts.flatMap(({ key: account, state }) =>
     [...state.positions, ...state.closed.filter((t) => t.closedAt > now - TOO_OLD_MS)].flatMap(
       (trade) => {
         if (!trade.forClass) return [];
+        if (!isClosed(trade) && waits(trade.forClass.classId)) return [];
         const key = `${account} ${trade.id}`;
         const told = sent[key];
         const report = {

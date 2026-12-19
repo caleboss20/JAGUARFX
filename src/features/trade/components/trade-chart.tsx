@@ -25,6 +25,7 @@ import {
   VELA_INDICATORS_KEY,
   type VelaStudy,
 } from "@/features/charting/vela-indicators";
+import { paintTradeZones, type TradeZones } from "@/features/charting/trade-zones";
 import type {
   Candle,
   CandleSeries,
@@ -199,7 +200,20 @@ type ChartProps = {
    * live prices. The backtest page moves `shown` forward; no live data, no
    * bar replay button, no date-range buttons.
    */
-  backtest?: { bars: BacktestBar[]; shown: number };
+  backtest?: {
+    bars: BacktestBar[];
+    shown: number;
+    /** What to show when these candles open, in candle numbers. Without it: the newest ones. */
+    view?: LogicalRange;
+  };
+  /** A trade to shade behind the `backtest` candles, from its entry to its exit. */
+  zones?: TradeZones;
+  /**
+   * Keeps this chart's drawings under a name of their own. Without it they are
+   * the market's, the same on every chart of it. A mentor who draws on a student's
+   * trade must not find those lines on their own Bitcoin chart, nor the other way round.
+   */
+  drawingsFor?: string;
   symbol: string; // e.g. "BTCUSDT"
   displayName: string; // e.g. "BTC/USD"
   interval: TradeInterval;
@@ -231,6 +245,8 @@ type ChartProps = {
   showLegend?: boolean;
   /** Extra controls at the right of the toolbar (the layout picker). */
   toolbarExtra?: React.ReactNode;
+  /** The very last thing in the toolbar: a button for a panel to the right of the chart. */
+  toolbarEnd?: React.ReactNode;
   /**
    * Hide the top bar (timeframes, undo, zoom...). The page then shows the
    * timeframes in its own header instead (see TimeframePicker).
@@ -318,6 +334,7 @@ function Chart({
   compact = false,
   showLegend = true,
   toolbarExtra,
+  toolbarEnd,
   toolbarHidden = false,
   onToolbarHiddenChange,
   toolsSlot,
@@ -328,8 +345,12 @@ function Chart({
   onAddAlert,
   onPickLevel,
   backtest,
+  zones,
+  drawingsFor,
   hours,
 }: ChartProps) {
+  /** Where the drawings are kept. */
+  const drawn = drawingsFor ?? symbol;
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ChartApi | null>(null);
   const candlesRef = useRef<CandleSeries | null>(null);
@@ -356,7 +377,7 @@ function Chart({
 
   // ---- Drawing tools (left column + overlay) ----
   const [drawTool, setDrawTool] = useState<ChartTool>("cursor");
-  const history = useDrawingHistory(symbol);
+  const history = useDrawingHistory(drawn);
 
   // ---- Bar replay (like TradingView): cut the chart at a past candle, then
   // reveal the later candles one by one, to practise a strategy as it played out.
@@ -475,11 +496,11 @@ function Chart({
       const redo = k === "y" || (k === "z" && e.shiftKey);
       if (k !== "z" && !redo) return;
       e.preventDefault();
-      if (redo ? redoDrawings(symbol) : undoDrawings(symbol)) setSelectedDrawing(null);
+      if (redo ? redoDrawings(drawn) : undoDrawings(drawn)) setSelectedDrawing(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [symbol, compact]);
+  }, [drawn, compact]);
   const getApis = useCallback(
     () =>
       chartRef.current && candlesRef.current
@@ -492,7 +513,7 @@ function Chart({
     [],
   );
   async function deleteDrawings() {
-    const list = getDrawings(symbol);
+    const list = getDrawings(drawn);
     if (selectedDrawing) {
       saveDrawings(
         symbol,
@@ -508,19 +529,19 @@ function Chart({
       confirmLabel: "Delete all",
       tone: "loss",
     });
-    if (ok) saveDrawings(symbol, []);
+    if (ok) saveDrawings(drawn, []);
   }
   /** Teaching: clear every brush and highlighter stroke here in one click (undo brings them back). */
   function wipePenStrokes() {
     const pen = new Set(["freehand", "highlighter"]);
-    const list = getDrawings(symbol);
+    const list = getDrawings(drawn);
     const kept = list.filter((d) => !(d.type === "vela" && pen.has(d.doc.type)));
-    if (kept.length !== list.length) saveDrawings(symbol, kept);
+    if (kept.length !== list.length) saveDrawings(drawn, kept);
   }
   const tick = useLiveTick(symbol);
 
   // ---- Vela's drawing tools: our icons pick them up, our list keeps what they draw ----
-  const [savedDrawings] = useDrawings(symbol);
+  const [savedDrawings] = useDrawings(drawn);
   const [newDrawings] = useLocalPref<string>(NEW_DRAWING_TIMEFRAMES_PREF, "all");
   // Read by Vela's change listener without re-registering it.
   const intervalRef = useRef(interval);
@@ -534,34 +555,35 @@ function Chart({
   const velaTool = velaToolFor(drawTool);
   /** What Vela is showing, so a change it made itself isn't sent back to it. */
   const velaShown = useRef("");
-  const velaSymbol = useRef(symbol);
+  /** Where those drawings are kept. */
+  const velaKept = useRef(drawn);
   useEffect(() => {
     const tools = velaRef.current?.drawings;
     if (!tools) return;
     const docs = toDocs(savedDrawings, drawHidden, interval);
-    const key = symbol + JSON.stringify(docs);
-    velaSymbol.current = symbol;
+    const key = drawn + JSON.stringify(docs);
+    velaKept.current = drawn;
     if (velaShown.current === key) return;
     velaShown.current = key;
     tools.show(docs);
     if (docs.some((d) => d.id === selectedRef.current)) tools.select(selectedRef.current);
-  }, [savedDrawings, drawHidden, symbol, interval, chartGen]);
+  }, [savedDrawings, drawHidden, drawn, interval, chartGen]);
   useEffect(() => {
     velaRef.current?.drawings.listen({
       changed: (docs, held) => {
-        const market = velaSymbol.current;
+        const kept = velaKept.current;
         const tf = intervalRef.current;
-        const list = mergeDocs(getDrawings(market), docs, drawHidden, held, {
+        const list = mergeDocs(getDrawings(kept), docs, drawHidden, held, {
           interval: tf,
           newIntervals: intervalsFor(newDrawingsRef.current, tf),
         });
-        velaShown.current = market + JSON.stringify(toDocs(list, drawHidden, tf));
-        saveDrawings(market, list);
+        velaShown.current = kept + JSON.stringify(toDocs(list, drawHidden, tf));
+        saveDrawings(kept, list);
       },
       disarmed: () => setDrawTool("cursor"),
       selected: (id) => {
         // Nothing picked in Vela says nothing about a drawing of ours.
-        const was = getDrawings(velaSymbol.current).find((d) => d.id === selectedRef.current);
+        const was = getDrawings(velaKept.current).find((d) => d.id === selectedRef.current);
         if (id === null && was && was.type !== "vela") return;
         selectedRef.current = id;
         setSelectedDrawing(id);
@@ -575,9 +597,9 @@ function Chart({
     velaRef.current?.drawings.arm(drawTool === "eraser" ? "eraser" : velaTool);
   }, [drawTool, velaTool, chartGen]);
   useEffect(() => {
-    const ours = !getDrawings(symbol).some((d) => d.id === selectedDrawing && d.type === "vela");
+    const ours = !getDrawings(drawn).some((d) => d.id === selectedDrawing && d.type === "vela");
     velaRef.current?.drawings.select(ours ? null : selectedDrawing);
-  }, [selectedDrawing, symbol, chartGen]);
+  }, [selectedDrawing, drawn, chartGen]);
   // Esc puts Vela's tool down (our own layer does the same for its tools).
   useEffect(() => {
     if (!velaTool) return;
@@ -698,6 +720,10 @@ function Chart({
     [btSource],
   );
   const btShown = backtest?.shown ?? 0;
+  const btView = useRef(backtest?.view);
+  useEffect(() => {
+    btView.current = backtest?.view;
+  });
   useEffect(() => {
     const engine = velaRef.current;
     if (!btBars?.length || !engine) return;
@@ -712,10 +738,33 @@ function Chart({
       if (!ok || velaRef.current !== engine) return;
       engine.chart
         .timeScale()
-        .setVisibleLogicalRange({ from: shown - VISIBLE * 0.75, to: shown + VISIBLE * 0.25 });
+        .setVisibleLogicalRange(
+          btView.current ?? { from: shown - VISIBLE * 0.75, to: shown + VISIBLE * 0.25 },
+        );
       setStatus("ready");
     });
   }, [btBars, btShown, symbol, interval, chartGen]);
+
+  // ---- A trade shaded behind those candles ----
+  const zonesNow = useRef<Parameters<typeof paintTradeZones>[3] | null>(null);
+  const redrawZones = useRef<() => void>(() => {});
+  useEffect(() => {
+    zonesNow.current = zones && btBars ? { trade: zones, bars: btBars, shown: btShown } : null;
+    redrawZones.current();
+  }, [zones, btBars, btShown]);
+  const hasZones = !!zones;
+  useEffect(() => {
+    const [chart, candles, el] = [chartRef.current, candlesRef.current, containerRef.current];
+    if (!hasZones || !chart || !candles || !el) return;
+    const palette = readPalette(el);
+    redrawZones.current = candles.drawBehind((g, ratio) => {
+      if (zonesNow.current)
+        paintTradeZones(g, ratio, { chart, candles, palette }, zonesNow.current);
+    });
+    return () => {
+      redrawZones.current = () => {};
+    };
+  }, [hasZones, chartGen]);
 
   // ---- Live: the chart loads candles itself. Ask for the market, then set the view ----
   useEffect(() => {
@@ -1132,7 +1181,7 @@ function Chart({
       x: e.clientX,
       y: e.clientY,
       price: Number(price.toFixed(priceDecimals(price))),
-      drawings: getDrawings(symbol).length,
+      drawings: getDrawings(drawn).length,
       drawingId: selectedRef.current,
       canPaste: copiedDrawing() !== null,
     });
@@ -1204,12 +1253,12 @@ function Chart({
         return;
       }
       case "copy-drawing": {
-        const d = getDrawings(symbol).find((x) => x.id === menu.drawingId);
-        if (d) copyDrawing(symbol, d);
+        const d = getDrawings(drawn).find((x) => x.id === menu.drawingId);
+        if (d) copyDrawing(drawn, d);
         return;
       }
       case "draw-again": {
-        const d = getDrawings(symbol).find((x) => x.id === menu.drawingId);
+        const d = getDrawings(drawn).find((x) => x.id === menu.drawingId);
         if (d) {
           setSelectedDrawing(null);
           setDrawTool(toolOf(d));
@@ -1220,14 +1269,14 @@ function Chart({
         const clip = copiedDrawing();
         if (!clip || menu.time === null) return;
         const copy = placeCopy(clip.drawing, { time: menu.time / 1000, price: menu.price });
-        saveDrawings(symbol, [...getDrawings(symbol), copy]);
+        saveDrawings(drawn, [...getDrawings(drawn), copy]);
         setSelectedDrawing(copy.id);
         return;
       }
       case "to-strategy":
         return void addToStrategy();
       case "remove-drawings":
-        if (menu.drawings === 1) return saveDrawings(symbol, []);
+        if (menu.drawings === 1) return saveDrawings(drawn, []);
         setSelectedDrawing(null);
         return void deleteDrawings();
     }
@@ -1280,8 +1329,8 @@ function Chart({
     const last = candlesRef.current?.data().at(-1)?.time;
     const time = (last ?? Date.now() / 1000) * 1000;
     const id = newDrawingId();
-    saveDrawings(symbol, [
-      ...getDrawings(symbol),
+    saveDrawings(drawn, [
+      ...getDrawings(drawn),
       {
         id,
         type: "vela",
@@ -1608,32 +1657,34 @@ function Chart({
             )}
 
             <div className="ml-auto flex shrink-0 items-center gap-0.5 @max-[40rem]:shrink @max-[40rem]:flex-wrap @max-[40rem]:justify-end">
-              {!compact && !backtestMode && (
+              {!compact && (
                 <>
-                  <ToolButton
-                    label={
-                      replay
-                        ? "Exit bar replay (back to the live chart)"
-                        : "Bar replay: cut the chart at a past candle and replay what came next"
-                    }
-                    onClick={() => (replay ? exitReplay() : startReplay())}
-                    active={replay !== null}
-                  >
-                    <Rewind className="size-4" />
-                  </ToolButton>
+                  {!backtestMode && (
+                    <ToolButton
+                      label={
+                        replay
+                          ? "Exit bar replay (back to the live chart)"
+                          : "Bar replay: cut the chart at a past candle and replay what came next"
+                      }
+                      onClick={() => (replay ? exitReplay() : startReplay())}
+                      active={replay !== null}
+                    >
+                      <Rewind className="size-4" />
+                    </ToolButton>
+                  )}
                   {/* Undo / redo always show; on a narrow chart the object tree hides
                   (it's also in the right-click menu: "Everything on this chart"). */}
                   <span className="bg-border mx-1 h-4 w-px" aria-hidden />
                   <ToolButton
                     label="Undo (Ctrl+Z)"
-                    onClick={() => undoDrawings(symbol) && setSelectedDrawing(null)}
+                    onClick={() => undoDrawings(drawn) && setSelectedDrawing(null)}
                     disabled={!history.canUndo}
                   >
                     <Undo2 className="size-4" />
                   </ToolButton>
                   <ToolButton
                     label="Redo (Ctrl+Y)"
-                    onClick={() => redoDrawings(symbol) && setSelectedDrawing(null)}
+                    onClick={() => redoDrawings(drawn) && setSelectedDrawing(null)}
                     disabled={!history.canRedo}
                   >
                     <Redo2 className="size-4" />
@@ -1727,6 +1778,7 @@ function Chart({
               >
                 {fullscreen ? <Minimize className="size-4" /> : <Expand className="size-4" />}
               </ToolButton>
+              {toolbarEnd}
               {onToolbarHiddenChange && (
                 <ToolButton
                   label="Hide this bar (timeframes move up beside the market name)"
@@ -1873,7 +1925,8 @@ function Chart({
               name={displayName}
               above={tick?.price ? menu.price > tick.price : null}
               canPlace={!!onPlace && !backtestMode}
-              canRemember={menu.time !== null}
+              // Hunt keeps your own moments, and an example's candles never happened.
+              canRemember={menu.time !== null && !drawingsFor}
               alertCount={removable.filter((l) => l.kind === "alert").length}
               drawingCount={menu.drawings}
               drawingName={
@@ -1928,6 +1981,7 @@ function Chart({
             getApis={getApis}
             ready={status === "ready"}
             symbol={symbol}
+            drawingsFor={drawingsFor}
             tool={ownTool}
             onToolChange={setDrawTool}
             magnet={magnet}
@@ -2066,7 +2120,7 @@ function Chart({
 
           {treeOpen && !compact && (
             <ObjectTree
-              symbol={symbol}
+              symbol={drawn}
               marketName={displayName}
               selectedId={selectedDrawing}
               onSelect={setSelectedDrawing}
@@ -2085,7 +2139,8 @@ function Chart({
             </div>
           )}
 
-          {forexClosed && (
+          {/* About live prices; past candles don't move anyway. */}
+          {forexClosed && !backtestMode && (
             <div className="border-border bg-surface/95 text-muted absolute top-9 left-2 z-[5] max-w-xs rounded-lg border px-3 py-2 text-[11.5px] leading-snug shadow-sm">
               <b className="text-foreground">The forex market is closed for the weekend.</b> Prices
               stand still until it opens again on Sunday at 22:00 UTC.

@@ -10,12 +10,13 @@
  *
  * Data comes from the paper engine; prices and P&L update live per row.
  */
+import { ResizeEdge } from "@/components/resize-edge";
 import { PatienceNote } from "./patience-note";
 import { TradePlanDetails } from "./trade-plan-details";
 import { formatDuration } from "@/features/journal/trade-story";
 import { useNow } from "@/features/plan/use-now";
 import { ChevronUp, Inbox, Info, Maximize2, Minimize2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ModifyDialog } from "./modify-dialog";
 import { ClosedTradeExplainer } from "./closed-trade-explainer";
 import { formatMoney, formatQuote } from "@/lib/format";
@@ -79,40 +80,20 @@ export function PositionsPanel({
   onSelect?: (selection: TradeSelection | null) => void;
 }) {
   const account = usePaperAccount();
-  const panelRef = useRef<HTMLDivElement>(null);
   const tabs: { id: PositionsTab; label: string; count: number }[] = [
     { id: "open", label: "Open positions", count: account.positions.length },
     { id: "pending", label: "Pending orders", count: account.pending.length },
     { id: "closed", label: "Closed positions", count: account.closed.length },
   ];
 
-  // ---- Drag the top edge to resize ----
-  function startResize(e: React.PointerEvent<HTMLDivElement>) {
-    const startY = e.clientY;
-    const startHeight = panelRef.current?.getBoundingClientRect().height ?? 0;
-    if (!open) onOpenChange(true);
-    const maxHeight = getMaxHeight();
-    const onMove = (ev: PointerEvent) =>
-      onResize(Math.min(maxHeight, Math.max(140, startHeight + (startY - ev.clientY))));
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  }
-
   return (
-    <div ref={panelRef} className="relative flex h-full min-h-0 flex-col">
-      <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Resize positions panel"
-        onPointerDown={startResize}
-        className="group absolute inset-x-0 -top-1.5 z-10 flex h-3 cursor-row-resize justify-center"
-      >
-        <span className="bg-border group-hover:bg-brand mt-1 h-1 w-10 rounded-full transition-colors" />
-      </div>
+    <div className="relative flex h-full min-h-0 flex-col">
+      <ResizeEdge
+        label="Resize positions panel"
+        onResize={onResize}
+        getMaxHeight={getMaxHeight}
+        onStart={() => !open && onOpenChange(true)}
+      />
 
       {/* ---- Tab strip ---- */}
       <div

@@ -551,8 +551,11 @@ protect and less that can break. Supabase Realtime could make it instant; that i
 change to the database and needs the founder's yes.
 
 **A student's trade on the chart** (`trade-page.tsx`, `one-trade.ts`, tested). The chart is the
-journal's replay (`trade-replay-chart.tsx`), which takes a `ReplayTrade` (`replay-trade.ts`) from
-either place. The database already kept the entry, stop, target and exit; a damaged price is
+real one, `TradeChart`, given past candles as in a backtest (`review-chart.tsx`), so it has every tool
+but can place no order. Its `drawingsFor` keeps the mentor's lines under that trade, apart from their own charts. The
+candles and the replay come from `use-trade-candles.ts`, shared with the journal's small replay
+(`trade-replay-chart.tsx`); both take a `ReplayTrade` (`replay-trade.ts`). `replay-timeframes.ts` (tested)
+steps up to bigger candles when small ones aren't kept or can't hold the trade. The database already kept the entry, stop, target and exit; a damaged price is
 left out and never guessed. Candles come from the market as for any chart, and the result right
 now is worked out from the live price, so a running trade shows nothing the student could
 make up later. New candles are asked for every 20 seconds and the live price moves the newest one

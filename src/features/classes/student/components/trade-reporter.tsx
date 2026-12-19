@@ -10,6 +10,7 @@ import { useAccount } from "@/features/auth/auth-store";
 import { riskAtStopUsd } from "@/features/trade/order-math";
 import { classAccounts, notify, onEngineEvent } from "@/features/trade/paper-engine";
 import { tellClosed, tellOpened } from "../../shared/server/class-server";
+import { WAIT_KEY, waitsForClose } from "../live-choice";
 import {
   afterAnswer,
   isClosed,
@@ -96,6 +97,15 @@ function saveAll(sent: Sent) {
   } catch {} // it sends again next time, and the database says "already there"
 }
 
+/** Read anew each round, so a change counts for the very next trade. */
+function readWaiting(): string {
+  try {
+    return localStorage.getItem(WAIT_KEY) ?? "";
+  } catch {
+    return "unreadable"; // and so it waits
+  }
+}
+
 /** One round at a time, so a slow answer never sends the same trade twice at once. */
 let busy = false;
 
@@ -109,7 +119,9 @@ async function sendAll() {
   busy = true;
   try {
     let sent = readAll();
-    for (const report of reportsFor(accounts, sent, Date.now())) {
+    const waiting = readWaiting();
+    const waits = (classId: string) => waitsForClose(waiting, classId);
+    for (const report of reportsFor(accounts, sent, Date.now(), waits)) {
       const got = await send(report);
       if (!got) continue;
       sent = { ...sent, [report.key]: got };

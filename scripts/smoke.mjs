@@ -1233,6 +1233,13 @@ await check("the journal table sorts, filters, adds columns and saves a setup gr
     return "the setup grade wasn't saved";
   if (!(await js(`return localStorage["jaguar-journal-columns"] ?? ""`)))
     return "the chosen columns weren't remembered";
+  // Opening a trade shows its chart, and the replay runs.
+  await go("/journal/t1");
+  const replay = `[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Replay the trade"))`;
+  if (!(await until(`${replay} && !${replay}.disabled`))) return "a trade's replay didn't load";
+  await js(`${replay}.click()`);
+  if (!(await until(`document.body.innerText.includes("After your exit")`)))
+    return "the replay didn't run past the exit";
   return errors.length ? errors[0] : (await js(`return ${BROKEN}`)) ? "page broke" : "";
 });
 
@@ -1253,7 +1260,8 @@ await check("the review rhythm starts a filled-in daily record", async () => {
           exit: 62500,
           stopLoss: 59000,
           openedAt: Date.now() - 7e5,
-          closedAt: Date.now() - 6e5,
+          // A moment ago: minutes ago is yesterday when this runs just after midnight.
+          closedAt: Date.now() - 1000,
           reason: "manual",
           fees: 0,
           pnl: 25,

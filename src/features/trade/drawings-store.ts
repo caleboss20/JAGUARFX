@@ -10,7 +10,7 @@
  * Read with useDrawings(symbol) (useSyncExternalStore: server render and
  * hydration see an empty list, the saved list applies right after).
  */
-import { TRADE_INTERVALS } from "@/features/market/symbols";
+import { marketInfo, TRADE_INTERVALS } from "@/features/market/symbols";
 import { prefChanged } from "./use-local-pref";
 import { drewSomething, MAPPED_KEY, mappedToday, markMapped, readMapped } from "./structure-map";
 import { parseStored } from "@/lib/stored";
@@ -343,7 +343,8 @@ function noteMapped(symbol: string, beforeRaw: string, list: Drawing[], now: num
     const before = new Set(
       parseStored<{ id?: unknown }[]>(beforeRaw, []).map((d) => String(d?.id ?? "")),
     );
-    if (!drewSomething(before, list)) return;
+    // A mentor's drawings on a student's trade are kept under that trade, not a market.
+    if (!marketInfo(symbol) || !drewSomething(before, list)) return;
     const mapped = readMapped(localStorage.getItem(MAPPED_KEY));
     if (mappedToday(mapped, symbol, now)) return;
     localStorage.setItem(MAPPED_KEY, JSON.stringify(markMapped(mapped, symbol, now)));

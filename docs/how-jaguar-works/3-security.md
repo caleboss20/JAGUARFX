@@ -148,7 +148,9 @@ search engines and doesn't pass its address on to other sites.
 
 **What a mentor sees while a student trades** is the same list as after it: only trades
 made for their class, from the moment they open. A mentor never sees the student's
-own accounts, their balance or their profit in money. The trade's page shows prices, % and R only. The student's page says so.
+own accounts, their balance or their profit in money. The trade's page shows prices, % and R only. The student's page says so. Whether a mentor may
+watch a trade while it runs is the student's choice for each class (`live-choice.ts`): a trade kept back isn't sent at
+all until it closes, so nothing on the mentor's side could reveal it. A damaged choice counts as "not live".
 
 ## Before any AI feature
 

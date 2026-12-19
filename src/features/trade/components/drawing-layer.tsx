@@ -367,6 +367,7 @@ export function DrawingLayer({
   getApis,
   ready,
   symbol,
+  drawingsFor,
   tool,
   onToolChange,
   magnet,
@@ -384,6 +385,8 @@ export function DrawingLayer({
   getApis: () => Apis | null;
   ready: boolean;
   symbol: string;
+  /** Where the drawings are kept, when not under the market's own name (TradeChart). */
+  drawingsFor?: string;
   tool: DrawTool;
   onToolChange: (tool: DrawTool) => void;
   magnet: boolean;
@@ -410,7 +413,8 @@ export function DrawingLayer({
    */
   velaAt?: (x: number, y: number) => string | null;
 }) {
-  const [stored, setStored] = useDrawings(symbol);
+  const drawn = drawingsFor ?? symbol;
+  const [stored, setStored] = useDrawings(drawn);
   const [velaUnder, setVelaUnder] = useState(false);
   useEffect(() => {
     if (!velaAt) return;
@@ -518,14 +522,14 @@ export function DrawingLayer({
       if (typing) return;
       if ((e.key === "Delete" || e.key === "Backspace") && selectedId && !locked) {
         e.preventDefault();
-        setDrawings(getDrawings(symbol).filter((d) => d.id !== selectedId));
+        setDrawings(getDrawings(drawn).filter((d) => d.id !== selectedId));
         onSelect(null);
       } else if (e.key === "Enter" && CLICK_PATHS.has(draftRef.current?.type ?? "")) {
         // Same as a double-click on the chart: finishes the path.
         rootRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && selectedId) {
-        const d = getDrawings(symbol).find((x) => x.id === selectedId);
-        if (d) copyDrawing(symbol, d);
+        const d = getDrawings(drawn).find((x) => x.id === selectedId);
+        if (d) copyDrawing(drawn, d);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
         const clip = copiedDrawing();
         const series = getApis()?.series;
@@ -535,11 +539,11 @@ export function DrawingLayer({
         const gap = data[data.length - 1].time - data[data.length - 2].time;
         // Same market: a little to the right of the original. Another: at the latest candle.
         const at =
-          clip.from === symbol
+          clip.from === drawn
             ? { time: clip.drawing.a.time + gap * 5, price: clip.drawing.a.price }
             : { time: data[data.length - 1].time, price: data[data.length - 1].close };
         const copy = placeCopy(clip.drawing, at);
-        setDrawings([...getDrawings(symbol), copy]);
+        setDrawings([...getDrawings(drawn), copy]);
         onSelect(copy.id);
       } else if (
         ARROW_KEYS.has(e.key) &&
@@ -550,7 +554,7 @@ export function DrawingLayer({
         !e.altKey
       ) {
         // TradingView's arrows: move the selected drawing one candle, or a few pixels up or down.
-        const d = getDrawings(symbol).find((x) => x.id === selectedId);
+        const d = getDrawings(drawn).find((x) => x.id === selectedId);
         const series = getApis()?.series;
         const data = (series?.data() ?? []) as unknown as Bar[];
         if (!d || d.locked || !series || data.length < 2) return;
@@ -568,7 +572,7 @@ export function DrawingLayer({
           if (p === null || !(p > 0)) return;
           at.price = p;
         }
-        setDrawings(getDrawings(symbol).map((x) => (x.id === d.id ? movedDrawing(x, at) : x)));
+        setDrawings(getDrawings(drawn).map((x) => (x.id === d.id ? movedDrawing(x, at) : x)));
       } else if (e.key === "Escape") {
         setDraft(null);
         setMeasure(null);
@@ -578,7 +582,7 @@ export function DrawingLayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [symbol, selectedId, locked, tool, onSelect, onToolChange, setDrawings, setMeasure, getApis]);
+  }, [drawn, selectedId, locked, tool, onSelect, onToolChange, setDrawings, setMeasure, getApis]);
 
   const apis = ready ? getApis() : null;
   if (!apis || hidden)
@@ -767,7 +771,7 @@ export function DrawingLayer({
         pattern: src.map((k) => [k.open / base, k.high / base, k.low / base, k.close / base]),
       };
     }
-    setDrawings([...getDrawings(symbol), d]); // latest saved list, never a stale copy
+    setDrawings([...getDrawings(drawn), d]); // latest saved list, never a stale copy
     if (!keepTool || d.type === "callout") {
       onSelect(d.id);
       onToolChange("cursor");
@@ -972,7 +976,7 @@ export function DrawingLayer({
     }
     if (tool === "eraser") {
       // Eraser: clicking a drawing deletes it.
-      setDrawings(getDrawings(symbol).filter((x) => x.id !== d.id));
+      setDrawings(getDrawings(drawn).filter((x) => x.id !== d.id));
       onSelect(null);
       return;
     }
@@ -1030,7 +1034,7 @@ export function DrawingLayer({
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       setEditing(null);
-      if (latest !== d) setDrawings(getDrawings(symbol).map((x) => (x.id === d.id ? latest : x)));
+      if (latest !== d) setDrawings(getDrawings(drawn).map((x) => (x.id === d.id ? latest : x)));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -3454,10 +3458,10 @@ export function DrawingLayer({
         if (zone) st.color = sel.color ?? ZONE_DEFAULT[sel.type];
         const patchSel = (patch: Partial<Drawing>) =>
           setDrawings(
-            getDrawings(symbol).map((x) => (x.id === sel.id ? ({ ...x, ...patch } as Drawing) : x)),
+            getDrawings(drawn).map((x) => (x.id === sel.id ? ({ ...x, ...patch } as Drawing) : x)),
           );
         const reorder = (toFront: boolean) => {
-          const list = getDrawings(symbol);
+          const list = getDrawings(drawn);
           const me = list.find((x) => x.id === sel.id);
           if (!me) return;
           const rest = list.filter((x) => x.id !== sel.id);
@@ -3473,11 +3477,11 @@ export function DrawingLayer({
           copy.a = shift(copy.a);
           if (copy.b) copy.b = shift(copy.b);
           if (copy.c) copy.c = shift(copy.c);
-          setDrawings([...getDrawings(symbol), copy]);
+          setDrawings([...getDrawings(drawn), copy]);
           onSelect(copy.id);
         };
         const update = (patch: DrawingStyle) => {
-          setDrawings(getDrawings(symbol).map((x) => (x.id === sel.id ? { ...x, ...patch } : x)));
+          setDrawings(getDrawings(drawn).map((x) => (x.id === sel.id ? { ...x, ...patch } : x)));
           // A zone's colour stays with zones; new lines keep the style you use for lines.
           if (!zone) saveLastStyle({ ...st, ...patch });
           else if (patch.color) saveZoneColor(sel.type, patch.color);
@@ -3639,7 +3643,7 @@ export function DrawingLayer({
               title="Delete drawing (Delete key)"
               aria-label="Delete drawing"
               onClick={() => {
-                setDrawings(getDrawings(symbol).filter((x) => x.id !== sel.id));
+                setDrawings(getDrawings(drawn).filter((x) => x.id !== sel.id));
                 onSelect(null);
               }}
               className={btn + " text-muted hover:text-loss"}
@@ -3665,7 +3669,7 @@ export function DrawingLayer({
           const st = styleOf(d);
           const patch = (p: Partial<Drawing>) =>
             setDrawings(
-              getDrawings(symbol).map((x) => (x.id === d.id ? ({ ...x, ...p } as Drawing) : x)),
+              getDrawings(drawn).map((x) => (x.id === d.id ? ({ ...x, ...p } as Drawing) : x)),
             );
           const levels = FIB_LEVEL_SETS[d.type];
           const hidden = d.hiddenLevels ?? [];
@@ -3938,7 +3942,7 @@ export function DrawingLayer({
           if (p.x === null || p.y === null) return null;
           // Enter saves; Esc / empty text removes a new note, or keeps the old text.
           const finish = (save: boolean) => {
-            const list = getDrawings(symbol);
+            const list = getDrawings(drawn);
             const value = textEdit.value.trim();
             if (save && value) {
               setDrawings(

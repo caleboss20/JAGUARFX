@@ -14,17 +14,24 @@ export function DataTable({
   label,
   columns,
   rows,
+  dense = false,
 }: {
   label: string;
   columns: Column[];
   rows: TableRow[];
+  /** Lower rows and smaller text, for a panel beside a chart. */
+  dense?: boolean;
 }) {
+  const room = dense ? "px-2.5 py-1.5" : "px-3.5 py-2.5";
   const side = (i: number) => (columns[i].right ? "text-right" : "text-left");
   return (
     <div className="overflow-x-auto">
       <table
         aria-label={label}
-        className="tabular w-full border-separate border-spacing-y-0.5 text-[13.5px]"
+        className={cn(
+          "tabular w-full border-separate border-spacing-y-0.5",
+          dense ? "text-[12.5px]" : "text-[13.5px]",
+        )}
       >
         <thead>
           <tr>
@@ -33,7 +40,8 @@ export function DataTable({
                 key={c.name}
                 scope="col"
                 className={cn(
-                  "bg-foreground/5 text-muted px-3.5 py-2.5 text-[12.5px] font-medium whitespace-nowrap first:rounded-l-xl last:rounded-r-xl",
+                  "bg-foreground/5 text-muted text-[12px] font-medium whitespace-nowrap first:rounded-l-md last:rounded-r-md",
+                  room,
                   side(i),
                 )}
               >
@@ -53,7 +61,8 @@ export function DataTable({
                 <td
                   key={columns[i].name}
                   className={cn(
-                    "px-3.5 py-2.5 transition-colors first:rounded-l-xl last:rounded-r-xl",
+                    "transition-colors first:rounded-l-md last:rounded-r-md",
+                    room,
                     side(i),
                     row.current
                       ? "bg-brand/10"

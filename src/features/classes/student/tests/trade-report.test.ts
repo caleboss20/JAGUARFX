@@ -14,7 +14,7 @@ describe("what still has to be told to the class", () => {
     { key: "jaguar-paper-v1:x", state: { positions: [open], closed: [done, own] } },
   ] as unknown as Parameters<typeof keepKnown>[1];
   const steps = (sent = {}) =>
-    reportsFor(accounts, sent, NOW).map((r) => [r.trade.id, r.tellOpen, r.tellClose]);
+    reportsFor(accounts, sent, NOW, () => false).map((r) => [r.trade.id, r.tellOpen, r.tellClose]);
 
   it("is every trade made for an assignment, and no other", () => {
     expect(steps()).toEqual([
@@ -28,13 +28,22 @@ describe("what still has to be told to the class", () => {
     expect(steps(sent)).toEqual([["b", false, true]]);
   });
 
+  it("keeps a running trade back when the student chose so, but never a closed one", () => {
+    const waiting = (id: string) =>
+      reportsFor(accounts, {}, NOW, (classId) => classId === id).map((r) => r.trade.id);
+    expect(waiting("c")).toEqual(["b"]);
+    expect(waiting("another class")).toEqual(["a", "b"]);
+  });
+
   it("is nothing after the end was told, or the class refused it", () => {
     const sent = { "jaguar-paper-v1:x a": "refused", "jaguar-paper-v1:x b": "closed" };
     expect(steps(sent)).toEqual([]);
   });
 
   it("is not a whole old history on a new device", () => {
-    expect(reportsFor(accounts, {}, NOW + 31 * DAY).map((r) => r.trade.id)).toEqual(["a"]);
+    expect(reportsFor(accounts, {}, NOW + 31 * DAY, () => false).map((r) => r.trade.id)).toEqual([
+      "a",
+    ]);
   });
 
   it("forgets trades the accounts no longer have, and survives damaged data", () => {

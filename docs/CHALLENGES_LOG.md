@@ -324,6 +324,24 @@ and trust is gone.
 - **Limit:** the best and worst point can't be known for a trade shorter than one whole candle, or with no stop. The page says "Not known".
 - **Checked with two people in the browser:** the student bought Bitcoin at 45,620.57; the mentor's page moved from +0.01R to +0.07R in 12 seconds, and turned into the finished trade 20 seconds after the close was sent.
 
+### Students choose whether a mentor watches live (18 Dec 2026)
+
+- **Wish (the founder):** showing open trades should be optional for the student. **Built:** one question for each class, "When can your mentor see your class trades?", with two answers: "While I'm in the trade" (at first) or "After I close it". It began as a switch with "Off: your mentor sees each class trade once it closes", which the founder found contradictory: off and sees in one line. A choice between two things is now two named buttons, not on and off. No database change: the student's browser holds a running trade back until it closes.
+- **Ways it could fail, and the guard:** hiding losses (closed trades are always sent; tested); a damaged setting showing trades against the student's will (it keeps them back; tested); changing it during a trade the mentor already saw (that one stays visible).
+- **Tried with two people on the stand-in (18 Dec 2026, 23:43 UTC):** Efua chose "after", bought BTC/USD and held it 33 seconds. The mentor's list stayed at 2 trades with none open while it ran, and had 3, all closed, within 15 seconds of the close.
+- **Limit:** another device that hasn't synced the change yet still follows the old choice until it does.
+
+### The review screen had a chart of its own, and it looked raw (18 Dec 2026)
+
+- **Found by the founder:** round buttons that looked off, little room for the chart, no drawing tools or indicators, and a bottom panel that could only be opened or closed. **Cause:** the screen used the journal's small replay chart, stretched.
+- **Fix:** it now holds the real trading chart (`review-chart.tsx` around `TradeChart`), the bottom panel drags (`resize-edge.tsx`, shared with the Trade page), and every bar folds. The journal and the review share one loader and replay (`use-trade-candles.ts`) and one shading (`trade-zones.ts`), so neither is a copy.
+- **Ways it could fail, and the guard:** the mentor's lines landing on their own Bitcoin chart, or their own lines on a student's trade (`drawingsFor` keeps them apart; checked: one line drawn, one entry saved, under that trade only); a candle size that can't hold the trade or isn't kept any more (it steps up and says so; tested); switching candles during a replay giving away the end (the replay stays at the same moment); an order sent from a student's chart (it gets no order tools).
+- **Also fixed:** the "forex is closed for the weekend" note showed on past candles, in backtests too.
+
+### A smoke check failed only at midnight (19 Dec 2026)
+
+- **Symptom:** "the daily record wasn't due after trading", once, in a run around 00:00. **Cause:** the check's made-up trade closed "10 minutes ago", which was the day before. The app was right. **Fix:** it now closes a second ago. The other 31 of 32 checks passed in the same run.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 | Item                                                         | Why it's open                                            | Plan                                                             |

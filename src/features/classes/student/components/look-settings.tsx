@@ -1,15 +1,16 @@
 "use client";
 /**
- * A student's own settings for one class: its colour, and the picture on its
- * banner. Every choice shows at once behind the window, so there is nothing to
- * save. Only the student sees them.
+ * A student's own settings for one class: its colour, the picture on its banner,
+ * and whether the mentor may watch a trade while it runs. Every choice counts at
+ * once, so there is nothing to save.
  */
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PICTURE_TYPES } from "@/features/auth/profile";
 import { shrinkImage } from "@/features/plan/components/shrink-image";
-import { prefChanged } from "@/features/trade/use-local-pref";
+import { prefChanged, useLocalPref } from "@/features/trade/use-local-pref";
 import { cn } from "@/lib/utils";
+import { waitsForClose, WAIT_KEY, withChoice } from "../live-choice";
 import { COLOURS, NO_PICTURE, pictureKey, type BannerPicture } from "../class-look";
 
 const MOST_MB = 10;
@@ -27,7 +28,7 @@ function savePicture(classId: string, value: string): string | null {
   return null;
 }
 
-/** Kept on the student's side only; the mentor and the others see nothing of it. */
+/** Kept on the student's side only; the mentor isn't told what was chosen. */
 export function LookSettings({
   classId,
   colour,
@@ -42,6 +43,8 @@ export function LookSettings({
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [waiting, setWaiting] = useLocalPref<string>(WAIT_KEY, "");
+  const waits = waitsForClose(waiting, classId);
   const isOwnColour = !Object.hasOwn(COLOURS, colour);
 
   const upload = async (chosen: File | undefined) => {
@@ -77,7 +80,7 @@ export function LookSettings({
           <h2 className="font-display text-[24px] font-semibold tracking-tight">
             Customize this class
           </h2>
-          <p className="text-muted mt-1 text-[14px]">Only you see this.</p>
+          <p className="text-muted mt-1 text-[14px]">Only you see the colour and the picture.</p>
 
           <h3 className="mt-6 text-[14px] font-semibold">Colour</h3>
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
@@ -146,6 +149,23 @@ export function LookSettings({
               {problem}
             </p>
           )}
+
+          <h3 className="mt-7 text-[14px] font-semibold">
+            When can your mentor see your class trades?
+          </h3>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Pick on={!waits} onClick={() => setWaiting(withChoice(waiting, classId, false))}>
+              While I&apos;m in the trade
+            </Pick>
+            <Pick on={waits} onClick={() => setWaiting(withChoice(waiting, classId, true))}>
+              After I close it
+            </Pick>
+          </div>
+          <p className="text-muted mt-3 text-[13px] leading-relaxed">
+            {waits
+              ? "Your mentor sees nothing while you're in a trade. It shows up once you close it."
+              : "Your mentor can follow the trade as it happens, and help you while it still counts."}
+          </p>
           <div className="mt-8 flex justify-end">
             <Button className="h-11 px-6 font-semibold" onClick={() => dialog.current?.close()}>
               Done

@@ -74,6 +74,32 @@ leverage, targets, stop) linked to what students then did; a lesson brief before
 record of setups posted before the move. Holding or moving money needs a licensed payment company and the
 founder's decision. This mentor also teaches NVDA, which Jaguar doesn't have (stock prices need a licence).
 
+## A second mentor's answers (9 to 10 Dec 2026, shared by the founder 19 Dec 2026)
+
+His name is left out because this repository can be read by others. The questions described the pain first, so his "yes" is a hint of interest, not proof he would pay.
+
+- **Checking practice:** only in Google Meet sessions. Each student shares a recording of their screen, and he points
+  out the errors and what to refine. "Exactly as such."
+- **Revenge trading and broken risk rules:** "I only get to know after the incident had occurred." He has no way to
+  stop it.
+- **Rules locked into the order button, sizing in plain words, and a pause when someone starts tilt-trading:**
+  "That would overly be of help!"
+- **Fees:** by subscription. For example $100 for 2 months, meeting 3 times a week.
+- **Paper or real:** "Strictly paper trading."
+
+What it means for Jaguar:
+
+| His problem                 | Today                                                                    | Still missing                                                                              |
+| --------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Finds out afterwards        | Trades show while they run, if the student agrees; rules checked at once | An alert to the mentor when a rule breaks                                                  |
+| Can't stop it               | Must-follow rules refuse the order                                       | A pause after losses that the mentor can set for a class; today each trader sets their own |
+| Screen recordings on a call | Any trade opens on the full chart with a replay                          | The student's own markings and timeframe; a corrected chart sent back                      |
+| Paid by months              | Nothing: no payment features until the founder asks                      | A "learning until" date (no money moved)                                                   |
+| Paper only                  | Jaguar is paper only, so it fits his teaching as it is                   |                                                                                            |
+
+Ask him next: how long one student's recording takes him; how many students he has; whether he would try one
+class for a week. His words go on the homepage only with his permission.
+
 ## Who already does part of this (read 18 Dec 2026)
 
 From a few pages of each product. "Not mentioned" is not proof that it's missing: try each one before telling

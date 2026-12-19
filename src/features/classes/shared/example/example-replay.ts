@@ -20,7 +20,8 @@ const INTERVALS = [
   { name: "1h", ms: 60 * MINUTE },
 ];
 const MOST_CANDLES = 60;
-const BEFORE = 80;
+/** Enough that merged into bigger candles there is still a chart. */
+const BEFORE = 400;
 const AFTER = 30;
 /** Where a running made-up trade stands, compared with its stop. */
 const RUNNING_R = 0.4;

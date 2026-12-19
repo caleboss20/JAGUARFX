@@ -1,5 +1,5 @@
 /**
- * What the replay chart (components/trade-replay-chart.tsx) needs to know about
+ * What a replay (use-trade-candles.ts and the charts on it) needs to know about
  * a trade, wherever it comes from: your own journal, or a student's class trade.
  * No screen here.
  */

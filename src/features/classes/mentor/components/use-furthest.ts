@@ -5,7 +5,7 @@
  * undefined while loading; null when it can't be known.
  */
 import { useEffect, useState } from "react";
-import { timeframesFor } from "@/features/journal/components/trade-replay-chart";
+import { timeframesFor } from "@/features/journal/replay-timeframes";
 import type { ReplayTrade } from "@/features/journal/replay-trade";
 import { fetchKlines, klinesUrl } from "@/features/market/candles-client";
 import { furthest } from "../../shared/results/trade-facts";

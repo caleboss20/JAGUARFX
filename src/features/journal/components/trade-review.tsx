@@ -60,7 +60,8 @@ import {
 } from "../trade-story";
 import { Term } from "./journal-help";
 import { PartsBreakdown } from "@/features/trade/components/parts-breakdown";
-import { TradeReplayChart, VIEWS, timeframesFor, type ViewId } from "./trade-replay-chart";
+import { timeframesFor, type ViewId } from "../replay-timeframes";
+import { TradeReplayChart, VIEWS } from "./trade-replay-chart";
 import { RememberTradeButton } from "@/features/hunt/components/remember-trade-button";
 
 const REASONS = [

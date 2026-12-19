@@ -95,6 +95,9 @@ export function OpenNowCard({
             ))}
         </ul>
       )}
+      <p className="text-muted mt-3 text-[12.5px]">
+        Students can choose to show a trade only once it has closed.
+      </p>
       {trades.length > SHOWN && !all && (
         <button
           type="button"

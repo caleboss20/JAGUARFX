@@ -311,7 +311,7 @@ function HowItWorks({ mentorName }: { mentorName: string }) {
         <li>Jaguar checks each trade against the rules and shows you any you broke.</li>
         <li>
           Your mentor sees the trades you make for this class, and nothing else. Your own practice
-          stays private.
+          stays private. Under Customize you choose whether they can watch a trade while it runs.
         </li>
       </ol>
     </section>

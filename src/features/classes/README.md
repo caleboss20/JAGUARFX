@@ -42,11 +42,12 @@ classes/
 
 1. The student opens a trade in the order form. `use-class-desk.ts` has already checked it
    (`order-check.ts`) and hangs the assignment and the answers on it (`forClass`).
-2. `trade-reporter.tsx` sees it in the student's account and sends it (`class-server.ts`).
+2. `trade-reporter.tsx` sees it in the student's account and sends it (`class-server.ts`). If the student
+   chose "After I close it", only then (`live-choice.ts`).
 3. The database checks who is asking, the assignment and the times, then keeps it
    (`supabase/migrations/20261219090000_class_trades.sql`).
 4. The mentor's page asks for news every 30 seconds (`use-members.ts`). A running trade shows under
-   "Happening now" (`open-now.ts`) and opens on its chart (`one-trade.ts`, `trade-facts.ts`, `trade-page.tsx`); a finished one counts towards the assignment (`class-rules.ts`).
+   "Happening now" (`open-now.ts`) and opens on its chart (`one-trade.ts`, `trade-facts.ts`, `trade-page.tsx` with `review-chart.tsx`, `trade-details.tsx` and `trades-drawer.tsx`); a finished one counts towards the assignment (`class-rules.ts`).
 
 ## What to change together
 
