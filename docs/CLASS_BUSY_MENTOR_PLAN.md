@@ -147,3 +147,17 @@ Second round:
 13. **What I said, what they did:** a lesson's main point, and how many did it in their trades that week.
 14. **A lesson that fits the student:** each gets the practice for their own weakest rule, chosen by the mentor's list.
 15. **The handover:** a mentor who is ill or travelling lends the class to a trusted mentor for set dates.
+
+## Getting students, and reaching every student (ideas, 19 Dec 2026; not started)
+
+**Feedback:** the founder showed a mentor the ideas; he called them all smart and said to build. Encouraging, not yet
+proof: he hasn't picked one, tried one or said what he would pay.
+
+1. **Try my class for a week:** one lesson and one assignment, then join or leave. The mentor sees who is serious.
+2. **Where do I start?** Five past charts place a new student on the right level.
+3. **Voice note on a candle:** 20 seconds, in any language, on the exact spot. Uses far less data than a video.
+4. **Phone companion:** read the mentor's reply, answer the check-in, let students in. Trading stays on a big screen.
+5. **Safe mentor promise:** on every class, "a mentor never needs your broker password or to trade your money", with
+   a way to report one who asks.
+6. **Study partners:** two students who agree see each other's kept rules, never their money.
+7. **After the class:** a graduate keeps the record and lessons, and can come back for a monthly check.
