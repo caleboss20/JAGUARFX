@@ -344,6 +344,29 @@ and trust is gone.
 
 ## Open items (could not fix yet, or not fixed yet)
 
+### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)
+
+Walked in the browser on the local stand-in, with two made-up people and no earlier data. **It works from start to
+finish:** homepage, account, class, invite, assignment, ask to join, let in, trade, and the mentor watching that
+trade live on the chart with three rules checked. Sign-up itself was shown, not submitted. Not fixed yet:
+
+1. **"What brings you to Jaguar?" interrupts both of them** and has no answer for teaching or for learning with a
+   mentor. Choosing "Prop-firm challenges first" also takes them away from the class page (`focus-choice.tsx`).
+2. **The mentors' welcome page promises Gold** (`welcome-hero.tsx`), which is switched off: no class can pick it.
+3. **A waiting student is easy to miss:** "1 student wants to join" is below the first screen, with no alert.
+4. **After asking to join, the page has no button.** The waiting student has to find the Class page alone.
+5. **The student's Class link stays under Extras;** a mentor's moves into the main menu.
+6. **The first class trade starts with setting your own guardrails,** though the mentor already set rules. The class
+   and its assignment appear only after that, under "My plan".
+7. **"Reward : risk is 1 : 2. Your plan wants at least 1 : 2. Move your target further."** The ratio was just under
+   2 and rounded up on screen. Jaguar's own suggested target caused the warning.
+8. **"Not started" shows beside a student who is in a trade.**
+9. **A refused order shows a plain browser pop-up** (`window.alert` in `trade-workspace.tsx`). The refusal was right:
+   the price was late on a slow connection.
+10. **The mentor types a name Jaguar already knows,** in a long form where three answers are needed.
+11. **Anyone can become a mentor at once.** Checking mentors comes before classes go live.
+12. **The mentor can look at a trade but not answer it:** no note, no corrected chart, no "reviewed".
+
 | Item                                                         | Why it's open                                            | Plan                                                             |
 | ------------------------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------- |
 | Licensed forex feed                                          | Costs money; needs the founder's decision                | Before payments: Pyth Pro, Polygon, Twelve Data or a broker feed |
