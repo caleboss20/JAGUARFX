@@ -44,7 +44,7 @@ for (const file of [
   "./migrations/20261219140000_class_lessons.sql",
   "./migrations/20261219160000_class_trust.sql",
   "./migrations/20261219200000_class_posts.sql",
-  process.argv[3] ?? "./drafts/class_corrected_charts.sql",
+  process.argv[3] ?? "./migrations/20261219230000_class_corrected_charts.sql",
 ])
   await db.exec(readFileSync(new URL(file, import.meta.url), "utf8"));
 
