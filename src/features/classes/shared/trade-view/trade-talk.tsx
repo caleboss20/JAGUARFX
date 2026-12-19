@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { AskFirst } from "../components/ask-first";
 import { TextArea } from "../components/form-field";
 import { clockTime, shortDay } from "../components/words";
+import { PIN_COLOURS, PIN_SHAPES } from "@/features/charting/pin-look";
+import { PinDrawing } from "@/features/trade/components/pin-shape";
 import { formatQuote } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Talking } from "../server/use-talk";
@@ -85,7 +87,7 @@ export function TradeTalk({
         <Writer
           first={first}
           isSeen={seenAt !== undefined}
-          draft={pins?.draft}
+          pins={pins}
           onSend={async (text) => {
             const isSent = await send(tradeId, text, pins?.draft.spot);
             if (isSent) pins?.draft.clear();
@@ -193,14 +195,14 @@ export function ReplyAnswers({
 function Writer({
   first,
   isSeen,
-  draft,
+  pins,
   onSend,
   onSeen,
 }: {
   first: string;
   isSeen: boolean;
-  /** The spot on the chart for this reply. Missing when there is no chart. */
-  draft?: ReplyPins["draft"];
+  /** For the spot on the chart. Missing when there is no chart. */
+  pins?: ReplyPins;
   onSend: (text: string) => Promise<boolean>;
   onSeen: () => void;
 }) {
@@ -237,7 +239,7 @@ function Writer({
           setWrong(undefined);
         }}
       />
-      {draft && <SpotPicker draft={draft} />}
+      {pins && <SpotPicker pins={pins} />}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="submit" className="h-9" disabled={busy || !text.trim()}>
           {busy ? "Sending..." : "Send"}
@@ -261,12 +263,14 @@ function Writer({
 const QUIET = "text-[12.5px] font-medium underline underline-offset-2";
 
 /** Ties the words to one candle: pick it, move it, or leave it out. */
-function SpotPicker({ draft }: { draft: ReplyPins["draft"] }) {
+function SpotPicker({ pins }: { pins: ReplyPins }) {
+  const { draft } = pins;
   if (draft.isPlacing)
     return (
-      <p className="text-brand-ink mt-2 text-[12.5px] font-medium">
-        Now click the candle you mean.
-      </p>
+      <div className="mt-2">
+        <p className="text-brand-ink text-[12.5px] font-medium">Now click the candle you mean.</p>
+        <LookPicker pins={pins} />
+      </div>
     );
   if (!draft.spot)
     return (
@@ -275,17 +279,63 @@ function SpotPicker({ draft }: { draft: ReplyPins["draft"] }) {
       </button>
     );
   return (
-    <p className="tabular mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
-      <span>
-        Pinned at <span className="font-semibold">{formatQuote(draft.spot.price)}</span>,{" "}
-        {shortDay(draft.spot.at)} {clockTime(draft.spot.at)}
-      </span>
-      <button type="button" onClick={draft.pick} className={QUIET}>
-        Move
-      </button>
-      <button type="button" onClick={draft.clear} className={QUIET}>
-        Remove
-      </button>
-    </p>
+    <div className="mt-2">
+      <p className="tabular flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12.5px]">
+        <span>
+          Pinned at <span className="font-semibold">{formatQuote(draft.spot.price)}</span>,{" "}
+          {shortDay(draft.spot.at)} {clockTime(draft.spot.at)}
+        </span>
+        <button type="button" onClick={draft.pick} className={QUIET}>
+          Move
+        </button>
+        <button type="button" onClick={draft.clear} className={QUIET}>
+          Remove
+        </button>
+      </p>
+      <LookPicker pins={pins} />
+    </div>
+  );
+}
+
+/** The pin the mentor likes: its shape, then its colour. The chart shows it at once. */
+function LookPicker({ pins: { look, setLook } }: { pins: ReplyPins }) {
+  return (
+    <div className="mt-2.5 space-y-2">
+      <div role="group" aria-label="Pin shape" className="flex gap-1.5">
+        {PIN_SHAPES.map(({ id, name }) => (
+          <button
+            key={id}
+            type="button"
+            title={name}
+            aria-label={name}
+            aria-pressed={look.shape === id}
+            onClick={() => setLook({ ...look, shape: id })}
+            className={cn(
+              "border-border bg-surface grid h-13 w-14 place-items-center rounded-lg border",
+              look.shape === id && "border-foreground",
+            )}
+          >
+            <PinDrawing look={{ ...look, shape: id }} className="h-10 w-auto" />
+          </button>
+        ))}
+      </div>
+      <div role="group" aria-label="Pin colour" className="flex gap-2">
+        {PIN_COLOURS.map(({ id, name, fill }) => (
+          <button
+            key={id}
+            type="button"
+            title={name}
+            aria-label={name}
+            aria-pressed={look.colour === id}
+            onClick={() => setLook({ ...look, colour: id })}
+            style={{ backgroundColor: fill }}
+            className={cn(
+              "outline-foreground size-6 rounded-full outline-offset-2",
+              look.colour === id && "outline-2",
+            )}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

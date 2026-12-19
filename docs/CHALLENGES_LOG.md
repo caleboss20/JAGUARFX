@@ -460,6 +460,15 @@ refused.
 - **Caught:** on slow internet the review chart said "No 15m candles for this trade" while they were still loading. It now
   says that they are loading.
 
+### Modern dropdowns everywhere (19 Dec 2026)
+
+- **Problem:** the founder saw that every list opened as the browser's old grey one. There are about 60 in the app.
+- **Fix:** one style file for the real `<select>` (Chrome and Edge can restyle it now), so forms, the keyboard, phones and
+  screen readers work as before and no screen had to change.
+- **Caught:** the list first opened invisible (a wrong name for "open" in the animation), a long answer ran over the arrow,
+  and the scrollbar was white in dark mode.
+- **Limit:** Firefox and older Safari show their own list, in our colours.
+
 ## Open items (could not fix yet, or not fixed yet)
 
 ### The first day of a new mentor and a new student, walked end to end (19 Dec 2026)

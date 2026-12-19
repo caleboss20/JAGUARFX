@@ -5,15 +5,21 @@
  */
 import { useState } from "react";
 import type { Spot } from "@/features/charting/chart-pins";
+import { lookName, readLook, type PinLook } from "@/features/charting/pin-look";
 import type { PinBoard } from "@/features/trade/components/pin-layer";
+import { useLocalPref } from "@/features/trade/use-local-pref";
 import type { Reply } from "../server/talk";
 import { pinnedReplies } from "./reply-pins";
 import type { Viewer } from "./viewer";
 
 /** The pin of the reply that is still being written. */
 const DRAFT = "draft";
+/** The look this person picked last, for every pin they see or make. */
+const LOOK_KEY = "jaguar-pin-look";
 
 export function useReplyPins(tradeId: string, replies: Reply[], viewer: Viewer) {
+  const [savedLook, saveLook] = useLocalPref<string>(LOOK_KEY, "");
+  const look = readLook(savedLook);
   const [openedPageAt] = useState(() => Date.now());
   const [chosen, setChosen] = useState<string | null>(null);
   /** The one that opened by itself and was closed: it doesn't come back. */
@@ -39,10 +45,10 @@ export function useReplyPins(tradeId: string, replies: Reply[], viewer: Viewer) 
 
   const board: PinBoard = {
     pins: [
-      ...pinned.map((r) => ({ id: r.id, number: r.number, words: r.words, ...r.spot })),
+      ...pinned.map((r) => ({ id: r.id, number: r.number, words: r.words, look, ...r.spot })),
       // While it is being moved, the one under the mouse takes its place.
       ...(spot && !isPlacing
-        ? [{ id: DRAFT, number: pinned.length + 1, words: "Not sent yet", ...spot }]
+        ? [{ id: DRAFT, number: pinned.length + 1, words: "Not sent yet", look, ...spot }]
         : []),
     ],
     openId: open?.id ?? null,
@@ -55,6 +61,7 @@ export function useReplyPins(tradeId: string, replies: Reply[], viewer: Viewer) 
         ? { key: `${open.id} ${asked}`, ...open.spot }
         : undefined,
     isPlacing,
+    newLook: look,
     onPlace: (picked) => {
       setPlacingFor(null);
       if (picked) setDraft({ trade: tradeId, spot: picked });
@@ -64,6 +71,8 @@ export function useReplyPins(tradeId: string, replies: Reply[], viewer: Viewer) 
     board,
     numberOf: (id: string) => pinned.find((r) => r.id === id)?.number ?? null,
     show,
+    look,
+    setLook: (next: PinLook) => saveLook(lookName(next)),
     /** The spot for the reply being written, and the ways to change it. */
     draft: {
       spot,

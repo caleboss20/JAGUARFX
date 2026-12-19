@@ -29,6 +29,9 @@ words, and opens them on the chart. The student's chart opens on the newest pin 
 - **No database change:** `spot_at` and `spot_price` were there. It refuses a spot in the future, or half of one.
 - Code: `charting/chart-pins.ts` (maths), `trade/components/pin-layer.tsx` (drawing and placing),
   `classes/shared/trade-view/reply-pins.ts` and `use-reply-pins.ts` (replies to pins).
+- **The mentor picks the pin they like** (the founder: "this one looks like google map pins"): pushpin, flag or marker, in
+  five colours, never green or red (`charting/pin-look.ts`, `trade/components/pin-shape.tsx`). Remembered for that person; the
+  student sees their own choice until the database keeps the mentor's.
 - Not in it: pins in the saved picture of a chart, and placing one with the keyboard only.
 
 ## What it makes possible

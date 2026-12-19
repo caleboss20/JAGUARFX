@@ -8,15 +8,18 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Candle } from "@/features/charting/chart-api";
 import { candleOf, clearestBox, snapToCandle, type Spot } from "@/features/charting/chart-pins";
+import type { PinLook } from "@/features/charting/pin-look";
 import { priceDecimals } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Apis } from "./chart-extras";
+import { PinDrawing, tipStyle } from "./pin-shape";
 
 export type ChartPin = Spot & {
   id: string;
   number: number;
   /** Shown beside the pin while it is open. */
   words: string;
+  look: PinLook;
 };
 export type PinBoard = {
   pins: ChartPin[];
@@ -28,6 +31,8 @@ export type PinBoard = {
   goTo?: Spot & { key: string };
   /** A new pin is being placed. */
   isPlacing: boolean;
+  /** How that one looks. */
+  newLook: PinLook;
   /** The spot, or null when they changed their mind. */
   onPlace: (spot: Spot | null) => void;
 };
@@ -40,13 +45,13 @@ const SNAP = 8;
 const ROOM = 45;
 const CARD_WIDTH = 248;
 /** Above or below its pin, the card leaves the pin itself free (px). */
-const PIN_ROOM = 44;
+const PIN_ROOM = 56;
 
 /** A pin near a candle's low hangs under it, so it never covers the candle it is about. */
 const hangsBelow = ({ high, low }: Candle, price: number) => price < (high + low) / 2;
 
 /** Between the pin and its card, and between the card and the chart's edge (px). */
-const CARD_GAP = 20;
+const CARD_GAP = 28;
 const EDGE = 8;
 
 export function PinLayer({
@@ -61,7 +66,7 @@ export function PinLayer({
   /** The length of a candle; 0 for months. */
   barMs: number;
 }) {
-  const { pins, openId, onOpen, goTo, isPlacing, onPlace } = board;
+  const { pins, openId, onOpen, goTo, isPlacing, newLook, onPlace } = board;
   const layer = useRef<HTMLDivElement>(null);
   const went = useRef<string | null>(null);
   const open = pins.find((p) => p.id === openId);
@@ -185,7 +190,7 @@ export function PinLayer({
             !isPlacing && "pointer-events-auto",
           )}
         >
-          <PinShape number={p.number} isOpen={p.id === openId} />
+          <PinMark look={p.look} number={p.number} isOpen={p.id === openId} />
         </button>
       ))}
       {open && !isPlacing && (
@@ -209,7 +214,9 @@ export function PinLayer({
           </button>
         </div>
       )}
-      {isPlacing && <Placing apis={apis} box={box} number={pins.length + 1} onPlace={onPlace} />}
+      {isPlacing && (
+        <Placing apis={apis} box={box} number={pins.length + 1} look={newLook} onPlace={onPlace} />
+      )}
     </div>
   );
 }
@@ -219,11 +226,13 @@ function Placing({
   apis,
   box,
   number,
+  look,
   onPlace,
 }: {
   apis: Apis;
   box: RefObject<HTMLDivElement | null>;
   number: number;
+  look: PinLook;
   onPlace: PinBoard["onPlace"];
 }) {
   const [ghost, setGhost] = useState<{ x: number; y: number; isBelow: boolean } | null>(null);
@@ -289,10 +298,10 @@ function Placing({
       {ghost && (
         <span
           data-below={ghost.isBelow || undefined}
-          className="group/pin absolute top-0 left-0 opacity-70"
+          className="group/pin absolute top-0 left-0 opacity-80"
           style={{ transform: `translate(${Math.round(ghost.x)}px, ${Math.round(ghost.y)}px)` }}
         >
-          <PinShape number={number} isOpen={false} />
+          <PinMark look={look} number={number} isOpen={false} />
         </span>
       )}
       <p
@@ -312,20 +321,19 @@ function Placing({
   );
 }
 
-/** A drop with its number; the tip is the exact spot. */
-function PinShape({ number, isOpen }: { number: number; isOpen: boolean }) {
+/**
+ * Both ways up, and only the right one shows: which side a pin is on changes with the candles,
+ * straight on the page (`data-below`), without React.
+ */
+function PinMark({ look, number, isOpen }: { look: PinLook; number: number; isOpen: boolean }) {
   return (
-    <span className="absolute bottom-[5px] left-0 block -translate-x-1/2 group-data-below/pin:top-[5px] group-data-below/pin:bottom-auto">
-      <span
-        className={cn(
-          "bg-brand border-surface grid size-[26px] rotate-45 place-items-center rounded-full rounded-br-none border-2 group-data-below/pin:rounded-tl-none group-data-below/pin:rounded-br-full",
-          isOpen && "outline-foreground outline-2",
-        )}
-      >
-        <span className="tabular -rotate-45 text-[12px] leading-none font-bold text-white">
-          {number}
-        </span>
+    <>
+      <span style={tipStyle(false)} className="block group-data-below/pin:hidden">
+        <PinDrawing look={look} number={number} isOpen={isOpen} />
       </span>
-    </span>
+      <span style={tipStyle(true)} className="hidden group-data-below/pin:block">
+        <PinDrawing look={look} number={number} isOpen={isOpen} isBelow />
+      </span>
+    </>
   );
 }

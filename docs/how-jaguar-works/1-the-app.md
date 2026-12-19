@@ -142,7 +142,7 @@ risk management. The homepage's title and search description say the same.
 **Classes on the homepage (19 Dec 2026).** `home/mentor-showcase.tsx` shows a mentor's photo with "Become a mentor" and
 "Join a class", and four cards: two for mentors, two for students. The founder's reference had customer reviews.
 Classes have no customers yet, so the cards say only what the app does: no invented people, quotes or numbers.
-A mentor can pin their words to one candle on a student's trade; the student opens the same spot with one click. It opened with the classes on 19 Dec 2026, with a real screenshot of each side and a "Mentors" link in the top menu. `CLASSES_READY` can switch it off.
+Every dropdown in the app has one modern look (`src/app/select.css`); in a browser that can't restyle them they stay the browser's own. A mentor can pin their words to one candle on a student's trade; the student opens the same spot with one click. It opened with the classes on 19 Dec 2026, with a real screenshot of each side and a "Mentors" link in the top menu. `CLASSES_READY` can switch it off.
 
 **One way around a class (19 Dec 2026).** Every page inside a class sits beside the class's own side menu
 (`mentor/components/class-frame.tsx`), and Jaguar's sidebar folds to icons while it shows (`foldSidebarForMenu`), coming

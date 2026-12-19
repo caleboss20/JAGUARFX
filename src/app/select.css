@@ -1,0 +1,148 @@
+/*
+ * Every dropdown in the app (the founder, 19 Dec 2026: the browser's own grey list looked old).
+ *
+ * The page keeps the real <select>, so forms, the keyboard, phones and screen readers work as
+ * always. Browsers that can restyle it (`appearance: base-select`, Chrome and Edge since 2025) get
+ * this look, open and closed; any other browser shows its own list in our colours.
+ *
+ * In the base layer, so a class on one <select> (its height, border, width) still wins.
+ */
+@layer base {
+  option,
+  optgroup {
+    background-color: var(--color-surface);
+    color: var(--color-foreground);
+  }
+
+  @supports (appearance: base-select) {
+    select:not([multiple]),
+    select:not([multiple])::picker(select) {
+      appearance: base-select;
+    }
+
+    select:not([multiple]) {
+      position: relative;
+      display: inline-block;
+      align-content: center; /* the words, in the middle of a tall box */
+      min-height: 0;
+      overflow: hidden;
+      cursor: pointer;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+      /* Room for the arrow, whatever padding a class asks for: a long answer ends in dots before it. */
+      padding-inline-end: 30px !important;
+    }
+    select:not([multiple]):disabled {
+      cursor: default;
+    }
+
+    /*
+     * A thin arrow that turns while the list is open. It has the box's own background, so a
+     * long answer ends before it. One grey that reads well in light and dark.
+     */
+    select::picker-icon {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      width: 30px;
+      border-radius: inherit;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868994' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        center / 14px no-repeat;
+      background-color: inherit;
+      transition: rotate 0.15s ease-out;
+    }
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+
+    select::picker(select) {
+      min-width: max(anchor-size(width), 10rem);
+      max-width: min(24rem, 92vw);
+      max-height: min(22rem, 60vh);
+      margin-block: 6px;
+      padding: 6px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-border) transparent;
+      border: 1px solid var(--color-border);
+      border-radius: 14px;
+      background-color: var(--color-surface);
+      color: var(--color-foreground);
+      box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+    }
+
+    select option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 36px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background-color: transparent;
+      font-size: 13.5px;
+      font-weight: 400;
+      line-height: 1.35;
+      white-space: normal;
+      cursor: pointer;
+      outline: none;
+    }
+    select option:hover,
+    select option:focus-visible {
+      background-color: var(--color-surface-raised);
+    }
+    select option:checked {
+      font-weight: 600;
+    }
+    select option:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+    /* The tick goes at the end, so every answer starts at the same place. */
+    select option::checkmark {
+      content: "";
+      order: 1;
+      flex: none;
+      width: 15px;
+      height: 15px;
+      margin-inline-start: auto;
+      background-color: var(--color-brand-ink);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+    }
+
+    select optgroup {
+      padding-top: 6px;
+      background-color: transparent;
+      color: var(--color-muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    select optgroup option {
+      color: var(--color-foreground);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      select::picker(select) {
+        opacity: 0;
+        translate: 0 -4px;
+        transition:
+          opacity 0.13s ease-out,
+          translate 0.13s ease-out,
+          overlay 0.13s allow-discrete,
+          display 0.13s allow-discrete;
+      }
+      select:open::picker(select) {
+        opacity: 1;
+        translate: 0;
+      }
+      @starting-style {
+        select:open::picker(select) {
+          opacity: 0;
+          translate: 0 -4px;
+        }
+      }
+    }
+  }
+}

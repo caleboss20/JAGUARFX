@@ -10,6 +10,7 @@
  * never raw hex values. To re-brand the app, change the values here.
  */
 @import "tailwindcss";
+@import "./select.css";
 
 @theme {
   /*

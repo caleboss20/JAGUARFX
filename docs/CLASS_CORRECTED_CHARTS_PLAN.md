@@ -3,8 +3,8 @@
 Asked for by the founder on 18 Dec 2026, and again on 19 Dec: "mentor must be able to send a corrected version as a real chart
 to a student, or many students if they want to, so the student can compare the mentor's markings with their own saved."
 
-**Status: the database change is written for review and checked on a throwaway database. Not applied. No screens yet.**
-File: `supabase/drafts/class_corrected_charts.sql`. Checks: `supabase/check_class_corrected_charts.mjs`.
+**Status: the database change is applied (19 Dec 2026, after the founder's clear yes) and read back: three tables closed to
+everyone, nothing callable without signing in.** File: `supabase/migrations/20261219230000_class_corrected_charts.sql`. Checks: `supabase/check_class_corrected_charts.mjs`.
 
 ## What it does
 
@@ -47,7 +47,7 @@ File: `supabase/drafts/class_corrected_charts.sql`. Checks: `supabase/check_clas
 
 ## Order
 
-1. This database change (waits for the founder's yes).
+1. This database change (done).
 2. Keep the student's chart with each class trade.
 3. The mentor's screen: copy, change, type, send to one.
 4. The student's screen: Mine, Mentor's, Both, and the differences in words and R.
