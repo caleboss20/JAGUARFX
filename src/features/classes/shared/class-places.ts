@@ -9,13 +9,15 @@
  *   /class?class=ID&view=assignments   its Assignments tab: posted, drafts, saved ones
  *   ...&new=1                      with the form for a new one; &use=ID starts it from a saved
  *                                  one, &draft=ID carries on with a draft
+ *   /class?class=ID&view=posts     its Posts tab; &new=1 with the form for a new one
  *   /class?class=ID&view=students  its Students tab (without a class: every student)
  *   /class?view=library            saved assignments (now on each class's Assignments tab)
  *   /class?class=ID&view=settings  that class's settings
  *   /class?view=trade&class=ID&student=ID&trade=ID   one trade on its chart
  *   /class?view=progress           students over time; &class and &student narrow it
  *   /class?view=students           every student of every class
- *   /class?view=learning           a class they joined; &class=ID picks one, &tab=messages,
+ *   /class?view=learning           a class they joined; &class=ID picks one, &tab=posts or
+ *                                  &tab=messages,
  *                                  &trade=ID opens one of their own trades on its chart
  *   /class?view=teach              what a class does for a mentor, before their first one
  *   /class?view=register           registering as a mentor, and how to be verified
@@ -30,9 +32,9 @@ export type Place =
       student?: string;
       task?: string;
       use?: string;
-      /** Today (left out) or Assignments. */
-      tab?: "assignments";
-      /** The form for a new assignment is open. */
+      /** Today (left out), Assignments or Posts. */
+      tab?: "assignments" | "posts";
+      /** The form for a new assignment or post is open. */
       adding?: boolean;
       /** The draft open in that form. */
       draft?: string;
@@ -47,7 +49,7 @@ export type Place =
   | {
       at: "learning";
       classId?: string;
-      tab?: "class" | "messages";
+      tab?: "class" | "posts" | "messages";
       /** One of their own trades, on its chart. */
       trade?: string;
       example: boolean;
@@ -67,7 +69,8 @@ export function placeOf(params: URLSearchParams): Place {
   if (view === "register") return { at: "register" };
   if (view === "students") return { at: "students", classId: classId ?? undefined, example };
   if (view === "learning") {
-    const tab = params.get("tab") === "messages" ? "messages" : "class";
+    const asked = params.get("tab");
+    const tab = asked === "messages" || asked === "posts" ? asked : "class";
     const place: Place = { at: "learning", classId: classId ?? undefined, tab, example };
     const trade = params.get("trade");
     if (trade && classId) place.trade = trade;
@@ -84,7 +87,7 @@ export function placeOf(params: URLSearchParams): Place {
     const use = params.get("use") ?? undefined;
     const draft = params.get("draft") ?? undefined;
     const place: Place = { at: "class", classId, student, task, use, example };
-    if (view === "assignments") place.tab = "assignments";
+    if (view === "assignments" || view === "posts") place.tab = view;
     // A saved one or a draft to start from means the form is open.
     if (params.get("new") === "1" || use || draft) place.adding = true;
     if (draft) place.draft = draft;
@@ -106,7 +109,7 @@ export function addressOf(place: Place): string {
   if (place.at === "class" && place.adding && !place.use && !place.draft) params.set("new", "1");
   if (place.at === "class" && place.tab) params.set("view", place.tab);
   if (place.at !== "class" && place.at !== "dashboard") params.set("view", place.at);
-  if (place.at === "learning" && place.tab === "messages") params.set("tab", place.tab);
+  if (place.at === "learning" && place.tab && place.tab !== "class") params.set("tab", place.tab);
   if ("example" in place && place.example) params.set("example", "1");
   const query = params.toString();
   return query ? `${PAGE}?${query}` : PAGE;

@@ -414,10 +414,13 @@ and trust is gone.
 - **Found while building:** replies come oldest first, at most 1,000 at once, so a very busy class could miss new ones. The app also asks for the last 30 days; the real fix is in the next database change.
 - **Open:** no page for staff yet, so no mentor can be verified.
 
-### Class posts and a library of them written, not applied (19 Dec 2026)
+### Class posts, with a library to search (19 Dec 2026)
 
 - **Asked (the founder):** mentors post lessons, flyers and a one-page plan to the whole class, with room to do what they want; and students find a post from nine months ago without scrolling, unlike on Telegram. **Written:** `docs/CLASS_POSTS_PLAN.md`.
 - **A check that was missing:** breaking the draft on purpose, counting another student's saved posts went unnoticed. A check was added.
+- **Applied and built** the same day, after the founder's yes: the mentor's Posts page and the student's library.
+- **Bug found while trying it:** a post sent a moment ago said "Shows on 14:26" and hid how many saw it. Cause: it was compared with the time the page was opened. Fix: the time the posts were read, with a minute's room for a slow clock. Guard: a test (`post.test.ts`).
+- **Prevented:** if telling the database "seen" failed, the page would have asked again without end. A failure is now left alone until the next visit.
 
 ## Open items (could not fix yet, or not fixed yet)
 

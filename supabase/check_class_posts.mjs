@@ -1,5 +1,5 @@
 /**
- * Runs the draft for class posts on a throwaway database in memory, on top of the files it
+ * Runs the migration for class posts on a throwaway database in memory, on top of the files it
  * needs, and plays each person in turn. It never connects to anything.
  *
  *   node supabase/check_class_posts.mjs <folder where @electric-sql/pglite is installed>
@@ -42,7 +42,7 @@ for (const file of [
 for (const file of [
   "./migrations/20261219140000_class_lessons.sql",
   "./migrations/20261219160000_class_trust.sql",
-  process.argv[3] ?? "./drafts/class_posts.sql",
+  process.argv[3] ?? "./migrations/20261219200000_class_posts.sql",
 ])
   await db.exec(readFileSync(new URL(file, import.meta.url), "utf8"));
 

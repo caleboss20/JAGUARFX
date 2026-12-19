@@ -4,7 +4,7 @@
  * from them now, how far they are, and the next lesson. The open one
  * has its arrow filled and a panel in the class's own colour, and is in full beside the list.
  *
- * Above the cards, the open class's two pages, Today and Messages: the student's side
+ * Above the cards, the open class's pages, Today, Posts and Messages: the student's side
  * menu, like the mentor's (the founder, 19 Dec 2026). While it shows, Jaguar's own
  * sidebar folds to icons so the two menus don't crowd the page.
  */
@@ -37,6 +37,7 @@ export type MyClass = {
 
 const PAGES: { tab: StudentTab; label: string }[] = [
   { tab: "class", label: "Today" },
+  { tab: "posts", label: "Posts" },
   { tab: "messages", label: "Messages" },
 ];
 
@@ -52,7 +53,7 @@ export function MyClasses({
 }: {
   mine: MyClass[];
   openId: string;
-  /** The open class's page, Today or Messages. */
+  /** The open class's page. */
   tab: StudentTab;
   now: number;
   example: boolean;

@@ -1,5 +1,3 @@
--- DRAFT, NOT APPLIED. Waits for the founder's yes, then moves to supabase/migrations.
---
 -- A mentor posts to the whole class (docs/CLASS_POSTS_PLAN.md). A post is made of blocks they
 -- mix as they like: a title, words, a flyer or picture, lines each student fills in, and
 -- buttons students tap. Any one of them is enough. Old posts are a library, not a chat to

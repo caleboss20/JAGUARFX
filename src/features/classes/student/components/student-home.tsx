@@ -25,6 +25,7 @@ import { deviceTimeZone } from "../../shared/rules/class-time";
 import { dashboardOf, type Dashboard } from "../../shared/results/mentor-dashboard";
 import { greeting, headlineOf, studentTask, tradesAsked, type StudentTask } from "../student-view";
 import { SOFT_CARD } from "../../shared/components/figures";
+import { PostsTab } from "./posts-tab";
 import { RuleBoard } from "./rule-board";
 import { TradeList } from "../../shared/components/trade-list";
 import { BarsWithTrades } from "../../shared/components/bar-trades";
@@ -32,7 +33,7 @@ import { TradeMarks } from "./trade-marks";
 import { shortDay, taskLine } from "../../shared/components/words";
 
 /** The tabs of a class. They are part of the address (class-places.ts). */
-export type StudentTab = "class" | "messages";
+export type StudentTab = "class" | "posts" | "messages";
 
 /** The open class: its banner, its tabs, and the one that is picked. */
 export function StudentHome({
@@ -65,7 +66,7 @@ export function StudentHome({
   onTrade?: () => void;
   /** Something to answer, above everything else. */
   notice?: ReactNode;
-  /** Today and Messages up here too: only while the side menu that has them is hidden. */
+  /** The tabs up here too: only while the side menu that has them is hidden. */
   showTabs?: boolean;
   /** Under everything else: leaving the class, joining another. */
   children?: ReactNode;
@@ -96,6 +97,8 @@ export function StudentHome({
       {notice}
       {tab === "messages" ? (
         <Messages mentorName={cls.mentorName} />
+      ) : tab === "posts" && !isWaiting ? (
+        <PostsTab cls={cls} now={now} example={example} />
       ) : (
         <Overview {...{ cls, me, now, isWaiting, picture, onTrade, example }} />
       )}
@@ -105,7 +108,11 @@ export function StudentHome({
 }
 
 // "Today", the same word as the mentor's first tab: what to do now.
-const TAB_NAMES: Record<StudentTab, string> = { class: "Today", messages: "Messages" };
+const TAB_NAMES: Record<StudentTab, string> = {
+  class: "Today",
+  posts: "Posts",
+  messages: "Messages",
+};
 
 /** Links, so Back works and a tab can be opened by its address. */
 function Tabs({ classId, tab, example }: { classId: string; tab: StudentTab; example: boolean }) {

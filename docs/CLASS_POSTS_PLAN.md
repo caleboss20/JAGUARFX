@@ -1,7 +1,8 @@
 # Posts to the whole class (the fifth class change)
 
-**Status, 19 Dec 2026: the database change is written and checked, NOT applied.** It waits for the founder's clear yes.
-File: `supabase/drafts/class_posts.sql`. The screens come after it.
+**Status, 19 Dec 2026: applied after the founder's clear yes, and the screens are built** (classes are still hidden on the live
+site). File: `supabase/migrations/20261219200000_class_posts.sql`. Live chart setups and posts for chosen students are
+the next step: `CLASS_SETUPS_PLAN.md`.
 
 The founder's words: "give mentor room to do what they want". So a post has no fixed kind. It is made of blocks, and any
 one of them is enough:
@@ -65,7 +66,25 @@ It also makes replies on trades come newest first when a class has more than 1,0
 - The same post to several classes, and a shelf of the mentor's own saved posts.
 - A flyer is paper and ink, in Jaguar's style: no fire, no glow. The mentor's own picture can be anything.
 
+## The screens
+
+- **Mentor, Posts tab** (`mentor/components/posts-tab.tsx`, `post-form.tsx`, `post-answers.tsx`): write beside what students will
+  see, four ready-made posts, a screenshot picked or pasted with Ctrl+V, now or later, use again, take back, who answered.
+- **Student, Posts tab** (`student/components/posts-tab.tsx`) with the library, and "new posts" on Today (`new-posts.tsx`).
+- Shared: `shared/posts/`. A picture is drawn again in the browser (at most 1,800 pixels wide, under 300 KB) and fetched only
+  when it comes on screen. A half-written post's words survive a reload; its picture has to be picked again.
+
+Not built yet: the same post to several classes at once, printing a page, and offering a plan's lines as guardrails.
+
 ## How it was checked
+
+**Applied and read back (19 Dec 2026):** the dry run showed only this file; afterwards both tables closed with row security on, 0
+inner functions open, 0 functions open without signing in, 0 functions without a fixed search path.
+
+**Two made-up people on the stand-in database:** a 1920 by 1080 screenshot (63 KB PNG) became 24 KB and stayed 1,800 pixels
+wide; the student saw three posts and not the one for tomorrow; a web address in an answer was refused; taps, answers and
+saved posts survived a reload; the mentor read them; a post was taken back. No console errors. **Bug found and fixed:** a post
+sent a moment ago said "Shows on" and hid its counts, because the page compared it with the time it was opened.
 
 135 checks in `supabase/check_class_posts.mjs`. Nineteen breaks made on purpose: twelve on posting and reading, seven on
 the library. Eighteen were caught at once. One, counting another student's saved posts, was not, so a check was added and

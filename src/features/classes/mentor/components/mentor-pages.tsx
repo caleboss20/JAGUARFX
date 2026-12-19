@@ -9,12 +9,13 @@
  *              the old Library page: saved assignments are on each class's Assignments tab)
  *   students   everyone in every class, as cards; with a class, that class's Students tab
  *   progress   over time, across classes; with a class, its Progress tab
- *   class      one class, on its Today tab, or its Assignments tab (assignments-tab.tsx)
+ *   class      one class, on its Today tab, its Assignments tab (assignments-tab.tsx) or its
+ *              Posts tab (posts-tab.tsx)
  *   settings   change a class, or copy it for a new group
  *   trade      one student's trade on its chart, on a screen of its own
  *
  * Every page inside one class has the same top (class-frame.tsx): the class name to
- * switch class, five tabs and one main button.
+ * switch class, its tabs and one main button.
  *
  * The mentor's own classes live in this browser (use-classes.ts) and their students
  * in the database (use-members.ts); here the two are put together. The example
@@ -44,6 +45,7 @@ import { CopyClass } from "./copy-class";
 import { JoinedClasses } from "./joined-classes";
 import { MembersCard } from "./members-card";
 import { PerformancePage } from "./performance-page";
+import { PostsTab } from "./posts-tab";
 import { PhotoPrompt, PhotoSwitch } from "../../shared/components/photo-choice";
 import { MentorMenu } from "./mentor-menu";
 import { MentorWelcome } from "./mentor-welcome";
@@ -222,7 +224,8 @@ export function MentorPages({
       classes={groups.map((g) => g.cls)}
       tab={tab}
       example={example}
-      canAssign={!example}
+      // The form for a post has its own button, and a page has one main button.
+      canAssign={!example && !(place.at === "class" && place.tab === "posts" && place.adding)}
       counts={{ today: waiting, assignments: classDrafts.length, students: students.length }}
       next={next}
     >
@@ -318,6 +321,28 @@ export function MentorPages({
       </div>,
     );
   if (place.at !== "class") return null;
+
+  if (place.tab === "posts") {
+    const posts = { at: "class", classId: cls.id, tab: "posts", example } as const;
+    return inClass(
+      "posts",
+      isKnown || example || !signedIn ? (
+        <PostsTab
+          key={cls.id}
+          cls={cls}
+          students={students}
+          now={now}
+          example={example}
+          isOpen={openIds.has(cls.id)}
+          adding={!!place.adding}
+          onNew={() => router.push(addressOf({ ...posts, adding: true }))}
+          onClose={() => router.replace(addressOf(posts))}
+        />
+      ) : (
+        <p className="text-muted text-[14px]">{problem ?? "Loading the posts..."}</p>
+      ),
+    );
+  }
 
   if (place.tab === "assignments" || place.adding)
     return inClass(

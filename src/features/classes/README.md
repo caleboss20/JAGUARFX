@@ -30,6 +30,7 @@ classes/
     class-places.ts     every page's web address
     rules/              what a class, an assignment, a rule and a level are, and how they are checked
     results/            the figures: dashboard, progress over time, trades running now
+    posts/              posts to the whole class: reading, checking, the card and the library
     server/             every call to the database, and reading its answers safely
     example/            the made-up classes
     components/         pieces that look the same on both sides

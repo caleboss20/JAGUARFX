@@ -63,7 +63,7 @@ const problemFor = (message: string) =>
  * Runs one of the database's functions. Every failure leaves here as a ServerProblem in plain
  * words.
  */
-async function call(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+export async function call(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const sb = supabase();
   if (!sb) throw new ServerProblem("You need an account for this.");
   const { data, error } = await sb.rpc(name, args);

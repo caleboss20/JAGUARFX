@@ -46,6 +46,7 @@ import { TradeTalk } from "../../shared/trade-view/trade-talk";
 import { exampleTalk } from "../../shared/example/example-talk";
 import { STANDING_TEXT } from "../../shared/server/mentors";
 import { MentorWrote } from "./mentor-wrote";
+import { NewPosts } from "./new-posts";
 import { ReportMentor } from "./report-mentor";
 
 const DASHBOARD = addressOf({ at: "dashboard", example: false });
@@ -211,6 +212,9 @@ export function LearningPage({
                 </p>
               )}
               {!example && <PhotoPrompt key={cls.id} {...photo} />}
+              {!open.isWaiting && !example && tab === "class" && (
+                <NewPosts key={`posts ${cls.id}`} classId={cls.id} mentorName={cls.mentorName} />
+              )}
               {!open.isWaiting && tab === "class" && (
                 <MentorWrote
                   classId={cls.id}

@@ -8,6 +8,7 @@
  *   │ London Morning ...  │
  *   │ Today            2  │  (the page)
  *   │ Assignments      1  │
+ *   │ Posts               │
  *   │ Students         8  │
  *   │ Progress            │
  *   │ Settings            │
@@ -33,13 +34,14 @@ import { addressOf, type Place } from "../../shared/class-places";
 import { PaneButton } from "../../shared/components/pane-button";
 import type { MentorClass } from "../../shared/rules/class-rules";
 
-export type ClassTab = "today" | "assignments" | "students" | "progress" | "settings";
+export type ClassTab = "today" | "assignments" | "posts" | "students" | "progress" | "settings";
 
 const TABS: { tab: ClassTab; label: string }[] = [
   // Analytics second, right after what needs the mentor today (the founder, 19 Dec 2026).
   { tab: "today", label: "Today" },
   { tab: "progress", label: "Analytics" },
   { tab: "assignments", label: "Assignments" },
+  { tab: "posts", label: "Posts" },
   { tab: "students", label: "Students" },
   { tab: "settings", label: "Settings" },
 ];
@@ -49,7 +51,7 @@ const MENU_HIDDEN_KEY = "jaguar-class-menu-hidden";
 
 /** Where each page lives, for one class. */
 export function tabPlace(tab: ClassTab, classId: string, example: boolean): Place {
-  if (tab === "assignments") return { at: "class", classId, tab: "assignments", example };
+  if (tab === "assignments" || tab === "posts") return { at: "class", classId, tab, example };
   if (tab === "students") return { at: "students", classId, example };
   if (tab === "progress") return { at: "progress", classId, example };
   if (tab === "settings") return { at: "settings", classId };
@@ -187,13 +189,14 @@ export function ClassFrame({
               href={addressOf({
                 at: "class",
                 classId: cls.id,
-                tab: "assignments",
+                // On Posts the one main button writes a post.
+                tab: tab === "posts" ? "posts" : "assignments",
                 adding: true,
                 example,
               })}
               className="h-10 px-5 font-semibold"
             >
-              New assignment
+              {tab === "posts" ? "New post" : "New assignment"}
             </ButtonLink>
           )}
         </header>

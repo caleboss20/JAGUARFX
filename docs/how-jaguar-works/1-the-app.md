@@ -178,6 +178,12 @@ words ("Risked too much: the limit is 1%"). A row opens the trade on its full ch
 screen, students the same screen about their own trade (`shared/trade-view`, worded by `viewer.ts`: "Your mentor's
 rules", "What you wrote before it"). A student's trade has its own address (`&trade=ID` on their class page).
 
+**Posts to the whole class (19 Dec 2026).** On the Posts page a mentor writes to every student at once: words, a screenshot
+or picture, the title on a flyer, buttons to tap and lines to fill in, mixed as they like, now or on a later day. Students find
+old posts by searching, going back to a month, picking a topic, or opening what they saved, instead of scrolling
+(`shared/posts/`). Pictures load when they come on screen. Nothing reaches a phone yet: students see a post when they
+open Jaguar.
+
 **Mentors answer, register and can be reported (19 Dec 2026).** On a trade's screen the mentor writes to the student, or
 only says they saw it (`shared/trade-view/trade-talk.tsx`, kept fresh by `shared/server/use-talk.ts`). The student finds
 it on their class page (`mentor-wrote.tsx`) and answers "Got it" or "I have a question"; a question shows on the mentor's
